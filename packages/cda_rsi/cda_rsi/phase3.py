@@ -157,6 +157,7 @@ def score_compare(
                             iteration=pick["iteration"],
                             env_steps=pick["env_steps"],
                             wall_s=pick["wall_s"],
+                            trained_steps=pick.get("trained_steps", 0),
                         )
                     )
                 common.write_json(rows, path)
@@ -223,6 +224,14 @@ def report(out: str) -> Dict[str, Any]:
                 for a in sorted(final)
             },
             "seeds_per_arm": seeds,
+            # Runs scored on weights their Learner never updated (budget.progress_rows).
+            "untrained": sorted(
+                {
+                    f"{r['arm']}/seed{r['seed']}"
+                    for r in rows
+                    if r["budget"] == kind and r.get("trained_steps", 1) == 0
+                }
+            ),
         }
     n_arms = max((len(b["arms"]) for b in rep["budgets"].values()), default=0)
     seeds = min((b["seeds_per_arm"] for b in rep["budgets"].values()), default=0)
@@ -305,6 +314,12 @@ def render(rep: Dict[str, Any]) -> str:
             lines.append(
                 f"| {name} | {pct(t['diff']['mean'])} | {t['wins']}/{len(t['seeds'])} | {p} | {acc['accepted']} |"
             )
+        if b.get("untrained"):
+            lines += [
+                "",
+                "Untrained at this budget (scored on initial weights): "
+                + ", ".join(b["untrained"]),
+            ]
         lines.append("")
     if "tuning" in rep:
         lines += ["## Tuning", "", "| Arm | Trials | Best trial | Score |", "|---|---|---|---|"]
