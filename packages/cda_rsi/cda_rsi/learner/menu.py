@@ -35,6 +35,9 @@ _COMMON = {
 
 _DISCORL_ALL = {"modules": ["policy_0", "policy_1"]}
 
+#: Stands for gym-CDA's own `algorithm_settings` block, read when an arm is materialized.
+GYM_CDA_DEFAULT = "<gym-CDA default>"
+
 ARMS: Dict[str, Dict[str, Any]] = {
     "ppo": {
         "about": "gym-CDA's PPO, the baseline",
@@ -114,6 +117,16 @@ ARMS: Dict[str, Dict[str, Any]] = {
         ),
         "requires": "cda_cbp",
     },
+    "sac": {
+        "about": "hybrid-action SAC (gym-CDA 2.5): replay buffer, twin critics, learned temperature",
+        # The whole block: an override replaces gym-CDA's, and its replay buffer must stay.
+        "overrides": {"algorithm": "sac", "algorithm_settings": {"sac": GYM_CDA_DEFAULT}},
+        "space": {
+            "lr": _COMMON["lr"],
+            "algorithm_settings.sac.tau": {"log": [1e-3, 2e-2]},
+            "algorithm_settings.sac.alpha_lr": {"log": [1e-5, 1e-3]},
+        },
+    },
     "learned_rule": {
         "about": "PPO with the policy objective meta-trained in this market (learner.meta)",
         "overrides": {
@@ -130,10 +143,25 @@ def base_overrides() -> Dict[str, Any]:
     return {"exogenous": {"enabled": True}, "terminal_valuation": "settlement"}
 
 
+def _gym_cda_algorithms() -> Sequence[str]:
+    from gym_continuousDoubleAuction.train import algorithms
+
+    return algorithms.ALGORITHMS
+
+
+def _gym_cda_settings(algorithm: str) -> Dict[str, Any]:
+    """gym-CDA's own `algorithm_settings` block for `algorithm`, from its config."""
+    from gym_continuousDoubleAuction.config_loader import group
+
+    return copy.deepcopy(group("train_config.json", "algorithm")["algorithm_settings"][algorithm])
+
+
 def available(arm: str) -> bool:
-    """Whether the package an arm needs is installed."""
+    """Whether the package an arm needs is installed, and gym-CDA has its algorithm."""
     req = ARMS[arm].get("requires")
-    return req is None or importlib.util.find_spec(req) is not None
+    if req is not None and importlib.util.find_spec(req) is None:
+        return False
+    return algorithm_of(arm) in _gym_cda_algorithms()
 
 
 def check(arms: Sequence[str]) -> List[str]:
@@ -143,8 +171,11 @@ def check(arms: Sequence[str]) -> List[str]:
     missing = [a for a in arms if not available(a)]
     if missing:
         raise RuntimeError(
-            "arms need packages that are not installed: "
-            + ", ".join(f"{a} ({ARMS[a]['requires']})" for a in missing)
+            "arms need packages or a gym-CDA version that are not installed: "
+            + ", ".join(
+                f"{a} ({ARMS[a].get('requires') or 'gym-CDA with ' + algorithm_of(a)})"
+                for a in missing
+            )
         )
     return list(arms)
 
@@ -178,7 +209,12 @@ def materialize(
     arm: str, params: Optional[Mapping[str, Any]] = None, extra: Optional[Mapping[str, Any]] = None
 ) -> Dict[str, Any]:
     """The gym-CDA overrides for `arm` at `params`, over the base market and then `extra`."""
-    out = merge(base_overrides(), ARMS[arm]["overrides"])
+    overrides = copy.deepcopy(ARMS[arm]["overrides"])
+    blocks = overrides.get("algorithm_settings", {})
+    for name, block in blocks.items():
+        if block == GYM_CDA_DEFAULT:
+            blocks[name] = _gym_cda_settings(name)
+    out = merge(base_overrides(), overrides)
     if extra:
         out = merge(out, extra)
     for path, value in (params or {}).items():
