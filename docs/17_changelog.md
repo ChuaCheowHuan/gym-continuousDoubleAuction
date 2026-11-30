@@ -4860,5 +4860,7 @@ research plan: a market whose book has something to discover. New doc:
   start and refusals. All fail on the previous source.
 
 Measured with the agents passing (2 agents, 512 steps, 24 seeds, defaults): the mid's correlation
-with the fundamental 0.78, the informed trader +902 ± 319 per episode at settlement, the makers
-+3,474 ± 219, each noise trader about −2,000.
+with the fundamental 0.83, the informed trader +919 ± 323 per episode at settlement, the makers
++3,450 ± 221, each noise trader about −2,000. The informed `max_size` default is 50, not 10: at
+10, two agents trading at random drowned the informed flow out ([31](31_exogenous_market.md)
+§2.1).

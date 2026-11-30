@@ -103,9 +103,14 @@ depend on what the agents do, so a seed fixes the fundamental's path whatever th
 ### 2.1 What the defaults produce
 
 Measured with the agents passing, so the market is the background alone (2 agents, 512 steps,
-24 seeds, default settings): the mid's correlation with the fundamental averaged 0.78; the
-informed trader made +902 ± 319 per episode at settlement, the makers +3,474 ± 219, and the
-noise traders, who pay the spread, lost about 2,000 each. `test_exogenous.py` checks the sign of
+24 seeds, default settings): the mid's correlation with the fundamental averaged 0.83; the
+informed trader made +919 ± 323 per episode at settlement, the makers +3,450 ± 221, and the
+noise traders, who pay the spread, lost about 2,000 each.
+
+The informed trader's `max_size` (50) is what keeps the price informative once agents trade.
+With two agents sending random orders, an informed trader limited to 10 contracts a step was
+drowned out (the correlation fell to 0.2); at 50 it was 0.74, and with three informed traders
+0.80 (cda_rsi `phase1` probe, 16 seeds). `test_exogenous.py` checks the sign of
 the informed P&L and a correlation above 0.5 on a shorter run.
 
 ## 3. Configuration
