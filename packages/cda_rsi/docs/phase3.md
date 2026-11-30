@@ -138,6 +138,27 @@ Paused at Huan's request part-way through; the rest is pending. At the screen ti
 
 These numbers check the pipeline, nothing else.
 
+## Smoke run, resumed (2026-11-30)
+
+The rest of the pipeline at the same screen tier, plus SAC; checked end to end, exit 0:
+
+- **`run` and `score`** for ppo, appo, learned_rule and sac (seed 0, 4,096 env steps). Module
+  steps trained: ppo and learned_rule 33,280, sac 167,936 (replay reuses each sample), appo 0
+  after 2,900 env steps. SAC's two chunks took 79 s of iteration time against PPO's 26 s.
+- **The APPO question is answered:** the trials scored the same because APPO had applied no
+  update; the two checkpoints' weights are identical. The report now prints
+  "Untrained at this budget (scored on initial weights): appo/seed0".
+- **`pbt`** (population 2, 2 generations): one method switch, an APPO lineage replacing PPO.
+  That APPO lineage had not trained either, so the switch was on initial weights; PBT does not
+  yet skip untrained members the way `tune` does. At full budgets APPO trains, but a short PBT
+  generation would need the same check.
+- **`league build` and `league train`**: a 2-arm matrix (ppo, appo) with a Nash mix, then a
+  league-trained run of each arm, scored.
+- **`report`** renders every section on real rows: equal-steps table and tests, tuning, PBT
+  shares, learned-rule weights, the mixed-league matrix.
+
+These numbers check the pipeline, nothing else.
+
 ## Limits
 
 - **APPO's replay is a small step off-policy.** It reuses recent batches with V-trace
