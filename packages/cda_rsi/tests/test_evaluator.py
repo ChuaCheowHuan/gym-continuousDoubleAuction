@@ -251,6 +251,18 @@ def test_liquidation_skips_own_orders_and_short_pays():
     assert liquidation_value(env, 0, haircut=0.5) == 0.0
 
 
+def test_taker_fee_lowers_a_long_and_raises_a_short_close():
+    # The fee is a cost either way: a long receives less, a short pays more.
+    env = _book_env()
+    env.taker_fee_bps = 100
+    env.traders[0].acc.net_position = 15
+    assert liquidation_value(env, 0, haircut=0.5) == pytest.approx((500 + 5 * 49) * 0.99)
+    env.traders[0].acc.net_position = 0
+    env.traders[2].acc.net_position = -4
+    mark = float(env.mark_price() or env.last_price)
+    assert liquidation_value(env, 2, haircut=0.5) == pytest.approx(-4 * mark * 1.5 * 1.01)
+
+
 # --- cross-play and ratings --------------------------------------------------------------
 
 
