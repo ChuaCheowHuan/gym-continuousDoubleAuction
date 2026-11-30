@@ -51,8 +51,27 @@ league snapshots, each in a split.
 
 | Split | Opponents | Regimes |
 |---|---|---|
-| **validation** (the loop sees these scores) | `random`, `mm_tight` (market maker, 1 tick), `momentum_fast` (8 steps, 2 ticks), `meanrev_fast` (16-step mean, 2 ticks) | `base` (FIFO, sequential, no fees), `batch_clearing`, `taker_10bps` |
-| **test** (sealed) | `mm_wide`, `momentum_slow`, `meanrev_slow` | `pro_rata`, `pro_rata_batch_fees` |
+| **validation** (the loop sees these scores) | `random`, `mm_tight` (market maker, 1 tick), `momentum_fast` (8 steps, 2 ticks), `meanrev_fast` (16-step mean, 2 ticks) | `base` (FIFO, sequential, no fees), `batch_clearing`, `taker_10bps`, `exo_settlement`, `exo_replay_btc` |
+| **test** (sealed) | `mm_wide`, `momentum_slow`, `meanrev_slow` | `pro_rata`, `pro_rata_batch_fees`, `exo_jumpy_lagged` |
+
+**Exogenous regimes** (panel version 2). The `exo_` regimes turn on gym-CDA's exogenous market
+(gym-CDA docs/31, [phase1.md](phase1.md)): a hidden fundamental, background noise and informed
+traders and a market maker, and `terminal_valuation: "settlement"`. In them the score values
+the final position at the fundamental (`play.final_nav`), so `liquidation_haircut` does not
+apply; elsewhere it is still the liquidation value.
+
+| Regime | Market |
+|---|---|
+| `exo_settlement` | gym-CDA's `exogenous` defaults (mean-reverting fundamental with jumps, 2 noise, 1 informed, 1 maker), 512 steps |
+| `exo_replay_btc` | Each step reposts a recorded Hyperliquid BTC book ([replay/](../cda_rsi/evaluator/replay/README.md), 64 five-minute rows) at 1/100 of its price on a 0.01 tick, with the noise traders; settles at the recorded mid. 60 steps, because the sample has 64 rows |
+| `exo_jumpy_lagged` (test) | Jumps three times as often and twice as large; informed traders see the fundamental 4 steps late |
+
+The replay file is pinned by `replay_sha256` in the panel, and `panel.env_for` refuses a file
+that differs. A longer recording (the full seven-day file, or your own from the recorder)
+replaces it as an evaluator change: convert it, update the path and the pin, re-freeze.
+
+The ledger check sums every account against its own starting cash, so the background traders,
+who start with more than `init_cash`, are covered.
 
 The scripted rules are in [opponents.py](../cda_rsi/evaluator/opponents.py). They read the
 market from the env (they are evaluator code, not candidates); a trained module sees only its

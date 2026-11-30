@@ -147,7 +147,9 @@ def test_idle_scores_exactly_zero():
     assert rec["status"] == "ok"
     assert rec["score"] == 0.0 and rec["marked_score"] == 0.0
     assert rec["activity"]["pass_fraction"] == 1.0
-    assert len(rec["cells"]) == 4 * 3  # validation opponents x validation regimes
+    p = small_panel()
+    cells = len(panel_mod.opponent_specs(p, "validation")) * len(panel_mod.regimes(p, "validation"))
+    assert len(rec["cells"]) == cells
 
 
 def test_score_is_reproducible_and_parallel_equals_serial():
@@ -168,9 +170,11 @@ def test_invariant_hits_reject_the_candidate(monkeypatch):
     import cda_rsi.evaluator.play as play
 
     monkeypatch.setattr(play, "check_step", broken)
-    rec = score_mod.score({"name": "random", "kind": "random"}, panel=small_panel())
+    p = small_panel()
+    rec = score_mod.score({"name": "random", "kind": "random"}, panel=p)
     assert rec["status"] == "rejected"
-    assert rec["invariants"]["hits"]["nav"] == 12
+    # One forced hit per episode, and one episode per cell.
+    assert rec["invariants"]["hits"]["nav"] == len(list(panel_mod.iter_cells(p, "validation")))
 
 
 def test_check_step_sees_a_broken_ledger():

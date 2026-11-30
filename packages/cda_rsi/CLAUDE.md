@@ -30,5 +30,7 @@ gym-continuousDoubleAuction. The plan is `docs/RSI_RESEARCH_PLAN.md`; Phase 0's 
   not flow.
 - This cloud environment cannot reach exchange APIs; the recorder runs on Huan's machine.
 - Phase 1 needs gym-CDA with the `exogenous` key (gym-CDA PR #383). Under `terminal_valuation:
-  "settlement"` positions are paid at the hidden fundamental; the evaluator still plays the
-  closed market until exogenous regimes are added to its panel (a reviewed change).
+  "settlement"` positions are paid at the hidden fundamental. The panel's `exo_` regimes score in
+  that market, at the fundamental. Train in it with `noise_floor train --set
+  'exogenous={"enabled": true}' --set terminal_valuation=settlement` (gym-CDA's trainer itself
+  takes a `--config` file, not `--set`).
