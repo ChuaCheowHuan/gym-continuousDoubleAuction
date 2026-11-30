@@ -41,6 +41,48 @@
     "taker_fee_bps": 0,
     "_note_market_variety": "market_variety redraws the market's rules at every reset (docs/18 section 3.5). {} (default): every episode runs under the configured matching_rule, step_clearing and fees. Otherwise a dict mapping any of those four keys - matching_rule, step_clearing, maker_fee_bps, taker_fee_bps - to a non-empty list of values; each reset draws one value per listed key from the env's seeded generator, so a seeded reset repeats its market, and keys not listed keep their configured value. None of the four changes the observation or action space. Every value is validated at construction, and every maker/taker pair the lists can produce must pass the fee rules. The drawn values are in each agent's reset info under 'market'. Training across markets is a robustness tool; judge such a run on held-out markets, since fees change returns. Example: {\"matching_rule\": [\"fifo\", \"pro_rata\"], \"step_clearing\": [\"sequential\", \"batch\"]}.",
     "market_variety": {},
+    "_note_exogenous": "exogenous adds what a closed league market lacks (docs/31): a hidden fundamental value and traders who do not learn. enabled false (default) changes nothing and draws nothing from the generator. When true: fundamental.process ou_jump is a price that reverts to the episode anchor at mean_reversion per step with volatility_ticks of noise per step and, with probability jump_prob, a jump of jump_ticks standard deviation; replay is the mid of the recorded book in replay.path. No agent observes it; it is in every info as fundamental, and terminal_valuation settlement pays open positions at it. noise_traders send market orders of random side and size up to max_size with probability arrival_prob per step. informed_traders see the fundamental lag_steps late with signal_noise_ticks of noise and buy (sell) when that beats the ask (bid) by threshold_ticks, up to max_position contracts. market_makers cancel and requote levels levels a side, level_size each, half_spread_ticks from the mid moved inventory_skew_ticks per contract against their inventory. replay.path, when set, is a CSV of book snapshots (docs/31 section 4): each step the replay trader cancels its orders and reposts that snapshot, prices times price_scale and sizes times size_scale, levels per side, from a random row (start random) or the first (start first). Every background trader is an account with its own cash, after the agents in ID order, so NAV conservation covers them. All quantities in ticks are multiples of tick_size.",
+    "exogenous": {
+      "enabled": false,
+      "fundamental": {
+        "process": "ou_jump",
+        "mean_reversion": 0.002,
+        "volatility_ticks": 0.5,
+        "jump_prob": 0.01,
+        "jump_ticks": 4.0
+      },
+      "noise_traders": {
+        "count": 2,
+        "cash": 10000000,
+        "arrival_prob": 0.5,
+        "max_size": 10
+      },
+      "informed_traders": {
+        "count": 1,
+        "cash": 10000000,
+        "lag_steps": 0,
+        "signal_noise_ticks": 0.5,
+        "threshold_ticks": 1.0,
+        "max_size": 10,
+        "max_position": 500
+      },
+      "market_makers": {
+        "count": 1,
+        "cash": 100000000,
+        "levels": 3,
+        "half_spread_ticks": 1,
+        "level_size": 20,
+        "inventory_skew_ticks": 0.05
+      },
+      "replay": {
+        "path": "",
+        "price_scale": 1.0,
+        "size_scale": 1.0,
+        "levels": 10,
+        "cash": 1000000000,
+        "start": "random"
+      }
+    },
     "_note_liquidation_horizon": "liquidation_horizon is used by liquidation 'gradual_adl' only: the most steps a close-out may take. On breach the account is frozen (every order refused, so the action mask shows only pass), and each step an immediate-or-cancel order for ceil(remaining / steps_left) goes to the book inside the bankruptcy band recomputed from that step's NAV and mark; what the book does not take rolls into later slices, and on the last step ADL closes the rest. If NAV reaches 0 meanwhile, the remainder is closed at once. 1 is 'market_adl'. Must be >= 1.",
     "liquidation_horizon": 10,
     "initial_price_min": 10,

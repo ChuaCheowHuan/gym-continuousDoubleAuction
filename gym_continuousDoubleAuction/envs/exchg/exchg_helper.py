@@ -132,6 +132,11 @@ class Exchg_Helper(State_Helper, Action_Helper):
         self.seq_order_in_book = []  # list of new order_in_book dicts
 
         self.init_cash = init_cash
+        # Starting cash of the traders that do not start with `init_cash`: the background
+        # traders of the `exogenous` key, which bring their own (docs/31). Empty otherwise.
+        self.start_cash = {}  # trader ID -> starting cash
+        # How many of `traders`, at the end of the list, are background traders.
+        self.num_background = 0
 
         if mark_price_source not in self.MARK_PRICE_SOURCES:
             raise ValueError(
@@ -169,6 +174,11 @@ class Exchg_Helper(State_Helper, Action_Helper):
     #: `sequential`: each order matches on arrival in the step's shuffled
     #: order. `batch`: the step's new orders clear together at one price.
     STEP_CLEARINGS = ("sequential", "batch")
+
+    @property
+    def agent_traders(self):
+        """The traders that are agents, in ID order: `traders` less the background ones."""
+        return self.traders[: len(self.traders) - self.num_background]
 
     def new_order_book(self):
         """A fresh book under this env's matching rule; `reset` builds one per episode."""
@@ -237,7 +247,7 @@ class Exchg_Helper(State_Helper, Action_Helper):
         """
 
         for trader in self.traders:
-            trader.acc.reset_acc(trader.ID, self.init_cash)
+            trader.acc.reset_acc(trader.ID, self.start_cash.get(trader.ID, self.init_cash))
 
     def mark_price(self):
         """The price every account is marked at this step, or None.
@@ -362,10 +372,10 @@ class Exchg_Helper(State_Helper, Action_Helper):
         # The episode's last step, when `terminal_valuation` says to value what is still open
         # against the book rather than at the mark. `t_step + 1` is the number of steps taken
         # including this one, the rule `EpisodeStatus.set_all_done` truncates on.
-        value_at_book = (
-            self.terminal_valuation == "liquidation" and self.t_step + 1 >= self.episode_horizon
-        )
-        for trader in self.traders:
+        last_step = self.t_step + 1 >= self.episode_horizon
+        value_at_book = self.terminal_valuation == "liquidation" and last_step
+        settle = self.terminal_valuation == "settlement" and last_step
+        for trader in self.agent_traders:
             # A trader terminated on an earlier step is not scored again. It
             # still holds an account (the NAV-conservation check sums every
             # trader, live or not), it simply stops producing transitions -
@@ -376,13 +386,13 @@ class Exchg_Helper(State_Helper, Action_Helper):
             next_states = self.set_next_state(
                 next_states, trader, state_input
             )  # dict of tuple of tuples
-            nav = (
-                terminal_value.terminal_nav(
+            nav = None
+            if value_at_book:
+                nav = terminal_value.terminal_nav(
                     self.LOB, trader, self.terminal_haircut, self.taker_fee_bps
                 )
-                if value_at_book
-                else None
-            )
+            elif settle:
+                nav = terminal_value.settlement_nav(trader, self.exogenous.value)
             rewards = self.set_reward(rewards, trader, nav)
             # After the reward, so the step on which an agent goes bankrupt
             # still carries the observation and reward of its terminal
@@ -414,7 +424,7 @@ class Exchg_Helper(State_Helper, Action_Helper):
     def set_all_done(self, terminateds):
         """Complete `terminateds`, derive truncation, and narrow `agents` to the live ones."""
         terminateds, truncateds, self.agents = self.episode_status.set_all_done(
-            terminateds, self.agents, len(self.traders), self.t_step, self.episode_horizon
+            terminateds, self.agents, len(self.agent_traders), self.t_step, self.episode_horizon
         )
         return terminateds, truncateds
 

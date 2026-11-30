@@ -432,7 +432,7 @@ class State_Helper(SharedState):
         # blocks out differently would be invisible until a policy trained on
         # it behaved oddly at step 0.
         states: Dict[str, Any] = {}
-        for trader in self.traders:
+        for trader in self.agent_traders:
             # No step has completed at reset, so `time_left` is a full 1.0.
             states = self.set_next_state(states, trader, stacked_obs, elapsed_steps=0)
 

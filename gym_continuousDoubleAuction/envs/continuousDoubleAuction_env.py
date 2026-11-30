@@ -9,6 +9,7 @@ import gymnasium as gym
 from ray.rllib.env.multi_agent_env import MultiAgentEnv
 
 from .exchg.exchg_helper import Exchg_Helper
+from .exchg.exogenous import ExogenousMarket
 from .agent.trader import Trader
 from .exchg.reward_helper import RewardModel
 from .settings import EnvSettings
@@ -93,6 +94,22 @@ class continuousDoubleAuctionEnv(Exchg_Helper, MultiAgentEnv):
             )
             for ID in range(0, self.num_of_agents)
         ]
+
+        # The `exogenous` key (docs/31): a hidden fundamental and the traders that do not
+        # learn. Off, nothing is built and `traders` holds the agents alone. On, each
+        # background trader is a `Trader` after the agents in ID order, so every ledger
+        # path (matching, counterparties, marks, liquidation, NAV conservation) covers it;
+        # only the agents get observations, rewards and infos (`agent_traders`).
+        self.exogenous = None
+        if settings.exogenous["enabled"]:
+            self.exogenous = ExogenousMarket(
+                settings.exogenous,
+                first_id=self.num_of_agents,
+                fees=(self.maker_fee_bps, self.taker_fee_bps, self.allow_multiple_orders_per_level),
+            )
+            self.traders.extend(self.exogenous.traders)
+            self.start_cash.update(self.exogenous.cash)
+            self.num_background = len(self.exogenous.traders)
 
         # Agent IDs. `agents` / `possible_agents` are built from a sorted list
         # rather than from the set, because iteration order of a set of strings
@@ -264,6 +281,10 @@ class continuousDoubleAuctionEnv(Exchg_Helper, MultiAgentEnv):
             self.episode_horizon = self.max_step
 
         self.reset_traders_acc()
+        # The fundamental starts at the anchor (replay moves the anchor to the recording's
+        # mid), and the makers' first quotes are in the book the reset observation shows.
+        if self.exogenous is not None:
+            self.exogenous.reset(self)
 
         # Return observations and info dict (new format)
         observations = self.reset_traders_agg_LOB()
@@ -277,6 +298,9 @@ class continuousDoubleAuctionEnv(Exchg_Helper, MultiAgentEnv):
         if self.market:
             for info in infos.values():
                 info["market"] = dict(self.market)
+        if self.exogenous is not None:
+            for info in infos.values():
+                info["fundamental"] = self.exogenous.value
 
         return observations, infos
 
@@ -338,6 +362,10 @@ class continuousDoubleAuctionEnv(Exchg_Helper, MultiAgentEnv):
         # }
 
         actions = self.set_actions(actions)  # format actions from nn output to be acceptable by LOB
+        # The background traders: the fundamental moves, the makers requote, and the
+        # takers' orders join the agents' in the shuffle below (docs/31).
+        if self.exogenous is not None:
+            actions = actions + self.exogenous.before_actions(self)
         self.LOB_actions = actions
         # self.print_table("Formatted actions acceptable by LOB:\n", actions)
 
@@ -360,6 +388,10 @@ class continuousDoubleAuctionEnv(Exchg_Helper, MultiAgentEnv):
             self.set_step_outputs(state_input)
         )
         # self.next_states, self.rewards, self.terminateds, self.truncateds, self.infos = self.set_step_outputs_new_api(state_input)
+
+        if self.exogenous is not None:
+            for info in self.infos.values():
+                info["fundamental"] = self.exogenous.value
 
         self.render()
         self.t_step += 1

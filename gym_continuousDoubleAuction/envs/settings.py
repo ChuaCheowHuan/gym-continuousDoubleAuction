@@ -24,6 +24,7 @@ from typing import Any, Dict, Mapping
 
 from ..config_loader import env_default
 from .account.account import validate_fee_rates
+from .exchg import exogenous
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,7 @@ class EnvSettings:
     maker_fee_bps: Any
     taker_fee_bps: Any
     market_variety: Mapping[str, Any]
+    exogenous: Mapping[str, Any]
     initial_price_min: Any
     initial_price_max: Any
     min_size: int
@@ -80,6 +82,7 @@ class EnvSettings:
             "taker_fee_bps",
             "allow_multiple_orders_per_level",
             "market_variety",
+            "exogenous",
         }
     )
     #: The keys `market_variety` may redraw at reset: each can change between
@@ -110,6 +113,12 @@ class EnvSettings:
                 f"{self.allow_multiple_orders_per_level!r}."
             )
         self._check_market_variety()
+        exogenous.validate(self.exogenous)
+        if self.terminal_valuation == "settlement" and not self.exogenous["enabled"]:
+            raise ValueError(
+                "terminal_valuation 'settlement' pays positions at the fundamental, which "
+                "only exists with exogenous.enabled true."
+            )
         if self.episode_length_mode not in ("fixed", "random"):
             raise ValueError(
                 f"episode_length_mode must be 'fixed' or 'random'; got "
@@ -221,6 +230,9 @@ class EnvSettings:
         # The horizon bounds are integers whatever a JSON or CLI source handed over.
         values["max_step_min"] = int(values["max_step_min"])
         values["max_step_max"] = int(values["max_step_max"])
+        # A partial `exogenous` dict is laid over the default one, so a config names only
+        # what it changes; an unknown sub-key raises like an unknown top-level key.
+        values["exogenous"] = exogenous.merged(env_default("exogenous"), values["exogenous"])
         return cls(**values)
 
     @property

@@ -14,6 +14,10 @@ are valued at the deepest price it reached (the account's own mark when that sid
 moved `haircut` against the holder: a long's rest at `(1 - haircut)` of that price, a short's
 at `(1 + haircut)`. The haircut stands for a fire sale with no visible buyer; it is a
 convention, not a measured impact, hence a config key.
+
+`settlement_nav` is the NAV with the position paid at a settlement value instead: the hidden
+fundamental of the `exogenous` key (exogenous.py), the way a cash-settled future expires. No
+book is consulted and no fee is charged, so it needs no haircut.
 """
 
 from __future__ import annotations
@@ -22,7 +26,7 @@ from decimal import Decimal
 from typing import Any
 
 #: Accepted values of the `terminal_valuation` config key.
-TERMINAL_VALUATIONS = ("mark", "liquidation")
+TERMINAL_VALUATIONS = ("mark", "liquidation", "settlement")
 
 
 def validate(terminal_valuation: Any, terminal_haircut: Any) -> None:
@@ -76,3 +80,24 @@ def terminal_nav(LOB: Any, trader: Any, haircut: Any, taker_fee_bps: Any) -> Dec
     if q > 0:
         return Decimal(acc.nav) - marked + notional - fee
     return Decimal(acc.nav) + marked - notional - fee
+
+
+def settlement_nav(trader: Any, value: Any) -> Decimal:
+    """The trader's NAV with its open position paid at `value` instead of at the mark.
+
+    Read only, like `terminal_nav`, and exact in `Decimal`: a long receives |q| x value for
+    what it marked at |q| x mark, a short pays |q| x value for what it marked as owing.
+    """
+    acc = trader.acc
+    q = int(acc.net_position)
+    if q == 0:
+        return Decimal(acc.nav)
+    marked = (
+        Decimal(acc.position_val)
+        if q > 0
+        else 2 * Decimal(acc.cost_basis) - Decimal(acc.position_val)
+    )
+    paid = abs(q) * Decimal(repr(float(value)))
+    if q > 0:
+        return Decimal(acc.nav) - marked + paid
+    return Decimal(acc.nav) + marked - paid

@@ -37,6 +37,48 @@
     "taker_fee_bps": 0,
     "_note_market_variety": "See env_defaults.json. {} keeps one market; a dict of lists redraws matching_rule, step_clearing and the fees at every reset. Compare with train.compare --set 'market_variety={\"step_clearing\": [\"sequential\", \"batch\"]}'.",
     "market_variety": {},
+    "_note_exogenous": "See env_defaults.json and docs/31. enabled false keeps the closed league market; true adds a hidden fundamental, noise and informed traders, market makers and, with replay.path, a replayed book. Use terminal_valuation settlement with it.",
+    "exogenous": {
+      "enabled": false,
+      "fundamental": {
+        "process": "ou_jump",
+        "mean_reversion": 0.002,
+        "volatility_ticks": 0.5,
+        "jump_prob": 0.01,
+        "jump_ticks": 4.0
+      },
+      "noise_traders": {
+        "count": 2,
+        "cash": 10000000,
+        "arrival_prob": 0.5,
+        "max_size": 10
+      },
+      "informed_traders": {
+        "count": 1,
+        "cash": 10000000,
+        "lag_steps": 0,
+        "signal_noise_ticks": 0.5,
+        "threshold_ticks": 1.0,
+        "max_size": 10,
+        "max_position": 500
+      },
+      "market_makers": {
+        "count": 1,
+        "cash": 100000000,
+        "levels": 3,
+        "half_spread_ticks": 1,
+        "level_size": 20,
+        "inventory_skew_ticks": 0.05
+      },
+      "replay": {
+        "path": "",
+        "price_scale": 1.0,
+        "size_scale": 1.0,
+        "levels": 10,
+        "cash": 1000000000,
+        "start": "random"
+      }
+    },
     "liquidation_horizon": 10,
     "initial_price_min": 10,
     "initial_price_max": 100,

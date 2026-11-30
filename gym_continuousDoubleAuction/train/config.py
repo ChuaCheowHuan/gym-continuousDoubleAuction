@@ -193,6 +193,9 @@ class TrainConfig:
     # Per-episode market draw (docs/18 section 3.5): {} keeps one market; a dict
     # of lists redraws matching_rule, step_clearing and the fees at every reset.
     market_variety: Dict[str, Any] = _default("market_variety")
+    # A hidden fundamental and background traders that do not learn (docs/31); off by
+    # default. A partial dict is laid over the default one by EnvSettings.
+    exogenous: Dict[str, Any] = _default("exogenous")
 
     # Bounds of the per-episode price anchor, drawn as randint(min, max) in
     # reset(). These were readable by the env but had no TrainConfig field, so
