@@ -246,3 +246,19 @@ class TestExtensionsOptIn:
 
     def test_one_that_lists_appo_runs_under_it(self, two_extensions):
         assert _cfg(algorithm="appo", extensions_enabled=["anyalgo"])
+
+
+class TestInitWeightsIsChecked:
+    def test_empty_by_default(self):
+        assert TrainConfig().init_weights_from == {}
+
+    def test_a_module_that_is_not_trainable_raises(self, tmp_path):
+        with pytest.raises(ValueError, match="not trainable modules"):
+            _cfg(init_weights_from={"policy_3": str(tmp_path)})
+
+    def test_a_missing_directory_raises(self, tmp_path):
+        with pytest.raises(ValueError, match="no saved module directory"):
+            _cfg(init_weights_from={"policy_0": str(tmp_path / "nope")})
+
+    def test_an_existing_directory_is_accepted(self, tmp_path):
+        assert _cfg(init_weights_from={"policy_0": str(tmp_path)})
