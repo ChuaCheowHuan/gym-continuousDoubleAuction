@@ -5,7 +5,8 @@ applied to the episodes that score a candidate. A candidate whose episodes break
 rejected and flagged as a possible simulator exploit (plan §9): the loop must not be rewarded
 for finding a bug in the matching engine or the accounts.
 
-1. `nav`: sum(NAV) + fees collected == agents x initial cash, exactly (Decimal);
+1. `nav`: sum(NAV) + fees collected == the traders' starting cash, exactly (Decimal). Each
+   trader's own: gym-CDA's exogenous background traders start with more than `init_cash`;
 2. `cash`: cash + cash_on_hold >= 0 for every trader whose NAV is positive (a trader closed out
    under water owes the shortfall by design: that is bankruptcy, not an overdraft);
 3. `crossed`: best bid < best ask whenever both sides rest;
@@ -59,7 +60,8 @@ class InvariantLog:
 def check_step(env, step: int, log: InvariantLog) -> None:
     """Check the env's state after one `step`; record any hit in `log`."""
     log.steps_checked += 1
-    start = Decimal(env.init_cash) * len(env.traders)
+    own = getattr(env, "start_cash", {})
+    start = sum((Decimal(own.get(t.ID, env.init_cash)) for t in env.traders), Decimal(0))
     total = sum((t.acc.nav for t in env.traders), Decimal(0)) + env.fees_collected
     if total != start:
         log.record("nav", step, f"sum(NAV)+fees={total} != {start}")

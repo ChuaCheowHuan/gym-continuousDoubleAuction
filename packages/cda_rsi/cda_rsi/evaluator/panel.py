@@ -12,6 +12,7 @@ them, in parallel processes when asked, and returns the episode records in task 
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -140,7 +141,29 @@ def noise_seats(panel: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 def env_for(panel: Dict[str, Any], regime: Dict[str, Any]) -> Dict[str, Any]:
-    return dict(panel["protocol"]["env"], **regime.get("env", {}))
+    """The env config of a regime: the protocol's, with the regime's keys over it.
+
+    A replay regime names its recorded book relative to this directory (`replay/...`), and
+    `replay_sha256` pins the file's bytes: the panel's hash covers that pin, so the book
+    cannot change under a frozen panel.
+    """
+    env = copy.deepcopy(dict(panel["protocol"]["env"], **regime.get("env", {})))
+    replay = env.get("exogenous", {}).get("replay", {})
+    if replay.get("path"):
+        path = replay["path"]
+        if not os.path.isabs(path):
+            path = os.path.join(HERE, path)
+        replay["path"] = path
+        want = regime.get("replay_sha256")
+        if want:
+            with open(path, "rb") as fh:
+                got = hashlib.sha256(fh.read()).hexdigest()
+            if got != want:
+                raise ValueError(
+                    f"regime {regime.get('name')!r}: the replay file {path} does not match "
+                    "the replay_sha256 the panel recorded"
+                )
+    return env
 
 
 def gym_cda_identity() -> Dict[str, Optional[str]]:

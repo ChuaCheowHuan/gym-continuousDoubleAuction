@@ -55,6 +55,23 @@ def liquidation_value(env, index: int, haircut: float) -> float:
     return cash * (1.0 - fee) if q > 0 else -cash * (1.0 + fee)
 
 
+def final_nav(env, index: int, haircut: float) -> float:
+    """The trader's NAV with its open position valued the way the episode ends.
+
+    Under gym-CDA's `terminal_valuation: "settlement"` the market is cash-settled: the position
+    is paid at the hidden fundamental (`terminal_value.settlement_nav`), no book is consulted
+    and no haircut applies. Otherwise the position is closed against the final book
+    (`liquidation_value`).
+    """
+    trader = env.traders[index]
+    if getattr(env, "terminal_valuation", None) == "settlement":
+        from gym_continuousDoubleAuction.envs.exchg.terminal_value import settlement_nav
+
+        return float(settlement_nav(trader, env.exogenous.value))
+    q = int(trader.acc.net_position)
+    return float(trader.acc.nav) + liquidation_value(env, index, haircut) - q * _mark(env)
+
+
 def _mark(env) -> float:
     mark = env.mark_price() if hasattr(env, "mark_price") else None
     return float(mark) if mark is not None else float(env.last_price)
@@ -80,9 +97,10 @@ def play_episode(
 
     Each seat gets two returns. `marked_return` is gym-CDA's NAV, the final position marked at
     the mark price. `nav_return` replaces that mark with what the position would fetch against
-    the final book (`liquidation_value`). The second is the score: in a thin book a trader can
-    pile up a position far larger than the book can absorb and push the mark its way, and the
-    marked NAV then counts a profit no one could collect.
+    the final book (`liquidation_value`), or pays it at the fundamental in a settled market
+    (`final_nav`). The second is the score: in a thin book a trader can pile up a position far
+    larger than the book can absorb and push the mark its way, and the marked NAV then counts
+    a profit no one could collect.
     """
     config = dict(env_config, num_of_agents=len(seats))
     env = make_env(config)
@@ -124,8 +142,7 @@ def play_episode(
         # NAV from the account, not the info dict: an agent that left the episode early has no
         # info on the final step, and its account still holds the right number.
         nav = float(env.traders[i].acc.nav)
-        q = int(env.traders[i].acc.net_position)
-        liquid_nav = nav + liquidation_value(env, i, haircut) - q * _mark(env)
+        liquid_nav = final_nav(env, i, haircut)
         n = played[agent] or 1
         trades = counters[agent]["num_trades_step"]
         seats_out.append(
