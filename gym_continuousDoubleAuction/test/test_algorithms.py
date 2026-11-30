@@ -147,7 +147,7 @@ class TestVTraceAlgorithms:
 class TestSettingsAreChecked:
     def test_an_unknown_algorithm_raises(self):
         with pytest.raises(ValueError, match="algorithm must be one of"):
-            _cfg(algorithm="sac")
+            _cfg(algorithm="dqn")
 
     def test_a_settings_block_for_an_unknown_algorithm_raises(self):
         with pytest.raises(ValueError, match="not algorithms"):
