@@ -23,6 +23,7 @@ cda-rsi-record = "cda_rsi.live.recorder:main"
 cda-rsi-phase1 = "cda_rsi.phase1:main"
 cda-rsi-phase2 = "cda_rsi.phase2:main"
 cda-rsi-phase4 = "cda_rsi.phase4:main"
+cda-rsi-phase5 = "cda_rsi.phase5:main"
 
 # The Phase 2 curriculum as a gym-CDA extension (gym-CDA docs/30): enabled per run by phase2.
 [project.entry-points."gym_cda.extensions"]
