@@ -171,6 +171,25 @@ flowchart LR
     INFO --> PARQ["reward_term_* columns in the Parquet record"]
 ```
 
+### 2.2 The last step: `terminal_valuation`
+
+An episode ends with positions still open, and the last step's `nav_term` is the change to a NAV
+that values them at the mark. Under `terminal_valuation: "liquidation"` that one step measures the
+change to `terminal_value.terminal_nav` instead: the position valued at what the final book would
+pay for it, best price first, the trader's own orders skipped, the taker fee paid, and the
+contracts the book cannot take at the deepest price reached moved `terminal_haircut` against the
+holder ([`terminal_value.py`](../gym_continuousDoubleAuction/envs/exchg/terminal_value.py),
+[18](18_configuration.md) §3.0.5). Nothing is traded and no account changes; the other five terms
+and every earlier step are as before.
+
+Over an episode the `nav_term`s telescope to `terminal_nav - init_nav` instead of
+`nav - init_nav`. The difference is what a holder would lose closing out, so the last step is
+negative-sum by exactly the spread and haircut paid on positions the book could not absorb. That is
+the purpose, and it is not the S1-3 collapse: a flat trader, or one whose position the book can
+take at the mark, loses nothing. The default is `"mark"`, the previous behaviour, because the
+switch changes the game
+([S2-16](29_fixed_issues.md#s2-16--an-open-position-is-paid-at-the-mark-however-little-the-book-would-pay-for-it-verified-fixed)).
+
 ---
 
 ## 3. Account plumbing

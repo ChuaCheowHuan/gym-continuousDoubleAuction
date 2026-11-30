@@ -43,6 +43,7 @@ finding confirmed by executing the code.
 | [S2-13](#s2-13--a-cancel-was-cash-checked-like-a-new-order-so-an-over-committed-trader-could-not-cancel-verified-fixed) | A cancel was cash-checked like a new order, so an over-committed trader could not cancel | [#108](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/108) |
 | [S2-14](#s2-14--a-market-order-is-cash-checked-at-the-touch-but-pays-every-level-it-sweeps-verified-fixed) | A market order is cash-checked at the touch but pays every level it sweeps | [#109](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/109) |
 | [S2-15](#s2-15--closing-a-losing-position-realises-the-loss-into-cash-without-a-cash-check-verified-fixed) | Closing a losing position realises the loss into cash without a cash check | [#228](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/228) |
+| [S2-16](#s2-16--an-open-position-is-paid-at-the-mark-however-little-the-book-would-pay-for-it-verified-fixed) | An open position is paid at the mark, however little the book would pay for it | cda_rsi Phase 0 |
 | [S3-1](#s3-1--half-the-size_mean-action-range-is-a-no-op-verified-fixed) | Half the `size_mean` action range is a no-op | [#110](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/110) |
 | [S3-2](#s3-2--the-size_sigma-head-is-inert-verified-fixed) | The `size_sigma` head is inert | [#111](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/111) |
 | [S3-3](#s3-3--size-is-sampled-by-the-environment-outside-the-policys-log-prob-verified-fixed) | Size is sampled by the environment, outside the policy's log-prob | [#112](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/112) |
@@ -658,6 +659,29 @@ the one the check is for: a trader whose short is under water by more than its f
 flatten it with an order (it takes a liquidation, `liquidation`, to remove it). A resting bid that
 would cover the short holds the same reserve against later orders (`_resting_cover_loss`), since it is
 not escrowed. The alternative, a liquidity margin call, was not built. `test_overdraw.py`.
+
+### S2-16 · An open position is paid at the mark, however little the book would pay for it **[verified, fixed]**
+
+_Found by the cda_rsi Phase 0 evaluator ([cda_rsi docs/phase0.md](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/phase0.md))._
+
+An episode ends with every account marked at the mark, and nothing closes what is still open, so
+the reward pays for a position at a price no one bid. A 4-agent PPO league at 512-step episodes
+and 30 iterations (8 seeds, 2 trainable modules each) learned to use it: 11 of its 16 modules ended
+episodes long 3,000 to 7,500 contracts against a book that bid for a few hundred, at a mid their
+own buying had moved. Scored against a panel of scripted opponents, the same episodes were worth
++35.7% per episode at the mark and −15.7% with the final positions valued against the final book.
+NAV conservation held on every step: the shorts on the other side (the random baselines) were
+marked down by the same amount, so the ledger was right and the reward was paying for a mark.
+
+**Fixed, behind a key.** `terminal_valuation: "liquidation"` values the open position on the
+episode's last step at what the final book would pay
+([`terminal_value.py`](../gym_continuousDoubleAuction/envs/exchg/terminal_value.py)): a long sells
+into the bids and a short buys from the asks, best first, its own orders skipped, the taker fee
+paid, and what the book cannot take at the deepest price reached moved `terminal_haircut` (0.5)
+against the holder. Only that step's `nav_term` changes; no trade is made, so conservation is
+untouched ([07](07_reward_function.md) §2.2). The default stays `"mark"`, since the switch changes
+the game. A position cap was not used: real venues do not cap a fully paid position, and the
+valuation charges exactly the part the book cannot absorb. `test_terminal_valuation.py`.
 
 ---
 
