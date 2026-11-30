@@ -25,4 +25,17 @@ python -m cda_rsi.noise_floor score --out runs/noise --workers 4
 python -m cda_rsi.live.recorder --out data/raw
 ```
 
+## Phase 1 (an order book with something to say)
+
+[docs/phase1.md](docs/phase1.md). gym-CDA's `exogenous` key adds a hidden fundamental, settlement
+at it, and background traders that do not learn (noise, informed, market makers), plus replay of
+a recorded book. Here: converters into the replay format (a free Hyperliquid BTC sample is
+bundled; Binance recordings from the recorder) and the gate: the book predicts the fundamental
+(R² 0.85, control −0.27), a scripted informed seat profits, NAV conservation holds.
+
+```bash
+python -m cda_rsi.phase1 --seeds 16 --steps 512 --out docs/results/phase1
+python -m cda_rsi.market.convert imbalance BTC_sample_7d.csv btc_replay.csv --tick 1
+```
+
 Install and tests: [docs/development.md](docs/development.md).

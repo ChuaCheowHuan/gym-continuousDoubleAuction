@@ -20,6 +20,7 @@ dev = ["pytest", "ruff==0.17.4", "pyflakes", "websockets>=13"]
 cda-rsi-eval = "cda_rsi.evaluator.cli:main"
 cda-rsi-noise = "cda_rsi.noise_floor:main"
 cda-rsi-record = "cda_rsi.live.recorder:main"
+cda-rsi-phase1 = "cda_rsi.phase1:main"
 
 [tool.setuptools.packages.find]
 include = ["cda_rsi*"]
@@ -27,6 +28,7 @@ include = ["cda_rsi*"]
 [tool.setuptools.package-data]
 "cda_rsi.evaluator" = ["*.json", "FROZEN.sha256"]
 "cda_rsi.live" = ["*.json"]
+"cda_rsi.market" = ["samples/*.csv", "samples/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

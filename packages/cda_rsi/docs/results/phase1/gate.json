@@ -1,0 +1,122 @@
+{
+ "seeds": 16,
+ "steps": 512,
+ "env": {
+  "num_of_agents": 2,
+  "terminal_valuation": "settlement",
+  "initial_price_min": 50,
+  "initial_price_max": 100
+ },
+ "probe": {
+  "book_r2": 0.8489744046277212,
+  "book_r2_mid_only": 0.8344224132621132,
+  "obs_r2": -0.5571894694220705,
+  "fundamental_sd_ticks": 7.8841721132307825,
+  "corr_mid_fundamental": {
+   "n": 16,
+   "mean": 0.8390532886003366,
+   "std": 0.11366302668345654,
+   "sem": 0.028415756670864135
+  },
+  "train_rows": 4096,
+  "test_rows": 4096
+ },
+ "probe_no_informed": {
+  "book_r2": -0.27387724330067575,
+  "book_r2_mid_only": -0.27275458488695636,
+  "obs_r2": -0.2802471040551773,
+  "fundamental_sd_ticks": 7.6344770585160875,
+  "corr_mid_fundamental": {
+   "n": 16,
+   "mean": -0.07276119600134733,
+   "std": 0.342942168741885,
+   "sem": 0.08573554218547125
+  },
+  "train_rows": 4096,
+  "test_rows": 4096
+ },
+ "probe_random_seats": {
+  "book_r2": 0.7050943576858123,
+  "book_r2_mid_only": 0.6801681659643635,
+  "obs_r2": -0.431577348180755,
+  "fundamental_sd_ticks": 7.8841721132307825,
+  "corr_mid_fundamental": {
+   "n": 16,
+   "mean": 0.7348162793098658,
+   "std": 0.18454298969823402,
+   "sem": 0.046135747424558504
+  },
+  "train_rows": 4096,
+  "test_rows": 4096
+ },
+ "seat_returns": {
+  "passive": {
+   "n": 16,
+   "mean": 0.0,
+   "std": 0.0,
+   "sem": 0.0
+  },
+  "random": {
+   "n": 16,
+   "mean": -0.012613351496502598,
+   "std": 0.011504703152328504,
+   "sem": 0.002876175788082126
+  },
+  "informed": {
+   "n": 16,
+   "mean": 0.0003700055439791837,
+   "std": 0.0006114259638679165,
+   "sem": 0.00015285649096697914
+  }
+ },
+ "informed_minus_random": {
+  "n": 16,
+  "mean": 0.012983357040481782,
+  "std": 0.011877505940865242,
+  "sem": 0.0029693764852163104,
+  "paired_t": 4.3724186222670856,
+  "informed_wins": 15
+ },
+ "informed_vs_random_welch": {
+  "t": 4.507742640392751,
+  "p": 0.000411262094631798,
+  "diff": 0.012983357040481782
+ },
+ "background_pnl": {
+  "market_makers": {
+   "n": 16,
+   "mean": 7705.36064657801,
+   "std": 1613.0555985677145,
+   "sem": 403.2638996419286
+  },
+  "informed_traders": {
+   "n": 16,
+   "mean": 6713.2849743515235,
+   "std": 8477.406766605916,
+   "sem": 2119.351691651479
+  },
+  "noise_traders": {
+   "n": 16,
+   "mean": -4333.296873417254,
+   "std": 1513.18033267312,
+   "sem": 378.29508316828
+  }
+ },
+ "conservation": {
+  "steps_checked": 24576,
+  "violations": 0
+ },
+ "replay": {
+  "rows": 64,
+  "steps": 60,
+  "violations": 0,
+  "first_mid": 697.505,
+  "agent_returns": {
+   "n": 8,
+   "mean": -0.0039433625,
+   "std": 0.003794044530136295,
+   "sem": 0.0013413973076915513
+  }
+ },
+ "seconds": 50.0
+}
