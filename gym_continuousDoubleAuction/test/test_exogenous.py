@@ -350,3 +350,69 @@ class TestReplay:
         exogenous.load_frames.cache_clear()
         with pytest.raises(ValueError, match="bid_px_1"):
             self._env(str(path))
+
+
+class TestTrainingNavAudit:
+    """The training callback's conservation check counts the background traders' accounts.
+
+    Agents trade with background traders, so the agents' NAVs alone are not conserved: cash
+    moves to and from accounts outside the league. A 16-seed training run with the market on
+    stopped on iteration 1 with `NavConservationError` before this.
+    """
+
+    def _audit(self, env, fees_bps=0):
+        from unittest.mock import MagicMock
+
+        from gym_continuousDoubleAuction.test.test_nav_callback import (
+            NAV_VIOLATIONS_METRIC,
+            MockEpisode,
+            _emitted,
+        )
+        from gym_continuousDoubleAuction.train.callbk.league_based_self_play_callback import (
+            NAV_UNCHECKED_METRIC,
+            SelfPlayCallback,
+        )
+
+        runner = MagicMock()
+        runner.config.env_config = {
+            "init_cash": env.init_cash,
+            "num_of_agents": env.num_of_agents,
+            "maker_fee_bps": fees_bps,
+            "taker_fee_bps": fees_bps,
+        }
+        cb = SelfPlayCallback(
+            num_trainable_policies=1, num_random_policies=1, episode_data_dir=None
+        )
+        metrics = MagicMock()
+        info = {f"agent_{t.ID}": {"NAV": str(t.acc.nav)} for t in env.agent_traders}
+        cb.on_episode_end(
+            episode=MockEpisode("ep", info),
+            env_runner=runner,
+            metrics_logger=metrics,
+            env=env,
+            env_index=0,
+            rl_module=None,
+        )
+        # A check that was skipped (accounts unreadable) proves nothing: it must not happen.
+        assert _emitted(metrics, NAV_UNCHECKED_METRIC) is None
+        return _emitted(metrics, NAV_VIOLATIONS_METRIC).args[1]
+
+    @pytest.mark.parametrize("fees_bps", [0, 3])
+    def test_an_intact_ledger_passes(self, fees_bps):
+        env = _env({}, maker_fee_bps=fees_bps, taker_fee_bps=fees_bps)
+        rng = np.random.default_rng(3)
+        env.reset(seed=3)
+        for _ in range(64):
+            env.step(_random_actions(env, rng))
+        assert sum(t.acc.num_trades for t in env.traders[2:]) > 0
+        assert _total(env) == _start(env)
+        assert self._audit(env, fees_bps) == 0.0
+
+    def test_cash_created_in_a_background_account_is_caught(self):
+        env = _env({})
+        rng = np.random.default_rng(3)
+        env.reset(seed=3)
+        for _ in range(16):
+            env.step(_random_actions(env, rng))
+        env.traders[-1].acc.nav += 1
+        assert self._audit(env) == 1.0

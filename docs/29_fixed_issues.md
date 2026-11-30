@@ -685,6 +685,24 @@ absolute final position 2,256 against 6,700) and its seed spread at liquidation 
 8.3 to 2.1 points; it still loses against the panel (−4.6% per episode, +8.8% at the mark). A position cap was not used: real venues do not cap a fully paid position, and the
 valuation charges exactly the part the book cannot absorb. `test_terminal_valuation.py`.
 
+### S2-17 · Training's NAV check left out the exogenous market's background traders **[verified, fixed]**
+
+_Found by the cda_rsi Phase 1 noise-floor run ([cda_rsi docs/phase1.md](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/phase1.md))._
+
+With `exogenous.enabled` the agents trade with background accounts ([31](31_exogenous_market.md)
+§2), so cash moves between the league and those accounts and only the sum over every account is
+conserved. The env kept that sum (its own tests check it on every step), but the training
+callback's audit ([`nav_audit.py`](../gym_continuousDoubleAuction/train/callbk/nav_audit.py))
+summed the agents' NAVs against `init_cash × agents`, and refused to read the env's accounts at
+all when the trader count was not the agent count. Every episode read as a violation: a 4-agent
+training run with the market on stopped on iteration 1 with `NavConservationError`, and with fees
+on the check was skipped instead.
+
+**Fixed.** The audit reads the background accounts after the agents (`num_background`), adds
+their NAVs and fees, and adds each one's own starting cash (`start_cash`) to the expected total.
+When the market is on and the accounts cannot be read, the check is skipped and counted
+(`nav_conservation_unchecked`), as for fees. `test_exogenous.py::TestTrainingNavAudit`.
+
 ---
 
 ## S3 — Moderate
