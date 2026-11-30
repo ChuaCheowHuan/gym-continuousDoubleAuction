@@ -1,6 +1,7 @@
 # Research plan: recursive self-improvement for order-book trading agents
 
-Status: draft for review, 2026-11-30. Scope: research, not live trading.
+Status: draft for review, 2026-11-30. Scope: research in simulation, validated on live market
+data in paper (shadow) mode; real-money trading is an optional, separately approved step (§11).
 
 ## 1. In one paragraph
 
@@ -48,6 +49,9 @@ improvement is real or only relative to a weak field.
   simulator bug, overfitting the panel), and which safeguards are necessary and sufficient?
 - **RQ6 Representation and plasticity.** Do JEPA order-book representations and Continual Backprop
   keep a long-lived population learning across many generations?
+- **RQ7 Sim-to-live.** Does a gain measured in simulation predict a gain on live order books? The
+  test is the rank correlation between a candidate's simulated score and its live paper-trading
+  score: if it is near zero, the loop is improving at the simulator, not at trading.
 
 ## 4. The prerequisite: give the order book something to say
 
@@ -121,10 +125,13 @@ Each phase ends at a gate: a short written result and a go/no-go on the next pha
 | **P2 L1 curriculum** | PSRO-style league (best response to a meta-Nash mix) and a regime generator (POET/MAESTRO: propose markets that are neither solved nor impossible) | RQ1 and RQ2 answered: fixed league vs open-ended curriculum on held-out regimes |
 | **P3 L2 learner** | PBT over PPO and cda_disco_rl/cda_cbp switches; then a learned optimiser or in-domain meta-learned update rule | RQ3: best learner vs tuned PPO at equal compute |
 | **P4 L3 code evolution** | LLM proposer that writes extension diffs (features, encoders, reward shaping), AlphaEvolve-style islands with an archive; then let it edit its own prompts, mutation operators and parent selection (DGM / HGM) | RQ4: improvement level and rate, with and without self-editing |
-| **P5 Stress and transfer** | Red-team the loop (RQ5); test the best agents on replayed real order books and unseen regimes | Failure-mode catalogue; transfer results; what to publish |
+| **P5 Stress and transfer** | Red-team the loop (RQ5); test the best agents on replayed real order books and unseen regimes | Failure-mode catalogue; transfer results on recorded data |
+| **P6 Live validation** | Shadow trading on live feeds, then exchange paper accounts (§11); a real-money pilot only if approved | RQ7: sim-to-live rank correlation; a live report per frozen candidate; what to publish |
 
 Indicative effort for one researcher with agent help: P0 2 weeks, P1 3 to 4 weeks, P2 4 weeks,
-P3 4 weeks, P4 6 weeks, P5 3 weeks. P1 can run in parallel with P0.
+P3 4 weeks, P4 6 weeks, P5 3 weeks, P6 at least 8 weeks of calendar time (live windows cannot be
+sped up). P1 can run in parallel with P0. Live-feed recording (§11.3) starts in P0, so months of
+real order-book data exist by P5.
 
 ## 8. Evaluation
 
@@ -170,7 +177,7 @@ Against **runaway code changes (L3)**:
   runs.
 - Every change is a git commit in the archive with its parent, prompt and scores.
 - A human approves any change to the evaluator, the test set, or the move from simulation to
-  real data. Nothing in this plan places live orders.
+  real data. Only the gated live stages of §11 place orders, and never from inside the loop.
 
 ## 10. Compute
 
@@ -189,26 +196,117 @@ workstation, P4's population stays small (tens of candidates per generation). A 
 book (as JAX-LOB does on GPU) would raise throughput by orders of magnitude, but it is a large,
 separate project; it is listed as an option, not a dependency.
 
-## 11. Assumptions (please confirm or correct)
+## 11. Testing on live trading data
+
+Reading of the goal: research results are tested on **live market data** first, in shadow
+(paper) mode with simulated fills, then through an exchange's paper or test account. Trading real
+money is optional, small, and needs its own explicit approval. The live stages test frozen agents;
+they are never part of the self-improvement loop.
+
+### 11.1 The rule that keeps live results honest
+
+**Live data is a test set, not a training signal.** If live scores fed back into selection, the
+loop would overfit the live window, the same way it would overfit any test set. So:
+
+- Candidates for a live window are **frozen and pre-registered** before it starts: checkpoint
+  hashes, metrics, pass thresholds and window length, committed to `cda_rsi/live/registry/`.
+- Each live window is used to score once. After it ends, its recorded data may join the
+  *validation* replay set for later phases, but never the test set again.
+- Every live window includes **baselines on the same feed and fill model**: do nothing, a
+  scripted Avellaneda-Stoikov market maker, TWAP for execution tasks, and an order-flow-imbalance
+  rule. An agent is judged by its margin over these, not by raw P&L.
+
+### 11.2 The ladder
+
+Each rung must pass before the next starts.
+
+| Stage | What runs | Orders | Fills | What it proves | Exit criterion |
+|---|---|---|---|---|---|
+| **V0 Replay** | Recorded real order books (LOBSTER samples, our own recordings), replayed through the adapter | none | fill model (§11.4) | the adapter works; results on real book statistics | beats baselines on recorded data across several days and instruments |
+| **V1 Shadow** | Live public feed in real time; agent decides on each update | logged, not sent | fill model, against the trades that actually print afterwards | the edge survives data the agent could not have seen; latency budget holds | pre-registered margin over baselines for the whole window, with the statistics of §11.5 |
+| **V2 Paper account** | Exchange or broker paper / testnet account | sent to the paper venue | the venue's | the order path works end to end: rejections, rate limits, reconnects, the kill switch | a clean run with no unhandled state; P&L is not the test here, since paper venues fill unrealistically |
+| **V3 Pilot (optional)** | Real account, smallest size the venue allows | real | real | real queue position, real impact, real fees | only by separate human approval; not part of this research plan's deliverables |
+
+Start with **crypto spot or perpetuals**: public L2 (and some L3) WebSocket feeds are free and run
+24/7, so a shadow window collects many sessions quickly, and several venues have testnets. Equities
+(for example through a broker's paper account) are a second market to check transfer.
+
+### 11.3 What has to be built (`cda_rsi/live/`)
+
+| Component | Job |
+|---|---|
+| **Recorder** | Subscribes to public feeds and stores the raw messages with receive timestamps. Runs from P0, so the replay and validation sets grow while the research runs |
+| **Adapter** | Turns a real book into gym-CDA's observation (the grid mode's tick offsets around the mid, the real instrument's tick, the size scaling, the agent's own private block from the shadow account) and turns the agent's action into an order intent. Steps on a fixed clock or every N book events, chosen to match how the agent was trained |
+| **Shadow broker** | Keeps the agent's simulated cash, position and resting orders, and applies the fill model |
+| **Risk manager** | Hard limits on position, notional, order rate and daily loss; a kill switch. In V1 a breach is logged; in V2 and V3 it stops trading |
+| **Conduct checks** | Order-to-trade ratio, cancel rate and quote-then-cancel patterns. An RSI loop can discover spoofing or layering in simulation; those are illegal in real markets, so a candidate that shows them is rejected before any live stage that sends orders |
+| **Reports** | Per window and per candidate: the metrics of §11.5 against baselines and against the candidate's own simulated score |
+
+Credentials for paper and real accounts live in the environment, never in the repository.
+
+### 11.4 Fill model (the main source of false results)
+
+A shadow agent cannot see its own queue position or impact, so fills are modelled, and
+conservatively:
+
+- A resting limit order fills only when a trade prints **through** its price, or at its price
+  after the visible size ahead of it (assumed to be all of it at the time the order was placed) has
+  traded.
+- A marketable order walks the recorded book and pays the taker fee at the venue's entry tier.
+- Decision and network latency are added: the order reaches the book N ms after the update the
+  agent saw, with N measured in V2.
+- Every result is reported under an optimistic and a conservative fill model. A strategy that is
+  profitable only under the optimistic one is not counted.
+
+### 11.5 Live metrics and statistics
+
+- **P&L after fees**, per day and in total; Sharpe and Sortino on daily P&L; max drawdown.
+- **Execution quality:** fill rate, markouts (mid move 1 s, 10 s and 60 s after each fill, which
+  measures adverse selection), implementation shortfall for execution tasks, inventory held.
+- **Sim-to-live gap:** live score over simulated score per candidate, and RQ7's rank
+  correlation across candidates.
+- **Statistics:** the window length is set in advance from the seed spread and the target effect
+  size; several candidates share one window, so the Sharpe is deflated for the number tried
+  (Bailey and López de Prado). Results are reported per instrument and per regime (quiet,
+  volatile), not only pooled.
+
+### 11.6 Making live transfer likelier, from the simulation side
+
+- Calibrate P1's background traders to the **recorded** data: spread and depth distributions,
+  order arrival and cancel rates, volatility clustering, the stylized facts LOB-Bench measures.
+- Randomise the market in training (`market_variety`, tick size, price level, volatility) so the
+  real market is one draw from the training distribution, not outside it.
+- Start live tests with tasks where a small trader's own impact is negligible (short-horizon
+  prediction, small-size execution, passive quoting at tight limits), since the simulator's
+  agents moved the price and a small live account does not.
+- Use the probe harness on recorded real books: if an encoder carries no information about real
+  short-horizon mid moves, no policy built on it will.
+
+## 12. Assumptions (please confirm or correct)
 
 1. **Compute:** one multi-core workstation or a few cloud CPU machines; a GPU is optional.
 2. **LLMs in the loop:** yes, from P4 only, through an API (for example Claude), with a cost cap
    per generation. P0 to P3 need no LLM, so the plan stands if the answer is no.
-3. **Data:** synthetic market first; real data only as free samples (LOBSTER sample files, public
-   crypto feeds) for replay and probes.
-4. **Goal:** research findings and a reusable loop, not a production strategy.
+3. **Data:** synthetic market for training; real data from free samples (LOBSTER sample files)
+   and our own recordings of public crypto feeds, for replay, probes and live shadow testing.
+4. **Live testing:** shadow mode and paper accounts are in scope; real money is not, unless you
+   approve a pilot separately (§11.2, V3).
+5. **Goal:** research findings and a reusable loop, not a production strategy.
 
-## 12. Risks
+## 13. Risks
 
 | Risk | Mitigation |
 |---|---|
 | Gains are within seed noise (as in cda_disco_rl's 30-iteration comparison) | P0 measures the noise floor first; spend compute on seeds before candidates |
 | The loop learns to exploit the simulator, not to trade | Invariants, red-teaming in P5, replay data as an outside check |
-| Synthetic markets do not transfer to real books | Information process (P1) and replay mode; report transfer honestly, including when it fails |
+| Synthetic markets do not transfer to real books | Information process calibrated to recorded data (P1, §11.6); replay and shadow testing; report transfer honestly, including when it fails |
+| A shadow result is an artefact of the fill model | Conservative and optimistic fill models; only results that hold under the conservative one count (§11.4) |
+| Live windows are short, so results are noisy | Window length set in advance from a power estimate; many instruments in parallel; crypto feeds run 24/7 |
+| The loop learns manipulative order patterns | Conduct checks before any stage that sends orders (§11.3) |
 | L3 cost grows without gains | Fixed budget per generation; stop rule when rating-per-compute stops rising for N generations |
 | Too slow to iterate | Multi-fidelity screening; probe harness as a reward-free proxy; optional JAX port |
 
-## 13. Key references
+## 14. Key references
 
 Self-play and open-endedness
 - Lanctot et al., *A Unified Game-Theoretic Approach to Multiagent RL* (PSRO), 2017. [arXiv:1711.00832](https://arxiv.org/abs/1711.00832)
@@ -248,3 +346,5 @@ Order books and RL
 - Frey et al., *JAX-LOB*, 2023. [arXiv:2308.13289](https://arxiv.org/abs/2308.13289)
 - Nagy et al., *Generative AI for End-to-End LOB Modelling*, 2023. [arXiv:2309.00638](https://arxiv.org/abs/2309.00638); *LOB-Bench*, 2025. [arXiv:2502.09172](https://arxiv.org/abs/2502.09172)
 - Bailey & López de Prado, *The Deflated Sharpe Ratio*, 2014 (multiple-testing correction for backtests).
+- Avellaneda & Stoikov, *High-frequency trading in a limit order book*, Quantitative Finance 2008 (the market-making baseline).
+- Cartea, Jaimungal & Penalva, *Algorithmic and High-Frequency Trading*, Cambridge University Press 2015 (execution and markout metrics).
