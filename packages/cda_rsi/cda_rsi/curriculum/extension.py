@@ -202,15 +202,22 @@ def wrap(env, settings: Dict[str, Any]):
     return CurriculumEnv(env, settings)
 
 
+#: The wrapper touches only the env, so it works under every gym-CDA algorithm (gym-CDA 2.4's
+#: `algorithm` menu); Phase 3's mixed-method leagues rely on it.
+ALGORITHMS = ("ppo", "appo", "impala")
+
+
 def _extension():
     from gym_continuousDoubleAuction.train.extensions import Extension
 
+    menu = {"algorithms": ALGORITHMS} if "algorithms" in Extension.__dataclass_fields__ else {}
     return Extension(
         name=NAME,
         version=VERSION,
         defaults=dict(DEFAULTS),
         validate=validate,
         env_wrapper=wrap,
+        **menu,
     )
 
 

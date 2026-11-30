@@ -26,6 +26,7 @@ cda-rsi-phase2 = "cda_rsi.phase2:main"
 # The Phase 2 curriculum as a gym-CDA extension (gym-CDA docs/30): enabled per run by phase2.
 [project.entry-points."gym_cda.extensions"]
 rsi_curriculum = "cda_rsi.curriculum.extension:EXTENSION"
+rsi_learned_rule = "cda_rsi.learner.learned_rule:EXTENSION"
 
 [tool.setuptools.packages.find]
 include = ["cda_rsi*"]
