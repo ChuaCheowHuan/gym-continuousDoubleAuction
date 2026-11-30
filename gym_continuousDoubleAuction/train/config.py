@@ -428,6 +428,13 @@ class TrainConfig:
 
         algorithms.validate_settings(self.algorithm, self.algorithm_settings)
         algorithms.check_init_weights(self.init_weights_from, self.num_trained_agents)
+        from gym_continuousDoubleAuction.train.model.encoders import MLP_ENCODER_TYPE
+
+        if self.algorithm == "sac" and self.encoder_type != MLP_ENCODER_TYPE:
+            raise ValueError(
+                f"algorithm 'sac' builds its own MLP policy and critics, so it trains only "
+                f"encoder_type 'mlp'; got {self.encoder_type!r} (docs/32 section 6)."
+            )
         if self.algorithm != "ppo":
             from gym_continuousDoubleAuction.train.model.encoders import encoder_learner_path
 
