@@ -12,10 +12,13 @@ pip install -r gym-continuousDoubleAuction/requirements.txt -e gym-continuousDou
 pip install -e 'cda_rsi[dev]'
 ```
 
+Phase 3 needs gym-CDA 2.4 or later (the `algorithm` key, gym-CDA PR #385); Phases 0 to 2 run on
+2.3.
+
 ## Test
 
 ```bash
-python -m pytest -q          # about 25 s, no training
+python -m pytest -q          # about 30 s, no training
 ruff format --check . && python -m pyflakes cda_rsi tests
 ```
 
@@ -32,6 +35,7 @@ fails. `CDA_RSI_CHECKPOINT=<iter_n dir>` turns on the one test that scores a tra
 | `tests/test_phase1.py` | The gate's pieces: ridge R² on known answers, conservation and zero-sum settlement in an episode, a passive seat earning nothing, the informed seat beating a random one, the book revealing the fundamental only with informed traders, the sample replaying, the report |
 | `tests/test_curriculum.py` | Phase 2's pieces: the regime space (bounds, integers, repeatable mutation, every mutant a valid gym-CDA market with the same spaces), the state file, the `rsi_curriculum` wrapper (found by gym-CDA, passes the base market through, draws regimes by weight, picks up a new state, overrides only the opponent seats), the oracle's edge and the learnability score, Nash on rock-paper-scissors and a dominated policy, payoffs extended by new rows only, the uniform blend and pruning |
 | `tests/test_phase2.py` | The loop: its training config accepted by gym-CDA, restores after the first generation, regime weights, the regime step keeping admissible markets by regret, the PSRO step, the fixed arm's state never changing, the report on known numbers (paired, by regime, by generation, provisional). `CDA_RSI_TRAIN=1` adds a two-generation run end to end |
+| `tests/test_phase3.py` | Phase 3: every installed arm a config gym-CDA accepts (defaults and a sampled point), the replay arm reusing more data than APPO, unknown arms and parameters refused, repeatable sampling and in-range perturbation, the learned rule equal to PPO at PPO's weights and refused under APPO, budget parsing (cumulative wall-clock, a cut line, a re-logged iteration), checkpoint selection at each budget, chunked training restoring and stopping, equal tuning trials, PBT exploit and explore, antithetic ES and centred ranks, the method matrix, the report at both budgets. `CDA_RSI_TRAIN=1` adds a budgeted APPO, IMPALA and learned-rule run |
 | `tests/test_recorder.py` | The recorder against a local WebSocket server: raw bytes stored, snapshot and connect events, reconnect after failure, hourly files, a flushed file readable before close, a cut last line skipped, the summary, every feed spec |
 
 ## Layout
@@ -54,4 +58,7 @@ cda_rsi/
   curriculum/       Phase 2: regime space, PSRO meta-game, learnability, the rsi_curriculum
                     gym-CDA extension (docs/phase2.md)
   phase2.py         Phase 2 loop: fixed league vs PSRO vs curriculum, score, report
+  learner/          Phase 3: the method menu, equal-budget training, tuning, PBT, the learned
+                    rule (a gym-CDA extension) and its ES meta-trainer, mixed leagues (docs/phase3.md)
+  phase3.py         Phase 3 command line: tune, run, score, pbt, meta, league, report
 ```

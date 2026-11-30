@@ -52,4 +52,20 @@ python -m cda_rsi.phase2 score --out runs/p2 --workers 4
 python -m cda_rsi.phase2 report --out runs/p2
 ```
 
+## Phase 3 (the L2 learner)
+
+[docs/phase3.md](docs/phase3.md). The learning method becomes a choice: a menu of PPO, APPO,
+APPO with more replay, IMPALA, cda_disco_rl and cda_cbp variants, and a PPO objective
+meta-trained here with evolution strategies (gym-CDA 2.4's `algorithm` key). Arms are compared
+at equal env steps and equal wall-clock after the same tuning budget; PBT searches the menu, and
+a mixed-method league plays every method's agents against each other. Built and smoke-tested;
+no comparison has run yet.
+
+```bash
+python -m cda_rsi.phase3 tune --arms ppo appo appo_replay impala --trials 8 --out runs/p3
+python -m cda_rsi.phase3 run --arms ppo appo appo_replay impala --seeds 0 1 2 3 --out runs/p3
+python -m cda_rsi.phase3 score --out runs/p3 --workers 4
+python -m cda_rsi.phase3 report --out runs/p3
+```
+
 Install and tests: [docs/development.md](docs/development.md).
