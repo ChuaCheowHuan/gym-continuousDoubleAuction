@@ -111,4 +111,18 @@ python -m cda_rsi.live.shadow_run run --window v0-btc-1 --replay data/recordings
 python -m cda_rsi.live.paper_check --contract '{"secType":"FUT","symbol":"MES"}' --price 5000
 ```
 
+## Phase 7 (the trading system)
+
+[docs/phase7.md](docs/phase7.md) and the [runbook](docs/runbook.md). A strategy service on
+the IBKR paper account (risk limits enforced, kill switch, reconnects with reconciliation,
+conduct checks), monitoring with alerts and feature drift against the training distribution,
+a promotion gate that swaps the agent only on fresh V0 and V1 passes with a person's approval,
+and a go/no-go write-up filled from the logs. Built and tested on fakes and dry runs; it refuses
+any account that is not paper.
+
+```bash
+python -m cda_rsi.phase7 run --config runs/p7/system.json --replay data/recordings   # dry run
+python -m cda_rsi.phase7 status --state-dir runs/p7
+```
+
 Install and tests: [docs/development.md](docs/development.md).
