@@ -30,6 +30,8 @@ fails. `CDA_RSI_CHECKPOINT=<iter_n dir>` turns on the one test that scores a tra
 | `tests/test_noise_floor.py` | Power and Holm against textbook values, `accept`, the noise-floor report on known numbers and restricted to named regimes, the training command, `--set` overrides reaching gym-CDA's config |
 | `tests/test_market.py` | The converters: bps distances and cumulative volume to prices and sizes, tick rounding, the bundled sample, gym-CDA reading what is written, a Binance book rebuilt from a snapshot and diffs, gaps and disconnects leaving gaps, the command line |
 | `tests/test_phase1.py` | The gate's pieces: ridge R² on known answers, conservation and zero-sum settlement in an episode, a passive seat earning nothing, the informed seat beating a random one, the book revealing the fundamental only with informed traders, the sample replaying, the report |
+| `tests/test_curriculum.py` | Phase 2's pieces: the regime space (bounds, integers, repeatable mutation, every mutant a valid gym-CDA market with the same spaces), the state file, the `rsi_curriculum` wrapper (found by gym-CDA, passes the base market through, draws regimes by weight, picks up a new state, overrides only the opponent seats), the oracle's edge and the learnability score, Nash on rock-paper-scissors and a dominated policy, payoffs extended by new rows only, the uniform blend and pruning |
+| `tests/test_phase2.py` | The loop: its training config accepted by gym-CDA, restores after the first generation, regime weights, the regime step keeping admissible markets by regret, the PSRO step, the fixed arm's state never changing, the report on known numbers (paired, by regime, by generation, provisional). `CDA_RSI_TRAIN=1` adds a two-generation run end to end |
 | `tests/test_recorder.py` | The recorder against a local WebSocket server: raw bytes stored, snapshot and connect events, reconnect after failure, hourly files, a flushed file readable before close, a cut last line skipped, the summary, every feed spec |
 
 ## Layout
@@ -49,4 +51,7 @@ cda_rsi/
   live/             recorder and market-data sources (docs/recorder.md)
   market/           converters into gym-CDA's replay format, and a bundled sample (docs/phase1.md)
   phase1.py         Phase 1 gate: probe, informed seat, conservation, replay (docs/phase1.md)
+  curriculum/       Phase 2: regime space, PSRO meta-game, learnability, the rsi_curriculum
+                    gym-CDA extension (docs/phase2.md)
+  phase2.py         Phase 2 loop: fixed league vs PSRO vs curriculum, score, report
 ```
