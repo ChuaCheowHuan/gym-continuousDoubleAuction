@@ -150,3 +150,11 @@ to a `--config` file for each run.
 scored on the new validation split. Scheduled for 2026-11-30 12:17 UTC (a long run); the results
 will be added as a new section.
 
+**Update (2026-11-30):** the noise-floor re-measure above was cancelled before it ran, at your
+request, so Phase 2 can start. Until it is measured in this market, Phase 2 uses Phase 0's figure
+(2.1 points of seed sd at the standard tier, closed market, liquidation value; 16 seeds per arm to
+separate a 1-sd gap) as a stand-in. That figure was measured in a different market, so no
+improvement claim in the exogenous regimes is accepted until the re-measure is done:
+`python -m cda_rsi.noise_floor train --seeds 0 ... 15 --set 'exogenous={"enabled": true}' --set
+terminal_valuation=settlement`, then `score` and `report --regimes exo_settlement exo_replay_btc`.
+
