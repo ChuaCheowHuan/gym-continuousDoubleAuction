@@ -199,3 +199,10 @@ def test_sac_refuses_a_key_its_training_does_not_take():
         TrainConfig(
             **BASE, algorithm="sac", algorithm_settings={"sac": {"circular_buffer_num_batches": 3}}
         )
+
+
+def test_sac_refuses_a_single_agent_replay_buffer():
+    # An override that replaces the shipped block loses its buffer; RLlib's default is
+    # single-agent and would fail inside the first sample, not here.
+    with pytest.raises(ValueError, match="MultiAgent"):
+        TrainConfig(**BASE, algorithm="sac", algorithm_settings={"sac": {"tau": 0.01}})
