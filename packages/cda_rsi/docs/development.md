@@ -36,6 +36,7 @@ fails. `CDA_RSI_CHECKPOINT=<iter_n dir>` turns on the one test that scores a tra
 | `tests/test_curriculum.py` | Phase 2's pieces: the regime space (bounds, integers, repeatable mutation, every mutant a valid gym-CDA market with the same spaces), the state file, the `rsi_curriculum` wrapper (found by gym-CDA, passes the base market through, draws regimes by weight, picks up a new state, overrides only the opponent seats), the oracle's edge and the learnability score, Nash on rock-paper-scissors and a dominated policy, payoffs extended by new rows only, the uniform blend and pruning |
 | `tests/test_phase2.py` | The loop: its training config accepted by gym-CDA, restores after the first generation, regime weights, the regime step keeping admissible markets by regret, the PSRO step, the fixed arm's state never changing, the report on known numbers (paired, by regime, by generation, provisional). `CDA_RSI_TRAIN=1` adds a two-generation run end to end |
 | `tests/test_phase3.py` | Phase 3: every installed arm a config gym-CDA accepts (defaults and a sampled point), the replay arm reusing more data than APPO, unknown arms and parameters refused, repeatable sampling and in-range perturbation, the learned rule equal to PPO at PPO's weights and refused under APPO, budget parsing (cumulative wall-clock, a cut line, a re-logged iteration), checkpoint selection at each budget, chunked training restoring and stopping, equal tuning trials, PBT exploit and explore, antithetic ES and centred ranks, the method matrix, the report at both budgets. `CDA_RSI_TRAIN=1` adds a budgeted APPO, IMPALA and learned-rule run |
+| `tests/test_phase4.py` | Phase 4: the guard (allowed candidates, every refused import, call, attribute, override and path), the `rsi_evolved` extension (hash check, the socket guard blocking off-loopback connections, the reward and observation hooks, gym-CDA accepting the run and wrapping a real env), the DeepSeek client (pricing, the cap checked before sending, HTTP 402), the architect (paid-API variables stripped, quota answers pausing), the proposer (defaults valid, ten kinds of invalid document refused), parent selection, migration, resets, clade metaproductivity, the loop on scripted LLMs (climbing, rejected and failed children archived, quota pause with and without the mutator, the spend cap, self-edits accepted and refused, the fixed arm never editing, resume), the sandbox (overrides, environment, credentials removed, a file-size limit stopping a child, fitness over seeds) and the report |
 | `tests/test_recorder.py` | The recorder against a local WebSocket server: raw bytes stored, snapshot and connect events, reconnect after failure, hourly files, a flushed file readable before close, a cut last line skipped, the summary, every feed spec |
 
 ## Layout
@@ -61,4 +62,9 @@ cda_rsi/
   learner/          Phase 3: the method menu, equal-budget training, tuning, PBT, the learned
                     rule (a gym-CDA extension) and its ES meta-trainer, mixed leagues (docs/phase3.md)
   phase3.py         Phase 3 command line: tune, run, score, pbt, meta, league, report
+  evolve/           Phase 4: the candidate guard, the `rsi_evolved` extension, the LLM backends
+                    (DeepSeek mutator, Claude Code architect), the proposer document and its
+                    self-edits, islands, HGM selection, the archive, the sandbox, the loop
+                    (docs/phase4.md)
+  phase4.py         Phase 4 command line: init, run, status, report
 ```

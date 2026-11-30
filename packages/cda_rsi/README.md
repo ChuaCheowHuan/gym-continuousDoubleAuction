@@ -68,4 +68,20 @@ python -m cda_rsi.phase3 score --out runs/p3 --workers 4
 python -m cda_rsi.phase3 report --out runs/p3
 ```
 
+## Phase 4 (L3 code evolution)
+
+[docs/phase4.md](docs/phase4.md). An LLM edits the training code (reward shaping, observation
+transforms, loss mixins, settings) as one candidate file loaded by the `rsi_evolved` gym-CDA
+extension; islands, an archive of every attempt, a guard and a sandbox around each run; DeepSeek
+as the mutator, Claude Code on the Pro plan as the architect (it pauses at the limit, never
+falls back to the paid API). The `self_edit` arm lets the architect rewrite the proposer's own
+prompts, operators and selection, chosen by clade metaproductivity (HGM). Built and unit-tested;
+not yet run.
+
+```bash
+python -m cda_rsi.phase4 init --out runs/p4/self_edit --arm self_edit
+python -m cda_rsi.phase4 run --out runs/p4/self_edit --generations 10
+python -m cda_rsi.phase4 report --runs runs/p4/fixed runs/p4/self_edit --out runs/p4
+```
+
 Install and tests: [docs/development.md](docs/development.md).
