@@ -139,3 +139,15 @@ def test_a_flat_trader_is_worth_its_nav():
 def test_bad_values_are_refused(key, value):
     with pytest.raises(ValueError, match=key):
         continuousDoubleAuctionEnv({"num_of_agents": 2, key: value})
+
+
+def test_training_values_the_final_position_at_liquidation_by_default():
+    # Training defaults to "liquidation" (train_config.json); a bare env keeps "mark".
+    from gym_continuousDoubleAuction.train.config import TrainConfig
+
+    cfg = TrainConfig()
+    assert cfg.terminal_valuation == "liquidation"
+    assert cfg.terminal_haircut == 0.5
+    assert cfg.env_config["terminal_valuation"] == "liquidation"
+    env = continuousDoubleAuctionEnv(cfg.env_config)
+    assert env.terminal_valuation == "liquidation"
