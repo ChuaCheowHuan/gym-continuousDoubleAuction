@@ -165,8 +165,9 @@ Counts re-measured with `--collect-only`.
 | `test_logging_multi_runner.py` | 40 | The logging review's issues under multiple env runners: the kept start of a run log, pruning of worker logs, Ray's own records in the run log (once per record), the driver learning each process's log path, the iteration broadcast to remote learners, a missed broadcast reading `-`, and a worker's console not repeating its file (#216-#221) |
 | `test_terminal_valuation.py` | 11 | `terminal_valuation: liquidation`: the last step's `nav_term` valued against the final book, hand-worked for a long and a short, the haircut at 0 and 1, the taker fee, earlier steps and accounts unchanged, and training's default (S2-16) |
 | `test_exogenous.py` | 37 | The `exogenous` key: off by default and drawing nothing, the merge and every refused value, background accounts after the agents with the spaces unchanged, NAV conservation on every step under both clearing modes with fees, seeded repeats, the fundamental independent of the agents, the book tracking it and the informed trader profiting, settlement hand-worked for a long and a short, the replay book, its scaling, start and refusals ([31](31_exogenous_market.md)) |
-| `test_algorithms.py` | 35 | The `algorithm` menu ([32](32_algorithms.md)): PPO builds what it did, APPO and IMPALA their own config, Learner and module, APPO's target network masked like the live one, settings reaching the algorithm and nulls keeping RLlib's default, every refused key, the algorithm unrestorable and read from the config class, extensions PPO-only unless they list another, and `init_weights_from` checked |
-| **unit total** | **2,177** | |
+| `test_algorithms.py` | 36 | The `algorithm` menu ([32](32_algorithms.md)): PPO builds what it did, APPO and IMPALA their own config, Learner and module, APPO's target network masked like the live one, settings reaching the algorithm and nulls keeping RLlib's default, every refused key, the algorithm unrestorable and read from the config class, extensions PPO-only unless they list another, and `init_weights_from` checked |
+| `test_sac.py` | 10 | Hybrid-action SAC ([32](32_algorithms.md) §6) on the env's spaces: heads in the Dict's order and the "auto" entropy target, no masked category ever sampled, the actor's one-hot sample carrying gradients, replayed actions encoded, `_forward_train` giving RLlib's continuous loss its keys with the critic frozen for the actor, target networks, the menu entry, settings split between `.training()` and `.env_runners()` with SAC's learning rates, and the refusals |
+| **unit total** | **2,188** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -181,7 +182,8 @@ Counts re-measured with `--collect-only`.
 | `integration/test_tuned_adam.py` | 4 | Tuned Adam on its own: it composes alone, and the configured betas and weight decay land on the built optimiser |
 | `integration/test_extensions_wiring.py` | 5 | An enabled extension inside a real `Algorithm`: its Learner replaces PPO's loss for one iteration, its module mixin is only on the module it selected, the sampled env is wrapped, and a checkpoint round-trips and records it |
 | `integration/test_algorithms_wiring.py` | 3 | One real APPO and one real IMPALA iteration: the trainable modules train, the baselines do not, and APPO samples with its masked module; a fresh APPO run started from saved weights holds them in the Learner, the sampler and the target network |
-| **integration total** | **135** | |
+| `integration/test_sac_wiring.py` | 5 | A real SAC league: only the trainable modules update, a champion joins as a SAC module, the checkpoint restores and trains on, a PPO resume of it is refused, and a fresh run started from saved weights holds them |
+| **integration total** | **140** | |
 
 > **Side effects.** The suite writes no `episode_data/` into the working tree:
 > `test_nav_callback` builds its callback with `episode_data_dir=None`, and `test_episode_record`
@@ -192,7 +194,7 @@ Counts re-measured with `--collect-only`.
 
 ```mermaid
 mindmap
-  root((2,312 tests))
+  root((2,328 tests))
     Simulator
       orderbook 88
         the demo scripts as tests, a shadow model
@@ -279,9 +281,12 @@ mindmap
         unscoreable vs zero
         effective rank on a fixed corpus
         the one effective rank, cda-cbp's included
-      algorithm menu 35
+      algorithm menu 36
         ppo unchanged, appo and impala wired
         target network masked, settings checked
+      hybrid-action sac 10
+        masked sampling, one-hot actor gradients
+        RLlib's continuous loss keys, settings split
       optimiser settings 4
         read once, for torch Adam and AdamGnT
       moved to packages 37
@@ -298,7 +303,7 @@ mindmap
         the loader and every chart script on synthetic runs
       packaging 8
         gymnasium.make, visualize importable
-    Integration 135
+    Integration 140
       league wiring, 3 topologies
       real save and restore
       real progress.jsonl, live vf_explained_var guard
@@ -308,6 +313,7 @@ mindmap
       every encoder frozen and probed
       a real checkpoint restored, not re-initialised
       an extension trained and restored
+      hybrid-action SAC trained and restored
 ```
 
 ---
