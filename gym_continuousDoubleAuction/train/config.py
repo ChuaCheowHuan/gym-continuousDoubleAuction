@@ -435,6 +435,14 @@ class TrainConfig:
                 f"algorithm 'sac' builds its own MLP policy and critics, so it trains only "
                 f"encoder_type 'mlp'; got {self.encoder_type!r} (docs/32 section 6)."
             )
+        if self.algorithm == "sac":
+            buffer = (self.algorithm_settings.get("sac") or {}).get("replay_buffer_config") or {}
+            if not str(buffer.get("type", "")).startswith("MultiAgent"):
+                raise ValueError(
+                    "algorithm 'sac' trains a league, which needs a MultiAgent episode replay "
+                    f"buffer; algorithm_settings['sac'] names {buffer.get('type')!r}. An override "
+                    "replaces the whole block: keep its replay_buffer_config (docs/32 section 6)."
+                )
         if self.algorithm != "ppo":
             from gym_continuousDoubleAuction.train.model.encoders import encoder_learner_path
 
