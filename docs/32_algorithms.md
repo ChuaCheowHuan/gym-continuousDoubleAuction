@@ -128,7 +128,8 @@ With those terms RLlib's continuous SAC loss applies unchanged (`CDASACTorchLear
 
 **Settings.** The shipped block uses a uniform `MultiAgentEpisodeReplayBuffer` of 100,000
 timesteps (RLlib's default buffer is single-agent; a `replay_buffer_config` replaces RLlib's
-whole dict, so a prioritized one needs its `alpha` and `beta` set too) and
+whole dict, so a prioritized one needs its `alpha` and `beta` set too; a run whose block names no
+`MultiAgent` buffer, as an override that replaces the block without one does, is refused) and
 `rollout_fragment_length` 64, the steps each env samples between updates (RLlib's `"auto"` is
 one). `actor_lr` and `critic_lr` default to the run's `lr`; `alpha_lr`, `tau`, `initial_alpha`,
 `n_step`, `training_intensity` and `num_steps_sampled_before_learning_starts` are RLlib's

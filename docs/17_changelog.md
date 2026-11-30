@@ -4924,7 +4924,8 @@ Issue #386. RLlib's SAC takes one `Box` or one `Discrete` action space, and gym-
   samples `train_batch_size` env steps.
 - **`train_config.json`**: the `sac` block ships a uniform multi-agent episode replay buffer of
   100,000 timesteps and `rollout_fragment_length` 64 ([18](18_configuration.md) §5.6.3).
-- **Refused**: SAC with an encoder other than `mlp`.
-- **Tests**: `test_sac.py` (10) and `integration/test_sac_wiring.py` (5); `test_algorithms.py`'s
-  unknown-algorithm case now names `dqn`. Unit total 2,188, integration 140, suite 2,328.
+- **Refused**: SAC with an encoder other than `mlp`, or with a replay buffer that is not
+  `MultiAgent` (an override that replaces the shipped block loses it).
+- **Tests**: `test_sac.py` (11) and `integration/test_sac_wiring.py` (5); `test_algorithms.py`'s
+  unknown-algorithm case now names `dqn`. Unit total 2,189, integration 140, suite 2,329.
 - **Version** 2.5.0 in `setup.py`, `CITATION.cff` and the README.
