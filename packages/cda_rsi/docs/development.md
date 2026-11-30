@@ -36,6 +36,10 @@ fails. `CDA_RSI_CHECKPOINT=<iter_n dir>` turns on the one test that scores a tra
 | `tests/test_curriculum.py` | Phase 2's pieces: the regime space (bounds, integers, repeatable mutation, every mutant a valid gym-CDA market with the same spaces), the state file, the `rsi_curriculum` wrapper (found by gym-CDA, passes the base market through, draws regimes by weight, picks up a new state, overrides only the opponent seats), the oracle's edge and the learnability score, Nash on rock-paper-scissors and a dominated policy, payoffs extended by new rows only, the uniform blend and pruning |
 | `tests/test_phase2.py` | The loop: its training config accepted by gym-CDA, restores after the first generation, regime weights, the regime step keeping admissible markets by regret, the PSRO step, the fixed arm's state never changing, the report on known numbers (paired, by regime, by generation, provisional). `CDA_RSI_TRAIN=1` adds a two-generation run end to end |
 | `tests/test_phase3.py` | Phase 3: every installed arm a config gym-CDA accepts (defaults and a sampled point), the replay arm reusing more data than APPO, unknown arms and parameters refused, repeatable sampling and in-range perturbation, the learned rule equal to PPO at PPO's weights and refused under APPO, budget parsing (cumulative wall-clock, a cut line, a re-logged iteration), checkpoint selection at each budget, chunked training restoring and stopping, equal tuning trials, PBT exploit and explore, antithetic ES and centred ranks, the method matrix, the report at both budgets. `CDA_RSI_TRAIN=1` adds a budgeted APPO, IMPALA and learned-rule run |
+| `tests/test_phase4.py` | Phase 4: the guard (allowed candidates, every refused import, call, attribute, override and path), the `rsi_evolved` extension (hash check, the socket guard blocking off-loopback connections, the reward and observation hooks, gym-CDA accepting the run and wrapping a real env), the DeepSeek client (pricing, the cap checked before sending, HTTP 402), the architect (paid-API variables stripped, quota answers pausing), the proposer (defaults valid, ten kinds of invalid document refused), parent selection, migration, resets, clade metaproductivity, the loop on scripted LLMs (climbing, rejected and failed children archived, quota pause with and without the mutator, the spend cap, self-edits accepted and refused, the fixed arm never editing, resume), the sandbox (overrides, environment, credentials removed, a file-size limit stopping a child, fitness over seeds) and the report |
+| `tests/test_phase5.py` | Phase 5: every red-team attack stopped, the native escapes refused while normal torch, `ray.rllib`, numpy and `gymnasium.spaces` use stays allowed, the command and report; conduct metrics on known logs (id matching, the order-count floor) and events from refused actions; every adversary in a real gym-CDA episode with clean invariants, the spoofer and quote stuffer flagged; markout signs; stress tasks rotating the seat; unseen regimes at distance, transfer in an unseen and a replayed market, a recording converted to a replay regime; the exploitability state and the gain |
+| `tests/test_live.py` | Phase 6: the Binance, Coinbase and Kraken parsers (snapshots, stale and gapped diffs, trade sides, disconnects); the shadow broker's queue (conservative vs optimistic), latency, prints through the price, a market order walking the book with fees, cancel and modify, the cash check, position accounting and liquidation; the adapter's private block equal to gym-CDA's own for a flat account, its public features following the book, actions decoded to intents; Avellaneda-Stoikov skew and caps, OFI and TWAP; the risk manager in log and enforce modes, the daily-loss kill surviving a restart, the kill file, the order rate; metrics on known values and the deflated Sharpe falling with trials; the registry's write-once and score-once rules; a shadow run on a synthetic recording end to end and its report; a candidate that wins only optimistically failing; the V2 check on a fake broker, a live account refused, a lost order caught; the IBKR connector on a fake `ib_async` (orders, a non-paper account refused, reconnect with backoff) |
+| `tests/test_system.py` | Phase 7: the ledger rebuilt from a broker (fills once, orders known before a sync, the broker's position winning); the service sending, modifying and cancelling, refusing over-limit orders, refusing a live account, cancelling orders left from before, the kill file and the daily-loss kill, a feed gap cancelling and pausing, a reconnect reconciling and cancelling a stranger's order, too many reconnects and conduct flags tripping the kill switch; a dry run on a recording through the command line, an agent strategy feeding the drift monitor; alerts, cooldown, drawdown, a stale feed, drift on known shifts, a reference from gym-CDA; the promotion gate (stale and P7 windows ignored, a shared V1 window to beat, a named approver, one bootstrap); the go/no-go write-up and the commands |
 | `tests/test_recorder.py` | The recorder against a local WebSocket server: raw bytes stored, snapshot and connect events, reconnect after failure, hourly files, a flushed file readable before close, a cut last line skipped, the summary, every feed spec |
 
 ## Layout
@@ -52,7 +56,10 @@ cda_rsi/
     stats.py        acceptance test, Holm, power
     freeze.py       the hashes
   noise_floor.py    seed noise floor: train, score, report (docs/phase0.md)
-  live/             recorder and market-data sources (docs/recorder.md)
+  live/             recorder and market-data sources (docs/recorder.md); Phase 6: book parsers,
+                    shadow broker and fill models, sim adapter, baselines, risk manager, metrics,
+                    pre-registration (registry/), shadow runner, broker interface, IBKR connector,
+                    V2 paper check (docs/phase6.md)
   market/           converters into gym-CDA's replay format, and a bundled sample (docs/phase1.md)
   phase1.py         Phase 1 gate: probe, informed seat, conservation, replay (docs/phase1.md)
   curriculum/       Phase 2: regime space, PSRO meta-game, learnability, the rsi_curriculum
@@ -61,4 +68,17 @@ cda_rsi/
   learner/          Phase 3: the method menu, equal-budget training, tuning, PBT, the learned
                     rule (a gym-CDA extension) and its ES meta-trainer, mixed leagues (docs/phase3.md)
   phase3.py         Phase 3 command line: tune, run, score, pbt, meta, league, report
+  evolve/           Phase 4: the candidate guard, the `rsi_evolved` extension, the LLM backends
+                    (DeepSeek mutator, Claude Code architect), the proposer document and its
+                    self-edits, islands, HGM selection, the archive, the sandbox, the loop
+                    (docs/phase4.md)
+  phase4.py         Phase 4 command line: init, run, status, report
+  conduct.py        conduct checks on order logs (Phases 5 to 7)
+  stress/           Phase 5: red-team catalogue, adversaries, logged episodes, stress, transfer,
+                    exploitability proxy (docs/phase5.md)
+  phase5.py         Phase 5 command line: redteam, stress, transfer, exploit, report
+  system/           Phase 7: strategy service, ledger, simulated broker, monitoring and drift,
+                    promotion gate, go/no-go template (docs/phase7.md, docs/runbook.md)
+  phase7.py         Phase 7 command line: run, status, kill, reset-kill, drift-ref, promote,
+                    retrain-plan, gonogo
 ```

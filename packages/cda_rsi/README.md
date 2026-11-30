@@ -68,4 +68,61 @@ python -m cda_rsi.phase3 score --out runs/p3 --workers 4
 python -m cda_rsi.phase3 report --out runs/p3
 ```
 
+## Phase 4 (L3 code evolution)
+
+[docs/phase4.md](docs/phase4.md). An LLM edits the training code (reward shaping, observation
+transforms, loss mixins, settings) as one candidate file loaded by the `rsi_evolved` gym-CDA
+extension; islands, an archive of every attempt, a guard and a sandbox around each run; DeepSeek
+as the mutator, Claude Code on the Pro plan as the architect (it pauses at the limit, never
+falls back to the paid API). The `self_edit` arm lets the architect rewrite the proposer's own
+prompts, operators and selection, chosen by clade metaproductivity (HGM). Built and unit-tested;
+not yet run.
+
+```bash
+python -m cda_rsi.phase4 init --out runs/p4/self_edit --arm self_edit
+python -m cda_rsi.phase4 run --out runs/p4/self_edit --generations 10
+python -m cda_rsi.phase4 report --runs runs/p4/fixed runs/p4/self_edit --out runs/p4
+```
+
+## Phase 5 (stress and transfer)
+
+[docs/phase5.md](docs/phase5.md). A red-team catalogue of 42 attacks on the loop (guard, paths,
+self-edits, sandbox, scoring, evaluator, conduct), run against the real defences; its first run
+found native-code and network escapes through allowed libraries, now closed. Conduct checks
+(order-to-trade, cancels, fleeting orders, spoof patterns), adversarial opponents, transfer to
+unseen regimes and replayed real books, and an exploitability proxy. Built; only the red team
+has run.
+
+```bash
+python -m cda_rsi.phase5 redteam --out runs/p5
+python -m cda_rsi.phase5 transfer --checkpoint CK --module policy_0 --out runs/p5 --replay data/btc_replay.csv
+```
+
+## Phase 6 (shadow trading and the paper account)
+
+[docs/phase6.md](docs/phase6.md). Real books into gym-CDA's observation through a mirror env, a
+shadow broker with conservative and optimistic fill models, the four baselines, a risk manager
+with a kill switch, live metrics with the deflated Sharpe, write-once pre-registration, the
+V0/V1 shadow runner, and the IBKR paper connector with its V2 check. Built and tested on fakes;
+nothing has run live.
+
+```bash
+python -m cda_rsi.live.shadow_run run --window v0-btc-1 --replay data/recordings --out runs/p6
+python -m cda_rsi.live.paper_check --contract '{"secType":"FUT","symbol":"MES"}' --price 5000
+```
+
+## Phase 7 (the trading system)
+
+[docs/phase7.md](docs/phase7.md) and the [runbook](docs/runbook.md). A strategy service on
+the IBKR paper account (risk limits enforced, kill switch, reconnects with reconciliation,
+conduct checks), monitoring with alerts and feature drift against the training distribution,
+a promotion gate that swaps the agent only on fresh V0 and V1 passes with a person's approval,
+and a go/no-go write-up filled from the logs. Built and tested on fakes and dry runs; it refuses
+any account that is not paper.
+
+```bash
+python -m cda_rsi.phase7 run --config runs/p7/system.json --replay data/recordings   # dry run
+python -m cda_rsi.phase7 status --state-dir runs/p7
+```
+
 Install and tests: [docs/development.md](docs/development.md).
