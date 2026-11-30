@@ -26,6 +26,8 @@ class SharedState:
         # The exchange, set by `Exchg_Helper` and the env.
         LOB: OrderBook
         traders: List[Trader]
+        # The traders that are agents: `traders` less the `exogenous` background ones.
+        agent_traders: List[Trader]
         t_step: int
         np_random: np.random.Generator
         agg_LOB_raw: Any  # the raw snapshot array; `{}` before the first one

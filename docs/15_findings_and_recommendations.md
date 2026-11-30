@@ -53,7 +53,6 @@ mindmap
       dead-action shaping
       position limits
       post-only and IOC orders
-      an exogenous information process
       TrainConfig under tune.Tuner
 ```
 
@@ -128,7 +127,6 @@ section links here; the done items of each agenda are in [29](29_fixed_issues.md
 | [12](12_perspective_rl_researcher.md) §5.6 | Whether refused or dead actions should be shaped. `dead_action_penalty` ships at `0.0`, because any positive value makes the reward negative-sum across agents again (S1-3). A reward-design decision | S |
 | [13](13_perspective_financial_trader.md) §10, item 10 | Position limits: real risk control rather than a reward penalty | M |
 | [13](13_perspective_financial_trader.md) §10, item 11 | Post-only and IOC order types, required for realistic market making | M |
-| [13](13_perspective_financial_trader.md) §10, item 12 | An exogenous information process (a latent fundamental and informed traders), which turns redistribution into price discovery | L |
 | [14](14_perspective_ai_engineer.md) §5.11, item 9 | Add `pre-commit` and enforce the coverage floor in CI (the S4-6 rows above) | S |
 | [14](14_perspective_ai_engineer.md) §5.11, item 12 | Move `TrainConfig` under `tune.Tuner`, for scheduling, fault tolerance and sweeps | M |
 | [14](14_perspective_ai_engineer.md) §5.11, item 15 | Finish the composition refactor for the state/action pair (the S4-10 row above) | L |

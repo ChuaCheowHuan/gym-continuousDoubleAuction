@@ -182,6 +182,11 @@ holder ([`terminal_value.py`](../gym_continuousDoubleAuction/envs/exchg/terminal
 [18](18_configuration.md) §3.0.5). Nothing is traded and no account changes; the other five terms
 and every earlier step are as before.
 
+Under `terminal_valuation: "settlement"`, which needs the `exogenous` key, the last step measures
+the change to `terminal_value.settlement_nav`: the position paid at the hidden fundamental, with
+no book read and no fee ([31](31_exogenous_market.md) §1.1). Across all accounts the settlement
+payments sum to zero, so that last step stays zero-sum.
+
 Over an episode the `nav_term`s telescope to `terminal_nav - init_nav` instead of
 `nav - init_nav`. The difference is what a holder would lose closing out, so the last step is
 negative-sum by exactly the spread and haircut paid on positions the book could not absorb. That is
