@@ -10,6 +10,68 @@ from decimal import Decimal
 from typing import Dict, List, NamedTuple, Optional
 
 
+def _traders(env, env_index, num_agents):
+    """`(env, agents, background)` of the episode's env, or None when it cannot be read.
+
+    `env` is what RLlib hands the hook: a vector env (the episode's is `env.envs[env_index]`)
+    or a bare one. The exogenous market (docs/31) appends `num_background` traders after the
+    agents; any other count of traders means this is not the env the check expects.
+    """
+    envs = getattr(env, "envs", None)
+    if envs is not None:
+        try:
+            env = envs[env_index]
+        except (IndexError, TypeError):
+            return None
+    env = getattr(env, "unwrapped", env)
+    traders = getattr(env, "traders", None)
+    extra = getattr(env, "num_background", 0)
+    if not isinstance(extra, int) or isinstance(extra, bool):
+        extra = 0
+    if not traders or len(traders) != num_agents + extra:
+        return None
+    traders = list(traders)
+    return env, traders[:num_agents], traders[num_agents:]
+
+
+class Background(NamedTuple):
+    """The exogenous market's background traders: how many, their NAVs, their starting cash."""
+
+    count: int
+    nav: Decimal
+    start: Decimal
+
+
+def background(env, env_index, num_agents) -> Optional[Background]:
+    """The background traders' NAV and starting cash from the env's accounts, or None.
+
+    Agents trade with these accounts, so cash moves between the league and them: the agents'
+    NAVs alone are not conserved, the sum over every account is (gym-CDA docs/31). Each
+    background trader starts with its own cash (`env.start_cash`), not `init_cash`. With no
+    background trader the totals are zero.
+    """
+    split = _traders(env, env_index, num_agents)
+    if split is None:
+        return None
+    env, _agents, extra = split
+    own = getattr(env, "start_cash", None) or {}
+    try:
+        nav = sum((Decimal(str(t.acc.nav)) for t in extra), Decimal(0))
+        start = sum((Decimal(str(own.get(t.ID, env.init_cash))) for t in extra), Decimal(0))
+    except AttributeError:
+        return None
+    return Background(len(extra), nav, start)
+
+
+def background_configured(env_runner) -> bool:
+    """Whether the run's env config turns the exogenous market's background traders on."""
+    config = getattr(getattr(env_runner, "config", None), "env_config", None)
+    if not isinstance(config, dict):
+        return False
+    exo = config.get("exogenous")
+    return isinstance(exo, dict) and exo.get("enabled") is True
+
+
 def fees_configured(env_runner, env) -> bool:
     """Whether the run charges exchange fees, from its env config or the env."""
     rates = []
@@ -33,20 +95,18 @@ def ledger_fees(env, env_index, num_agents):
 
     Money is conserved with the fees counted: the traders' NAVs plus what
     they paid the exchange equal the starting cash. An account with no
-    `fees_paid` (a test double, an env without fees) paid none.
+    `fees_paid` (a test double, an env without fees) paid none. The
+    exogenous market's background traders pay fees too, so they are counted.
     """
-    envs = getattr(env, "envs", None)
-    if envs is not None:
-        try:
-            env = envs[env_index]
-        except (IndexError, TypeError):
-            return None
-    env = getattr(env, "unwrapped", env)
-    traders = getattr(env, "traders", None)
-    if not traders or len(traders) != num_agents:
+    split = _traders(env, env_index, num_agents)
+    if split is None:
         return None
+    _env, agents, background = split
     try:
-        return sum((Decimal(str(getattr(t.acc, "fees_paid", 0))) for t in traders), Decimal(0))
+        return sum(
+            (Decimal(str(getattr(t.acc, "fees_paid", 0))) for t in agents + background),
+            Decimal(0),
+        )
     except AttributeError:
         return None
 
@@ -66,16 +126,10 @@ def ledger_navs(env, env_index, last_info, num_agents) -> Optional[Dict[str, Dec
     double, another env), the answer is None and the caller falls back to
     what was reported.
     """
-    envs = getattr(env, "envs", None)
-    if envs is not None:
-        try:
-            env = envs[env_index]
-        except (IndexError, TypeError):
-            return None
-    env = getattr(env, "unwrapped", env)
-    traders = getattr(env, "traders", None)
-    if not traders or len(traders) != num_agents:
+    split = _traders(env, env_index, num_agents)
+    if split is None:
         return None
+    _env, traders, _background = split
 
     try:
         navs = {f"agent_{t.ID}": Decimal(str(t.acc.nav)) for t in traders}

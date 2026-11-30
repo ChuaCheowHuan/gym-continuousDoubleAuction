@@ -592,6 +592,28 @@ class SelfPlayCallback(RLlibCallback):
         ledger = self._ledger_navs(env, env_index, last_info, num_agents)
 
         nav = nav_audit.sum_navs(last_info, carried, ledger, num_agents)
+
+        # The exogenous market's background traders (docs/31) trade with the agents, so cash
+        # moves between the league and their accounts: only the sum over every account is
+        # conserved, against every account's own starting cash. Their accounts are read only
+        # from the env; when it cannot be read the check is skipped, as for fees below.
+        extra = nav_audit.background(env, env_index, num_agents) if ledger is not None else None
+        if extra is None and nav_audit.background_configured(env_runner):
+            logger.warning(
+                "episode %s: the exogenous market is on but the env's accounts could not "
+                "be read, so NAV conservation was not checked.",
+                episode.id_,
+            )
+            if metrics_logger:
+                metrics_logger.log_value(NAV_VIOLATIONS_METRIC, 0.0, reduce="sum")
+                metrics_logger.log_value(NAV_UNCHECKED_METRIC, 1.0, reduce="sum")
+            return
+        if extra is not None and extra.count:
+            nav = nav_audit.NavTotal(
+                nav.total + extra.nav,
+                nav.lines + [f"  background traders ({extra.count}) NAV: {extra.nav:,.2f}"],
+            )
+            total_initial_cash += extra.start
         total_nav = nav.total
 
         # Fees leave the traders for the exchange, so they are part of the sum.
