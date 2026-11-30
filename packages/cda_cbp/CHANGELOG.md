@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Runs under gym-CDA's APPO and IMPALA.** gym-CDA 2.4 adds an `algorithm` key and an
+  `Extension.algorithms` field, PPO only by default (gym-CDA docs/32). CBP acts on the optimiser
+  step and the trunk's layers, not on a loss, so `EXTENSION` declares `ppo`, `appo` and
+  `impala`; on an older gym-CDA the field is left out and it runs as before.
+  `tests/test_algorithms.py` runs one real iteration under each.
 - **A test that could not fail removed.** `tests/test_lop.py` no longer has `test_it_is_importable`, a `hasattr` check that the byte-for-byte test beside it (which imports each module) and every other test already cover.
 - **Optimiser ownership and allocation (#22, #24).** `AdamGnT` is subclassed as `CBPAdamGnT`,
   which keeps the authors' update but builds its beta scalars once per param group instead of
