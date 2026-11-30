@@ -98,4 +98,17 @@ python -m cda_rsi.phase5 redteam --out runs/p5
 python -m cda_rsi.phase5 transfer --checkpoint CK --module policy_0 --out runs/p5 --replay data/btc_replay.csv
 ```
 
+## Phase 6 (shadow trading and the paper account)
+
+[docs/phase6.md](docs/phase6.md). Real books into gym-CDA's observation through a mirror env, a
+shadow broker with conservative and optimistic fill models, the four baselines, a risk manager
+with a kill switch, live metrics with the deflated Sharpe, write-once pre-registration, the
+V0/V1 shadow runner, and the IBKR paper connector with its V2 check. Built and tested on fakes;
+nothing has run live.
+
+```bash
+python -m cda_rsi.live.shadow_run run --window v0-btc-1 --replay data/recordings --out runs/p6
+python -m cda_rsi.live.paper_check --contract '{"secType":"FUT","symbol":"MES"}' --price 5000
+```
+
 Install and tests: [docs/development.md](docs/development.md).
