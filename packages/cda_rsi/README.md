@@ -84,4 +84,18 @@ python -m cda_rsi.phase4 run --out runs/p4/self_edit --generations 10
 python -m cda_rsi.phase4 report --runs runs/p4/fixed runs/p4/self_edit --out runs/p4
 ```
 
+## Phase 5 (stress and transfer)
+
+[docs/phase5.md](docs/phase5.md). A red-team catalogue of 42 attacks on the loop (guard, paths,
+self-edits, sandbox, scoring, evaluator, conduct), run against the real defences; its first run
+found native-code and network escapes through allowed libraries, now closed. Conduct checks
+(order-to-trade, cancels, fleeting orders, spoof patterns), adversarial opponents, transfer to
+unseen regimes and replayed real books, and an exploitability proxy. Built; only the red team
+has run.
+
+```bash
+python -m cda_rsi.phase5 redteam --out runs/p5
+python -m cda_rsi.phase5 transfer --checkpoint CK --module policy_0 --out runs/p5 --replay data/btc_replay.csv
+```
+
 Install and tests: [docs/development.md](docs/development.md).
