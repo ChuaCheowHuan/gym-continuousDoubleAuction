@@ -57,7 +57,8 @@ not a fair unit. Every run is trained in chunks, restored between them, until it
 `score` takes each run's last checkpoint within each budget, so the report compares arms at
 equal env steps and at equal wall-clock. Wall-clock is the sum of `time_this_iter_s`, which
 leaves out start-up and restores. Each checkpoint also records the module steps trained so far:
-`tune` never picks a trial that trained on nothing, and the report lists, per budget, the runs
+`tune` never picks a trial that trained on nothing, PBT ranks such a generation as unfit so
+exploit never copies it, and the report lists, per budget, the runs
 scored on their initial weights. Tuning is equal too: `tune` gives every arm the same number
 of random-search trials, trial 0 being its defaults.
 
