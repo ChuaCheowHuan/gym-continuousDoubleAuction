@@ -38,4 +38,18 @@ python -m cda_rsi.phase1 --seeds 16 --steps 512 --out docs/results/phase1
 python -m cda_rsi.market.convert imbalance BTC_sample_7d.csv btc_replay.csv --tick 1
 ```
 
+## Phase 2 (the L1 curriculum)
+
+[docs/phase2.md](docs/phase2.md). A PSRO-style opponent population (Nash mixture over past
+generations) and a market-regime generator (keeps exogenous markets that are neither solved nor
+impossible, by regret against an informed oracle), applied to gym-CDA's trainer by an env-wrapper
+extension, `rsi_curriculum`. Three arms (fixed league, PSRO, PSRO plus regimes) at equal env
+steps, scored by the frozen evaluator. Built and smoke-tested; the comparison has not run yet.
+
+```bash
+python -m cda_rsi.phase2 run --arms fixed psro curriculum --seeds 0 1 2 3 --out runs/p2 --parallel 4
+python -m cda_rsi.phase2 score --out runs/p2 --workers 4
+python -m cda_rsi.phase2 report --out runs/p2
+```
+
 Install and tests: [docs/development.md](docs/development.md).
