@@ -390,6 +390,9 @@ def build_algo(cfg: TrainConfig):
         warn_about_foreign_checkpoints(cfg)
 
     algo = ppo.build_algo()
+    if cfg.init_weights_from:
+        logger.info("trainable modules start from %s", dict(cfg.init_weights_from))
+        algorithms.load_initial_weights(algo, cfg.init_weights_from)
     log_module_sizes(algo, cfg)
     return algo, callback_instance
 

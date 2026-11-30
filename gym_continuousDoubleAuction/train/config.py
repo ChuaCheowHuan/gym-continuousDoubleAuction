@@ -313,6 +313,9 @@ class TrainConfig:
     # checkpoint being restored already contains whatever the pretraining
     # contributed.
     pretrained_encoder_path: Optional[str] = _default("pretrained_encoder_path")
+    # {module_id: saved RLModule dir}: where a fresh run's trainable modules start
+    # (docs/32 section 5). Ignored on a restore.
+    init_weights_from: Dict[str, str] = _default("init_weights_from")
 
     # --- League self-play ----------------------------------------------------
     std_dev_multiplier: float = _default("std_dev_multiplier")
@@ -424,6 +427,7 @@ class TrainConfig:
         from gym_continuousDoubleAuction.train import algorithms
 
         algorithms.validate_settings(self.algorithm, self.algorithm_settings)
+        algorithms.check_init_weights(self.init_weights_from, self.num_trained_agents)
         if self.algorithm != "ppo":
             from gym_continuousDoubleAuction.train.model.encoders import encoder_learner_path
 

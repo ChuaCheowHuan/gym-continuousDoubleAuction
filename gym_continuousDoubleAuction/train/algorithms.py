@@ -189,3 +189,78 @@ def name_of(config) -> str:
         if isinstance(config, config_class(name)):
             return name
     return "ppo"
+
+
+def check_init_weights(mapping: Mapping[str, str], num_trained_agents: int) -> None:
+    """Refuse an `init_weights_from` naming a module that is not trainable, or no directory.
+
+    Checked when the config is built, so a typo fails before an algorithm is.
+    """
+    import os
+
+    from gym_continuousDoubleAuction.train.policy.policy_handler import trainable_policy_ids
+
+    trainable = set(trainable_policy_ids(num_trained_agents))
+    unknown = sorted(set(mapping) - trainable)
+    if unknown:
+        raise ValueError(
+            f"init_weights_from names {unknown}, which are not trainable modules "
+            f"({sorted(trainable)})."
+        )
+    missing = sorted(pid for pid, path in mapping.items() if not os.path.isdir(str(path)))
+    if missing:
+        raise ValueError(
+            f"init_weights_from: no saved module directory for {missing} "
+            f"({[mapping[m] for m in missing]})."
+        )
+
+
+def load_initial_weights(algo, mapping: Mapping[str, str]) -> None:
+    """Load each saved module's whole state into a freshly built run (docs/32 section 5).
+
+    Into the Learner, then pushed to every EnvRunner without a weights sequence
+    number, the league's champion route (`callbk/league.py`), so the sampler acts
+    with the loaded weights from the first step. A module with target networks
+    (APPO) has them set to the loaded online networks, rather than to the source
+    file's targets, so V-trace starts from the policy being trained.
+
+    Raises:
+        RuntimeError: a source does not fit its module (another class or shape).
+    """
+    if not mapping:
+        return
+    from ray.rllib.core import COMPONENT_LEARNER, COMPONENT_RL_MODULE
+    from ray.rllib.core.rl_module.apis.target_network_api import TargetNetworkAPI
+    from ray.rllib.core.rl_module.rl_module import RLModule
+
+    states = {}
+    for pid, path in mapping.items():
+        source = RLModule.from_checkpoint(path)
+        states[pid] = source.get_state()
+    try:
+        algo.learner_group.set_state({COMPONENT_LEARNER: {COMPONENT_RL_MODULE: states}})
+    except Exception as exc:
+        raise RuntimeError(
+            f"init_weights_from: a saved module does not fit this run's module "
+            f"({type(exc).__name__}: {exc}). The source must have the same algorithm, "
+            "encoder and settings."
+        ) from exc
+
+    pids = list(mapping)
+
+    def sync_targets(learner):
+        for pid in pids:
+            module = learner.module[pid].unwrapped()
+            if isinstance(module, TargetNetworkAPI):
+                for online, target in module.get_target_network_pairs():
+                    target.load_state_dict(online.state_dict())
+
+    algo.learner_group.foreach_learner(sync_targets)
+    weights = algo.learner_group.get_state(
+        components=[f"{COMPONENT_LEARNER}/{COMPONENT_RL_MODULE}/{pid}" for pid in pids],
+        inference_only=True,
+    )[COMPONENT_LEARNER][COMPONENT_RL_MODULE]
+    algo.env_runner_group.foreach_env_runner(
+        lambda runner: runner.set_state({COMPONENT_RL_MODULE: weights}),
+        local_env_runner=True,
+    )
