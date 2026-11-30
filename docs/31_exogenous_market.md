@@ -80,7 +80,8 @@ Each is an ordinary `Trader`, numbered after the agents in the order market make
 traders, noise traders, replay, each with its own `cash`. So the cash checks, self-match
 prevention, matching, fees, the margin and liquidation rules and NAV conservation cover them as
 they cover the agents: `sum(NAV) + fees_collected` equals the starting cash of every account,
-agents and background together. Only the agents (`env.agent_traders`) get observations,
+agents and background together. Training's per-episode audit sums the same accounts
+([29](29_fixed_issues.md) S2-17). Only the agents (`env.agent_traders`) get observations,
 rewards, terminations and infos; the spaces are the same with the key on or off.
 
 | Kind | Each step |

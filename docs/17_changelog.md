@@ -4864,3 +4864,18 @@ with the fundamental 0.83, the informed trader +919 ± 323 per episode at settle
 +3,450 ± 221, each noise trader about −2,000. The informed `max_size` default is 50, not 10: at
 10, two agents trading at random drowned the informed flow out ([31](31_exogenous_market.md)
 §2.1).
+
+## 122. Training's NAV audit counts the background traders (2026-11-30)
+
+Fixes [29](29_fixed_issues.md) S2-17: with `exogenous.enabled`, every training episode read as a
+NAV conservation violation, so a strict run stopped on iteration 1.
+
+- **`train/callbk/nav_audit.py`**: `_traders` splits the env's traders into the agents and the
+  `num_background` traders after them; `ledger_fees` counts every account's fees; `background`
+  returns the background accounts' NAV and starting cash (`start_cash`), which the callback adds
+  to both sides of the check. `background_configured` skips and counts the check when the market
+  is on and the accounts cannot be read.
+- **`test_exogenous.py`** gains `TestTrainingNavAudit` (3 tests, 37 in the file): an intact
+  ledger passes with and without fees, and cash created in a background account is caught. The
+  first two fail on the previous source.
+
