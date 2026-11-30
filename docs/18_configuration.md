@@ -1091,6 +1091,16 @@ throw away a good one. A checkpoint written before the group existed is compared
 such a run actually *did* (torch's own Adam) rather than being skipped. The same rule covers
 `extensions_enabled` and every extension setting (§5.7).
 
+### 5.6.3 The `algorithm` group
+
+Which RLlib algorithm trains the trainable modules ([32](32_algorithms.md)). Both keys are
+unrestorable: a resume must use the checkpoint's algorithm.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `algorithm` | `"ppo"` | `"ppo"`, `"appo"` or `"impala"`. `"ppo"` builds exactly what a run built before the key existed |
+| `algorithm_settings` | `{"ppo": {}, "appo": {}, "impala": {}}` | Extra `.training()` arguments per algorithm; null or absent is RLlib's default. A key the algorithm does not accept, or one another group sets (`lr`, `gamma`, the entropy schedule, the batch size; and for `ppo` its `num_epochs`, `lambda_`, `minibatch_size`), is refused. The `appo` and `impala` blocks are where their epochs and APPO's circular buffer are set |
+
 ### 5.7 The `extensions` group
 
 Separately installed packages that add to the learning stack ([30](30_extensions.md)). Both keys
