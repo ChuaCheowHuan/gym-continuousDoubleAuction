@@ -46,7 +46,36 @@ REPORT_JSON = "noise_floor.json"
 REPORT_MD = "noise_floor.md"
 
 
-def train_command(seed: int, run_dir: str, tier: Dict[str, int], trained: int) -> List[str]:
+def parse_sets(items: Sequence[str]) -> Dict[str, Any]:
+    """`["KEY=JSON", ...]` to `{KEY: value}`; a value that is not JSON is kept as a string."""
+    out: Dict[str, Any] = {}
+    for item in items:
+        key, sep, raw = item.partition("=")
+        if not sep or not key or not raw:
+            raise ValueError(f"--set wants KEY=VALUE, got {item!r}")
+        try:
+            out[key] = json.loads(raw)
+        except json.JSONDecodeError:
+            out[key] = raw
+    return out
+
+
+def write_config(overrides: Dict[str, Any], path: str) -> str:
+    """A gym-CDA `--config` file holding only `overrides`.
+
+    gym-CDA's `TrainConfig.from_json` takes every key a file omits from its checked-in
+    `train_config.json` and flattens groups one level, so one group is enough. An unknown key
+    is refused there, before any training starts.
+    """
+    with open(path, "w") as fh:
+        json.dump({"_note": "noise_floor --set overrides", "overrides": overrides}, fh, indent=2)
+    return path
+
+
+def train_command(
+    seed: int, run_dir: str, tier: Dict[str, int], trained: int, config: Optional[str] = None
+) -> List[str]:
+    extra = ["--config", config] if config else []
     return [
         sys.executable,
         "-m",
@@ -66,17 +95,28 @@ def train_command(seed: int, run_dir: str, tier: Dict[str, int], trained: int) -
         "--run-id",
         f"seed{seed}",
         "--no-episode-data",
+        *extra,
     ]
 
 
-def train(seeds: Sequence[int], out: str, tier: str, parallel: int, trained: int) -> None:
+def train(
+    seeds: Sequence[int],
+    out: str,
+    tier: str,
+    parallel: int,
+    trained: int,
+    overrides: Optional[Dict[str, Any]] = None,
+) -> None:
     os.makedirs(out, exist_ok=True)
+    config = (
+        write_config(overrides, os.path.join(out, "train_overrides.json")) if overrides else None
+    )
     env = dict(os.environ, OMP_NUM_THREADS="1")
     env.setdefault("CDA_LOG_LEVEL", "WARNING")
 
     def one(seed):
         run_dir = os.path.join(out, f"seed{seed}")
-        cmd = train_command(seed, run_dir, TIERS[tier], trained)
+        cmd = train_command(seed, run_dir, TIERS[tier], trained, config)
         started = time.time()
         with open(os.path.join(out, f"seed{seed}.log"), "w") as log:
             code = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, env=env).returncode
@@ -91,6 +131,7 @@ def train(seeds: Sequence[int], out: str, tier: str, parallel: int, trained: int
                 "tier": tier,
                 **TIERS[tier],
                 "trained_agents": trained,
+                "overrides": overrides or {},
                 "seeds": list(seeds),
                 "exit_codes": codes,
             },
@@ -159,6 +200,29 @@ def _seed_of(path: str) -> int:
         return int(name.replace("seed", ""))
     except ValueError:
         return 10**9
+
+
+def restrict(rows: Sequence[Dict[str, Any]], regimes: Sequence[str]) -> List[Dict[str, Any]]:
+    """The rows re-scored on `regimes` only: each module's score, sem and marked score from
+    its cells in those regimes, the way `score.score` forms them over all cells (the mean of
+    cell means; the sem from the cells' sems, which is exact for equal cell sizes)."""
+    out = []
+    for r in rows:
+        cells = [c for c in r.get("cells", []) if c["regime"] in regimes]
+        if not cells:
+            raise ValueError(f"{r.get('seed')}:{r.get('module')}: no cell in {list(regimes)}")
+        k = len(cells)
+        sems = [c.get("return_sem") or 0.0 for c in cells]
+        out.append(
+            dict(
+                r,
+                score=float(np.mean([c["return_mean"] for c in cells])),
+                score_sem=float(np.sqrt(np.sum(np.square(sems)))) / k,
+                marked_score=float(np.mean([c["marked_return_mean"] for c in cells])),
+                cells=cells,
+            )
+        )
+    return out
 
 
 def report(
@@ -275,26 +339,55 @@ def main(argv=None) -> int:
     t.add_argument("--tier", choices=sorted(TIERS), default="standard")
     t.add_argument("--parallel", type=int, default=2)
     t.add_argument("--trained-agents", type=int, default=2)
+    t.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="KEY=JSON",
+        help="Override a gym-CDA train_config key for every seed, e.g. "
+        "--set 'exogenous={\"enabled\": true}' --set terminal_valuation=settlement.",
+    )
     s = sub.add_parser("score")
     s.add_argument("--out", default="runs/noise")
     s.add_argument("--workers", type=int, default=1)
     r = sub.add_parser("report")
     r.add_argument("--out", default="runs/noise")
+    r.add_argument(
+        "--regimes",
+        nargs="+",
+        default=None,
+        help="Score each module on these panel regimes only (e.g. the exogenous ones).",
+    )
     args = p.parse_args(argv)
 
     if args.cmd == "train":
-        train(args.seeds, args.out, args.tier, args.parallel, args.trained_agents)
+        train(
+            args.seeds,
+            args.out,
+            args.tier,
+            args.parallel,
+            args.trained_agents,
+            parse_sets(args.set),
+        )
         return 0
     if args.cmd == "score":
         score_runs(args.out, args.workers)
     with open(os.path.join(args.out, SCORES_FILE)) as fh:
         rows = json.load(fh)
+    regimes = getattr(args, "regimes", None)
+    suffix = ""
+    if regimes:
+        rows = restrict(rows, regimes)
+        suffix = "_" + "+".join(regimes)
     rep = report(rows)
+    if regimes:
+        rep["regimes"] = list(regimes)
     text = render(rep, rows)
     print(text)
-    with open(os.path.join(args.out, REPORT_JSON), "w") as fh:
+    stem_json, stem_md = (os.path.splitext(n) for n in (REPORT_JSON, REPORT_MD))
+    with open(os.path.join(args.out, stem_json[0] + suffix + stem_json[1]), "w") as fh:
         json.dump(rep, fh, indent=2)
-    with open(os.path.join(args.out, REPORT_MD), "w") as fh:
+    with open(os.path.join(args.out, stem_md[0] + suffix + stem_md[1]), "w") as fh:
         fh.write(text + "\n")
     return 0
 
