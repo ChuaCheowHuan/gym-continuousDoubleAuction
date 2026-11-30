@@ -1,0 +1,42 @@
+{
+  "_note": "The frozen evaluator's panel: who a candidate plays, in which markets, under which protocol. Part of the frozen tree: editing it changes FROZEN.sha256, and scoring refuses until a human re-freezes (docs/evaluator.md). 'split' is 'validation' (the loop sees these scores) or 'test' (sealed: touched once per phase, plan section 9).",
+  "version": 1,
+  "protocol": {
+    "_note": "env is passed to gym-CDA's env; keys it does not list fall back to gym-CDA config/env_defaults.json at the pinned commit. It matches the training run's observation-shaping keys (init_cash, tick, n_hist, book_mode, a fixed 512-step horizon) so a candidate sees the observation it was trained on. The candidate takes one of num_agents seats, rotating with the episode; the other seats are the opponent. noise_seats more seats are uniformly random traders, unscored: gym-CDA has no exogenous flow until Phase 1, and without them the scripted rules never trade with each other. Two, because one alone cannot trade with itself (self-match prevention), so the price would move only when the candidate trades.",
+    "env": {
+      "init_cash": 1000000,
+      "tick_size": 1,
+      "max_step": 512,
+      "episode_length_mode": "fixed",
+      "n_hist": 4,
+      "book_mode": "grid",
+      "initial_price_min": 10,
+      "initial_price_max": 100,
+      "liquidation": "market_adl"
+    },
+    "num_agents": 4,
+    "noise_seats": 2,
+    "episodes_per_cell": 4,
+    "base_seed": 20261130,
+    "deterministic": false,
+    "_note_liquidation_haircut": "The score is NAV with the final position valued at what it fetches against the final book (play.liquidation_value), not at the mark: a trained league was found piling up longs of thousands of contracts in a thin book and marking them at a mid it moved, a profit no one could collect (docs/phase0.md). Contracts the visible book cannot absorb are valued at the deepest visible price moved this fraction against the holder.",
+    "liquidation_haircut": 0.5
+  },
+  "opponents": [
+    {"name": "random", "kind": "random", "split": "validation"},
+    {"name": "mm_tight", "kind": "market_maker", "params": {"half_spread": 1, "size": 0.02, "max_inventory": 50, "refresh_every": 8}, "split": "validation"},
+    {"name": "momentum_fast", "kind": "momentum", "params": {"lookback": 8, "threshold": 2, "size": 0.1, "max_inventory": 60}, "split": "validation"},
+    {"name": "meanrev_fast", "kind": "mean_reversion", "params": {"window": 16, "threshold": 2, "size": 0.02, "max_inventory": 60}, "split": "validation"},
+    {"name": "mm_wide", "kind": "market_maker", "params": {"half_spread": 3, "size": 0.05, "max_inventory": 100, "refresh_every": 16}, "split": "test"},
+    {"name": "momentum_slow", "kind": "momentum", "params": {"lookback": 32, "threshold": 4, "size": 0.2, "max_inventory": 120}, "split": "test"},
+    {"name": "meanrev_slow", "kind": "mean_reversion", "params": {"window": 64, "threshold": 4, "size": 0.05, "max_inventory": 120}, "split": "test"}
+  ],
+  "regimes": [
+    {"name": "base", "env": {}, "split": "validation"},
+    {"name": "batch_clearing", "env": {"step_clearing": "batch"}, "split": "validation"},
+    {"name": "taker_10bps", "env": {"maker_fee_bps": 0, "taker_fee_bps": 10}, "split": "validation"},
+    {"name": "pro_rata", "env": {"matching_rule": "pro_rata"}, "split": "test"},
+    {"name": "pro_rata_batch_fees", "env": {"matching_rule": "pro_rata", "step_clearing": "batch", "maker_fee_bps": -1, "taker_fee_bps": 5}, "split": "test"}
+  ],
+  "snapshots": []
+}
