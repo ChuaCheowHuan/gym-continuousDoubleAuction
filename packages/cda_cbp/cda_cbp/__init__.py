@@ -25,6 +25,13 @@ except PackageNotFoundError:  # a source checkout that was never installed
 #: it observes and replaces units after the whole optimiser step.
 LEARNER_ORDER = 100
 
+#: The gym-CDA `algorithm` menu entries CBP works under (gym-CDA docs/32). CBP acts on the
+#: optimiser step and the trunk's layers, not on any algorithm's loss, so it runs under every
+#: entry. Passed only to a gym-CDA that has the field (2.4 and later); an older one runs PPO only.
+ALGORITHMS = ("ppo", "appo", "impala")
+
+_menu = {"algorithms": ALGORITHMS} if "algorithms" in Extension.__dataclass_fields__ else {}
+
 EXTENSION = Extension(
     name=config.NAME,
     version=__version__,
@@ -32,4 +39,5 @@ EXTENSION = Extension(
     validate=config.validate,
     learner_mixin=CBPLearnerMixin,
     learner_order=LEARNER_ORDER,
+    **_menu,
 )
