@@ -51,8 +51,8 @@ def liquidation_value(env, index: int, haircut: float) -> float:
     if left:
         ref = deepest if deepest is not None else float(_mark(env))
         cash += left * ref * ((1.0 - haircut) if q > 0 else (1.0 + haircut))
-    cash -= abs(cash) * fee
-    return cash if q > 0 else -cash
+    # The fee is a cost on either side: it comes off a long's proceeds and onto a short's bill.
+    return cash * (1.0 - fee) if q > 0 else -cash * (1.0 + fee)
 
 
 def _mark(env) -> float:

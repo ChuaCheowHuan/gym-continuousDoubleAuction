@@ -115,3 +115,27 @@ so it has **not yet recorded real data**: start it on an always-on machine
 Phase 1 (information process in gym-CDA) can start; it can run beside the recorder. Before
 Phase 2, re-measure the noise floor after the fix in decision 1, since the bimodality comes
 from the exploit.
+
+## Addendum (2026-11-30): evaluator digest `7cda33b8…`
+
+**Fee fix.** `liquidation_value` took the taker fee off a short's buy-back bill when it should
+have added it, so a short was charged slightly too little in fee regimes (`taker_10bps`). This is
+now fixed and re-frozen, and the new digest is `7cda33b8…`. Scores from `d1557ae7…` are not
+compared with scores from the new digest.
+
+The effect is negligible. Re-scoring the 16 modules above with the fee charged correctly gives
+−15.7% at haircut 0.5, unchanged at this precision.
+
+**Training at liquidation value.** gym-CDA #381 and #382 make training value the final position
+at liquidation (haircut 0.5) by default; decision 1 above. 8 seeds were retrained at the same
+tier and scored on the validation split, with the fee charged correctly:
+
+| Training reward | Marked | Haircut 0 | 0.5 | 1 | Seed sd at 0.5 | Mean abs end position |
+|---|---|---|---|---|---|---|
+| mark (above) | +35.7% | +25.5% | −15.7% | −56.8% | 8.3 pts | 6,700 |
+| liquidation, 0.5 | +8.8% | +7.1% | −4.6% | −16.3% | 2.1 pts | 2,256 |
+
+The bimodal split is gone: every new module scores between −1.7% and −10.8%. The modules still
+end episodes holding more than the book can absorb, so the score's sign still depends on the
+haircut. The noise floor for later phases is the 2.1-point figure. It comes from a normal
+approximation over 8 seeds, so re-measure it with more seeds before Phase 2.
