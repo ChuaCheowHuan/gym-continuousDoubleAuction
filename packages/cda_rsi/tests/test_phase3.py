@@ -512,3 +512,13 @@ def test_a_budgeted_run_trains_and_checkpoints_every_iteration(arm, tmp_path):
     assert rows[-1]["env_steps"] >= 300
     for r in rows:
         assert os.path.isdir(B.checkpoint_path(str(tmp_path / "t"), r["iteration"]))
+
+
+def test_pbt_ranks_a_generation_that_trained_on_nothing_as_unfit():
+    # APPO's learner lags its sampler: a short generation can be scored on initial weights.
+    trained = {"generation": 0, "fitness": 0.5, "trained_steps": 128}
+    untrained = {"generation": 0, "fitness": 0.9, "trained_steps": 0}
+    older = {"generation": 0, "fitness": 0.2}  # a state written before trained steps
+    assert pbt.generation_fitness(trained) == 0.5
+    assert pbt.generation_fitness(untrained) is None
+    assert pbt.generation_fitness(older) == 0.2
