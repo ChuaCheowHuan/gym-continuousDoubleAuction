@@ -20,7 +20,7 @@ from gym_continuousDoubleAuction.train.model.encoders import (
 )
 from gym_continuousDoubleAuction.train.policy.policy_handler import CHAMPION_PREFIX
 from gym_continuousDoubleAuction.train.config import TrainConfig
-from gym_continuousDoubleAuction.train import extensions
+from gym_continuousDoubleAuction.train import algorithms, extensions
 
 logger = get_logger("gym_continuousDoubleAuction.train.train")
 
@@ -433,6 +433,10 @@ UNRESTORABLE_CONFIG_KEYS = (
     # Which installed extensions are composed in (docs/30). Each one's own
     # settings are fingerprinted as `ext.<name>.<key>` and checked below.
     "extensions_enabled",
+    # Which algorithm trains (docs/32). `from_checkpoint` rebuilds the
+    # checkpoint's own Algorithm class, so a resume that names another one would
+    # keep training with the old one and say nothing.
+    "algorithm",
 )
 
 
@@ -449,6 +453,7 @@ PRE_FEATURE_BEHAVIOUR = {
     "adam_betas": (0.9, 0.999),
     "adam_weight_decay": 0.0,
     "extensions_enabled": (),
+    "algorithm": "ppo",
 }
 
 
@@ -479,7 +484,8 @@ def _legacy_cbp_settings(group: dict) -> Optional[dict]:
 def _config_fingerprint(config) -> dict:
     """The comparable subset of an AlgorithmConfig, flattened to scalars."""
     missing = object()
-    fingerprint = {}
+    # From the config's class, so every checkpoint has one: a PPOConfig is "ppo".
+    fingerprint = {"algorithm": algorithms.name_of(config)}
 
     for key in (
         "lr",

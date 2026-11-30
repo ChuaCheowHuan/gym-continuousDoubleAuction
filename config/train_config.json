@@ -107,6 +107,17 @@
     "num_learners": 0,
     "num_gpus_per_learner": 0.25
   },
+  "algorithm": {
+    "_source": "gym_continuousDoubleAuction/train/algorithms.py (docs/32_algorithms.md)",
+    "_note": "Which RLlib algorithm trains the league's trainable modules. 'ppo' is the default and builds exactly what every run before this group built. 'appo' (asynchronous PPO with V-trace, target networks and a circular replay buffer that reuses each batch) and 'impala' (V-trace actor-critic) keep the action mask, the MoE load-balancing term, tuned Adam, the league callback and checkpointing. The `ppo` group's num_epochs, lambda_ and minibatch_size apply to PPO only; lr, gamma, the entropy schedule and the batch size apply to every algorithm. An encoder that brings its own PPO Learner (jepa) trains only under ppo, and an extension only under the algorithms it declares. Unrestorable: a resume must use the checkpoint's algorithm.",
+    "_note_settings": "Extra keyword arguments for the selected algorithm's .training(), keyed by algorithm. A null value or an absent key means RLlib's own default, which is read from RLlib, not restated here. A key the algorithm's .training() does not accept, or one another group already sets, is refused when the config is built. APPO's circular buffer (circular_buffer_num_batches, circular_buffer_iterations_per_batch) is how much old data it reuses. Blocks for an algorithm that is not selected are still checked, and otherwise ignored.",
+    "algorithm": "ppo",
+    "algorithm_settings": {
+      "ppo": {},
+      "appo": {},
+      "impala": {}
+    }
+  },
   "ppo": {
     "num_episodes_per_iter": 4,
     "num_epochs": 4,
@@ -149,6 +160,8 @@
     "encoder_type": "mlp",
     "_note_pretrained": "pretrained_encoder_path points at a pretrained-encoder directory (the format in train/model/encoders/pretrained.py, written for example by cda-jepa's `python -m cda_jepa.pretrain`), whose weights the trainable modules start from instead of a fresh initialisation. null means no pretraining. The checkpoint carries an encoder fingerprint that is checked against encoder_type and encoder_specs when the module spec is built, so pointing at a checkpoint for a different architecture is a hard error there rather than a shape failure inside RLlib. It is NOT a structural key: it changes where the weights start, not their shape, so resuming a run that used one is fine - the restored checkpoint already contains whatever pretraining contributed. `mlp` cannot use one, having no self-supervised objective that could have produced the weights.",
     "pretrained_encoder_path": null,
+    "_note_init_weights": "init_weights_from maps a trainable module id to a saved RLModule directory (a checkpoint's learner_group/learner/rl_module/<id>) that module starts from, instead of a fresh initialisation; {} starts every module fresh. Its whole state is loaded, so the source must be the same module class (same algorithm, encoder and settings): population-based training uses it to give a lineage a better lineage's weights under new settings, which a resume cannot do because the checkpoint's own config wins. Ignored when a checkpoint is restored. Not structural or unrestorable: it decides where the weights start, nothing else (docs/32 section 5).",
+    "init_weights_from": {},
     "encoder_specs": {
       "transformer": {
         "_note": "tokenization decides what a token is: 'time' = one per snapshot (n_hist of them - too few to attend over at n_hist 4, kept for ablation), 'level' = one per book level from the newest snapshot, 'both' = one per (snapshot, level) cell. Under 'level' and 'both' a token is that level's [bid_price, bid_size, ask_price, ask_size] and the market-level scalars ride on an extra global token per snapshot, so the sequence is n_hist * (k_rows + 1) long, not n_hist * k_rows.",

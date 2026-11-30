@@ -4879,3 +4879,29 @@ NAV conservation violation, so a strict run stopped on iteration 1.
   ledger passes with and without fees, and cash created in a background account is caught. The
   first two fail on the previous source.
 
+
+## 123. The algorithm menu: PPO, APPO and IMPALA (version 2.4.0, 2026-11-30)
+
+`train/build.py` always built a `PPOConfig`. The research plan's Phase 3 (cda_rsi) compares
+learning algorithms, which needs the algorithm to be a config key ([32](32_algorithms.md)).
+
+- **New keys `algorithm`** (`"ppo"` by default, `"appo"`, `"impala"`) **and
+  `algorithm_settings`** (extra `.training()` arguments per algorithm, checked against RLlib's
+  signatures; a key another group sets is refused), in `train_config.json`
+  ([18](18_configuration.md) §5.6.3). The default builds exactly what a run built before.
+- **`train/algorithms.py`**: the menu, its config classes, Learners and module classes.
+  **`train/model/vtrace_learner.py`**: `CDAIMPALATorchLearner`, `CDAAPPOTorchLearner` and
+  `CDAAPPOTorchRLModule`, whose target network is masked like the live one, because V-trace
+  reads its log-probabilities.
+- **`moe_learner.CDALossMixin`**: the MoE term and the `_policy_value_loss` seam, now a mixin
+  ahead of each algorithm's Learner. `CDAPPOTorchLearner` keeps its name and module.
+- **`Extension.algorithms`**: the algorithms an extension works under, `("ppo",)` by default,
+  checked when the `TrainConfig` is built ([30](30_extensions.md) §1).
+- **Resumes**: `algorithm` is unrestorable, read from the checkpoint's config class; every
+  checkpoint from before reads as `ppo`.
+- **New key `init_weights_from`** (`{}`): where a fresh run's trainable modules start, a saved
+  RLModule directory per module id, for population-based training ([32](32_algorithms.md) §5).
+- **Tests**: `test_algorithms.py` (35) and `integration/test_algorithms_wiring.py` (3). Unit
+  total 2,177, integration 135, suite 2,312.
+- **Version** 2.4.0 in `setup.py`, `CITATION.cff` and the README, for the extension field
+  packages pin against.

@@ -267,6 +267,14 @@ class TrainConfig:
     entropy_coeff_final: float = _default("entropy_coeff_final")
     entropy_decay_iters: int = _default("entropy_decay_iters")
 
+    # --- Algorithm -----------------------------------------------------------
+    # Which RLlib algorithm trains the trainable modules (train/algorithms.py,
+    # docs/32): "ppo" (the default, unchanged), "appo" or "impala". Extra
+    # `.training()` arguments per algorithm, null meaning RLlib's default.
+    # Both are unrestorable on a resume.
+    algorithm: str = _default("algorithm")
+    algorithm_settings: Dict[str, Any] = _default("algorithm_settings")
+
     # --- Optimiser -----------------------------------------------------------
     # Both default to torch's own values, so a run that changes neither builds
     # exactly the optimiser RLlib has always built. Set them to reproduce the
@@ -305,6 +313,9 @@ class TrainConfig:
     # checkpoint being restored already contains whatever the pretraining
     # contributed.
     pretrained_encoder_path: Optional[str] = _default("pretrained_encoder_path")
+    # {module_id: saved RLModule dir}: where a fresh run's trainable modules start
+    # (docs/32 section 5). Ignored on a restore.
+    init_weights_from: Dict[str, str] = _default("init_weights_from")
 
     # --- League self-play ----------------------------------------------------
     std_dev_multiplier: float = _default("std_dev_multiplier")
@@ -413,6 +424,19 @@ class TrainConfig:
 
         validate_encoder_type(self.encoder_type, self.extensions_enabled)
 
+        from gym_continuousDoubleAuction.train import algorithms
+
+        algorithms.validate_settings(self.algorithm, self.algorithm_settings)
+        algorithms.check_init_weights(self.init_weights_from, self.num_trained_agents)
+        if self.algorithm != "ppo":
+            from gym_continuousDoubleAuction.train.model.encoders import encoder_learner_path
+
+            if encoder_learner_path(self.encoder_type) is not None:
+                raise ValueError(
+                    f"encoder_type {self.encoder_type!r} brings its own PPO Learner, so it "
+                    f"trains only under algorithm 'ppo'; got algorithm {self.algorithm!r}."
+                )
+
         if not 0.0 < self.gamma <= 1.0:
             raise ValueError(f"gamma must be in (0, 1]; got {self.gamma}.")
         if not 0.0 <= self.lambda_ <= 1.0:
@@ -454,8 +478,8 @@ class TrainConfig:
         share = self.train_batch_size // learners
         # With minibatch_size null, build_config passes nothing and RLlib uses its own PPO
         # default, read from RLlib rather than restated here (#307).
-        minibatch = self.minibatch_size
-        if minibatch is None:
+        minibatch = self.minibatch_size if self.algorithm == "ppo" else None
+        if minibatch is None and self.algorithm == "ppo":
             from ray.rllib.algorithms.ppo import PPOConfig
 
             minibatch = PPOConfig().minibatch_size

@@ -94,8 +94,14 @@ EXTENSION = Extension(
     module_ids=pick,  # optional (settings, trainable_ids) -> ids; default all
     env_wrapper=wrap,  # optional (env, settings) -> env
     structural_keys=("width",),  # settings that change a tensor shape
+    algorithms=("ppo", "appo"),  # optional; the algorithms it works under, default ("ppo",)
 )
 ```
+
+`algorithms` names the `algorithm` menu entries ([32](32_algorithms.md)) the extension works
+under. It defaults to `("ppo",)`, because every extension written before the menu assumed PPO's
+loss and batch columns; enabling one under an algorithm it does not list raises when the
+`TrainConfig` is built.
 
 Discovery lists the entry points from package metadata and imports nothing. Only a name a run
 enables, or a checkpoint being restored records, is imported, so an installed package costs a run
