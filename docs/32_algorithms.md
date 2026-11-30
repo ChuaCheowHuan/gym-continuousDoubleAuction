@@ -80,3 +80,20 @@ observation and action spaces as a PPO one and loads with `probe.features.load_m
 other, so frozen snapshots from runs with different algorithms can play in one market as
 inference-only opponents. cda_rsi's `rsi_curriculum` extension does that for its population
 (cda_rsi `docs/phase3.md`).
+
+## 5. Starting from saved weights: `init_weights_from`
+
+`init_weights_from` maps a trainable module id to a saved RLModule directory (a checkpoint's
+`learner_group/learner/rl_module/<id>`), and a fresh run's module starts from it instead of a
+random initialisation. Population-based training needs this: when a lineage takes a better
+lineage's weights under new settings, a resume cannot do it, because the checkpoint's own config
+wins (§3).
+
+- The whole state is loaded, so the source must be the same module class: the same algorithm,
+  encoder and settings. One that does not fit raises when the run is built.
+- The weights go into the Learner, then to every EnvRunner without a weights sequence number,
+  the route the league uses for a champion, so sampling starts with them.
+- Under APPO the target networks are set to the loaded online networks.
+- The optimiser starts fresh. Ignored when a checkpoint is restored.
+- Checked when the config is built: an id that is not a trainable module, or a path that is not
+  a directory, raises.

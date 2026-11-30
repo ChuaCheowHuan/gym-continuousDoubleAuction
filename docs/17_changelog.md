@@ -4899,7 +4899,9 @@ learning algorithms, which needs the algorithm to be a config key ([32](32_algor
   checked when the `TrainConfig` is built ([30](30_extensions.md) §1).
 - **Resumes**: `algorithm` is unrestorable, read from the checkpoint's config class; every
   checkpoint from before reads as `ppo`.
-- **Tests**: `test_algorithms.py` (31) and `integration/test_algorithms_wiring.py` (2). Unit
-  total 2,173, integration 134, suite 2,307.
+- **New key `init_weights_from`** (`{}`): where a fresh run's trainable modules start, a saved
+  RLModule directory per module id, for population-based training ([32](32_algorithms.md) §5).
+- **Tests**: `test_algorithms.py` (35) and `integration/test_algorithms_wiring.py` (3). Unit
+  total 2,177, integration 135, suite 2,312.
 - **Version** 2.4.0 in `setup.py`, `CITATION.cff` and the README, for the extension field
   packages pin against.

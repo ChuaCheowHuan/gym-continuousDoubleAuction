@@ -1100,6 +1100,7 @@ unrestorable: a resume must use the checkpoint's algorithm.
 |---|---|---|
 | `algorithm` | `"ppo"` | `"ppo"`, `"appo"` or `"impala"`. `"ppo"` builds exactly what a run built before the key existed |
 | `algorithm_settings` | `{"ppo": {}, "appo": {}, "impala": {}}` | Extra `.training()` arguments per algorithm; null or absent is RLlib's default. A key the algorithm does not accept, or one another group sets (`lr`, `gamma`, the entropy schedule, the batch size; and for `ppo` its `num_epochs`, `lambda_`, `minibatch_size`), is refused. The `appo` and `impala` blocks are where their epochs and APPO's circular buffer are set |
+| `init_weights_from` | `{}` | `{module_id: saved RLModule dir}`: where a fresh run's trainable modules start. Same module class only; ignored on a restore ([32](32_algorithms.md) §5). Lives in the `encoder` group beside `pretrained_encoder_path` |
 
 ### 5.7 The `extensions` group
 
