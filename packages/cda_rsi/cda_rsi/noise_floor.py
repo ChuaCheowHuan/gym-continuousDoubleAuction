@@ -1,0 +1,303 @@
+"""The seed noise floor: how far apart two PPO runs land when only the seed differs (plan §7 P0).
+
+    python -m cda_rsi.noise_floor train --seeds 0 1 2 3 4 5 6 7 --out runs/noise --parallel 3
+    python -m cda_rsi.noise_floor score --out runs/noise --workers 4
+    python -m cda_rsi.noise_floor report --out runs/noise
+
+`train` runs gym-CDA's own trainer once per seed at one tier (default: the plan's "standard"
+tier, 4 agents, 512-step episodes, 30 iterations), each in its own directory. `score` puts each
+run's final trainable modules through the frozen evaluator on the validation split. `report`
+turns the scores into the numbers Phase 0 has to deliver:
+
+- the across-seed spread of the evaluator score (`sigma_seed`), next to the evaluation noise of
+  one checkpoint (`sigma_eval`, from its episodes), so it is clear which one dominates;
+- how many seeds per arm separate two arms by a given gap, with and without a correction for
+  trying several candidates at once;
+- the smallest gap 3, 5, 8 and 10 seeds can detect.
+
+A run's score is the mean over its trainable modules (gym-CDA trains `num_trained_agents` of
+them in one league); each module's own score is kept too.
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Dict, List, Optional, Sequence
+
+import numpy as np
+
+from cda_rsi.evaluator import stats
+
+TIERS = {
+    # The plan's §10.3 tiers. `screen` is for checking the pipeline, not for measuring.
+    "screen": {"agents": 4, "max_step": 512, "iters": 4},
+    "standard": {"agents": 4, "max_step": 512, "iters": 30},
+    "full": {"agents": 8, "max_step": 4096, "iters": 16},
+}
+SCORES_FILE = "scores.json"
+REPORT_JSON = "noise_floor.json"
+REPORT_MD = "noise_floor.md"
+
+
+def train_command(seed: int, run_dir: str, tier: Dict[str, int], trained: int) -> List[str]:
+    return [
+        sys.executable,
+        "-m",
+        "gym_continuousDoubleAuction.train.train",
+        "--agents",
+        str(tier["agents"]),
+        "--trained-agents",
+        str(trained),
+        "--max-step",
+        str(tier["max_step"]),
+        "--iters",
+        str(tier["iters"]),
+        "--seed",
+        str(seed),
+        "--log-base-dir",
+        run_dir,
+        "--run-id",
+        f"seed{seed}",
+        "--no-episode-data",
+    ]
+
+
+def train(seeds: Sequence[int], out: str, tier: str, parallel: int, trained: int) -> None:
+    os.makedirs(out, exist_ok=True)
+    env = dict(os.environ, OMP_NUM_THREADS="1")
+    env.setdefault("CDA_LOG_LEVEL", "WARNING")
+
+    def one(seed):
+        run_dir = os.path.join(out, f"seed{seed}")
+        cmd = train_command(seed, run_dir, TIERS[tier], trained)
+        started = time.time()
+        with open(os.path.join(out, f"seed{seed}.log"), "w") as log:
+            code = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, env=env).returncode
+        print(f"seed {seed}: exit {code} in {time.time() - started:.0f}s", flush=True)
+        return code
+
+    with ThreadPoolExecutor(max_workers=max(1, parallel)) as pool:
+        codes = list(pool.map(one, seeds))
+    with open(os.path.join(out, "train_meta.json"), "w") as fh:
+        json.dump(
+            {
+                "tier": tier,
+                **TIERS[tier],
+                "trained_agents": trained,
+                "seeds": list(seeds),
+                "exit_codes": codes,
+            },
+            fh,
+            indent=2,
+        )
+
+
+def final_checkpoint(run_dir: str) -> Optional[str]:
+    found = sorted(glob.glob(os.path.join(run_dir, "chkpt", "iter_*")))
+    return found[-1] if found else None
+
+
+def trainable_modules(checkpoint: str) -> List[str]:
+    with open(os.path.join(checkpoint, "league_state.json")) as fh:
+        league = json.load(fh)
+    return [f"policy_{i}" for i in range(int(league["num_trainable"]))]
+
+
+def score_runs(out: str, workers: int) -> List[Dict[str, Any]]:
+    from cda_rsi.evaluator.score import score
+
+    rows = []
+    for run_dir in sorted(glob.glob(os.path.join(out, "seed*")), key=_seed_of):
+        if not os.path.isdir(run_dir):
+            continue
+        ckpt = final_checkpoint(run_dir)
+        if ckpt is None:
+            print(f"{run_dir}: no checkpoint, skipped")
+            continue
+        for module in trainable_modules(ckpt):
+            spec = {
+                "name": f"{os.path.basename(run_dir)}:{module}",
+                "kind": "module",
+                "checkpoint": os.path.abspath(ckpt),
+                "module_id": module,
+            }
+            rec = score(spec, "validation", workers)
+            rows.append(
+                {
+                    "seed": _seed_of(run_dir),
+                    "module": module,
+                    "checkpoint": ckpt,
+                    "score": rec["score"],
+                    "score_sem": rec["score_sem"],
+                    "status": rec["status"],
+                    "marked_score": rec["marked_score"],
+                    "activity": rec["activity"],
+                    "invariants": rec["invariants"]["hits"],
+                    "cells": rec["cells"],
+                    "evaluator": rec["evaluator"],
+                }
+            )
+            print(
+                f"{spec['name']}: {rec['score']:+.4%} ± {rec['score_sem']:.4%} [{rec['status']}]",
+                flush=True,
+            )
+    with open(os.path.join(out, SCORES_FILE), "w") as fh:
+        json.dump(rows, fh, indent=2, default=str)
+    return rows
+
+
+def _seed_of(path: str) -> int:
+    name = os.path.basename(path)
+    try:
+        return int(name.replace("seed", ""))
+    except ValueError:
+        return 10**9
+
+
+def report(
+    rows: Sequence[Dict[str, Any]],
+    deltas: Sequence[float] = (0.01, 0.02, 0.05),
+    comparisons: Sequence[int] = (1, 10),
+) -> Dict[str, Any]:
+    """The noise-floor numbers from the per-module score rows."""
+    ok = [r for r in rows if r["status"] == "ok" and r["score"] is not None]
+    by_seed: Dict[int, List[float]] = {}
+    for r in ok:
+        by_seed.setdefault(r["seed"], []).append(r["score"])
+    run_scores = [float(np.mean(v)) for _s, v in sorted(by_seed.items())]
+    module_scores = [r["score"] for r in ok]
+    seed_summary = stats.summary(run_scores)
+    sigma = seed_summary["std"]
+    # One checkpoint's evaluation noise: the sem of its score, averaged over checkpoints.
+    sigma_eval = (
+        float(np.mean([r["score_sem"] for r in ok if r["score_sem"] is not None])) if ok else None
+    )
+    out: Dict[str, Any] = {
+        "runs": len(run_scores),
+        "rejected": len(rows) - len(ok),
+        "run_score": seed_summary,
+        "module_score": stats.summary(module_scores),
+        "marked_run_score": stats.summary(
+            [
+                float(np.mean([r["marked_score"] for r in ok if r["seed"] == seed]))
+                for seed in sorted(by_seed)
+                if all(r.get("marked_score") is not None for r in ok)
+            ]
+        ),
+        "sigma_seed": sigma,
+        "sigma_eval": sigma_eval,
+        "seeds_needed": [],
+        "min_detectable": [],
+        "activity": {
+            k: float(np.mean([r["activity"][k] for r in ok if r["activity"].get(k) is not None]))
+            for k in ("pass_fraction", "rejection_fraction", "unmatched_fraction")
+        }
+        if ok
+        else {},
+    }
+    if sigma:
+        for m in comparisons:
+            for d in list(deltas) + [0.5 * sigma, sigma]:
+                out["seeds_needed"].append(
+                    {
+                        "delta": d,
+                        "delta_in_sigma": d / sigma,
+                        "comparisons": m,
+                        "seeds": stats.seeds_needed(sigma, d, comparisons=m),
+                    }
+                )
+            for n in (3, 5, 8, 10):
+                out["min_detectable"].append(
+                    {
+                        "seeds": n,
+                        "comparisons": m,
+                        "delta": stats.min_detectable(sigma, n, comparisons=m),
+                    }
+                )
+    return out
+
+
+def render(rep: Dict[str, Any], rows: Sequence[Dict[str, Any]]) -> str:
+    def pct(v):
+        return "-" if v is None else f"{v:+.4%}"
+
+    lines = [
+        "| seed | module | score | sem | at the mark | pass | status |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for r in rows:
+        lines.append(
+            f"| {r['seed']} | {r['module']} | {pct(r['score'])} | "
+            f"{r['score_sem']:.4%} | {pct(r.get('marked_score'))} | "
+            f"{r['activity'].get('pass_fraction', 0):.2f} | {r['status']} |"
+        )
+    rs = rep["run_score"]
+    lines += [
+        "",
+        f"runs: {rep['runs']}  (rejected modules: {rep['rejected']})",
+        f"run score (mean of trainable modules): mean {pct(rs['mean'])}, "
+        f"sd across seeds {pct(rep['sigma_seed'])}",
+        f"evaluation noise of one checkpoint (mean sem): {pct(rep['sigma_eval'])}",
+        f"at the mark instead (gym-CDA's NAV): mean {pct(rep['marked_run_score']['mean'])}, "
+        f"sd {pct(rep['marked_run_score']['std'])}",
+        "",
+        "| gap to detect | gap / sd | candidates tried | seeds per arm |",
+        "|---|---|---|---|",
+    ]
+    for s in rep["seeds_needed"]:
+        lines.append(
+            f"| {pct(s['delta'])} | {s['delta_in_sigma']:.2f} | {s['comparisons']} | {s['seeds']} |"
+        )
+    lines += ["", "| seeds per arm | candidates tried | smallest detectable gap |", "|---|---|---|"]
+    for s in rep["min_detectable"]:
+        lines.append(f"| {s['seeds']} | {s['comparisons']} | {pct(s['delta'])} |")
+    lines.append("")
+    lines.append(
+        "Two-sided test at alpha 0.05, power 0.8, normal approximation; 'candidates "
+        "tried' divides alpha (Bonferroni, Holm's worst case)."
+    )
+    return "\n".join(lines)
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    t = sub.add_parser("train")
+    t.add_argument("--seeds", type=int, nargs="+", default=list(range(8)))
+    t.add_argument("--out", default="runs/noise")
+    t.add_argument("--tier", choices=sorted(TIERS), default="standard")
+    t.add_argument("--parallel", type=int, default=2)
+    t.add_argument("--trained-agents", type=int, default=2)
+    s = sub.add_parser("score")
+    s.add_argument("--out", default="runs/noise")
+    s.add_argument("--workers", type=int, default=1)
+    r = sub.add_parser("report")
+    r.add_argument("--out", default="runs/noise")
+    args = p.parse_args(argv)
+
+    if args.cmd == "train":
+        train(args.seeds, args.out, args.tier, args.parallel, args.trained_agents)
+        return 0
+    if args.cmd == "score":
+        score_runs(args.out, args.workers)
+    with open(os.path.join(args.out, SCORES_FILE)) as fh:
+        rows = json.load(fh)
+    rep = report(rows)
+    text = render(rep, rows)
+    print(text)
+    with open(os.path.join(args.out, REPORT_JSON), "w") as fh:
+        json.dump(rep, fh, indent=2)
+    with open(os.path.join(args.out, REPORT_MD), "w") as fh:
+        fh.write(text + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

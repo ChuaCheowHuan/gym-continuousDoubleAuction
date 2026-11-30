@@ -1,0 +1,98 @@
+"""The acceptance statistics and the noise-floor report, on numbers whose answer is known."""
+
+import sys
+
+import numpy as np
+import pytest
+
+from cda_rsi import noise_floor
+from cda_rsi.evaluator import stats
+
+
+def test_seeds_needed_matches_the_textbook_formula():
+    # n = 2 (z_0.975 + z_0.8)^2 (sigma / delta)^2 = 15.7 -> 16 at delta = sigma.
+    assert stats.seeds_needed(1.0, 1.0) == 16
+    assert stats.seeds_needed(1.0, 0.5) == 63
+    assert stats.seeds_needed(1.0, 1.0, comparisons=10) > 16
+    assert stats.seeds_needed(0.0, 1.0) is None
+
+
+def test_min_detectable_inverts_seeds_needed():
+    d = stats.min_detectable(2.0, 16)
+    assert stats.seeds_needed(2.0, d) in (16, 17)
+
+
+def test_holm():
+    assert stats.holm([0.001, 0.02, 0.04], 0.05) == [True, True, True]
+    assert stats.holm([0.001, 0.04, 0.04], 0.05) == [True, False, False]
+    assert stats.holm([0.2, None], 0.05) == [False, False]
+
+
+def test_accept_needs_better_and_separated():
+    rng = np.random.default_rng(0)
+    parent = rng.normal(0, 1, 10)
+    assert stats.accept(parent + 5, parent)["accepted"]
+    assert not stats.accept(parent - 5, parent)["accepted"]  # separated but worse
+    assert not stats.accept(parent + 0.01, parent)["accepted"]  # within noise
+    # The same gap fails once enough candidates were tried.
+    child = parent + 1.2
+    assert stats.accept(child, parent, candidates_tried=1)["p"] < 0.05
+    assert not stats.accept(child, parent, candidates_tried=10**6)["accepted"]
+
+
+def _rows(scores):
+    return [
+        {
+            "seed": s,
+            "module": m,
+            "score": v,
+            "score_sem": 0.01,
+            "marked_score": v + 0.3,
+            "status": "ok",
+            "activity": {
+                "pass_fraction": 0.1,
+                "rejection_fraction": 0.0,
+                "unmatched_fraction": 0.0,
+            },
+        }
+        for s, pair in enumerate(scores)
+        for m, v in zip(("policy_0", "policy_1"), pair)
+    ]
+
+
+def test_report_uses_the_per_seed_mean_of_trainables():
+    rows = _rows([(0.0, 0.2), (0.1, 0.1), (0.3, 0.1)])
+    rep = noise_floor.report(rows)
+    assert rep["runs"] == 3
+    assert rep["run_score"]["mean"] == pytest.approx(0.4 / 3)  # runs 0.1, 0.1, 0.2
+    assert rep["sigma_seed"] == pytest.approx(np.std([0.1, 0.1, 0.2], ddof=1))
+    assert rep["marked_run_score"]["mean"] == pytest.approx(0.4 / 3 + 0.3)
+    one_sigma = [
+        s
+        for s in rep["seeds_needed"]
+        if s["comparisons"] == 1 and s["delta_in_sigma"] == pytest.approx(1.0)
+    ]
+    assert one_sigma[0]["seeds"] == 16
+    assert "seeds per arm" in noise_floor.render(rep, rows)
+
+
+def test_rejected_runs_are_left_out():
+    rows = _rows([(0.0, 0.2), (0.1, 0.1)])
+    rows[0]["status"] = "rejected"
+    rep = noise_floor.report(rows)
+    assert rep["rejected"] == 1 and rep["module_score"]["n"] == 3
+
+
+def test_train_command_is_gym_cdas_trainer_at_the_tier():
+    cmd = noise_floor.train_command(3, "runs/x/seed3", noise_floor.TIERS["standard"], 2)
+    assert cmd[:3] == [sys.executable, "-m", "gym_continuousDoubleAuction.train.train"]
+    joined = " ".join(cmd)
+    for part in (
+        "--agents 4",
+        "--max-step 512",
+        "--iters 30",
+        "--seed 3",
+        "--trained-agents 2",
+        "--no-episode-data",
+    ):
+        assert part in joined
