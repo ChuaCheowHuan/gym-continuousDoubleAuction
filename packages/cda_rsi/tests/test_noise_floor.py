@@ -96,3 +96,40 @@ def test_train_command_is_gym_cdas_trainer_at_the_tier():
         "--no-episode-data",
     ):
         assert part in joined
+
+
+def test_set_overrides_reach_gym_cdas_train_config(tmp_path):
+    from gym_continuousDoubleAuction.train.config import TrainConfig
+
+    over = noise_floor.parse_sets(['exogenous={"enabled": true}', "terminal_valuation=settlement"])
+    assert over == {"exogenous": {"enabled": True}, "terminal_valuation": "settlement"}
+    path = noise_floor.write_config(over, str(tmp_path / "c.json"))
+    cfg = TrainConfig.from_json(path)
+    assert cfg.terminal_valuation == "settlement"
+    assert cfg.exogenous["enabled"] is True
+    cmd = noise_floor.train_command(0, "r", noise_floor.TIERS["screen"], 2, path)
+    assert cmd[-2:] == ["--config", path]
+    with pytest.raises(ValueError):
+        noise_floor.parse_sets(["terminal_valuation"])
+
+
+def test_restrict_rescores_on_the_named_regimes():
+    def cell(regime, mean, sem):
+        return {"regime": regime, "return_mean": mean, "return_sem": sem, "marked_return_mean": 0}
+
+    row = {
+        "seed": 0,
+        "module": "policy_0",
+        "status": "ok",
+        "score": 0.0,
+        "score_sem": 0.0,
+        "marked_score": 0.0,
+        "activity": {},
+        "cells": [cell("base", 1.0, 0.1), cell("exo_a", 0.2, 0.03), cell("exo_b", 0.4, 0.04)],
+    }
+    (out,) = noise_floor.restrict([row], ["exo_a", "exo_b"])
+    assert out["score"] == pytest.approx(0.3)
+    assert out["score_sem"] == pytest.approx(0.025)  # sqrt(0.03^2 + 0.04^2) / 2
+    assert [c["regime"] for c in out["cells"]] == ["exo_a", "exo_b"]
+    with pytest.raises(ValueError):
+        noise_floor.restrict([row], ["nope"])
