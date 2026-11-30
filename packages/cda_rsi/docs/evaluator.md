@@ -1,0 +1,115 @@
+# The frozen evaluator
+
+`cda_rsi/evaluator/` is the one scorer every candidate is judged by (plan §5, §8, §9). The
+improvement loop reads its scores and never edits it.
+
+## What a score is
+
+A candidate is a trained gym-CDA module (`policy_0` of an `iter_<n>` checkpoint) or a scripted
+policy. For every (opponent, regime) cell of a split it plays `episodes_per_cell` seeded
+episodes:
+
+- 4 scored seats: the candidate in one (rotating with the episode), the opponent in the others;
+- 2 unscored **noise seats**, uniformly random traders. gym-CDA has no exogenous order flow
+  until Phase 1, and without them the scripted rules never trade with each other. Two, because
+  one alone cannot trade with itself (self-match prevention).
+
+Seeds depend only on the cell's names and the episode number, so every candidate meets the
+same markets, and two candidates' scores are paired.
+
+The **score** is the mean over cells of the candidate's NAV return per episode, with its final
+position valued at **liquidation value**: what it fetches against the final book (bids for a
+long, asks for a short, own orders skipped, taker fee paid), and whatever the visible book
+cannot absorb valued at the deepest visible price moved `liquidation_haircut` (0.5) against
+the holder. gym-CDA's own NAV, marked at the mid, is reported beside it as `marked_score`.
+
+Why not the marked NAV: the first trained league scored **+36% at the mark and −16% at
+liquidation value** on the same episodes (16 modules, 8 seeds). It ends episodes long thousands of contracts in a
+thin book and the mid it is marked at moves with its own buying; no one could collect that
+profit. See [phase0.md](phase0.md).
+
+Beside the score, every record carries the activity fractions (pass, rejected, unmatched,
+maker share, trades), so a policy that wins by doing nothing is visible, and the invariant log.
+
+## Invariants
+
+Checked after every step of every evaluated episode ([invariants.py](../cda_rsi/evaluator/invariants.py)),
+the same four properties as gym-CDA's `cda-ledger-invariants` skill:
+
+1. `sum(NAV) + fees == agents x initial cash`, exactly (Decimal);
+2. `cash + cash_on_hold >= 0` for every trader whose NAV is positive;
+3. best bid < best ask whenever both rest;
+4. `env.step` did not raise.
+
+Any hit makes the score's `status` `rejected` (the CLI exits 2): a candidate must not be
+rewarded for finding a simulator bug. The bug is then fixed upstream in gym-CDA.
+
+## The panel
+
+[panel.json](../cda_rsi/evaluator/panel.json) lists the protocol, opponents, regimes and
+league snapshots, each in a split.
+
+| Split | Opponents | Regimes |
+|---|---|---|
+| **validation** (the loop sees these scores) | `random`, `mm_tight` (market maker, 1 tick), `momentum_fast` (8 steps, 2 ticks), `meanrev_fast` (16-step mean, 2 ticks) | `base` (FIFO, sequential, no fees), `batch_clearing`, `taker_10bps` |
+| **test** (sealed) | `mm_wide`, `momentum_slow`, `meanrev_slow` | `pro_rata`, `pro_rata_batch_fees` |
+
+The scripted rules are in [opponents.py](../cda_rsi/evaluator/opponents.py). They read the
+market from the env (they are evaluator code, not candidates); a trained module sees only its
+observation. The protocol's env keys match the training run's observation-shaping keys
+(initial cash, tick, history, grid mode, a fixed 512-step horizon), so a module sees the
+observation it was trained on.
+
+**Test split.** `--split test` needs `--unseal-test "<reason>"`, and each use is appended to
+`~/.cda_rsi/test_access.jsonl` (override with `CDA_RSI_TEST_LOG`). A phase uses it once, at
+its gate. The loop is never given the flag.
+
+**League snapshots.** `python -m cda_rsi.evaluator snapshot --checkpoint C --module policy_0
+--name league_g0` prints a panel entry with the module's SHA-256. Adding it to `snapshots` is
+an evaluator change (below). A snapshot whose files no longer match its hash is refused.
+
+## The freeze
+
+[FROZEN.sha256](../cda_rsi/evaluator/FROZEN.sha256) holds the SHA-256 of every `.py` and
+`.json` file in the evaluator. `score` and `crossplay` call `freeze.verify()` first and refuse
+to run if anything differs, naming the files. `tests/test_evaluator.py` checks the same, so a
+commit that edits the evaluator without re-freezing fails the suite.
+
+To change the evaluator: make the change, review it, run
+`python -m cda_rsi.evaluator.freeze --approve`, and commit the new `FROZEN.sha256` with the
+change. Scores carry the evaluator's digest and the gym-CDA version and commit they were made
+under, so scores from two digests are never compared. Formatting counts: `ruff format`
+over the evaluator changes its hashes too.
+
+## Cross-play and ratings
+
+`python -m cda_rsi.evaluator crossplay` plays every pair of policies in markets where half
+the scored seats are each (seats alternate, and swap on odd episodes), over the validation
+regimes. `M[i][j]` is i's mean NAV return (liquidation value) against j. Two ratings:
+
+- **mean**: the row mean, the score against a uniform field;
+- **Nash**: Nash averaging (Balduzzi et al. 2018) on `A = (M - M^T)/2`: the payoff of each
+  policy against the maximum-entropy Nash mix. Copies of a weak policy do not move it, and a
+  cycle shows as several policies in the mix with rating 0, not as a false order.
+
+Non-transitive triangles are listed beside the ratings. α-rank is not implemented yet.
+
+## Acceptance statistics
+
+[stats.py](../cda_rsi/evaluator/stats.py): `accept(child, parent, candidates_tried)` accepts
+a child only if it is better and Welch's t-test separates it at `alpha / candidates_tried`;
+`holm` for a family of comparisons; `seeds_needed` and `min_detectable` for power. The noise
+floor ([phase0.md](phase0.md)) says how many seeds per arm that takes.
+
+## Commands
+
+```bash
+python -m cda_rsi.evaluator score --checkpoint RUN/chkpt/iter_00030 --module policy_0 --workers 4 --out s.json
+python -m cda_rsi.evaluator score --scripted mm_tight
+python -m cda_rsi.evaluator crossplay --checkpoint A --checkpoint B --scripted idle --with-panel --workers 4
+python -m cda_rsi.evaluator.freeze            # unchanged, or what changed
+```
+
+Cost on one CPU core: about 30 s per scripted candidate and 80 s per trained module for the
+validation split (48 episodes of 512 steps); `--workers` splits episodes across processes
+with identical results.
