@@ -28,6 +28,7 @@ cda-rsi-phase4 = "cda_rsi.phase4:main"
 cda-rsi-phase5 = "cda_rsi.phase5:main"
 cda-rsi-shadow = "cda_rsi.live.shadow_run:main"
 cda-rsi-paper-check = "cda_rsi.live.paper_check:main"
+cda-rsi-phase7 = "cda_rsi.phase7:main"
 
 # The Phase 2 curriculum as a gym-CDA extension (gym-CDA docs/30): enabled per run by phase2.
 [project.entry-points."gym_cda.extensions"]
@@ -42,6 +43,7 @@ include = ["cda_rsi*"]
 "cda_rsi.evaluator" = ["*.json", "FROZEN.sha256", "replay/*.csv", "replay/*.md"]
 "cda_rsi.live" = ["*.json", "registry/*.md"]
 "cda_rsi.evolve" = ["*.json"]
+"cda_rsi.system" = ["*.md"]
 "cda_rsi.market" = ["samples/*.csv", "samples/*.md"]
 
 [tool.pytest.ini_options]

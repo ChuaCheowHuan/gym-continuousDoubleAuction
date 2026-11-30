@@ -43,11 +43,13 @@ class AgentStrategy(Strategy):
         self.name = name
         self.adapter = adapter
         self.act_fn = act_fn
+        self.last_obs = None  # for the Phase 7 drift monitor
 
     def decide(self, t_ns, book, broker):
         if book.mid() is None:
             return []
         obs = self.adapter.observe(book, broker)
+        self.last_obs = obs
         intent = self.adapter.decode(self.act_fn(obs))
         return [] if intent.kind == "none" else [intent]
 
