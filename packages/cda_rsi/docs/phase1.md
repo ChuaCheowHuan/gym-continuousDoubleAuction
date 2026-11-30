@@ -118,3 +118,35 @@ step under both clearing modes with fees on.
 - The makers anchor at the episode's starting price and learn the fundamental only through their
   inventory. The informed traders know the process; they're a benchmark, not a model of real
   traders.
+
+## Addendum (2026-11-30): evaluator panel version 2, digest `4b7f2bf4…`
+
+You chose to add the exogenous market to the frozen evaluator, and to use the bundled BTC sample
+for replay now and your own recordings later. Done, and re-frozen; scores from `7cda33b8…` are
+not compared with scores from `4b7f2bf4…`.
+
+- **Three regimes** ([evaluator.md](evaluator.md)): `exo_settlement` (gym-CDA's exogenous
+  defaults) and `exo_replay_btc` (the bundled Hyperliquid BTC book, 60 steps) in validation;
+  `exo_jumpy_lagged` (more and larger jumps, informed traders 4 steps late) in the sealed test
+  split. In these the score pays the final position at the fundamental; the haircut applies only
+  in the closed-market regimes.
+- **Two evaluator fixes the regimes needed.** The ledger check compared the sum of every
+  account with `init_cash × traders`, so every exogenous episode was rejected (the background
+  traders start with 10⁷ and 10⁸); it now sums each account's own starting cash. And the score
+  valued a settled position against the book instead of at the fundamental.
+- **Replay data.** The sample is 64 rows, so the replay regime is short (60 steps) and has only
+  four distinct start rows. A longer file replaces it as a reviewed evaluator change (convert,
+  update the path and `replay_sha256`, re-freeze); the converters already take the full
+  seven-day file and the recorder's output.
+- **A gym-CDA fix the training needed** (gym-CDA docs/29 S2-17): its per-episode NAV audit
+  ignored the background traders, so a training run in this market stopped on iteration 1.
+
+A correction to "What this changes for later phases" above: gym-CDA's trainer does not take
+`--set`. Train in this market with `python -m cda_rsi.noise_floor train --set
+'exogenous={"enabled": true}' --set terminal_valuation=settlement`, which writes the overrides
+to a `--config` file for each run.
+
+**Noise floor in this market:** 16 seeds at the standard tier, trained with settlement reward,
+scored on the new validation split. Scheduled for 2026-11-30 12:17 UTC (a long run); the results
+will be added as a new section.
+
