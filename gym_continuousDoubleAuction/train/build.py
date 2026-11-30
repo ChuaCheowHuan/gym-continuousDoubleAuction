@@ -3,20 +3,18 @@
 from __future__ import annotations
 from ray import tune
 from ray.rllib.algorithms.algorithm import Algorithm
-from ray.rllib.algorithms.ppo import PPOConfig
 from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import continuousDoubleAuctionEnv
 from gym_continuousDoubleAuction.envs.layout_version import check_layout_stamp
 from gym_continuousDoubleAuction.logging_setup import get_logger
 from gym_continuousDoubleAuction.train.callbk.league_based_self_play_callback import (
     SelfPlayCallback,
 )
-from gym_continuousDoubleAuction.train import extensions
+from gym_continuousDoubleAuction.train import algorithms, extensions
 from gym_continuousDoubleAuction.train.model.encoders import (
     learner_class_for,
     needs_next_obs,
     training_overrides,
 )
-from gym_continuousDoubleAuction.train.model.moe_learner import CDAPPOTorchLearner
 from gym_continuousDoubleAuction.train.policy.policy_handler import (
     create_multi_agent_config,
     trainable_policy_ids,
@@ -106,7 +104,7 @@ def _learner_class(cfg: TrainConfig):
     With no extension and torch's Adam this returns exactly what step 1
     returned, which is what keeps a default run identical to one from before.
     """
-    base = learner_class_for(cfg.encoder_type, CDAPPOTorchLearner)
+    base = learner_class_for(cfg.encoder_type, algorithms.base_learner(cfg.algorithm))
 
     # The optimiser knobs are composed independently of any extension, so that
     # the papers' tuned Adam can be run on its own: composing it only alongside
@@ -148,6 +146,21 @@ def _learner_config_dict(cfg: TrainConfig) -> dict:
     return config_dict
 
 
+def _algorithm_training_kwargs(cfg: TrainConfig) -> dict:
+    """The `.training()` arguments that depend on `cfg.algorithm`.
+
+    Under PPO, the `ppo` group's epochs, GAE lambda and minibatch, exactly as
+    before the menu. Otherwise the algorithm's own `algorithm_settings` block,
+    nulls dropped, so everything it leaves out is RLlib's default for it.
+    """
+    if cfg.algorithm == "ppo":
+        kwargs = {"num_epochs": cfg.num_epochs, "lambda_": cfg.lambda_}
+        if cfg.minibatch_size is not None:
+            kwargs["minibatch_size"] = cfg.minibatch_size
+        return kwargs
+    return algorithms.validate_settings(cfg.algorithm, cfg.algorithm_settings)
+
+
 def build_config(cfg: TrainConfig):
     """Build the PPOConfig, the callback instance, and the module spec.
 
@@ -174,6 +187,11 @@ def build_config(cfg: TrainConfig):
         pretrained_path=cfg.pretrained_encoder_path,
         book_mode=cfg.book_mode,
     )
+    # The algorithm's module class (docs/32): APPO's adds target networks. Before
+    # the extensions, so their mixins compose over it. Unchanged under PPO.
+    for pid in policies_to_train:
+        spec = rl_module_spec.rl_module_specs[pid]
+        spec.module_class = algorithms.module_class(cfg.algorithm, spec.module_class)
     # Enabled extensions' module mixins, on the trainable modules each selects
     # (docs/30). A no-op with none enabled.
     extensions.compose_module_specs(rl_module_spec, policies_to_train, cfg)
@@ -201,7 +219,7 @@ def build_config(cfg: TrainConfig):
     )
 
     ppo = (
-        PPOConfig()
+        algorithms.config_class(cfg.algorithm)()
         .environment(ENV_NAME, env_config=cfg.env_config)
         .framework("torch")
         .multi_agent(
@@ -239,10 +257,11 @@ def build_config(cfg: TrainConfig):
         )
         .training(
             train_batch_size_per_learner=cfg.train_batch_size_per_learner,
-            num_epochs=cfg.num_epochs,
             entropy_coeff=cfg.entropy_setting,
             gamma=cfg.gamma,
-            lambda_=cfg.lambda_,
+            # PPO's own group (num_epochs, lambda_, minibatch_size) under PPO, the
+            # algorithm's `algorithm_settings` block otherwise (docs/32).
+            **_algorithm_training_kwargs(cfg),
             # `lr` last, so an encoder that sets one in its spec block wins over
             # the `ppo` group's. The group's value was tuned for the 2x256 tanh
             # MLP; holding an attention stack to it measures the learning rate
@@ -277,7 +296,6 @@ def build_config(cfg: TrainConfig):
             # through untouched, which is what lets a composed-in mixin be
             # configured without inventing a second channel.
             learner_config_dict=_learner_config_dict(cfg),
-            **({"minibatch_size": cfg.minibatch_size} if cfg.minibatch_size is not None else {}),
         )
         # Returns the same instance every call, so the driver-side champion pool
         # is the one the mapping fn reads.

@@ -130,10 +130,15 @@ class CDAPPOTorchRLModule(DefaultPPOTorchRLModule):
         return out
 
 
-class CDAPPOTorchLearner(PPOTorchLearner):
-    """PPO's loss plus the MoE load-balancing term."""
+class CDALossMixin:
+    """An algorithm's own loss plus the MoE load-balancing term.
 
-    @override(PPOTorchLearner)
+    A mixin rather than a PPO subclass so that every algorithm in the
+    `algorithm` menu (`train/algorithms.py`) carries the same term and the same
+    `_policy_value_loss` seam: it sits ahead of the algorithm's torch Learner in
+    the MRO, and `super()` reaches that Learner's loss.
+    """
+
     def compute_loss_for_module(self, *, module_id, config, batch, fwd_out):
         total_loss = self._policy_value_loss(
             module_id=module_id, config=config, batch=batch, fwd_out=fwd_out
@@ -168,7 +173,7 @@ class CDAPPOTorchLearner(PPOTorchLearner):
         return total_loss + coeff * aux_loss
 
     def _policy_value_loss(self, *, module_id, config, batch, fwd_out):
-        """PPO's own policy, value and entropy loss, before any auxiliary term.
+        """The algorithm's own policy, value and entropy loss, before any auxiliary term.
 
         The seam an extension that *replaces* PPO's loss overrides (docs/30
         section 4). Overriding `compute_loss_for_module` instead would drop the
@@ -197,3 +202,7 @@ class CDAPPOTorchLearner(PPOTorchLearner):
             "encoder config carrying `aux_loss_coeff`. The loss term would be "
             "silently unweighted."
         )
+
+
+class CDAPPOTorchLearner(CDALossMixin, PPOTorchLearner):
+    """PPO's loss plus the MoE load-balancing term (`CDALossMixin`)."""

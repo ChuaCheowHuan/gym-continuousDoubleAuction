@@ -298,6 +298,12 @@ def module_class_for(encoder_type: str, default):
     return _resolve(path) if path else default
 
 
+def encoder_learner_path(encoder_type: str):
+    """The `(module, attribute)` of the Learner an encoder registered, or None."""
+    ensure_registered(encoder_type)
+    return ENCODER_LEARNER_CLASSES.get(encoder_type)
+
+
 def learner_class_for(encoder_type: str, default):
     """The Learner class an encoder needs, or `default` if it needs none.
 

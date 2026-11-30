@@ -75,6 +75,11 @@ class Extension:
         structural_keys: Settings that change a tensor shape. A resume that
             changes one fails as structural; any other setting change fails as
             unrestorable (it is read when classes are built).
+        algorithms: The `algorithm` menu entries (train/algorithms.py) the
+            extension works under. `("ppo",)` unless it says otherwise: every
+            extension written before the menu assumed PPO's loss and batch
+            columns, and enabling one under APPO or IMPALA is refused rather
+            than left to fail, or train wrongly, inside the Learner.
     """
 
     name: str
@@ -87,6 +92,7 @@ class Extension:
     module_ids: Optional[Callable[[Dict[str, Any], Sequence[str]], Sequence[str]]] = None
     env_wrapper: Optional[Callable[[Any, Dict[str, Any]], Any]] = None
     structural_keys: Tuple[str, ...] = ()
+    algorithms: Tuple[str, ...] = ("ppo",)
 
 
 @lru_cache(maxsize=None)
@@ -179,7 +185,14 @@ def resolve(enabled: Sequence[str], settings: Mapping[str, Any]) -> Dict[str, Di
 def validate(cfg) -> Dict[str, Dict[str, Any]]:
     """Resolve and validate a TrainConfig's extensions; returns the settings."""
     resolved = resolve(cfg.extensions_enabled, cfg.extension_settings)
+    algorithm = getattr(cfg, "algorithm", "ppo")
     for name, settings in resolved.items():
+        supported = tuple(load(name).algorithms)
+        if algorithm not in supported:
+            raise ValueError(
+                f"extension {name!r} works under algorithm {list(supported)}, not "
+                f"{algorithm!r}. Use one of those, or disable the extension."
+            )
         check = load(name).validate
         if check is not None:
             check(settings, cfg)
