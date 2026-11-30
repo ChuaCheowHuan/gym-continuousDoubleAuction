@@ -18,6 +18,7 @@ mindmap
     Simulator
       03 Matching engine
       04 Accounting
+      31 Exogenous market
     Learning problem
       05 Observation space
       06 Action space
@@ -91,6 +92,7 @@ mindmap
 | 17 | [17_changelog.md](17_changelog.md) | What changed since `original_v1` (2020) and why |
 | 23 | [23_probe_harness.md](23_probe_harness.md) | Scoring an encoder on microstructure targets without the reward, how to read it, why the probe is linear, and the effective rank of a network on a fixed corpus |
 | 30 | [30_extensions.md](30_extensions.md) | The three extension packages (Continual Backprop, DiscoRL, JEPA) and the forks they build on; what a package declares, how a run enables it, where its pieces are composed, how resumes are guarded, and what stayed here when CBP and JEPA moved out |
+| 31 | [31_exogenous_market.md](31_exogenous_market.md) | The `exogenous` key: a hidden fundamental the position settles at, noise and informed traders, inventory-skewed market makers and a replayed order book, all accounts on the ledger |
 | 27 | [27_agent_skills.md](27_agent_skills.md) | Which agent skills this repository would pay for, from the work that was done by hand in the review passes: what each does, its evidence, the scripts it needs, the mistakes it must not repeat, and the order to build them in |
 
 ### Configuration and deployment

@@ -4833,3 +4833,32 @@ to −4.6% per episode (+35.7% to +8.8% at the mark). A checkpoint trained under
 restores: the key changes the reward, not the layout.
 
 `test_terminal_valuation.py` gains one test (11): `TrainConfig`'s default and the env it builds.
+
+## 121. The exogenous market: a hidden fundamental and background traders (2026-11-30)
+
+The open item 12 of [13](13_perspective_financial_trader.md) §10, and Phase 1 of cda_rsi's
+research plan: a market whose book has something to discover. New doc:
+[31_exogenous_market.md](31_exogenous_market.md).
+
+- **New key `exogenous`** in `env_defaults.json` and `train_config.json`, `enabled: false` by
+  default, a nested group laid over its default and validated by dotted name
+  ([18](18_configuration.md) §3.6). Off, nothing is built and nothing is drawn.
+- **`envs/exchg/exogenous.py`**: the fundamental (`ou_jump`, or the mid of a replayed book),
+  market makers whose quotes move against their inventory, informed traders who see the
+  fundamental late and noisy, noise traders, and a replay trader that reposts a recorded book
+  (a CSV of `bid_px_k`, `bid_sz_k`, `ask_px_k`, `ask_sz_k`). Each is a `Trader` after the agents,
+  with its own cash (`Exchg_Helper.start_cash`); `agent_traders` is the agents alone, and only
+  they get observations, rewards and infos. Every agent's `info` carries `fundamental`.
+- **`terminal_valuation: "settlement"`**: the last step pays the position at the fundamental
+  (`terminal_value.settlement_nav`), refused without `exogenous.enabled`
+  ([07](07_reward_function.md) §2.2).
+- **`test_exogenous.py`** (34 tests): off by default and drawing nothing, the merge and every
+  refused value, background accounts after the agents with the spaces unchanged, NAV
+  conservation on every step under both clearing modes with fees, seeded repeats, a fundamental
+  independent of the agents' actions, the book tracking the fundamental and the informed trader
+  profiting, hand-worked settlement for a long and a short, and the replay book, its scaling,
+  start and refusals. All fail on the previous source.
+
+Measured with the agents passing (2 agents, 512 steps, 24 seeds, defaults): the mid's correlation
+with the fundamental 0.78, the informed trader +902 ± 319 per episode at settlement, the makers
++3,474 ± 219, each noise trader about −2,000.

@@ -43,6 +43,10 @@ reacting to each other, and any emergent LOB shape is an artifact of the action-
 parameterization rather than of a market mechanism. The environment is a valid *game*; the
 framing as a market simulator overreaches.
 
+That is the default market. The `exogenous` key, off by default, adds the missing process: a
+hidden fundamental the position settles at, noise traders, informed traders and market makers
+([31](31_exogenous_market.md)). With it on the book has something to discover.
+
 ---
 
 ## 2. Execution realism — what is modelled correctly
@@ -305,5 +309,6 @@ Items 1–9 of the original agenda are done, and the liquidation half of 10: fra
 units, fees, self-match prevention, a mid mark, bankrupt termination, private state, trade flow,
 desk metrics, multiple orders per level, and maintenance margin with liquidation. The table, with
 what closed each item, is in [29](29_fixed_issues.md#13-10--the-trading-realism-agenda-done-items).
-What is left (position limits, post-only and IOC orders, an exogenous information process) is
+Item 12, an exogenous information process, is done as an option (the `exogenous` key,
+[31](31_exogenous_market.md)). What is left (position limits, post-only and IOC orders) is
 in [15](15_findings_and_recommendations.md#open-from-the-perspective-reviews).

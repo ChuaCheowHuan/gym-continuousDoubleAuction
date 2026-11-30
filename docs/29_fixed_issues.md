@@ -2540,6 +2540,7 @@ Register: the IDs in the table. The open items stay in [13](13_perspective_finan
 | 8 | Per-episode desk metrics (Sharpe, max DD, turnover, maker ratio, inventory) | M | Makes "is this agent any good?" answerable | S3-9 |
 | 9 | Allow multiple resting orders per price level | M | Unlocks layering / multi-clip quoting | S3-10, as an option |
 | 10 (half) | A margin/liquidation rule | M | Real risk control rather than a reward penalty | Maintenance margin with ADL ([04](04_accounting.md) §8); position limits are still open |
+| 12 | An exogenous information process (a latent fundamental and informed traders) | L | Turns redistribution into price discovery | The `exogenous` key and `terminal_valuation: "settlement"`, as an option ([31](31_exogenous_market.md)); cda_rsi Phase 1 |
 
 ### From 14 · Perspective: AI Engineer
 
