@@ -1,7 +1,8 @@
 # Research plan: recursive self-improvement for order-book trading agents
 
-Status: draft for review, 2026-11-30. Scope: research in simulation, validated on live market
-data in paper (shadow) mode; real-money trading is an optional, separately approved step (§11).
+Status: draft for review, 2026-11-30. Goal: a working (paper-traded) trading system and personal
+research. Scope: training in simulation, validated on live market data in shadow and paper mode
+(§11). Real-money trading is out of scope for now (§12).
 
 ## 1. In one paragraph
 
@@ -21,13 +22,40 @@ generation `g+1`. It is *recursive* when the thing being improved includes the i
 
 | Level | What changes | Who changes it | Existing pieces | Literature |
 |---|---|---|---|---|
-| **L0 Policy** | network weights | PPO, inside a league | gym-CDA `train`, league callback | PPO; AlphaStar league |
+| **L0 Policy** | network weights | the chosen RL algorithm (PPO to start), inside a league | gym-CDA `train`, league callback | PPO; AlphaStar league |
 | **L1 Curriculum** | opponent pool, market regimes, information process | a population/curriculum manager | gym-CDA league, `market_variety` | PSRO, POET, PAIRED, MAESTRO |
-| **L2 Learner** | loss, update rule, optimiser, hyperparameters, plasticity | meta-learning / PBT | cda_disco_rl, cda_cbp | LPG, DiscoRL, OPEN, PBT, CBP |
-| **L3 Code** | features, encoder, reward shaping, extensions, and the improver's own prompts and selection rules | an LLM-driven evolutionary coder | gym-CDA extension API, cda_jepa | AlphaEvolve, Darwin Gödel Machine, Huxley-Gödel Machine, ADAS, STOP |
+| **L2 Learner** | **which algorithm L0 runs**, and its loss, update rule, optimiser, hyperparameters, plasticity | meta-learning / PBT | cda_disco_rl, cda_cbp | LPG, DiscoRL, OPEN, PBT, CBP |
+| **L3 Code** | features, encoder, reward shaping, **new learning algorithms**, extensions, and the improver's own prompts and selection rules | an LLM-driven evolutionary coder | gym-CDA extension API, cda_jepa | AlphaEvolve, Darwin Gödel Machine, Huxley-Gödel Machine, ADAS, STOP |
 
 L3 editing its own proposer is the recursive step. L0 to L2 are self-improvement in the weaker,
 well-studied sense, and they are the baselines L3 must beat.
+
+### 2.1 The L0 algorithm is a choice, not a constant
+
+PPO is where L0 starts, because it is what gym-CDA trains with today. It is not fixed: choosing the
+learning algorithm is one of the most direct ways the loop can improve itself, so L2 and L3 are
+both allowed to change it.
+
+- **L2 chooses from a menu.** The menu starts with PPO; APPO / IMPALA (asynchronous, so sampling
+  on many CPU cores is not held up by the update); an off-policy method that reuses old data
+  (for example discrete SAC or a DQN variant over the discrete heads); and learned update rules
+  (Disco103, then rules meta-trained in this market). The choice is a categorical dimension of
+  L2's search, beside the hyperparameters, so PBT or successive halving can switch a lineage to
+  another algorithm when it does better.
+- **L3 can invent one.** A new algorithm is written as an extension (a Learner mixin that
+  replaces the loss, plus module heads if it needs them) and enters the L2 menu only after it
+  beats the best existing entry under the frozen evaluator at the same compute.
+- **Fair comparison.** Algorithms differ in sample use and speed, so each is compared at equal
+  env steps *and* at equal wall-clock, and tuned with the same search budget. Otherwise the
+  search picks whichever method was tuned most, not the best one.
+- **Mixed leagues.** One RLlib run trains with one algorithm, but frozen snapshots from runs with
+  other algorithms can join its opponent pool as inference-only modules. That puts agents
+  trained by different methods in one market, and the cross-play matrix shows which method's
+  agents hold up against the others.
+- **What gym-CDA needs first.** `train/build.py` always builds a `PPOConfig` with gym-CDA's PPO
+  Learner. An `algorithm` config key (default `ppo`, so nothing changes for existing runs), a
+  Learner per algorithm with the same MoE and extension hooks, and a way to load another run's
+  snapshot as a frozen opponent are a gym-CDA change, made in P3 with its own tests.
 
 **Why order books.** A limit order book gives a dense, structured, adversarial signal (queue
 position, depth, flow) where small edges compound, outcomes are measurable to the cent (gym-CDA
@@ -40,8 +68,9 @@ improvement is real or only relative to a weak field.
   monotonically, plateau or cycle? (Needed to know what "improvement" means before automating it.)
 - **RQ2 Open-ended curriculum.** Does generating markets and opponents (L1) produce agents that
   do better on *held-out* regimes and on replayed real order-book data than a fixed league?
-- **RQ3 Learned learners.** Can a learner tuned or meta-learned in this domain (L2) beat PPO plus
-  the best cda_disco_rl components per unit of compute?
+- **RQ3 Learned learners.** Which learning algorithm works best here, and can one chosen,
+  tuned or meta-learned by the loop (L2) beat PPO plus the best cda_disco_rl components per unit
+  of compute?
 - **RQ4 Code self-modification.** Can an LLM code-evolution loop (L3) find feature, encoder and
   reward changes that beat L0 to L2, and does letting it edit its own search procedure raise the
   *rate* of improvement, not only the level?
@@ -105,6 +134,32 @@ flowchart TB
 - **The archive keeps everything**, including failures (DGM's finding: open-ended search needs
   stepping stones, not only the current best).
 
+### 5.1 The LLMs behind L3
+
+Two models, used for different jobs:
+
+| Role | Model and access | Used for |
+|---|---|---|
+| **Architect** | Claude, through Claude Code on the Claude Pro subscription, run headless (`claude -p`) in the candidate's sandbox | Large or multi-file changes: a new encoder, a new learning algorithm, a new extension; edits to the improver's own proposer (the recursive step); reading failed runs and writing the next attempt |
+| **Mutator** | DeepSeek, through [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`, DeepSeek's open-source, MIT-licensed agent harness), or the DeepSeek API directly with the same key | Many small, cheap mutations: feature tweaks, reward coefficients, hyperparameter rules, prompt variants. Most of the population's volume |
+
+- **One interface.** `cda_rsi/proposers/llm.py` gives both the same inputs (parent code, scores,
+  the archive summary) and expects the same output (a diff). Swapping or adding a model is a
+  config change.
+- **How `dsh` is driven.** `dsh` is in developer preview (its README warns of breaking changes),
+  and the README documents only a local web UI (`npx @deepseek-ai/dsh web`), not a one-shot
+  command-line mode. So the mutator backend has two drivers: `dsh` once a scriptable entry point is
+  confirmed, and a plain DeepSeek API client as the default. Pin the `dsh` version that is used.
+- **When Claude Pro hits its limit, runs pause.** There is no fallback to the paid Claude API.
+  The scheduler stops dispatching architect jobs, finishes the candidates already running, saves
+  the generation's state to the archive, and resumes when the quota resets. Mutator jobs on
+  DeepSeek may continue during the pause, under their per-generation spend cap, or pause with it
+  (a setting).
+- **Both see the same guard rails** (§9): sandbox, no network for the candidate run, no write
+  access to the evaluator.
+- **Check, before P4:** that running Claude Code headless and unattended fits the Pro plan's
+  terms. Because runs pause at the limit, the Pro quota sets P4's pace, not its cost.
+
 ## 6. How the other repos are used
 
 | Repo | Role in this plan |
@@ -123,14 +178,15 @@ Each phase ends at a gate: a short written result and a go/no-go on the next pha
 | **P0 Foundations** | `cda_rsi` package skeleton; frozen evaluator (panel of fixed opponents: random, scripted market maker, momentum, mean-reversion, plus frozen league snapshots); cross-play matrix and ratings; seed noise floor at the small config | The evaluator scores today's league; we know the seed spread and how many seeds separate two arms |
 | **P1 Information process** | Fundamental, background traders and replay mode in gym-CDA (§4) | A probe shows the book now predicts the fundamental; a scripted informed trader profits; NAV conservation still holds |
 | **P2 L1 curriculum** | PSRO-style league (best response to a meta-Nash mix) and a regime generator (POET/MAESTRO: propose markets that are neither solved nor impossible) | RQ1 and RQ2 answered: fixed league vs open-ended curriculum on held-out regimes |
-| **P3 L2 learner** | PBT over PPO and cda_disco_rl/cda_cbp switches; then a learned optimiser or in-domain meta-learned update rule | RQ3: best learner vs tuned PPO at equal compute |
-| **P4 L3 code evolution** | LLM proposer that writes extension diffs (features, encoders, reward shaping), AlphaEvolve-style islands with an archive; then let it edit its own prompts, mutation operators and parent selection (DGM / HGM) | RQ4: improvement level and rate, with and without self-editing |
+| **P3 L2 learner** | gym-CDA `algorithm` key (§2.1); PBT over the algorithm menu, PPO settings and cda_disco_rl/cda_cbp switches; then a learned optimiser or in-domain meta-learned update rule; mixed-method leagues | RQ3: best learner vs tuned PPO at equal compute |
+| **P4 L3 code evolution** | LLM proposer that writes extension diffs (features, encoders, reward shaping, new learning algorithms), AlphaEvolve-style islands with an archive; then let it edit its own prompts, mutation operators and parent selection (DGM / HGM) | RQ4: improvement level and rate, with and without self-editing |
 | **P5 Stress and transfer** | Red-team the loop (RQ5); test the best agents on replayed real order books and unseen regimes | Failure-mode catalogue; transfer results on recorded data |
-| **P6 Live validation** | Shadow trading on live feeds, then exchange paper accounts (§11); a real-money pilot only if approved | RQ7: sim-to-live rank correlation; a live report per frozen candidate; what to publish |
+| **P6 Live validation** | Shadow trading on crypto feeds, then the IBKR paper account (§11) | RQ7: sim-to-live rank correlation; a live report per frozen candidate |
+| **P7 Trading system** | The best validated agent, with its risk manager, monitoring and retraining schedule, running continuously on the IBKR paper account (§11.7) | A paper-traded system that runs unattended for a month within its limits; a written go/no-go for any later real-money plan |
 
 Indicative effort for one researcher with agent help: P0 2 weeks, P1 3 to 4 weeks, P2 4 weeks,
 P3 4 weeks, P4 6 weeks, P5 3 weeks, P6 at least 8 weeks of calendar time (live windows cannot be
-sped up). P1 can run in parallel with P0. Live-feed recording (§11.3) starts in P0, so months of
+sped up), P7 4 weeks to build and then a month of running. P1 can run in parallel with P0. Live-feed recording (§11.3) starts in P0, so months of
 real order-book data exist by P5.
 
 ## 8. Evaluation
@@ -183,7 +239,33 @@ Against **runaway code changes (L3)**:
 
 gym-CDA samples at about 90 to 110 env steps per second per CPU core, and sampling is over 90% of
 training time ([00](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/master/docs/00_getting_started.md)).
-So the loop is CPU-bound, and the plan is built around a cheap screen and a small config:
+A GPU speeds up only the update, about 8% of an iteration at the default model size. So **CPU
+cores are what most phases need**; a GPU pays off only for the GPU-heavy jobs below.
+
+### 10.1 Three options
+
+| | Local CPU | Local GPU | Cloud GPU |
+|---|---|---|---|
+| **What it is** | Your own machine, no GPU | Your own machine with an NVIDIA GPU (gym-CDA's Docker image, CUDA 12.8) | Rented by the hour; a GPU instance also brings many CPU cores |
+| **Good for** | P0, P1, P2, P5; the live recorder and shadow runs (P6, P7); small P3 and P4 populations | Everything local CPU does, plus JEPA pretraining, transformer encoders, learned optimisers and small meta-learning runs | Large sweeps (P3 PBT, P4 generations), meta-training an update rule, a JAX port of the book if it is ever done |
+| **Limit** | Population size: one machine runs a few candidates at a time | Same CPU limit for sampling; the GPU sits idle in most phases | Cost; data and checkpoints must be copied back |
+| **Cost** | None beyond the machine | None beyond the machine | Per hour. Use spot or preemptible instances: gym-CDA resumes from checkpoints |
+
+### 10.2 What each phase needs
+
+| Phase | Minimum | Better |
+|---|---|---|
+| P0 Foundations, P1 Information process | local CPU | |
+| P2 Curriculum | local CPU | more cores, local or cloud |
+| P3 Learner | local CPU for PBT over the menu | local GPU for learned optimisers; cloud GPU for meta-training a rule |
+| P4 Code evolution | local CPU (small populations) | cloud CPU or GPU nodes for large generations, as a Ray cluster |
+| P5 Stress and transfer | local CPU | local GPU for encoder probes on large recordings |
+| P6 Live validation, P7 Trading system | an always-on machine: local, or a small cloud VM (CPU only) | |
+
+Recommended path: start on the local machine (with its GPU if it has one), and rent cloud GPUs
+only for P3 meta-training and the large P4 generations, with a spend limit per phase.
+
+### 10.3 Cost per candidate
 
 | Tier | Config | Rough cost per candidate per seed |
 |---|---|---|
@@ -198,10 +280,9 @@ separate project; it is listed as an option, not a dependency.
 
 ## 11. Testing on live trading data
 
-Reading of the goal: research results are tested on **live market data** first, in shadow
-(paper) mode with simulated fills, then through an exchange's paper or test account. Trading real
-money is optional, small, and needs its own explicit approval. The live stages test frozen agents;
-they are never part of the self-improvement loop.
+Research results are tested on **live market data**: first in shadow mode with simulated fills,
+then through the Interactive Brokers (IBKR) paper account. Real money is out of scope for now. The
+live stages test frozen agents; they are never part of the self-improvement loop.
 
 ### 11.1 The rule that keeps live results honest
 
@@ -224,12 +305,26 @@ Each rung must pass before the next starts.
 |---|---|---|---|---|---|
 | **V0 Replay** | Recorded real order books (LOBSTER samples, our own recordings), replayed through the adapter | none | fill model (§11.4) | the adapter works; results on real book statistics | beats baselines on recorded data across several days and instruments |
 | **V1 Shadow** | Live public feed in real time; agent decides on each update | logged, not sent | fill model, against the trades that actually print afterwards | the edge survives data the agent could not have seen; latency budget holds | pre-registered margin over baselines for the whole window, with the statistics of §11.5 |
-| **V2 Paper account** | Exchange or broker paper / testnet account | sent to the paper venue | the venue's | the order path works end to end: rejections, rate limits, reconnects, the kill switch | a clean run with no unhandled state; P&L is not the test here, since paper venues fill unrealistically |
-| **V3 Pilot (optional)** | Real account, smallest size the venue allows | real | real | real queue position, real impact, real fees | only by separate human approval; not part of this research plan's deliverables |
+| **V2 Paper account** | IBKR paper account (and a crypto testnet, for 24/7 plumbing tests) | sent to the paper venue | the venue's | the order path works end to end: rejections, rate limits, reconnects, the kill switch | a clean run with no unhandled state; P&L is not the test here, since paper venues fill unrealistically |
 
-Start with **crypto spot or perpetuals**: public L2 (and some L3) WebSocket feeds are free and run
-24/7, so a shadow window collects many sessions quickly, and several venues have testnets. Equities
-(for example through a broker's paper account) are a second market to check transfer.
+**Markets.**
+- **Crypto first, for V0 and V1.** Public L2 (and some L3) WebSocket feeds are free and run 24/7,
+  so a shadow window collects many sessions quickly.
+- **IBKR for V2 and P7.** The paper account uses the same API as a real one (TWS API or IB
+  Gateway), so the order path, rejections, rate limits and reconnects are tested for real. Good
+  first instruments are liquid central-order-book products such as CME micro futures or large-cap
+  equities, which also test transfer beyond crypto.
+- **IBKR market data is optional.** Real-time depth on IBKR needs paid market-data
+  subscriptions (the paper account uses the live account's), and none is paid for yet. So the
+  plan does not depend on it: market data comes through a pluggable **market-data source**
+  (§11.3), and every stage runs without IBKR data:
+  - V0 and V1 use crypto feeds, which are free.
+  - V2 and P7 can trade IBKR products on IBKR paper while the agent reads its book from a free
+    source where one exists, or trade on a crypto testnet instead.
+  - Adding an IBKR subscription later is a new source behind the same interface, plus a recorder
+    for it; no other component changes.
+- **IBKR paper fills are simulated by IBKR** and are optimistic for passive orders, so V2 tests
+  the system, not the edge. The edge is judged in V1 with the conservative fill model.
 
 ### 11.3 What has to be built (`cda_rsi/live/`)
 
@@ -238,11 +333,14 @@ Start with **crypto spot or perpetuals**: public L2 (and some L3) WebSocket feed
 | **Recorder** | Subscribes to public feeds and stores the raw messages with receive timestamps. Runs from P0, so the replay and validation sets grow while the research runs |
 | **Adapter** | Turns a real book into gym-CDA's observation (the grid mode's tick offsets around the mid, the real instrument's tick, the size scaling, the agent's own private block from the shadow account) and turns the agent's action into an order intent. Steps on a fixed clock or every N book events, chosen to match how the agent was trained |
 | **Shadow broker** | Keeps the agent's simulated cash, position and resting orders, and applies the fill model |
-| **Risk manager** | Hard limits on position, notional, order rate and daily loss; a kill switch. In V1 a breach is logged; in V2 and V3 it stops trading |
+| **Risk manager** | Hard limits on position, notional, order rate and daily loss; a kill switch. In V1 a breach is logged; in V2 and P7 it stops trading |
 | **Conduct checks** | Order-to-trade ratio, cancel rate and quote-then-cancel patterns. An RSI loop can discover spoofing or layering in simulation; those are illegal in real markets, so a candidate that shows them is rejected before any live stage that sends orders |
 | **Reports** | Per window and per candidate: the metrics of §11.5 against baselines and against the candidate's own simulated score |
+| **Market-data source** | One interface for every order-book feed: crypto exchanges (free, the default), recorded files for replay, and IBKR depth when a subscription exists. The recorder, adapter and shadow broker read only this interface |
+| **IBKR connector** | Orders and account state through IB Gateway, with reconnects, rate limits and order-status reconciliation |
 
-Credentials for paper and real accounts live in the environment, never in the repository.
+Credentials (IBKR, exchange keys, the DeepSeek key) live in the environment, never in the
+repository.
 
 ### 11.4 Fill model (the main source of false results)
 
@@ -282,16 +380,33 @@ conservatively:
 - Use the probe harness on recorded real books: if an encoder carries no information about real
   short-horizon mid moves, no policy built on it will.
 
-## 12. Assumptions (please confirm or correct)
+### 11.7 From validation to a working trading system (P7)
 
-1. **Compute:** one multi-core workstation or a few cloud CPU machines; a GPU is optional.
-2. **LLMs in the loop:** yes, from P4 only, through an API (for example Claude), with a cost cap
-   per generation. P0 to P3 need no LLM, so the plan stands if the answer is no.
-3. **Data:** synthetic market for training; real data from free samples (LOBSTER sample files)
-   and our own recordings of public crypto feeds, for replay, probes and live shadow testing.
-4. **Live testing:** shadow mode and paper accounts are in scope; real money is not, unless you
-   approve a pilot separately (§11.2, V3).
-5. **Goal:** research findings and a reusable loop, not a production strategy.
+The research loop produces frozen agents; P7 turns the best one into a system that runs on its own:
+
+- **Strategy service:** the frozen agent, the adapter and the risk manager as one long-running
+  process, on the IBKR paper account.
+- **Monitoring:** P&L, positions, markouts, risk-limit hits and drift between live feature
+  statistics and the training distribution, with alerts.
+- **Retraining schedule:** the loop keeps improving in simulation; a new agent replaces the
+  running one only after it passes V0 and V1 on fresh data, never on the running system's own
+  P&L.
+- **Runbook:** start, stop, kill switch, restart after a disconnect, and what to check each day.
+
+The system is built so that a later real-money step would need a new plan and your approval, but
+no redesign. Nothing in this plan trades real money.
+
+## 12. Decisions (confirmed 2026-11-30)
+
+1. **Compute:** local CPU, local GPU and cloud GPU are all options; §10 says which phase needs
+   which.
+2. **LLMs in L3:** Claude through Claude Code on the Pro subscription, and DeepSeek through DeepSeek
+   Harness (`dsh`) or its API (§5.1), from P4. When the Pro limit is hit, runs pause.
+3. **Data and markets:** synthetic market for training; crypto feeds for replay and shadow
+   testing; the IBKR account for paper trading. IBKR market data is optional: no subscription
+   yet.
+4. **Real money:** not for now.
+5. **Goal:** a working trading system (paper-traded, P7) and personal exploration.
 
 ## 13. Risks
 
@@ -303,7 +418,10 @@ conservatively:
 | A shadow result is an artefact of the fill model | Conservative and optimistic fill models; only results that hold under the conservative one count (§11.4) |
 | Live windows are short, so results are noisy | Window length set in advance from a power estimate; many instruments in parallel; crypto feeds run 24/7 |
 | The loop learns manipulative order patterns | Conduct checks before any stage that sends orders (§11.3) |
-| L3 cost grows without gains | Fixed budget per generation; stop rule when rating-per-compute stops rising for N generations |
+| L3 cost grows without gains | Fixed budget per generation (Claude calls by quota, DeepSeek by spend); stop rule when rating-per-compute stops rising for N generations |
+| Claude Pro limits slow P4 | Runs pause and resume at the quota reset; Claude only for architect jobs; DeepSeek carries the volume |
+| `dsh` changes under us (developer preview) | Pinned version; the plain DeepSeek API client is the default driver |
+| IBKR depth data is not subscribed, or costly | Pluggable market-data source; crypto feeds are the default for every stage; IBKR depth is an add-on |
 | Too slow to iterate | Multi-fidelity screening; probe harness as a reward-free proxy; optional JAX port |
 
 ## 14. Key references
@@ -321,6 +439,8 @@ Learning to learn
 - Jaderberg et al., *Population Based Training*, 2017. [arXiv:1711.09846](https://arxiv.org/abs/1711.09846)
 - Oh et al., *Discovering Reinforcement Learning Algorithms* (LPG), 2020. [arXiv:2007.08794](https://arxiv.org/abs/2007.08794)
 - Oh et al., *Discovering state-of-the-art reinforcement learning algorithms* (DiscoRL), Nature 2025 (used by cda_disco_rl).
+- Espeholt et al., *IMPALA*, 2018. [arXiv:1802.01561](https://arxiv.org/abs/1802.01561)
+- Christodoulou, *Soft Actor-Critic for Discrete Action Settings*, 2019. [arXiv:1910.07207](https://arxiv.org/abs/1910.07207)
 - Goldie et al., *Can Learned Optimization Make RL Less Difficult?* (OPEN), 2024. [arXiv:2407.07082](https://arxiv.org/abs/2407.07082)
 - Dohare et al., *Loss of plasticity in deep continual learning*, Nature 2024 (used by cda_cbp).
 
