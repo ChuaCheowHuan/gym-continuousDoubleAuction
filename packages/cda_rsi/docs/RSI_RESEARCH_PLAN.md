@@ -21,13 +21,40 @@ generation `g+1`. It is *recursive* when the thing being improved includes the i
 
 | Level | What changes | Who changes it | Existing pieces | Literature |
 |---|---|---|---|---|
-| **L0 Policy** | network weights | PPO, inside a league | gym-CDA `train`, league callback | PPO; AlphaStar league |
+| **L0 Policy** | network weights | the chosen RL algorithm (PPO to start), inside a league | gym-CDA `train`, league callback | PPO; AlphaStar league |
 | **L1 Curriculum** | opponent pool, market regimes, information process | a population/curriculum manager | gym-CDA league, `market_variety` | PSRO, POET, PAIRED, MAESTRO |
-| **L2 Learner** | loss, update rule, optimiser, hyperparameters, plasticity | meta-learning / PBT | cda_disco_rl, cda_cbp | LPG, DiscoRL, OPEN, PBT, CBP |
-| **L3 Code** | features, encoder, reward shaping, extensions, and the improver's own prompts and selection rules | an LLM-driven evolutionary coder | gym-CDA extension API, cda_jepa | AlphaEvolve, Darwin Gödel Machine, Huxley-Gödel Machine, ADAS, STOP |
+| **L2 Learner** | **which algorithm L0 runs**, and its loss, update rule, optimiser, hyperparameters, plasticity | meta-learning / PBT | cda_disco_rl, cda_cbp | LPG, DiscoRL, OPEN, PBT, CBP |
+| **L3 Code** | features, encoder, reward shaping, **new learning algorithms**, extensions, and the improver's own prompts and selection rules | an LLM-driven evolutionary coder | gym-CDA extension API, cda_jepa | AlphaEvolve, Darwin Gödel Machine, Huxley-Gödel Machine, ADAS, STOP |
 
 L3 editing its own proposer is the recursive step. L0 to L2 are self-improvement in the weaker,
 well-studied sense, and they are the baselines L3 must beat.
+
+### 2.1 The L0 algorithm is a choice, not a constant
+
+PPO is where L0 starts, because it is what gym-CDA trains with today. It is not fixed: choosing the
+learning algorithm is one of the most direct ways the loop can improve itself, so L2 and L3 are
+both allowed to change it.
+
+- **L2 chooses from a menu.** The menu starts with PPO; APPO / IMPALA (asynchronous, so sampling
+  on many CPU cores is not held up by the update); an off-policy method that reuses old data
+  (for example discrete SAC or a DQN variant over the discrete heads); and learned update rules
+  (Disco103, then rules meta-trained in this market). The choice is a categorical dimension of
+  L2's search, beside the hyperparameters, so PBT or successive halving can switch a lineage to
+  another algorithm when it does better.
+- **L3 can invent one.** A new algorithm is written as an extension (a Learner mixin that
+  replaces the loss, plus module heads if it needs them) and enters the L2 menu only after it
+  beats the best existing entry under the frozen evaluator at the same compute.
+- **Fair comparison.** Algorithms differ in sample use and speed, so each is compared at equal
+  env steps *and* at equal wall-clock, and tuned with the same search budget. Otherwise the
+  search picks whichever method was tuned most, not the best one.
+- **Mixed leagues.** One RLlib run trains with one algorithm, but frozen snapshots from runs with
+  other algorithms can join its opponent pool as inference-only modules. That puts agents
+  trained by different methods in one market, and the cross-play matrix shows which method's
+  agents hold up against the others.
+- **What gym-CDA needs first.** `train/build.py` always builds a `PPOConfig` with gym-CDA's PPO
+  Learner. An `algorithm` config key (default `ppo`, so nothing changes for existing runs), a
+  Learner per algorithm with the same MoE and extension hooks, and a way to load another run's
+  snapshot as a frozen opponent are a gym-CDA change, made in P3 with its own tests.
 
 **Why order books.** A limit order book gives a dense, structured, adversarial signal (queue
 position, depth, flow) where small edges compound, outcomes are measurable to the cent (gym-CDA
@@ -40,8 +67,9 @@ improvement is real or only relative to a weak field.
   monotonically, plateau or cycle? (Needed to know what "improvement" means before automating it.)
 - **RQ2 Open-ended curriculum.** Does generating markets and opponents (L1) produce agents that
   do better on *held-out* regimes and on replayed real order-book data than a fixed league?
-- **RQ3 Learned learners.** Can a learner tuned or meta-learned in this domain (L2) beat PPO plus
-  the best cda_disco_rl components per unit of compute?
+- **RQ3 Learned learners.** Which learning algorithm works best here, and can one chosen,
+  tuned or meta-learned by the loop (L2) beat PPO plus the best cda_disco_rl components per unit
+  of compute?
 - **RQ4 Code self-modification.** Can an LLM code-evolution loop (L3) find feature, encoder and
   reward changes that beat L0 to L2, and does letting it edit its own search procedure raise the
   *rate* of improvement, not only the level?
@@ -123,8 +151,8 @@ Each phase ends at a gate: a short written result and a go/no-go on the next pha
 | **P0 Foundations** | `cda_rsi` package skeleton; frozen evaluator (panel of fixed opponents: random, scripted market maker, momentum, mean-reversion, plus frozen league snapshots); cross-play matrix and ratings; seed noise floor at the small config | The evaluator scores today's league; we know the seed spread and how many seeds separate two arms |
 | **P1 Information process** | Fundamental, background traders and replay mode in gym-CDA (§4) | A probe shows the book now predicts the fundamental; a scripted informed trader profits; NAV conservation still holds |
 | **P2 L1 curriculum** | PSRO-style league (best response to a meta-Nash mix) and a regime generator (POET/MAESTRO: propose markets that are neither solved nor impossible) | RQ1 and RQ2 answered: fixed league vs open-ended curriculum on held-out regimes |
-| **P3 L2 learner** | PBT over PPO and cda_disco_rl/cda_cbp switches; then a learned optimiser or in-domain meta-learned update rule | RQ3: best learner vs tuned PPO at equal compute |
-| **P4 L3 code evolution** | LLM proposer that writes extension diffs (features, encoders, reward shaping), AlphaEvolve-style islands with an archive; then let it edit its own prompts, mutation operators and parent selection (DGM / HGM) | RQ4: improvement level and rate, with and without self-editing |
+| **P3 L2 learner** | gym-CDA `algorithm` key (§2.1); PBT over the algorithm menu, PPO settings and cda_disco_rl/cda_cbp switches; then a learned optimiser or in-domain meta-learned update rule; mixed-method leagues | RQ3: best learner vs tuned PPO at equal compute |
+| **P4 L3 code evolution** | LLM proposer that writes extension diffs (features, encoders, reward shaping, new learning algorithms), AlphaEvolve-style islands with an archive; then let it edit its own prompts, mutation operators and parent selection (DGM / HGM) | RQ4: improvement level and rate, with and without self-editing |
 | **P5 Stress and transfer** | Red-team the loop (RQ5); test the best agents on replayed real order books and unseen regimes | Failure-mode catalogue; transfer results on recorded data |
 | **P6 Live validation** | Shadow trading on live feeds, then exchange paper accounts (§11); a real-money pilot only if approved | RQ7: sim-to-live rank correlation; a live report per frozen candidate; what to publish |
 
@@ -321,6 +349,8 @@ Learning to learn
 - Jaderberg et al., *Population Based Training*, 2017. [arXiv:1711.09846](https://arxiv.org/abs/1711.09846)
 - Oh et al., *Discovering Reinforcement Learning Algorithms* (LPG), 2020. [arXiv:2007.08794](https://arxiv.org/abs/2007.08794)
 - Oh et al., *Discovering state-of-the-art reinforcement learning algorithms* (DiscoRL), Nature 2025 (used by cda_disco_rl).
+- Espeholt et al., *IMPALA*, 2018. [arXiv:1802.01561](https://arxiv.org/abs/1802.01561)
+- Christodoulou, *Soft Actor-Critic for Discrete Action Settings*, 2019. [arXiv:1910.07207](https://arxiv.org/abs/1910.07207)
 - Goldie et al., *Can Learned Optimization Make RL Less Difficult?* (OPEN), 2024. [arXiv:2407.07082](https://arxiv.org/abs/2407.07082)
 - Dohare et al., *Loss of plasticity in deep continual learning*, Nature 2024 (used by cda_cbp).
 
