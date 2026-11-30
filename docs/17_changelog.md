@@ -4798,3 +4798,23 @@ filed are hardening, listed in the register.
 - **Filed.** #377 (the Docker images run as root and are unpinned), with #378 (the change,
   `agent`) and #379 (build and smoke-test on a GPU host, `req_human`). #353 lost its `agent`
   label: its code and test halves are fixed, and #369 is the only part left.
+
+## 119. End-of-episode liquidation value: `terminal_valuation` (2026-11-30)
+
+cda_rsi's Phase 0 evaluator found that the PPO league's profit exists only at the mark: 11 of 16
+modules ended 512-step episodes long 3,000 to 7,500 contracts in a book that bid for a few
+hundred, worth +35.7% per episode at the mark and −15.7% valued against the final book. The
+reward paid for it because the last step's `nav_term` uses the marked NAV
+([29](29_fixed_issues.md) S2-16).
+
+- **New keys** `terminal_valuation` (`"mark"`, the default and the old behaviour, or
+  `"liquidation"`) and `terminal_haircut` (0.5), in `env_defaults.json` and `train_config.json`,
+  validated at construction ([18](18_configuration.md) §3.0.5).
+- **`envs/exchg/terminal_value.py`**: `terminal_nav` values an open position against the book
+  without trading (bids for a long, asks for a short, own orders skipped, taker fee paid, the
+  rest at the deepest price reached moved by the haircut). On the episode's last step under
+  `"liquidation"`, `set_step_outputs` passes it to `RewardModel.set_reward` as the end NAV.
+  Accounts, the book and NAV conservation are unchanged ([07](07_reward_function.md) §2.2).
+- **`test_terminal_valuation.py`** (10 tests): a scripted two-agent episode with hand-worked
+  numbers for both sides, the haircut at 0 and 1, the taker fee, earlier steps unchanged, a flat
+  trader, and refused values. Six of them fail on the previous source.
