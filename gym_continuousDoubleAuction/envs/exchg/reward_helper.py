@@ -71,7 +71,7 @@ class RewardModel(object):
         # through the `unmatched_last_step` observation field (docs/29 S3-24).
         self.dead_action_penalty = dead_action_penalty
 
-    def set_reward(self, rewards: Dict[str, float], trader) -> Dict[str, float]:
+    def set_reward(self, rewards: Dict[str, float], trader, nav=None) -> Dict[str, float]:
         """
         Calculate and set the reward for the trader at the current time step.
 
@@ -85,6 +85,10 @@ class RewardModel(object):
         Args:
             rewards (dict): Dictionary to store rewards for each agent.
             trader (object): The trader object containing account information.
+            nav: The NAV `nav_term` measures this step's change to, if not the account's
+                marked NAV. The exchange passes the position's value against the book on an
+                episode's last step under `terminal_valuation: "liquidation"`
+                (`terminal_value.terminal_nav`); every other step passes None.
 
         Returns:
             dict: Updated rewards dictionary.
@@ -112,7 +116,8 @@ class RewardModel(object):
                 "init_cash must be > 0 (see env_defaults.json)."
             )
 
-        nav_change = float(trader.acc.nav - trader.acc.prev_nav) / scale
+        end_nav = trader.acc.nav if nav is None else nav
+        nav_change = float(end_nav - trader.acc.prev_nav) / scale
 
         # Penalties/Bonus coefficients, set from the env config (see __init__).
         order_penalty = self.order_penalty

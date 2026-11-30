@@ -34,6 +34,8 @@ class EnvSettings:
     init_cash: Any
     tick_size: Any
     mark_price_source: str
+    terminal_valuation: str
+    terminal_haircut: Any
     tape_display_length: int
     max_step: int
     episode_length_mode: str

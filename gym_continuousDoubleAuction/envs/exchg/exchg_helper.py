@@ -7,6 +7,7 @@ from .reward_helper import RewardModel
 from .done_helper import EpisodeStatus
 from .info_helper import InfoBuilder
 from .liquidation_helper import LiquidationEngine
+from . import terminal_value
 
 from ..account.account import UNSET
 from ..orderbook.orderbook import OrderBook
@@ -65,6 +66,8 @@ class Exchg_Helper(State_Helper, Action_Helper):
         tape_display_length=UNSET,
         n_hist=UNSET,
         mark_price_source=UNSET,
+        terminal_valuation=UNSET,
+        terminal_haircut=UNSET,
         matching_rule=UNSET,
         step_clearing=UNSET,
         reward_model=None,
@@ -86,6 +89,10 @@ class Exchg_Helper(State_Helper, Action_Helper):
             n_hist = env_default("n_hist")
         if mark_price_source is UNSET:
             mark_price_source = env_default("mark_price_source")
+        if terminal_valuation is UNSET:
+            terminal_valuation = env_default("terminal_valuation")
+        if terminal_haircut is UNSET:
+            terminal_haircut = env_default("terminal_haircut")
         if matching_rule is UNSET:
             matching_rule = env_default("matching_rule")
         if step_clearing is UNSET:
@@ -132,6 +139,10 @@ class Exchg_Helper(State_Helper, Action_Helper):
                 f"{self.MARK_PRICE_SOURCES}. See env_defaults.json."
             )
         self.mark_price_source = mark_price_source
+        # How the final step values an open position (terminal_value.py, docs/07 section 2.1).
+        terminal_value.validate(terminal_valuation, terminal_haircut)
+        self.terminal_valuation = terminal_valuation
+        self.terminal_haircut = terminal_haircut
 
         self.model_actions = None
         self.LOB_actions = None
@@ -348,6 +359,12 @@ class Exchg_Helper(State_Helper, Action_Helper):
         self.set_market_snapshot()
 
         next_states, rewards, dones, infos = {}, {}, {}, {}
+        # The episode's last step, when `terminal_valuation` says to value what is still open
+        # against the book rather than at the mark. `t_step + 1` is the number of steps taken
+        # including this one, the rule `EpisodeStatus.set_all_done` truncates on.
+        value_at_book = (
+            self.terminal_valuation == "liquidation" and self.t_step + 1 >= self.episode_horizon
+        )
         for trader in self.traders:
             # A trader terminated on an earlier step is not scored again. It
             # still holds an account (the NAV-conservation check sums every
@@ -359,7 +376,14 @@ class Exchg_Helper(State_Helper, Action_Helper):
             next_states = self.set_next_state(
                 next_states, trader, state_input
             )  # dict of tuple of tuples
-            rewards = self.set_reward(rewards, trader)
+            nav = (
+                terminal_value.terminal_nav(
+                    self.LOB, trader, self.terminal_haircut, self.taker_fee_bps
+                )
+                if value_at_book
+                else None
+            )
+            rewards = self.set_reward(rewards, trader, nav)
             # After the reward, so the step on which an agent goes bankrupt
             # still carries the observation and reward of its terminal
             # transition, which is what a learner needs to bootstrap it.
@@ -375,9 +399,9 @@ class Exchg_Helper(State_Helper, Action_Helper):
 
     # ---- the components' entry points: what the env and its tests call by name ----
 
-    def set_reward(self, rewards, trader):
+    def set_reward(self, rewards, trader, nav=None):
         """Score the trader's step into `rewards` (see `RewardModel.set_reward`)."""
-        return self.reward_model.set_reward(rewards, trader)
+        return self.reward_model.set_reward(rewards, trader, nav)
 
     def set_done(self, terminateds, trader):
         """Terminate the trader if it is broke (see `EpisodeStatus.set_done`)."""
