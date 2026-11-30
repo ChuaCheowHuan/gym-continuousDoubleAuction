@@ -15,7 +15,7 @@ pip install -e 'cda_rsi[dev]'
 ## Test
 
 ```bash
-python -m pytest -q          # about 20 s, no training
+python -m pytest -q          # about 25 s, no training
 ruff format --check . && python -m pyflakes cda_rsi tests
 ```
 
@@ -27,6 +27,8 @@ fails. `CDA_RSI_CHECKPOINT=<iter_n dir>` turns on the one test that scores a tra
 |---|---|
 | `tests/test_evaluator.py` | The freeze (refuses a changed file, re-freeze), panel splits and seeds, the sealed test split and its log, every scripted policy acting validly and repeating under a seed, idle scoring exactly 0, parallel equal to serial, invariant hits rejecting a candidate, liquidation value against a known book, Nash averaging on rock-paper-scissors and on a dominated policy |
 | `tests/test_noise_floor.py` | Power and Holm against textbook values, `accept`, the noise-floor report on known numbers, the training command |
+| `tests/test_market.py` | The converters: bps distances and cumulative volume to prices and sizes, tick rounding, the bundled sample, gym-CDA reading what is written, a Binance book rebuilt from a snapshot and diffs, gaps and disconnects leaving gaps, the command line |
+| `tests/test_phase1.py` | The gate's pieces: ridge R² on known answers, conservation and zero-sum settlement in an episode, a passive seat earning nothing, the informed seat beating a random one, the book revealing the fundamental only with informed traders, the sample replaying, the report |
 | `tests/test_recorder.py` | The recorder against a local WebSocket server: raw bytes stored, snapshot and connect events, reconnect after failure, hourly files, a flushed file readable before close, a cut last line skipped, the summary, every feed spec |
 
 ## Layout
@@ -43,4 +45,6 @@ cda_rsi/
     freeze.py       the hashes
   noise_floor.py    seed noise floor: train, score, report (docs/phase0.md)
   live/             recorder and market-data sources (docs/recorder.md)
+  market/           converters into gym-CDA's replay format, and a bundled sample (docs/phase1.md)
+  phase1.py         Phase 1 gate: probe, informed seat, conservation, replay (docs/phase1.md)
 ```

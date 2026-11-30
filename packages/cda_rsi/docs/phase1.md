@@ -1,0 +1,120 @@
+# Phase 1: give the order book something to say
+
+Plan §4 and §7 P1. Recorded 2026-11-30. Gate: **passed**, on the three checks below.
+
+## What was built
+
+**In gym-CDA** ([PR #383](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/pull/383),
+gym-CDA docs/31): a new config key, `exogenous`. It is off by default, and a run that leaves it
+off is exactly the run it was before.
+- A **hidden fundamental**. It is a mean-reverting price with jumps, or the recorded mid in
+  replay mode. Agents never observe it; it appears only in `info`.
+- **`terminal_valuation: "settlement"`**. On the last step, positions are paid at the
+  fundamental, the way a cash-settled future expires. The mark exploit from Phase 0 can't pay
+  under it, and no haircut convention is needed.
+- **Background traders that don't learn.** Noise takers; informed takers, who see the
+  fundamental late and with noise and trade on its expected settlement value; and market makers,
+  whose quotes move against their inventory (Kyle's λ). Each one is an account on the ledger, so
+  NAV conservation covers them too.
+- A **replay mode**. Each step it reposts a recorded book from a CSV of
+  `bid_px_k, bid_sz_k, ask_px_k, ask_sz_k`.
+
+**In cda_rsi** (this phase):
+- `cda_rsi/market/convert.py`: converters into the replay format, from two sources:
+  - the free Imbalance Labs / Hyperliquid depth samples on Hugging Face (CC-BY-4.0);
+  - Binance recordings made by `cda-rsi-record` (snapshot plus diff-depth, rebuilt and sampled;
+    gaps stay gaps).
+- `cda_rsi/market/samples/`: 64 five-minute bars of 10-level BTC from that dataset, bundled so
+  replay works without a network. This cloud can reach neither exchanges nor Hugging Face
+  downloads.
+- `cda_rsi/phase1.py`: the gate (`cda-rsi-phase1`).
+
+The frozen evaluator is unchanged (digest `7cda33b8…`). Scoring candidates in the exogenous
+market means adding regimes to its panel, and that change needs your review (below).
+
+## The gate
+
+```bash
+python -m cda_rsi.phase1 --seeds 16 --steps 512 --out docs/results/phase1
+```
+
+The setup is 2 agent seats, 512 steps per episode, gym-CDA's `exogenous` defaults and
+`terminal_valuation: "settlement"`, over 16 seeds. The output is in
+[results/phase1/gate.md](results/phase1/gate.md) and `gate.json`, and runs in about a minute on a CPU.
+
+### 1. The book predicts the fundamental
+
+The probe is a linear map from the book's own state (mid, touch imbalance, depth imbalance) to
+the fundamental, measured in ticks from the episode's price anchor. It is trained on 8 seeds and
+scored on the other 8. The fundamental's spread is 7.9 ticks.
+
+| Market | R², held-out seeds | Mid vs fundamental correlation |
+|---|---|---|
+| Background traders, both seats passive | **0.849** (mid alone 0.834) | 0.839 |
+| Same, **no informed traders** (control) | −0.274 | −0.073 |
+| Background traders, both seats random | 0.705 | |
+
+When informed traders are present, the price carries most of the hidden value. When they are
+absent, it carries none, so the information comes from informed flow and not from the probe. It
+also holds up when two seats send uninformed random orders. That works only because the informed
+traders can take 50 contracts a step: at 10, random seats drowned them out and the correlation
+fell to 0.2. That's why gym-CDA's default is 50.
+
+The second probe, a ridge regression from the agent's 233-float observation to the
+**mispricing** (fundamental minus mid), scores R² −0.56. The observation doesn't linearly reveal
+what the price hasn't yet absorbed. That's expected, since the observation is normalised to the
+current price and the mispricing is what the book doesn't know. It means an agent's edge here has
+to come from learned order-flow dynamics, not from reading the fundamental off the screen.
+
+### 2. A scripted informed trader profits
+
+Seat 0 runs a script. It is the only policy that reads the fundamental (from the previous step's
+`info`, so one step late), and it buys or sells about 6 contracts at market whenever the expected
+settlement value beats the touch by a tick. Seat 1 trades at random. Returns are at settlement,
+as a fraction of starting cash, and are paired by seed.
+
+| Seat 0 | Return per episode |
+|---|---|
+| Informed script | **+0.037% ± 0.015** (t ≈ 2.4 against 0) |
+| Random | −1.261% ± 0.288 |
+| Passive | 0 exactly |
+| Informed − random, paired | +1.30%, t = 4.4, informed ahead on 15 of 16 seeds |
+
+The background informed traders made +6,713 ± 2,119 per episode. The makers made +7,705 ± 403,
+and the noise traders, who pay the spread, lost 4,333 ± 378.
+
+### 3. NAV conservation holds
+
+`sum(NAV) + fees == starting cash` held on all 24,576 steps checked, background traders included.
+In replay of the BTC sample it held on all 4 × 60 steps. gym-CDA's own tests check it on every
+step under both clearing modes with fees on.
+
+## What this changes for later phases
+
+- **Settlement replaces the haircut question.** Under settlement, a position is worth what the
+  fundamental says, so the sign of the score no longer depends on a haircut convention. This was
+  an open decision from Phase 0.
+- **Training in this market** is `--set 'exogenous={"enabled": true}' --set
+  terminal_valuation=settlement`. It changes the game, so Phase 0's noise floor (2.1 points)
+  needs to be measured again here before Phase 2 compares arms.
+- **The evaluator panel** still plays the closed league market. Phase 2 needs exogenous regimes
+  in it (a fundamental with settlement, plus a replay regime), which means editing
+  `panel.json` and `play.py` and re-freezing.
+
+## Decisions for you
+
+1. **Add exogenous regimes to the frozen evaluator?** I recommend adding two held-out regimes:
+   `exogenous` with settlement, and replay of a recorded book. Then re-freeze and re-measure the
+   noise floor in it. This changes what every later phase is scored on, so it waits for your
+   review.
+2. **Which data for replay.** The bundled sample is 64 five-minute bars, enough for tests but not
+   for training. On your machine, download a full seven-day file (24 instruments, free) or start
+   the recorder. You decided the recorder stays off for now.
+
+## Limits
+
+- Replay is "with reset": an agent's fill takes recorded liquidity only until the next step.
+- The five-minute sample is coarse: one step spans five minutes of real time.
+- The makers anchor at the episode's starting price and learn the fundamental only through their
+  inventory. The informed traders know the process; they're a benchmark, not a model of real
+  traders.
