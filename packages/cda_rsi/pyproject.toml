@@ -14,6 +14,8 @@ dependencies = ["gym_continuousDoubleAuction>=2.3,<3", "numpy", "scipy"]
 
 [project.optional-dependencies]
 live = ["websockets>=13"]
+# Phase 6 V2/V3 and Phase 7: an IBKR paper account through IB Gateway (optional).
+ibkr = ["ib_async>=1.0"]
 dev = ["pytest", "ruff==0.17.4", "pyflakes", "websockets>=13"]
 
 [project.scripts]
@@ -24,6 +26,8 @@ cda-rsi-phase1 = "cda_rsi.phase1:main"
 cda-rsi-phase2 = "cda_rsi.phase2:main"
 cda-rsi-phase4 = "cda_rsi.phase4:main"
 cda-rsi-phase5 = "cda_rsi.phase5:main"
+cda-rsi-shadow = "cda_rsi.live.shadow_run:main"
+cda-rsi-paper-check = "cda_rsi.live.paper_check:main"
 
 # The Phase 2 curriculum as a gym-CDA extension (gym-CDA docs/30): enabled per run by phase2.
 [project.entry-points."gym_cda.extensions"]
@@ -36,7 +40,7 @@ include = ["cda_rsi*"]
 
 [tool.setuptools.package-data]
 "cda_rsi.evaluator" = ["*.json", "FROZEN.sha256", "replay/*.csv", "replay/*.md"]
-"cda_rsi.live" = ["*.json"]
+"cda_rsi.live" = ["*.json", "registry/*.md"]
 "cda_rsi.evolve" = ["*.json"]
 "cda_rsi.market" = ["samples/*.csv", "samples/*.md"]
 
