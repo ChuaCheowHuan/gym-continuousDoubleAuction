@@ -679,8 +679,10 @@ episode's last step at what the final book would pay
 into the bids and a short buys from the asks, best first, its own orders skipped, the taker fee
 paid, and what the book cannot take at the deepest price reached moved `terminal_haircut` (0.5)
 against the holder. Only that step's `nav_term` changes; no trade is made, so conservation is
-untouched ([07](07_reward_function.md) §2.2). The default stays `"mark"`, since the switch changes
-the game. A position cap was not used: real venues do not cap a fully paid position, and the
+untouched ([07](07_reward_function.md) §2.2). Training defaults to `"liquidation"` (`train_config.json`); a bare env keeps `"mark"`.
+Retrained at the same tier (8 seeds), the league ends episodes holding a third as much (mean
+absolute final position 2,256 against 6,700) and its seed spread at liquidation value falls from
+8.3 to 2.1 points; it still loses against the panel (−4.6% per episode, +8.8% at the mark). A position cap was not used: real venues do not cap a fully paid position, and the
 valuation charges exactly the part the book cannot absorb. `test_terminal_valuation.py`.
 
 ---

@@ -4818,3 +4818,18 @@ reward paid for it because the last step's `nav_term` uses the marked NAV
 - **`test_terminal_valuation.py`** (10 tests): a scripted two-agent episode with hand-worked
   numbers for both sides, the haircut at 0 and 1, the taker fee, earlier steps unchanged, a flat
   trader, and refused values. Six of them fail on the previous source.
+
+## 120. Training values the final position at liquidation by default (2026-11-30)
+
+`train_config.json` sets `terminal_valuation: "liquidation"` (haircut 0.5), so a training run
+no longer pays for a final position the book could not absorb ([29](29_fixed_issues.md) S2-16).
+`env_defaults.json` keeps `"mark"`: a bare env (`CDA_rand`, unit tests) reads as before. The old
+behaviour is `--set terminal_valuation=mark`.
+
+Measured before the switch with section 119's key (4 agents, 512 steps, 30 iterations, 8 seeds,
+scored by cda_rsi's validation panel): the mean absolute final position fell from 6,700 to 2,256
+contracts, the seed spread at liquidation value from 8.3 to 2.1 points, and the score from −15.7%
+to −4.6% per episode (+35.7% to +8.8% at the mark). A checkpoint trained under `"mark"` still
+restores: the key changes the reward, not the layout.
+
+`test_terminal_valuation.py` gains one test (11): `TrainConfig`'s default and the env it builds.
