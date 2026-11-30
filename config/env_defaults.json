@@ -63,8 +63,8 @@
         "lag_steps": 0,
         "signal_noise_ticks": 0.5,
         "threshold_ticks": 1.0,
-        "max_size": 10,
-        "max_position": 500
+        "max_size": 50,
+        "max_position": 5000
       },
       "market_makers": {
         "count": 1,
