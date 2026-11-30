@@ -39,10 +39,15 @@ settled at the fundamental, with the same batch size.
 | `disco103` | DeepMind's frozen meta-learned rule (cda_disco_rl, experimental) | lr |
 | `ppo_cbp`, `appo_cbp` | PPO / APPO with Continual Backprop (cda_cbp) | lr, entropy, replacement rate |
 | `learned_rule` | PPO with a policy objective meta-trained in this market | lr, entropy |
+| `sac` | gym-CDA's hybrid-action SAC (gym-CDA 2.5): a 100k-step replay buffer, twin critics | lr, tau, alpha lr |
 
-Arms whose package is not installed are refused by name. **Why APPO with replay and not SAC or
-DQN:** gym-CDA's action space has a continuous `size` head next to its discrete ones, which
-RLlib's SAC and DQN do not support. A hybrid-action SAC is a follow-up issue.
+Arms whose package is not installed, or whose algorithm the installed gym-CDA lacks, are
+refused by name. **The off-policy entries:** `appo_replay` reuses recent batches with V-trace;
+`sac` is a true replay method. RLlib's own SAC and DQN do not take gym-CDA's action space (a
+continuous `size` head next to discrete ones), so gym-CDA 2.5 adds a hybrid-action SAC
+(gym-CDA PR #387): straight-through Gumbel-softmax for the discrete heads, a squashed Gaussian
+for `size`. The `sac` arm starts from gym-CDA's shipped `algorithm_settings.sac` block, so its
+multi-agent replay buffer is kept when a trial sets `tau` or `alpha_lr`.
 
 ## Equal compute (`learner/budget.py`)
 
@@ -51,7 +56,9 @@ not a fair unit. Every run is trained in chunks, restored between them, until it
 `--env-steps` and, if given, trained `--wall-s` seconds, with a checkpoint every iteration.
 `score` takes each run's last checkpoint within each budget, so the report compares arms at
 equal env steps and at equal wall-clock. Wall-clock is the sum of `time_this_iter_s`, which
-leaves out start-up and restores. Tuning is equal too: `tune` gives every arm the same number
+leaves out start-up and restores. Each checkpoint also records the module steps trained so far:
+`tune` never picks a trial that trained on nothing, and the report lists, per budget, the runs
+scored on their initial weights. Tuning is equal too: `tune` gives every arm the same number
 of random-search trials, trial 0 being its defaults.
 
 ## Searching the menu
@@ -134,7 +141,9 @@ These numbers check the pipeline, nothing else.
 ## Limits
 
 - **APPO's replay is a small step off-policy.** It reuses recent batches with V-trace
-  corrections; it is not a replay buffer of the size SAC or DQN would use.
+  corrections; `sac` is the arm with a full replay buffer.
+- **APPO's learner lags its sampler.** On a short budget an APPO or IMPALA run can be scored
+  before it has applied any update; the report flags such runs as untrained.
 - **PBT copies weights within a method only.** A lineage cannot switch methods and keep its
   weights; switches happen when a lineage of one method replaces one of another.
 - **The learned rule changes only the policy term.** The value loss, entropy bonus and
