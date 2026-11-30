@@ -141,19 +141,24 @@ Two models, used for different jobs:
 | Role | Model and access | Used for |
 |---|---|---|
 | **Architect** | Claude, through Claude Code on the Claude Pro subscription, run headless (`claude -p`) in the candidate's sandbox | Large or multi-file changes: a new encoder, a new learning algorithm, a new extension; edits to the improver's own proposer (the recursive step); reading failed runs and writing the next attempt |
-| **Mutator** | DeepSeek, through its API from the `dsh` command line | Many small, cheap mutations: feature tweaks, reward coefficients, hyperparameter rules, prompt variants. Most of the population's volume |
+| **Mutator** | DeepSeek, through [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`, DeepSeek's open-source, MIT-licensed agent harness), or the DeepSeek API directly with the same key | Many small, cheap mutations: feature tweaks, reward coefficients, hyperparameter rules, prompt variants. Most of the population's volume |
 
-- **One interface.** `cda_rsi/proposers/llm.py` calls either one as a command (`claude -p ...` or
-  `dsh ...`) with the same inputs (parent code, scores, the archive summary) and the same output
-  (a diff). Swapping or adding a model is a config change.
-- **Budget by quota, not only by money.** The Pro subscription has usage limits rather than a
-  per-token bill, so the scheduler counts Claude calls per generation and spends them on the
-  architect jobs only; DeepSeek carries the volume under a per-generation spend cap.
+- **One interface.** `cda_rsi/proposers/llm.py` gives both the same inputs (parent code, scores,
+  the archive summary) and expects the same output (a diff). Swapping or adding a model is a
+  config change.
+- **How `dsh` is driven.** `dsh` is in developer preview (its README warns of breaking changes),
+  and the README documents only a local web UI (`npx @deepseek-ai/dsh web`), not a one-shot
+  command-line mode. So the mutator backend has two drivers: `dsh` once a scriptable entry point is
+  confirmed, and a plain DeepSeek API client as the default. Pin the `dsh` version that is used.
+- **When Claude Pro hits its limit, runs pause.** There is no fallback to the paid Claude API.
+  The scheduler stops dispatching architect jobs, finishes the candidates already running, saves
+  the generation's state to the archive, and resumes when the quota resets. Mutator jobs on
+  DeepSeek may continue during the pause, under their per-generation spend cap, or pause with it
+  (a setting).
 - **Both see the same guard rails** (§9): sandbox, no network for the candidate run, no write
   access to the evaluator.
-- **Check, before P4:** that running Claude Code headless and unattended at this volume fits the
-  Pro plan's limits and terms; if it does not, the architect role moves to the Claude API with a
-  spend cap, and nothing else changes.
+- **Check, before P4:** that running Claude Code headless and unattended fits the Pro plan's
+  terms. Because runs pause at the limit, the Pro quota sets P4's pace, not its cost.
 
 ## 6. How the other repos are used
 
@@ -309,9 +314,15 @@ Each rung must pass before the next starts.
   Gateway), so the order path, rejections, rate limits and reconnects are tested for real. Good
   first instruments are liquid central-order-book products such as CME micro futures or large-cap
   equities, which also test transfer beyond crypto.
-- **IBKR market data.** Real-time order-book depth on IBKR needs market-data subscriptions on the
-  account, and the paper account uses the live account's subscriptions. Check which depth
-  subscriptions the chosen instruments need, and their cost, before V2.
+- **IBKR market data is optional.** Real-time depth on IBKR needs paid market-data
+  subscriptions (the paper account uses the live account's), and none is paid for yet. So the
+  plan does not depend on it: market data comes through a pluggable **market-data source**
+  (§11.3), and every stage runs without IBKR data:
+  - V0 and V1 use crypto feeds, which are free.
+  - V2 and P7 can trade IBKR products on IBKR paper while the agent reads its book from a free
+    source where one exists, or trade on a crypto testnet instead.
+  - Adding an IBKR subscription later is a new source behind the same interface, plus a recorder
+    for it; no other component changes.
 - **IBKR paper fills are simulated by IBKR** and are optimistic for passive orders, so V2 tests
   the system, not the edge. The edge is judged in V1 with the conservative fill model.
 
@@ -325,7 +336,7 @@ Each rung must pass before the next starts.
 | **Risk manager** | Hard limits on position, notional, order rate and daily loss; a kill switch. In V1 a breach is logged; in V2 and P7 it stops trading |
 | **Conduct checks** | Order-to-trade ratio, cancel rate and quote-then-cancel patterns. An RSI loop can discover spoofing or layering in simulation; those are illegal in real markets, so a candidate that shows them is rejected before any live stage that sends orders |
 | **Reports** | Per window and per candidate: the metrics of §11.5 against baselines and against the candidate's own simulated score |
-
+| **Market-data source** | One interface for every order-book feed: crypto exchanges (free, the default), recorded files for replay, and IBKR depth when a subscription exists. The recorder, adapter and shadow broker read only this interface |
 | **IBKR connector** | Orders and account state through IB Gateway, with reconnects, rate limits and order-status reconciliation |
 
 Credentials (IBKR, exchange keys, the DeepSeek key) live in the environment, never in the
@@ -389,10 +400,11 @@ no redesign. Nothing in this plan trades real money.
 
 1. **Compute:** local CPU, local GPU and cloud GPU are all options; §10 says which phase needs
    which.
-2. **LLMs in L3:** Claude through Claude Code on the Pro subscription, and DeepSeek through its
-   API with `dsh` (§5.1), from P4.
+2. **LLMs in L3:** Claude through Claude Code on the Pro subscription, and DeepSeek through DeepSeek
+   Harness (`dsh`) or its API (§5.1), from P4. When the Pro limit is hit, runs pause.
 3. **Data and markets:** synthetic market for training; crypto feeds for replay and shadow
-   testing; the IBKR account for paper trading.
+   testing; the IBKR account for paper trading. IBKR market data is optional: no subscription
+   yet.
 4. **Real money:** not for now.
 5. **Goal:** a working trading system (paper-traded, P7) and personal exploration.
 
@@ -407,8 +419,9 @@ no redesign. Nothing in this plan trades real money.
 | Live windows are short, so results are noisy | Window length set in advance from a power estimate; many instruments in parallel; crypto feeds run 24/7 |
 | The loop learns manipulative order patterns | Conduct checks before any stage that sends orders (§11.3) |
 | L3 cost grows without gains | Fixed budget per generation (Claude calls by quota, DeepSeek by spend); stop rule when rating-per-compute stops rising for N generations |
-| Claude Pro limits stall P4 | DeepSeek carries the volume; Claude only for architect jobs; fall back to the Claude API with a cap |
-| IBKR depth data is costly or missing for an instrument | Choose instruments in V0 by data availability; crypto feeds remain the main shadow test |
+| Claude Pro limits slow P4 | Runs pause and resume at the quota reset; Claude only for architect jobs; DeepSeek carries the volume |
+| `dsh` changes under us (developer preview) | Pinned version; the plain DeepSeek API client is the default driver |
+| IBKR depth data is not subscribed, or costly | Pluggable market-data source; crypto feeds are the default for every stage; IBKR depth is an add-on |
 | Too slow to iterate | Multi-fidelity screening; probe harness as a reward-free proxy; optional JAX port |
 
 ## 14. Key references
