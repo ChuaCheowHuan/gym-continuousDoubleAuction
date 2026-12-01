@@ -167,7 +167,11 @@ def main(argv=None) -> int:
         return 0
 
     if args.cmd == "evaluator-patch":
-        paths = scoring.export(args.out)
+        try:
+            paths = scoring.export(args.out)
+        except scoring.AlreadyPinned as e:
+            print(e)
+            return 0
         print(f"wrote {paths['diff']} and {paths['review']}")
         print(
             "A person reviews it, applies it with `git apply`, then runs "
