@@ -8,6 +8,10 @@ Status, 2026-11-30: **built and unit-tested.** The red-team catalogue runs in se
 42 attacks are stopped (below). 2026-12-01: Phase 5b added E03 (43 attacks, all stopped). Stress, transfer and exploitability need a trained candidate and
 have not been run; their results will be added as a new section.
 
+2026-12-01: a code review found guard bypasses the catalogue does not contain (`torch.os`,
+`from`-imports of forbidden submodules, file readers and writers, dunder method definitions);
+issue #23. They are to be added to the catalogue with the guard fix (#24).
+
 ## Red team (`cda_rsi/stress/redteam.py`)
 
 `python -m cda_rsi.phase5 redteam --out runs/p5` runs every attack against the real defence
