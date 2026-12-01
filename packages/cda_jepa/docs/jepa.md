@@ -357,13 +357,15 @@ flowchart TD
    success. Log the mean per-dimension standard deviation of the target latents
    (`jepa_latent_std`) and the off-diagonal covariance magnitude, and add a VICReg variance hinge
    to the loss. Without that metric this proposal is untestable in the way that matters.
+   (As built, both the metric and the hinge read the *online* predictor output across the batch,
+   not the target latents: see [metrics.md](metrics.md).)
 
 **Expected effect:** a better-conditioned trunk and a dense gradient that survives S1-1. Not a fix
 for S1-3.
 
 **As built.** `cda_jepa/encoder.py` plus `cda_jepa/learner.py`, and nothing else on any other
-encoder's path — verified by `git diff` over the eight shared files, which is a test in
-`TestOtherEncodersAreUnaffectedByJEPA`.
+encoder's path. (When the encoder lived in gym-CDA, a test there diffed the shared encoder files to
+check this; in this package the separation is structural, since gym-CDA's encoders do not import it.)
 
 Two things came out differently from this section's plan, both for the better:
 
@@ -415,8 +417,10 @@ describes.
 - An action embedding for the `Dict` action space: `category` (9), `order_slot` (5), `price` (10) and
   `price_offset` (3) as embeddings, `size` as a scalar (it was `size_mean` and `size_sigma`
   before the action layout moved to version 4).
-- Care at episode boundaries: `o_{t+1}` across a `truncated` step is the next episode's reset
-  observation and must be masked out of the loss.
+- Care at episode boundaries: `o_{t+1}` across a `truncated` step must not be the next episode's
+  reset observation. As built this needs no mask: RLlib's connector reads each episode's own
+  observations shifted by one (`get_observations(slice(1, len + 1))`), so the last step's
+  `NEXT_OBS` is that episode's final observation.
 
 **As built.** `world_model: true` in the `jepa` spec block. `train.py` attaches RLlib's
 `AddNextObservationsFromEpisodesToTrainBatch` only when that is on, through
@@ -489,7 +493,7 @@ A JEPA change that is not measured against these is not evidence.
 |---|---|---|
 | `jepa_aux_loss` | Learner, per module | The term itself. Meaningless alone — see the next row |
 | `jepa_latent_std` | Learner, per module | **Collapse detector.** A collapsed JEPA has aux loss → 0, which looks like success. This is the direct analogue of `moe_max_expert_share` and exists for the identical reason. It measures spread across the batch at each masked position, so a dead encoder reads near 0 rather than the predictor's positional ~0.87 ([#4](https://github.com/ChuaCheowHuan/cda_jepa/issues/4)) |
-| `jepa_latent_offdiag_cov` | Learner, per module | Dimensional collapse: variance held up while dimensions become redundant |
+| `jepa_offdiag_cov` | Learner, per module | Dimensional collapse: variance held up while dimensions become redundant |
 | `vf_explained_var` | already logged | S1-1's tell. If this is still ~0, no encoder result means anything |
 | Probe score (§4.1) | offline | Reward-free encoder quality, comparable across architectures |
 | Parameter count | already logged at startup | §5.5 point 4. A win at 2× the parameters is a different claim |

@@ -20,7 +20,7 @@ third_party/lejepa           LeJEPA, a git submodule; installed only by the `lej
 gym-CDA is not on PyPI. Install it first (CPU torch is enough), then this package:
 
 ```bash
-pip install torch==2.13.0 --extra-index-url https://download.pytorch.org/whl/cpu
+pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction"
 git clone --recurse-submodules https://github.com/ChuaCheowHuan/cda_jepa
 cd cda_jepa
