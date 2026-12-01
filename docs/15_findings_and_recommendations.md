@@ -45,6 +45,7 @@ mindmap
       init_weights_from failure leaves actors running
       liquidation value counts the book once per holder
       torch fetched with an extra index
+      package name unregistered on PyPI
     Remainders of fixed findings
       grad_clip unset
       no agent identity in the observation
@@ -105,8 +106,8 @@ The rest of the review found nothing: see [17](17_changelog.md) §118.
 
 ### Open from the 2026-12-01 review
 
-Four findings, each reproduced on `321104d` ([17](17_changelog.md) §125). None is exploitable or
-corrupts the ledger; all are `S4-minor`.
+Five findings, each reproduced on `321104d` ([17](17_changelog.md) §125). None corrupts the
+ledger; #400 is the only one above `S4-minor`.
 
 | Issue | Finding | Who |
 |---|---|---|
@@ -114,6 +115,7 @@ corrupts the ledger; all are `S4-minor`.
 | [#391](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/391) | A fresh run whose `init_weights_from` does not fit raises without stopping the built algorithm, so its actors keep their CPUs for the rest of the Ray session | `agent` |
 | [#392](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/392) | `terminal_valuation: "liquidation"` values every holder against the whole final book, so holders on one side are all credited the same bids. How to share the book is a decision (#394), then a change (#395) | `req_human`, `agent` |
 | [#393](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/393) | CI and the install docs fetch torch with `--extra-index-url`, the dependency-confusion surface #377 found in the ML image. Docs (#396) and the workflow, which needs the `workflow` scope (#397) | `agent`, `req_human` |
+| [#400](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/400) | The distribution name `gym_continuousDoubleAuction` is not registered on PyPI, and every extension depends on it by that name, so whoever registers it first gets code installed by a `pip install` of an extension (found by the cda_disco_rl review). `S3-moderate`. Registering it needs the owner's PyPI account | `req_human` |
 
 ---
 

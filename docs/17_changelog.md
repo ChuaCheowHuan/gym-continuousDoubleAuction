@@ -4930,7 +4930,7 @@ Issue #386. RLlib's SAC takes one `Box` or one `Discrete` action space, and gym-
   unknown-algorithm case now names `dqn`. Unit total 2,189, integration 140, suite 2,329.
 - **Version** 2.5.0 in `setup.py`, `CITATION.cff` and the README.
 
-## 125. Review and clean-up: four findings filed, 19 tests removed, the overview docs caught up (2026-12-01)
+## 125. Review and clean-up: five findings filed, 19 tests removed, the overview docs caught up (2026-12-01)
 
 A code and security review of `321104d`, an issue triage, a pass over the unit suite and the
 overview documents.
@@ -4941,7 +4941,8 @@ overview documents.
   the built algorithm's actors running), #392 (liquidation valuation credits every holder on one
   side with the same visible book; split into a decision, #394, and a change, #395), #393 (CI and
   the install docs fetch torch with `--extra-index-url`; split into docs, #396, and the workflow,
-  #397). Listed in [15](15_findings_and_recommendations.md). The rest of the review (pickle and
+  #397), #400 (the package name is unregistered on PyPI while every extension depends on it,
+  from the cda_disco_rl review; `req_human`). Listed in [15](15_findings_and_recommendations.md). The rest of the review (pickle and
   `torch.load` use, subprocesses, file deletion, config parsing, the exogenous market, the
   algorithm menu and SAC) found nothing new.
 - **Triage**: every open issue has a severity and a type; #206 and #370 had no severity, #371 none
