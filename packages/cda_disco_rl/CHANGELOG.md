@@ -2,6 +2,12 @@
 
 ## 0.2.0 (unreleased)
 
+- **Tests trimmed (#44):** checks that restated another test, or tested gym-CDA or `disco_rl`
+  rather than this package, are gone; the Disco103 `adv_ema` run is merged into the remote-runner
+  run and `TestBridge` compiles its unroll once. 109 tests, about 100 s on a CPU.
+- **Docs corrected (#45):** the agent/person label is `req_human` in `CLAUDE.md` and the
+  verify-finding skill; `--set` is `train.compare`'s flag, not the trainer's; the init-weights
+  limitation (#39) is noted in `docs/architecture.md` §4.
 - **Docs corrected:** `docs/development.md` now says what CI does (it checks formatting and
   pyflakes, and runs a `v2.3.0` gate beside a non-blocking `master` job) and gives the suite's
   current size (120 tests, about a minute and a half); `CLAUDE.md` matches.

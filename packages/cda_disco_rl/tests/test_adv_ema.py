@@ -36,21 +36,6 @@ class TestMoments:
         for a, b in zip(got, _reference(batches, 0.9)):
             assert torch.allclose(a, b, rtol=1e-4, atol=1e-5)
 
-    def test_the_first_batch_is_standardised_as_before(self):
-        """Debiasing makes step one's moments the batch's own."""
-        b = torch.tensor([1.0, 2.0, 3.0, 6.0], dtype=torch.float64)
-        m = upstream.EmaMoments(decay=0.99)
-        m.update(b)
-        expected = (b - b.mean()) / b.std(unbiased=False)
-        assert torch.allclose(m.normalize(b), expected, atol=1e-5)
-
-    def test_a_small_batch_keeps_its_scale_against_the_past(self):
-        m = upstream.EmaMoments(decay=0.99)
-        m.update(torch.randn(256) * 10.0)
-        small = torch.randn(256) * 0.1
-        m.update(small)
-        assert m.normalize(small).std() < 0.1
-
 
 class _Module:
     def __init__(self, values):

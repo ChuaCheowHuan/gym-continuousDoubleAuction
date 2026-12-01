@@ -68,23 +68,16 @@ def _rollout(a=4, t=6, n=2, seed=0):
     )
 
 
+@pytest.fixture(scope="module")
+def shared_bridge():
+    """One Bridge for the module: building one is cheap, but each compiles its own unroll."""
+    return bridge.Bridge()
+
+
 class TestBridge:
-    def test_the_settings_are_the_published_rules(self):
-        from disco_rl import agent
-
-        published = agent.get_settings_disco()
-        assert bridge.PREDICTION_SIZE == published.update_rule.net.prediction_size
-        assert bridge.NUM_BINS == published.update_rule.num_bins
-        assert bridge.HYPER_PARAMS == dict(published.hyper_params)
-
-    def test_the_published_weights_load_whole_from_the_installed_package(self):
-        params = bridge.load_weights()
-        assert len(params) == 21
-        assert sum(len(v) for v in params.values()) == 42
-
-    def test_targets_have_the_rules_shapes_and_carry_state(self):
+    def test_targets_have_the_rules_shapes_and_carry_state(self, shared_bridge):
         a, t, n = 4, 6, 2
-        b = bridge.Bridge()
+        b = shared_bridge
         targets, new_state = b.targets(b.new_state(), **_rollout(a, t, n))
         assert targets["pi"].shape == (t, n, a)
         assert targets["y"].shape == targets["z"].shape == (t, n, bridge.PREDICTION_SIZE)
@@ -93,11 +86,12 @@ class TestBridge:
         assert all(np.isfinite(v).all() for v in targets.values())
         assert float(new_state["adv_ema_state"].decay_product) < 1.0
 
-    def test_the_jitted_unroll_matches_the_eager_one(self):
-        # The unroll is jitted (#29); this pins its result to the eager path.
-        b = bridge.Bridge()
+    def test_the_jitted_unroll_matches_the_eager_one(self, shared_bridge):
+        # The unroll is jitted (#29); this pins its result to the eager path. Same
+        # shape as the test above, so the compiled unroll is reused.
+        b = shared_bridge
         state = b.new_state()
-        roll = _rollout(a=4, t=8, n=2)
+        roll = _rollout(a=4, t=6, n=2)
         jitted, _ = b.targets(state, **roll)
 
         as_j = lambda x: jnp.asarray(x, jnp.float32)  # noqa: E731
@@ -122,10 +116,10 @@ class TestBridge:
             atol=1e-2,
         )
 
-    def test_the_new_ema_states_equal_the_rules_own_init_state(self):
+    def test_the_new_ema_states_equal_the_rules_own_init_state(self, shared_bridge):
         # The bridge builds them from `MovingAverage` and the public settings;
         # this fails if that drifts from the rule's own initialisation (#25).
-        b = bridge.Bridge()
+        b = shared_bridge
         state = b.new_state()
         for key, rule_ema in (("adv_ema_state", b.rule._adv_ema), ("td_ema_state", b.rule._td_ema)):
             want = rule_ema.init_state()
@@ -180,11 +174,6 @@ class TestPPOKlTerm:
         assert kl == pytest.approx(0.5)
         # PPO's direction is KL(prev || curr), as `prev.kl(curr)` in Ray.
         assert prev.asked == [curr]
-
-    def test_it_is_zero_when_the_distributions_agree(self):
-        pair = (_Child(0.0), _Child(0.0))
-        kl = learner._non_discrete_kl({"size": pair}, lambda x: x.mean())
-        assert float(kl) == 0.0
 
 
 class TestRebuiltComponents:
@@ -274,36 +263,17 @@ class TestInARealRun(RealRun):
             )
 
 
-class TestWithAdvEma(RealRun):
-    """Disco103 with the advantage EMA, the combination `validate` allows (#19).
-
-    The EMA reads advantages and V(s), so it must run after the targets are
-    written; its placement is what this run checks.
-    """
-
-    settings = {"disco103": True, "adv_ema": True}
-
-    def test_the_targets_are_written_before_the_advantage_ema(self):
-        names = [type(c).__name__ for c in self.learner._learner_connector.connectors]
-        assert names.index("Disco103Targets") < names.index("EmaAdvantages")
-
-    def test_the_run_trains_with_finite_losses(self):
-        metrics = self.result["learners"]["policy_0"]
-        assert np.isfinite(float(metrics["total_loss"]))
-        module = self.learner.module["policy_0"].unwrapped()
-        for name, _ in module._d103_slices:
-            assert np.isfinite(float(metrics[f"discorl_d103_{name}_pi_loss"]))
-
-
-class TestWithARemoteRunner(RealRun):
-    """Disco103 with a remote env runner, so its batches come from env-runner chunks (#16).
+class TestWithARemoteRunnerAndAdvEma(RealRun):
+    """Disco103 with a remote env runner and the advantage EMA (#16, #19).
 
     A remote runner samples with its own timing and can split an episode across
     batches; the episode lengths the connector sees must still sum to the rows,
-    or the rule would get misaligned trajectories.
+    or the rule would get misaligned trajectories. The advantage EMA is the one
+    component `validate` lets Disco103 combine with; it reads advantages and
+    V(s), so it must run after the targets are written.
     """
 
-    settings = {"disco103": True}
+    settings = {"disco103": True, "adv_ema": True}
     overrides = {"num_env_runners": 1}
     batches = []
 
@@ -326,6 +296,10 @@ class TestWithARemoteRunner(RealRun):
         assert self.batches
         for lens, rows in self.batches:
             assert sum(lens) == rows, (lens, rows)
+
+    def test_the_targets_are_written_before_the_advantage_ema(self):
+        names = [type(c).__name__ for c in self.learner._learner_connector.connectors]
+        assert names.index("Disco103Targets") < names.index("EmaAdvantages")
 
     def test_the_run_trains_with_finite_disco_losses(self):
         metrics = self.result["learners"]["policy_0"]

@@ -67,9 +67,14 @@ class TestPieces:
         assert torch.allclose(pp.per_head_kl(t, p, [3, 4]), expected, atol=1e-6)
 
     def test_a_masked_action_in_the_target_contributes_nothing(self):
+        # The target puts no mass on action 1, so the KL is the cross-entropy of the
+        # other two against the prediction minus the target's entropy: finite, and
+        # equal to the closed form below.
         t = torch.tensor([[0.0, -1.0e9, 0.0]])
         p = torch.tensor([[0.0, 5.0, 0.0]])
-        assert torch.isfinite(pp.per_head_kl(t, p, [3])).all()
+        log_p = torch.log_softmax(p, -1)
+        expected = -0.5 * (log_p[0, 0] + log_p[0, 2]) - torch.log(torch.tensor(2.0))
+        assert torch.allclose(pp.per_head_kl(t, p, [3]), expected.view(1), atol=1e-6)
 
 
 class TestTargets:

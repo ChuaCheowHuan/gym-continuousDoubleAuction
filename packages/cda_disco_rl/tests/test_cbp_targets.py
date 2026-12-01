@@ -12,8 +12,6 @@ import pytest
 
 pytest.importorskip("cda_cbp")
 
-import torch  # noqa: E402
-
 from cda_cbp import learner as cbp_learner  # noqa: E402
 
 from cda_discorl import target_policy as tp  # noqa: E402
@@ -134,17 +132,9 @@ class TestStaleTargetPolicy(_CbpReplacement):
     settings = {"target_policy": True}
     copies_attr = "_targets"
 
-    def test_the_target_kl_is_recorded_after_the_replacement(self):
-        kls = [k for k in self.kls if k == k]  # drop nan
-        assert len(kls) >= STEPS
-        assert all(k >= 0 for k in kls)
-
 
 class TestStaleDisco103Targets(_CbpReplacement):
     """`disco103` with CBP: the rule's targets come from the stale copy (#27)."""
 
     settings = {"disco103": True}
     copies_attr = "_d103_targets"
-
-    def test_the_rule_kept_training_after_the_replacement(self):
-        assert torch.isfinite(torch.tensor(self.gaps)).all()
