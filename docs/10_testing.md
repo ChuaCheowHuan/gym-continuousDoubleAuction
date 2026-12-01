@@ -110,7 +110,7 @@ Counts re-measured with `--collect-only`.
 | `test_performance.py` | 27 | Risk-adjusted performance (S3-9): Sharpe, Sortino, max drawdown, hit rate, turnover and inventory against a hand-worked series, undefined metrics left out rather than logged as 0, bad NAVs skipped, and the callback logging them per module (#121) |
 | `test_doc_sync_claims.py` | 13 | `cda-doc-sync`'s `claims.py` checking the inventory table, the code size and that every config key and CLI flag is mentioned in some doc, each in both directions (#264) |
 | `test_episode_record.py` | 47 | The Parquet per-step record: declared schema and its drift guard against `InfoBuilder`, identity columns, sampling rate, byte cap, eviction of episodes that never end, the ways it must fail without raising, and the end-of-sample flush that gets finished episodes to disk without waiting for exit (#245) |
-| `test_encoder_registry.py` | 46 | The selectable-encoder seam: registry, `CDACatalog`, the `mlp` pass-through staying byte-for-byte what it was, `ObsLayout`, tokenisation |
+| `test_encoder_registry.py` | 36 | The selectable-encoder seam: registry, `CDACatalog`, the `mlp` pass-through staying byte-for-byte what it was, `ObsLayout`, tokenisation |
 | `test_encoder_plugins.py` | 18 | An encoder an installed package lists under `gym_cda.encoders`: listed without importing, imported on first lookup, a failed import named by package and chained to its cause, refused unless its extension is enabled, says for itself whether it needs `NEXT_OBS`; the pretrained-weights format in `encoders.pretrained` |
 | `test_encoder_architectures.py` | 111 | The contract every registered encoder must meet, run over all of them automatically, plus each one's specifics |
 | `test_visualize_scripts.py` | 34 | `visualize/` end to end on small synthetic Parquet and `progress.jsonl` runs: the loader's complete-episode rule, the data in each chart's lines, `run_all`, both inspectors (#211), and the output paths resolved against the package with `--out-dir` overriding them (#359) |
@@ -123,14 +123,14 @@ Counts re-measured with `--collect-only`.
 | `test_obs_pipeline.py` | 13 | The raw-frame deque and the one-normaliser-per-stack property: a resting order reads the same in every frame (S2-6) |
 | `test_obs_information.py` | 30 | What the observation can tell apart, in both book modes: different resting prices, sizes and sides give different observations, a trade shows in the flow fields, accounts differ by owner, and every field meant to carry information moves under random play (#205) |
 | `test_obs_feature_scales.py` | 10 | Every observation block lands on one scale — the size/price ratio and the centred `log_mid` (S2-2) |
-| `test_entry_points.py` | 8 | The two documented entry points work: `gymnasium.make("continuousDoubleAuction-v0")`, and `visualize/` being importable from a wheel |
+| `test_entry_points.py` | 6 | The two documented entry points work: `gymnasium.make("continuousDoubleAuction-v0")`, and `visualize/` being importable from a wheel |
 | `test_probe_corpus_config.py` | 8 | The probe corpus follows the run's env config: `book_mode` and `n_hist` change its width, explicit arguments win, the caller's dict is untouched, and `train.compare` hands its overridden config to the corpus (#261) |
 | `test_compare.py` | 20 | The encoder comparison driver's aggregation: means and standard deviations across seeds, the separation rule and its three-seed floor, the rendered table and its caveats; `--set` coerces a fractional `tick_size` to float and names the field on an unparseable scalar (#355) |
 | `test_export.py` | 20 | `train.export`'s pure half: which module is the winner, the no-champion and foreign-layout messages, and what the written record carries (docs/26 §26.9.2) |
 | `test_lint.py` | 4 | The package, `tools/` and the skill scripts are ruff-clean under the `pyproject.toml` rule set (`F`, `E9`, `B`, `PLE`, `SIM115`, `RUF012`, `RUF013`), and the lint reaches the directories it claims to; any message fails the suite (S4-6, #249, #360); no test puts a working-directory-relative path on `sys.path` (#341) |
 | `test_links.py` | 8 | `tools/check_links.py` reports no broken link in the docs, the skills and the repo files they name (#250) |
 | `test_pnl_split_and_markouts.py` | 39 | Realised and unrealised P&L against the NAV identity in random play, fill counters, forced fills excluded, mark-outs, and the callback and config wiring (#286) |
-| `test_composition.py` | 24 | Reward, episode status, info and liquidation as composed components: out of the MRO, usable alone with explicit inputs, the env's old attributes still forwarded, and `SharedState` / `AccountState` naming real attributes (#152) |
+| `test_composition.py` | 23 | Reward, episode status, info and liquidation as composed components: out of the MRO, usable alone with explicit inputs, the env's old attributes still forwarded, and `SharedState` / `AccountState` naming real attributes (#152) |
 | `test_types.py` | 3 | `mypy` finds nothing in `envs/`, `ruff format --check` finds nothing to change, and the coverage floor stays configured (#148) |
 | `test_extensions.py` | 38 | The extension point ([30](30_extensions.md)): discovery through real entry points, nothing enabled changing nothing, validation of names and settings, composition order under CBP and by `learner_order`, the resume guards, an installed extension that is not enabled never imported (#337), and the version strings agreeing (#339) |
 | `test_loss_seam.py` | 5 | PPO's own loss sits behind `_policy_value_loss`, so an extension that replaces it keeps the MoE term and an encoder Learner's term added through `super()` |
@@ -153,21 +153,21 @@ Counts re-measured with `--collect-only`.
 | `test_run_logging_records.py` | 4 | An earlier `ray_log_encoding` run no longer leaves `propagate=False` (#238) |
 | `test_episode_record_cap.py` | 5 | The byte cap never deletes the newest episode file, and warns once (#246) |
 | `test_runtime_env_contract.py` | 4 | `apply_env_vars()` runs before `ray.init` in every entry point (#244) |
-| `test_account_refactor.py` | 5 | `Account` initialised in one place and its step counters listed once (#255) |
-| `test_info_fast_path_refactor.py` | 13 | `_plain`'s call count and its fast path (#258) |
-| `test_orderbook_refactor.py` | 27 | One order-book routine per operation and `clear_batch` as four steps (#252, #256) |
+| `test_account_refactor.py` | 4 | `Account` initialised in one place and its step counters listed once (#255) |
+| `test_info_fast_path_refactor.py` | 12 | `_plain`'s call count and its fast path (#258) |
+| `test_orderbook_refactor.py` | 26 | One order-book routine per operation and `clear_batch` as four steps (#252, #256) |
 | `test_config_refactor.py` | 22 | `EnvSettings` and the generated `env_config` (#257), including the order-shape validation (#354) |
-| `test_train_module_split.py` | 15 | The `train/` module split, its re-exports and import order (#254) |
+| `test_train_module_split.py` | 13 | The `train/` module split, its re-exports and import order (#254) |
 | `test_callback_refactor.py` | 31 | The callback as a `League` plus an `ActivityLog` plus the NAV audit and league statistics, a real pickle from before that split still loading (skipped on another Python minor, #368), and the league and activity log working alone (#253) |
 | `test_docs_pointers.py` | 4 | The layout-version pointer and doc 27's built skills (#273, #267) |
 | `test_ci_configuration.py` | 8 | The CI smoke command, the integration suite collected once, and the 2026-11-08 hardening: read-only token, SHA pins, Dependabot, the lockfile audit, loopback Jupyter, the Docker-socket warning and the checkpoint code warning (#266, #363-#365, #357/#362) |
-| `test_docs_coverage.py` | 4 | Every config key and CLI flag is mentioned in some document (#249, #250) |
+| `test_docs_coverage.py` | 3 | Every config key and CLI flag is mentioned in some document (#249, #250) |
 | `test_logging_multi_runner.py` | 40 | The logging review's issues under multiple env runners: the kept start of a run log, pruning of worker logs, Ray's own records in the run log (once per record), the driver learning each process's log path, the iteration broadcast to remote learners, a missed broadcast reading `-`, and a worker's console not repeating its file (#216-#221) |
 | `test_terminal_valuation.py` | 11 | `terminal_valuation: liquidation`: the last step's `nav_term` valued against the final book, hand-worked for a long and a short, the haircut at 0 and 1, the taker fee, earlier steps and accounts unchanged, and training's default (S2-16) |
 | `test_exogenous.py` | 37 | The `exogenous` key: off by default and drawing nothing, the merge and every refused value, background accounts after the agents with the spaces unchanged, NAV conservation on every step under both clearing modes with fees, seeded repeats, the fundamental independent of the agents, the book tracking it and the informed trader profiting, settlement hand-worked for a long and a short, the replay book, its scaling, start and refusals ([31](31_exogenous_market.md)) |
 | `test_algorithms.py` | 36 | The `algorithm` menu ([32](32_algorithms.md)): PPO builds what it did, APPO and IMPALA their own config, Learner and module, APPO's target network masked like the live one, settings reaching the algorithm and nulls keeping RLlib's default, every refused key, the algorithm unrestorable and read from the config class, extensions PPO-only unless they list another, and `init_weights_from` checked |
 | `test_sac.py` | 11 | Hybrid-action SAC ([32](32_algorithms.md) §6) on the env's spaces: heads in the Dict's order and the "auto" entropy target, no masked category ever sampled, the actor's one-hot sample carrying gradients, replayed actions encoded, `_forward_train` giving RLlib's continuous loss its keys with the critic frozen for the actor, target networks, the menu entry, settings split between `.training()` and `.env_runners()` with SAC's learning rates, and the refusals (a non-`mlp` encoder, a key SAC does not take, a single-agent replay buffer) |
-| **unit total** | **2,189** | |
+| **unit total** | **2,170** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -194,7 +194,7 @@ Counts re-measured with `--collect-only`.
 
 ```mermaid
 mindmap
-  root((2,329 tests))
+  root((2,310 tests))
     Simulator
       orderbook 88
         the demo scripts as tests, a shadow model
@@ -262,7 +262,7 @@ mindmap
         a failed snapshot is undone; evict after success
         matchmaking, promotion triggers
         empty pool, zero and bad weights
-      encoders 172
+      encoders 162
         registry, catalog, mlp pass-through
         obs layout, tokenisation
         the contract every encoder meets
@@ -301,7 +301,7 @@ mindmap
         trunk outputs per encoder, extra heads declared
       visualize 32
         the loader and every chart script on synthetic runs
-      packaging 8
+      packaging 6
         gymnasium.make, visualize importable
     Integration 140
       league wiring, 3 topologies
@@ -840,7 +840,7 @@ worth reading is the shape of the problem: the shipped default, `mlp`, is a **pa
 touches none of the new code, so it can pass while every line of the custom path is broken. The
 suite is built around that gap.
 
-### 6.4.1 `test_encoder_registry.py` — 46 tests
+### 6.4.1 `test_encoder_registry.py` — 36 tests
 
 The seam itself, not the architectures.
 

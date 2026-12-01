@@ -27,10 +27,6 @@ from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
 
 
 class TestGymnasiumMake:
-    def test_the_registered_id_constructs(self):
-        env = gym.make("continuousDoubleAuction-v0")
-        assert env is not None
-
     def test_it_resets_and_steps(self):
         env = gym.make("continuousDoubleAuction-v0")
         obs, _infos = env.reset(seed=0)
@@ -66,11 +62,6 @@ class TestGymnasiumMake:
 
 
 class TestVisualizeIsAPackage:
-    def test_it_is_importable(self):
-        import importlib
-
-        assert importlib.import_module("gym_continuousDoubleAuction.visualize")
-
     def test_its_entry_point_module_imports(self):
         import importlib
 

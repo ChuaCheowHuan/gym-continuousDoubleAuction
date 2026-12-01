@@ -5,11 +5,8 @@ original issue numbers.
 """
 
 import inspect
-
 import os
-
 import sys
-
 
 import pytest
 
@@ -64,13 +61,24 @@ class TestTrainModuleIsSplit:
         with pytest.raises(AttributeError, match="no attribute 'nope'"):
             _ = train_mod.nope
 
-    @pytest.mark.parametrize("first", ["cli", "checkpoint", "progress"])
-    def test_any_module_can_be_imported_first(self, first):
-        """No import cycle: a fresh interpreter importing the module alone succeeds."""
+    def test_any_module_can_be_imported_first(self):
+        """No import cycle: each module imports on its own, in one fresh interpreter.
+
+        One subprocess, not one per module: the heavy third-party imports (Ray,
+        torch) load once, and the package's own modules are dropped from
+        `sys.modules` before each import, which is what a cycle depends on.
+        """
         import subprocess
 
+        script = (
+            "import importlib, sys\n"
+            "for first in ('cli', 'checkpoint', 'progress'):\n"
+            "    for name in [m for m in sys.modules if m.startswith('gym_continuousDoubleAuction')]:\n"
+            "        del sys.modules[name]\n"
+            "    importlib.import_module('gym_continuousDoubleAuction.train.' + first)\n"
+        )
         result = subprocess.run(
-            [sys.executable, "-I", "-c", f"import gym_continuousDoubleAuction.train.{first}"],
+            [sys.executable, "-I", "-c", script],
             capture_output=True,
             text=True,
             timeout=240,
@@ -78,17 +86,13 @@ class TestTrainModuleIsSplit:
         )
         assert result.returncode == 0, result.stderr[-600:]
 
-    def test_the_documented_command_still_runs(self):
-        import subprocess
+    def test_the_documented_command_still_runs(self, capsys):
+        """`python -m ...train.train --help`: the entry point parses and lists its flags."""
+        from gym_continuousDoubleAuction.train import train as train_mod
 
-        result = subprocess.run(
-            [sys.executable, "-m", "gym_continuousDoubleAuction.train.train", "--help"],
-            capture_output=True,
-            text=True,
-            timeout=240,
-            cwd=_REPO,
-        )
-        assert result.returncode == 0 and "--iters" in result.stdout
+        with pytest.raises(SystemExit) as exit_:
+            train_mod.main(["--help"])
+        assert exit_.value.code == 0 and "--iters" in capsys.readouterr().out
 
     def test_log_lines_keep_the_logger_name_they_always_had(self):
         from gym_continuousDoubleAuction.train import build, checkpoint, cli, progress

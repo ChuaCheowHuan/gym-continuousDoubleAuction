@@ -23,7 +23,6 @@ import torch
 from ray.rllib.algorithms.ppo.torch.default_ppo_torch_rl_module import (
     DefaultPPOTorchRLModule,
 )
-from ray.rllib.core.columns import Columns
 from ray.rllib.core.rl_module.default_model_config import DefaultModelConfig
 
 from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
@@ -391,69 +390,6 @@ def test_custom_encoder_routes_through_the_cda_catalog(spaces):
     assert spec.catalog_class is CDACatalog
     assert isinstance(spec.model_config, CDAModelConfig)
     assert spec.model_config.encoder_type == FIXTURE
-
-
-@pytest.mark.parametrize("encoder_type", [MLP_ENCODER_TYPE, FIXTURE])
-def test_module_forward_and_value_shapes(spaces, encoder_type):
-    """Both paths produce a usable policy and critic over the real spaces."""
-    obs_space, _ = spaces
-    _, module = build_module(spaces, encoder_type)
-    obs = torch.from_numpy(np.stack([obs_space.sample() for _ in range(4)]))
-    batch = {Columns.OBS: obs}
-
-    train_out = module.forward_train(batch)
-    values = module.compute_values(batch)
-
-    assert train_out[Columns.ACTION_DIST_INPUTS].shape[0] == 4
-    assert tuple(values.shape) == (4,)
-    assert torch.isfinite(train_out[Columns.ACTION_DIST_INPUTS]).all()
-    assert torch.isfinite(values).all()
-
-
-@pytest.mark.parametrize("encoder_type", [MLP_ENCODER_TYPE, FIXTURE])
-@pytest.mark.parametrize("vf_share_layers", [False, True])
-def test_vf_share_layers_is_honoured(spaces, encoder_type, vf_share_layers):
-    """Sharing is what decides whether a separate critic trunk exists.
-
-    `compute_values` reaches for `encoder.critic_encoder` when the trunks are
-    separate, so a custom encoder that lost this attribute would silently fall
-    back to recomputing the shared path.
-    """
-    _, module = build_module(spaces, encoder_type, vf_share_layers=vf_share_layers)
-
-    has_critic_encoder = getattr(module.encoder, "critic_encoder", None) is not None
-    assert has_critic_encoder is (not vf_share_layers)
-
-
-@pytest.mark.parametrize("encoder_type", [MLP_ENCODER_TYPE, FIXTURE])
-def test_non_inference_attributes_contract(spaces, encoder_type):
-    """The inference-only optimisation strips these by name.
-
-    An encoder built any way other than through `ActorCriticEncoderConfig`
-    would not have `encoder.critic_encoder`, and the stripping would silently
-    stop working rather than fail.
-    """
-    _, module = build_module(spaces, encoder_type, vf_share_layers=False)
-
-    assert module.get_non_inference_attributes() == ["vf", "encoder.critic_encoder"]
-
-
-@pytest.mark.parametrize("encoder_type", [MLP_ENCODER_TYPE, FIXTURE])
-def test_module_state_round_trips(spaces, encoder_type):
-    """What checkpointing and champion snapshotting both rely on."""
-    obs_space, _ = spaces
-    _, source = build_module(spaces, encoder_type)
-    _, target = build_module(spaces, encoder_type)
-    obs = torch.from_numpy(np.stack([obs_space.sample() for _ in range(4)]))
-    batch = {Columns.OBS: obs}
-
-    target.set_state(source.get_state())
-
-    assert torch.allclose(
-        source.forward_train(batch)[Columns.ACTION_DIST_INPUTS],
-        target.forward_train(batch)[Columns.ACTION_DIST_INPUTS],
-    )
-    assert torch.allclose(source.compute_values(batch), target.compute_values(batch))
 
 
 def test_custom_encoder_latent_dim_sizes_the_heads(spaces):

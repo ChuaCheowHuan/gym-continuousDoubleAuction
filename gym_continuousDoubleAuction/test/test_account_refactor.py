@@ -40,11 +40,6 @@ class TestAccountIsInitialisedInOnePlace:
         used.reset_acc(3, 5000)
         assert vars(used) == vars(fresh)
 
-    def test_a_reset_keeps_the_fee_rates(self):
-        acc = Account(0, 1000, 2, 5)
-        acc.reset_acc(0, 1000)
-        assert (acc.maker_fee_bps, acc.taker_fee_bps) == (Decimal(2), Decimal(5))
-
     def test_reset_reads_the_configured_cash_when_none_is_given(self):
         acc = Account(0, 10)
         acc.reset_acc(0)

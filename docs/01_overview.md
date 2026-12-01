@@ -28,8 +28,9 @@ The concrete artefact is four layers:
    one order book" into a standard RL step function
    ([`continuousDoubleAuction_env.py`](../gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py),
    [`envs/exchg/`](../gym_continuousDoubleAuction/envs/exchg/)).
-4. A **league-based self-play PPO training stack** on Ray RLlib's new API stack, with champion
-   snapshotting and weighted opponent matchmaking
+4. A **league-based self-play training stack** on Ray RLlib's new API stack, with champion
+   snapshotting and weighted opponent matchmaking. PPO by default; APPO, IMPALA and a
+   hybrid-action SAC are on the algorithm menu ([32](32_algorithms.md))
    ([`train/`](../gym_continuousDoubleAuction/train/)).
 
 This is version 2 of a 2020 project, modernized for Gymnasium and Ray 2.56.
@@ -98,6 +99,13 @@ spreads, and adverse selection. Without a fundamental value, informed traders, n
 exogenous liquidity demand, "profit" is purely redistribution among agents reacting to each
 other. The environment is a valid *game*; framing it as a market simulator overreaches. See
 [13_perspective_financial_trader.md](13_perspective_financial_trader.md) §1.
+
+That describes the default market. The `exogenous` key, off by default, adds what it lacks: a
+hidden fundamental value, noise and informed traders, inventory-skewed market makers and a
+replayed recorded book, with `terminal_valuation: "settlement"` paying open positions at the
+fundamental ([31](31_exogenous_market.md)). With it on, the market is no longer closed: the
+background traders are accounts too, so NAV is still conserved, but the agents can now profit
+from the outside flow rather than only from each other.
 
 ---
 
@@ -201,7 +209,7 @@ observation content, reward scaling, PPO hyper-parameters — is where the high-
 
 | Command | Purpose |
 |---|---|
-| `python -m gym_continuousDoubleAuction.train.train --iters 4 --agents 4` | League self-play PPO training |
+| `python -m gym_continuousDoubleAuction.train.train --iters 4 --agents 4` | League self-play training (PPO by default) |
 | `python -m gym_continuousDoubleAuction.train.train --help` | Full CLI |
 | `python gym_continuousDoubleAuction/CDA_rand.py` | Random-agent smoke run, no learning (CI stage 2) |
 | `python -m pytest gym_continuousDoubleAuction/test -q` | The unit tests ([10](10_testing.md)); the integration suite is left out by default |

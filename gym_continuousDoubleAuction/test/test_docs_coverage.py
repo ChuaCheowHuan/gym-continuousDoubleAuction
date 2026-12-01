@@ -4,14 +4,10 @@ Moved from `test_s4_docs_and_tooling.py` by issue #361; the class docstrings kee
 original issue numbers.
 """
 
+import glob
+import json
+import os
 import re
-
-
-import os  # noqa: E402
-
-import glob  # noqa: E402
-
-import json  # noqa: E402
 from pathlib import Path
 
 _HISTORY = {"16_verification_log.md", "17_changelog.md", "27_agent_skills.md"}
@@ -79,6 +75,3 @@ class TestEveryConfigKeyAndFlagIsDocumented:
         source = Path("gym_continuousDoubleAuction/train/compare.py").read_text(encoding="utf-8")
         found = re.findall(r"add_argument\(\s*(?:\"-\w\",\s*)?\"(--[a-z][a-z0-9-]*)\"", source)
         assert "--no-probe" in found and "--probe-seed" in found and len(found) > 10
-
-    def test_an_undocumented_key_would_be_caught(self):
-        assert not re.search(r"(?<![\w-])zz_not_a_real_key(?![\w])", _docs_text())

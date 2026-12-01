@@ -4929,3 +4929,32 @@ Issue #386. RLlib's SAC takes one `Box` or one `Discrete` action space, and gym-
 - **Tests**: `test_sac.py` (11) and `integration/test_sac_wiring.py` (5); `test_algorithms.py`'s
   unknown-algorithm case now names `dqn`. Unit total 2,189, integration 140, suite 2,329.
 - **Version** 2.5.0 in `setup.py`, `CITATION.cff` and the README.
+
+## 125. Review and clean-up: five findings filed, 19 tests removed, the overview docs caught up (2026-12-01)
+
+A code and security review of `321104d`, an issue triage, a pass over the unit suite and the
+overview documents.
+
+- **Findings filed, not fixed** (CLAUDE.md rule 8), each reproduced in a scratch script with the
+  inverse case beside it: #390 (a save after a resume from an older checkpoint deletes the good
+  `iter_<n>` before the new one is written), #391 (`init_weights_from` that does not fit leaves
+  the built algorithm's actors running), #392 (liquidation valuation credits every holder on one
+  side with the same visible book; split into a decision, #394, and a change, #395), #393 (CI and
+  the install docs fetch torch with `--extra-index-url`; split into docs, #396, and the workflow,
+  #397), #400 (the package name is unregistered on PyPI while every extension depends on it,
+  from the cda_disco_rl review; `req_human`). Listed in [15](15_findings_and_recommendations.md). The rest of the review (pickle and
+  `torch.load` use, subprocesses, file deletion, config parsing, the exogenous market, the
+  algorithm menu and SAC) found nothing new.
+- **Triage**: every open issue has a severity and a type; #206 and #370 had no severity, #371 none
+  either. #369's decision got its follow-on change as #398 (`agent`), so #369 and #353 carry both
+  `req_human` and `agent`. No duplicates and nothing already done among the eight open issues.
+- **Tests**: 19 removed, none of them the only check of anything. Ten in `test_encoder_registry.py`
+  repeated `test_encoder_architectures.TestEveryEncoder` over the same two encoders; seven only
+  checked that a name exists or restated an assertion made beside them; the three
+  `test_cli_defaults_exist` became `main(['--help'])`, which builds the real parser; the
+  module-split import checks run in one interpreter, not three, and `--help` in process. Unit
+  total 2,170, integration 140, suite 2,310; the unit run went from about 155 s to 115 s here.
+- **Docs**: the README, [00](00_getting_started.md) and [01](01_overview.md) no longer say the
+  market has no outside data or that training is PPO only (the `exogenous` key, [31](31_exogenous_market.md),
+  and the algorithm menu, [32](32_algorithms.md)); [07](07_reward_function.md) §2.2 says training
+  defaults to `liquidation` and that each holder is valued against the whole book (#392).

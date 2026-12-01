@@ -66,7 +66,3 @@ class TestPlainConvertsWithoutTheNeedlessCalls:
         monkeypatch.setattr(info_helper, "_plain", lambda v: (calls.append(1), real(v))[1])
         info_helper._plain(np.zeros((4, 5)))
         assert len(calls) == 1
-
-    def test_a_numpy_value_inside_a_dict_is_still_converted(self):
-        out = info_helper._plain({"a": np.int64(1), "b": np.array([2.0])})
-        assert type(out["a"]) is int and out["b"] == [2.0]

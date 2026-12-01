@@ -119,7 +119,8 @@ tests; running a test file directly with `python test_x.py` does nothing
 python -m gym_continuousDoubleAuction.train.train
 ```
 
-This runs league self-play PPO with every value from `config/train_config.json`. Pass a flag for
+This runs league self-play with every value from `config/train_config.json` (PPO unless
+`algorithm` names another, [32](32_algorithms.md)). Pass a flag for
 a one-off change: `--iters 2` for a short run, `--seed 1` to pin randomness. `--help` lists
 every flag. The run writes:
 

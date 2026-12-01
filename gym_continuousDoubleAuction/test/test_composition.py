@@ -66,10 +66,6 @@ class TestAttributesStillResolveWhereCallersLook:
         env.reset(seed=2)
         assert env.done_set == set()
 
-    def test_the_entry_points_the_env_and_tests_call_still_exist(self, env):
-        for name in ("set_reward", "set_done", "is_live", "set_all_done", "set_info", "liquidate"):
-            assert callable(getattr(env, name))
-
 
 class TestEachComponentWorksAlone:
     def test_the_reward_model_needs_no_exchange(self):

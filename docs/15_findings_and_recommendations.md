@@ -40,6 +40,12 @@ mindmap
       pin python_requires to 3.12, or support 3.13
     Hardening from the 2026-11-09 review
       Docker images run as root and are unpinned
+    From the 2026-12-01 review
+      a resumed save can delete the good checkpoint
+      init_weights_from failure leaves actors running
+      liquidation value counts the book once per holder
+      torch fetched with an extra index
+      package name unregistered on PyPI
     Remainders of fixed findings
       grad_clip unset
       no agent identity in the observation
@@ -85,7 +91,8 @@ Python 3.12 can fail - or segfault the test process - under 3.13 (#353). The cod
 are fixed and in [29](29_fixed_issues.md#from-the-2026-11-08-review): every save now stamps its
 interpreter and a mismatch is refused before unpickling (#367), and the one 3.12-pickled fixture
 test skips on another minor (#368). What remains is the choice in #369: pin `python_requires` to
-3.12, or support 3.13 and its CI job. That needs a decision, so it is `req_human`.
+3.12, or support 3.13 and its CI job. That needs a decision, so it is `req_human`; the change
+that follows it is #398 (`agent`).
 
 ### Open from the 2026-11-09 review
 
@@ -96,6 +103,19 @@ Jupyter with `--allow-root`, and the base images, `torchvision`, `torchaudio`, `
 window). Nothing is exploitable by itself. The Dockerfile change and its text check are #378
 (`agent`); building and running the images needs Docker and a GPU, so it is #379 (`req_human`).
 The rest of the review found nothing: see [17](17_changelog.md) §118.
+
+### Open from the 2026-12-01 review
+
+Five findings, each reproduced on `321104d` ([17](17_changelog.md) §125). None corrupts the
+ledger; #400 is the only one above `S4-minor`.
+
+| Issue | Finding | Who |
+|---|---|---|
+| [#390](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/390) | `save_checkpoint` deletes an existing `iter_<n>` before the new save succeeds, so a failed save after a resume from an older checkpoint loses the good one | `agent` |
+| [#391](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/391) | A fresh run whose `init_weights_from` does not fit raises without stopping the built algorithm, so its actors keep their CPUs for the rest of the Ray session | `agent` |
+| [#392](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/392) | `terminal_valuation: "liquidation"` values every holder against the whole final book, so holders on one side are all credited the same bids. How to share the book is a decision (#394), then a change (#395) | `req_human`, `agent` |
+| [#393](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/393) | CI and the install docs fetch torch with `--extra-index-url`, the dependency-confusion surface #377 found in the ML image. Docs (#396) and the workflow, which needs the `workflow` scope (#397) | `agent`, `req_human` |
+| [#400](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/400) | The distribution name `gym_continuousDoubleAuction` is not registered on PyPI, and every extension depends on it by that name, so whoever registers it first gets code installed by a `pip install` of an extension (found by the cda_disco_rl review). `S3-moderate`. Registering it needs the owner's PyPI account | `req_human` |
 
 ---
 
