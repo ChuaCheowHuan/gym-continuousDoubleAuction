@@ -37,20 +37,35 @@ class DoNothing(Strategy):
 
 
 class AgentStrategy(Strategy):
-    """A gym-CDA policy: `act_fn(obs) -> action dict`, through a `MirrorAdapter`."""
+    """A gym-CDA policy: `act_fn(obs) -> action dict`, through a `MirrorAdapter`.
 
-    def __init__(self, name: str, adapter, act_fn: Callable[[Any], dict]):
+    With `overlay` (a φ dict or an `execution.overlay.Overlay`), the action passes through the
+    Phase 5c overlay before it is decoded, as it does in the evaluator's seat (plan §7.1.5)."""
+
+    def __init__(self, name: str, adapter, act_fn: Callable[[Any], dict], overlay=None):
         self.name = name
         self.adapter = adapter
         self.act_fn = act_fn
         self.last_obs = None  # for the Phase 7 drift monitor
+        self.overlay = None
+        if overlay is not None:
+            from cda_rsi.execution.overlay import Overlay
+
+            self.overlay = overlay if isinstance(overlay, Overlay) else Overlay(overlay)
 
     def decide(self, t_ns, book, broker):
-        if book.mid() is None:
+        mid = book.mid()
+        if mid is None:
             return []
         obs = self.adapter.observe(book, broker)
         self.last_obs = obs
-        intent = self.adapter.decode(self.act_fn(obs))
+        act = self.act_fn(obs)
+        if self.overlay is not None:
+            from cda_rsi.execution.overlay import view_from_broker
+
+            view = view_from_broker(self.adapter.env, broker, self.adapter.inst, mid)
+            act = self.overlay.apply(act, view)
+        intent = self.adapter.decode(act)
         return [] if intent.kind == "none" else [intent]
 
 

@@ -229,7 +229,9 @@ them. Each is placed in a phase (the `b` and `c` rows of the table), with a gate
 estimate and the code it hooks into. Built so far: P1b (`cda_rsi/calibrate/`,
 [phase1b.md](phase1b.md)), not yet run on real recordings; P5b (`cda_rsi/stress/harden.py`,
 `stress/gap.py`, [phase5b.md](phase5b.md)), smoke-tested only; P3b (`cda_rsi/learner/arch.py`,
-`learner/archsearch.py`, `learner/lob_cnn.py`, [phase3b.md](phase3b.md)), smoke-tested only.
+`learner/archsearch.py`, `learner/lob_cnn.py`, [phase3b.md](phase3b.md)), smoke-tested only;
+P5c (`cda_rsi/execution/`, [phase5c.md](phase5c.md)), smoke-tested only, its evaluator change
+staged for review and not yet applied.
 
 | Loop | Phase | Needs first | Gate |
 |---|---|---|---|

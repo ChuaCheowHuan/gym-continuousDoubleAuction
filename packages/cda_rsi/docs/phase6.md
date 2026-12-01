@@ -41,6 +41,13 @@ python -m cda_rsi.live.paper_check --contract '{"secType":"FUT","symbol":"MES","
 
 Commit the registry file before the window starts: that commit is the pre-registration.
 
+## The Phase 5c overlay
+
+`shadow_run register --overlay NAME=phi.json` runs candidate NAME with the Phase 5c risk and
+execution overlay (`cda_rsi/execution/overlay.py`, [phase5c.md](phase5c.md)): its action passes
+through φ before the adapter decodes it, as in the evaluator's seat. φ is written into the
+window's registration, so it is fixed with the candidate.
+
 ## Known limits
 
 - The adapter holds `time_left` constant; agents trained with long episodes see a mid-episode

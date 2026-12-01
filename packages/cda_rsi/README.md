@@ -142,6 +142,20 @@ python -m cda_rsi.phase5b search --out runs/p5b --budget 24 --workers 4
 python -m cda_rsi.phase5b draft --out runs/p5b --id F... && python -m cda_rsi.phase5b check --out runs/p5b --patch P...
 ```
 
+## Phase 5c (risk and execution)
+
+[docs/phase5c.md](docs/phase5c.md). A parametric overlay between the alpha's action and the
+order (sizing, inventory control, placement, limits), one φ shared by the evaluator seat, the
+shadow runner and the Phase 7 service, searched by CMA-ES with the alpha frozen against the
+evaluator's score less CVaR and drawdown penalties, checked on V0 replay, and gated (RQ12)
+against Phase 6's hand-set limits. The evaluator change it needs is staged for review, not
+applied. Built and smoke-tested only.
+
+```bash
+python -m cda_rsi.phase5c evaluator-patch --out runs/p5c/evaluator-patch   # for review
+python -m cda_rsi.phase5c tune --checkpoint CK --module policy_0 --out runs/p5c/sim --workers 8
+```
+
 ## Phase 6 (shadow trading and the paper account)
 
 [docs/phase6.md](docs/phase6.md). Real books into gym-CDA's observation through a mirror env, a
@@ -175,6 +189,6 @@ python -m cda_rsi.phase7 status --state-dir runs/p7
 encoder type and size inside Phase 3's budget (P3b), calibrating the simulator to recorded books
 (P1b), hardening the evaluator from the loop's own exploits with a person approving each patch
 (P5b), a risk and execution overlay tuned apart from the alpha (P5c), and feeding live shortfalls
-back into the curriculum (P6b). P1b, P3b and P5b are built; the other two are designed.
+back into the curriculum (P6b). P1b, P3b, P5b and P5c are built; P6b is designed.
 
 Install and tests: [docs/development.md](docs/development.md).

@@ -212,7 +212,7 @@ def strategies_for(
         def make(c=c):
             fn = (act_fns or {}).get(c["name"]) or module_act_fn(c["checkpoint"], c["module_id"])
             adapter = MirrorAdapter(InstrumentMap(**inst["map"]), inst.get("env"))
-            return AgentStrategy(c["name"], adapter, fn)
+            return AgentStrategy(c["name"], adapter, fn, overlay=c.get("overlay"))
 
         out[c["name"]] = make
     args = (inst["map"]["real_tick"], inst["baseline_qty"], inst["max_position"])
@@ -335,6 +335,16 @@ def render(rep: Dict[str, Any]) -> str:
 # --------------------------------------------------------------------------- command line
 
 
+def _overlay_arg(text: str) -> Tuple[str, Dict[str, Any]]:
+    from cda_rsi.execution.overlay import validate
+
+    name, _, path = text.partition("=")
+    if not name or not path:
+        raise argparse.ArgumentTypeError("--overlay NAME=PHI.json")
+    with open(path) as fh:
+        return name, validate(json.load(fh))
+
+
 def _candidate(text: str) -> Dict[str, Any]:
     name, _, rest = text.partition("=")
     parts = rest.split(":")
@@ -360,6 +370,13 @@ def main(argv=None) -> int:
     p.add_argument("--size-per-contract", type=float, required=True)
     p.add_argument("--ticks-per-sim-tick", type=int, default=1)
     p.add_argument("--candidate", type=_candidate, action="append", default=[])
+    p.add_argument(
+        "--overlay",
+        type=_overlay_arg,
+        action="append",
+        default=[],
+        help="NAME=PHI.json: run candidate NAME with the Phase 5c overlay (phase5c export-phi).",
+    )
     p.add_argument("--capital", type=float, default=10_000.0)
     p.add_argument("--hours", type=float, required=True)
     p.add_argument("--start-utc", required=True)
@@ -383,6 +400,11 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     if args.cmd == "register":
+        names = {c["name"] for c in args.candidate}
+        for name, phi in args.overlay:
+            if name not in names:
+                raise SystemExit(f"--overlay names {name!r}, which is not a --candidate")
+            next(c for c in args.candidate if c["name"] == name)["overlay"] = phi
         spec = {
             "window": args.window,
             "stage": args.stage,

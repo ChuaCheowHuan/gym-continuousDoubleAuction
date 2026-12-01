@@ -77,7 +77,7 @@ def make_strategy(cfg: Dict[str, Any], baseline: Optional[str] = None, act_fn=No
             raise SystemExit("the active agent's files changed since promotion: refusing")
         act_fn = module_act_fn(agent["checkpoint"], agent["module_id"], deterministic=True)
     adapter = MirrorAdapter(InstrumentMap(**inst["map"]), inst.get("env"))
-    return AgentStrategy(agent["name"], adapter, act_fn)
+    return AgentStrategy(agent["name"], adapter, act_fn, overlay=agent.get("overlay"))
 
 
 def make_broker(cfg: Dict[str, Any], dry_run: bool):
@@ -108,9 +108,16 @@ def make_broker(cfg: Dict[str, Any], dry_run: bool):
 def make_service(cfg: Dict[str, Any], strategy, broker, sinks=None) -> Service:
     sd = cfg["state_dir"]
     os.makedirs(sd, exist_ok=True)
-    risk = RiskManager(
-        cfg.get("risk"), "enforce", os.path.join(sd, KILL_FILE), os.path.join(sd, RISK_STATE)
-    )
+    limits = cfg.get("risk")
+    overlay = getattr(strategy, "overlay", None)
+    if overlay is not None:
+        # The agent's Phase 5c limits, as a backstop: the config's or φ's, whichever is tighter.
+        from cda_rsi.execution.overlay import risk_limits, tighter
+        from cda_rsi.live.adapter import InstrumentMap
+
+        inst = InstrumentMap(**cfg["instrument"]["map"])
+        limits = tighter(limits, risk_limits(overlay.phi, inst, float(cfg["capital"])))
+    risk = RiskManager(limits, "enforce", os.path.join(sd, KILL_FILE), os.path.join(sd, RISK_STATE))
     ref = None
     if cfg.get("reference"):
         with open(cfg["reference"]) as fh:
@@ -153,13 +160,19 @@ async def live(
 
 
 def _candidate(args) -> Dict[str, Any]:
-    return {
+    cand = {
         "name": args.name,
         "checkpoint": os.path.abspath(args.checkpoint),
         "module_id": args.module,
         "sha256": args.sha256 or registry.module_hash(args.checkpoint, args.module),
         "trained_utc": args.trained_utc,
     }
+    if getattr(args, "overlay", None):
+        from cda_rsi.execution.overlay import validate
+
+        with open(args.overlay) as fh:
+            cand["overlay"] = validate(json.load(fh))
+    return cand
 
 
 def main(argv=None) -> int:
@@ -193,6 +206,10 @@ def main(argv=None) -> int:
     pr.add_argument("--registry", default=registry.DEFAULT_DIR)
     pr.add_argument("--state-dir", default="runs/p7")
     pr.add_argument("--approved-by", default="")
+    pr.add_argument(
+        "--overlay",
+        help="the agent's Phase 5c φ (JSON); its windows must have run it with this φ",
+    )
     rp = sub.add_parser("retrain-plan")
     rp.add_argument("--name", required=True)
     rp.add_argument("--out", required=True)

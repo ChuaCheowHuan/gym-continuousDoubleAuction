@@ -65,10 +65,14 @@ def windows(reports_dir: str, registry_dir: str) -> List[Dict[str, Any]]:
     return out
 
 
-def _entry(win: Dict[str, Any], sha: str) -> Optional[Dict[str, Any]]:
-    """The judgement of the candidate with hash `sha` in a window, with its name."""
+def _entry(
+    win: Dict[str, Any], sha: str, overlay: Optional[Dict[str, Any]] = None
+) -> Optional[Dict[str, Any]]:
+    """The judgement of the candidate with hash `sha` (and Phase 5c φ `overlay`, if any) in a
+    window, with its name. An agent with an overlay is judged only by windows that ran it with
+    the same φ: the overlay changes what it trades."""
     for c in win["doc"]["candidates"]:
-        if c.get("sha256") == sha:
+        if c.get("sha256") == sha and c.get("overlay") == overlay:
             j = win["report"]["judgement"]["candidates"].get(c["name"])
             if j is not None:
                 return dict(j, name=c["name"])
@@ -88,7 +92,7 @@ def decide(
     evidence, ignored = [], []
     for win in windows(reports_dir, registry_dir):
         stage = win["doc"]["stage"]
-        e = _entry(win, sha)
+        e = _entry(win, sha, candidate.get("overlay"))
         if e is None:
             continue
         row = {
@@ -106,7 +110,7 @@ def decide(
             ignored.append(dict(row, why="window starts before the agent was trained"))
             continue
         if current is not None and stage == "V1":
-            cur = _entry(win, current["sha256"])
+            cur = _entry(win, current["sha256"], current.get("overlay"))
             row["running_return"] = (
                 None if cur is None else (cur.get("conservative") or {}).get("return")
             )
@@ -120,7 +124,7 @@ def decide(
             "failed a fresh window: " + ", ".join(r["window"] for r in evidence if not r["passed"])
         )
     if current is not None:
-        if current["sha256"] == sha:
+        if current["sha256"] == sha and current.get("overlay") == candidate.get("overlay"):
             reasons.append("already running")
         shared = [r for r in evidence if r["stage"] == "V1" and r.get("running_return") is not None]
         if not shared:

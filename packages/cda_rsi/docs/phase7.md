@@ -31,6 +31,13 @@ The run's state directory holds `active.json` (the running agent), `promotions.j
 is in the module docstring of `cda_rsi/phase7.py`. The day-to-day procedure is the
 [runbook](runbook.md).
 
+## The Phase 5c overlay
+
+`phase7 promote ... --overlay phi.json` promotes an agent with its Phase 5c φ
+([phase5c.md](phase5c.md)). The gate then counts only windows that ran the agent with that φ,
+the service applies the overlay to every action, and the risk manager takes the tighter of the
+configured limits and φ's (`overlay.risk_limits`).
+
 ## Known limits
 
 - One instrument, one agent per service. Run two services with two state directories and two
