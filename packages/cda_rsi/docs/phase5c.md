@@ -1,8 +1,8 @@
 # Phase 5c: risk and execution (plan §7.1.5, RQ12)
 
-**Status (2026-12-01): built, smoke-tested only.** The evaluator change it needs is drafted
-and staged, **not applied**: a person reviews it and re-freezes the evaluator (below). Until
-then the loop can score only on the staged copy, and those scores are provisional.
+**Status (2026-12-01): built, smoke-tested only.** The evaluator seats the overlay: Huan
+approved the change and it was applied and re-frozen on 2026-12-01 (digest
+`7aae8b36f201...`), so the loop scores on the frozen evaluator.
 
 The trained module (the *alpha*) decides what to trade. Phase 5c tunes how it is traded: a
 parametric **overlay** between the alpha's action and the order, with one parameter set φ,
@@ -45,29 +45,27 @@ One implementation, three places: the evaluator seat (`overlay.Overlaid`), the s
 and φ's, `overlay.risk_limits`). The promotion gate counts a window as evidence for an agent only
 if the window ran it with the same φ.
 
-## The evaluator change (needs a person)
+## The evaluator change
 
-The frozen evaluator cannot seat an overlay. `python -m cda_rsi.phase5c evaluator-patch --out
-DIR` stages the change on a copy of the package and writes `evaluator.diff` and `review.md`. The
-diff changes `evaluator/panel.py` `build_policy` only: a candidate spec may carry `overlay` (φ),
-and the seat is then wrapped in `Overlaid`. A spec without it builds the policy it built before,
-so no existing score moves. The diff pins `overlay.py` by its SHA-256 (`OVERLAY_SHA256`): the
-evaluator refuses an overlay file that differs, so later edits to the overlay's code are
-evaluator changes too (re-pin and re-freeze); φ is the candidate's data.
+A candidate spec may carry `overlay` (φ); `evaluator/panel.py` `build_policy` then wraps the
+seat in `Overlaid`. A spec without it builds the policy it built before, so no existing score
+moved. `panel.py` pins `overlay.py` by its SHA-256 (`OVERLAY_SHA256`): the evaluator refuses an
+overlay file that differs, so an edit to the overlay's code is an evaluator change (re-pin and
+re-freeze); φ is the candidate's data.
 
-To apply, from the repository root:
+After a reviewed edit to `overlay.py`, from the repository root:
 
 ```bash
-python -m cda_rsi.phase5c evaluator-patch --out runs/p5c/evaluator-patch
+python -m cda_rsi.phase5c evaluator-patch --out runs/p5c/evaluator-patch   # a one-line re-pin
 git apply runs/p5c/evaluator-patch/evaluator.diff
 python -m cda_rsi.evaluator.freeze --approve
 python -m pytest -q
 ```
 
-`test_live_evaluator_is_unpatched_and_live_scorer_refuses` fails once the patch is applied:
-that test then changes to check the pin instead (`scoring.live_supports_overlay()`).
+With the pin current, `evaluator-patch` says there is nothing to change.
 
-Two scorers: `--scorer live` (the frozen evaluator; refuses until the patch is applied) and
+Two scorers: `--scorer live` (the frozen evaluator; refuses if its pin is not the current
+`overlay.py`'s) and
 `--scorer staged` (a staged copy in a subprocess; every record is `provisional`, and the gate
 fails provisional records unless `--allow-provisional`, which only a smoke run uses).
 
@@ -140,3 +138,9 @@ scorer, one regime, two opponents, one 30-step episode per cell: `tune` with CMA
 evaluations, about 30 s) and `gate` with 2 replicates (about 30 s; not passed, as expected at
 that size). No trained alpha has been tuned, no V0 slice replayed outside the tests, and the
 evaluator patch is not applied.
+
+### 2026-12-01, after the evaluator change
+
+With the change applied and re-frozen, a `tune` smoke run on the live scorer (`momentum_fast`,
+one opponent, one regime, 30-step episodes, 3 random-search evaluations) gave records that are
+not provisional. Still no trained alpha tuned and no V0 slice replayed outside the tests.

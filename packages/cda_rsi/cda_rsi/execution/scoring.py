@@ -6,7 +6,8 @@ carry `"overlay": φ`, and `panel.build_policy` then wraps the seat in `executio
 The overlay's code is pinned by its SHA-256 in `panel.py` (`OVERLAY_SHA256`), so the evaluator
 scores only the reviewed overlay; φ is the candidate's data and `overlay.validate` bounds it.
 
-This module never writes to `cda_rsi/evaluator/`. It:
+The change was applied and re-frozen on 2026-12-01 (Huan's approval). `export` now drafts a
+re-pin when `overlay.py` changes. This module never writes to `cda_rsi/evaluator/`. It:
 
 - writes the patched `panel.py` source (`patched_panel_source`);
 - stages a copy of the package with that patch (`stage`) and exports `evaluator.diff` and
@@ -45,6 +46,10 @@ EVALUATOR_DIR = os.path.dirname(os.path.abspath(freeze.__file__))
 PACKAGE_DIR = os.path.dirname(EVALUATOR_DIR)
 
 
+class AlreadyPinned(ValueError):
+    """The evaluator already pins the current overlay.py."""
+
+
 class EvaluatorNotPatched(RuntimeError):
     """The live evaluator cannot seat an overlay yet (or pins another overlay)."""
 
@@ -56,6 +61,7 @@ def overlay_sha256(path: str = OVERLAY_FILE) -> str:
 
 # --------------------------------------------------------------------------- the patch
 
+_PIN = re.compile(r'^OVERLAY_SHA256 = "([0-9a-f]{64})"$', re.M)
 _BUILD = re.compile(r"\ndef build_policy\(.*?\n(?=\n\n)", re.S)
 
 _NEW_BUILD = '''
@@ -102,16 +108,24 @@ def build_policy(spec: Dict[str, Any], deterministic: bool) -> opponents.Policy:
 
 
 def patched_panel_source(source: Optional[str] = None, sha: Optional[str] = None) -> str:
-    """`evaluator/panel.py` with the overlay seat: `build_policy` replaced, nothing else."""
+    """`evaluator/panel.py` with the overlay seat: `build_policy` replaced, nothing else.
+
+    On a `panel.py` that already has the seat, only the pin moves to `sha` (a re-pin after a
+    reviewed change to `overlay.py`); a pin that already matches is refused, as there is
+    nothing to change."""
     if source is None:
         with open(os.path.join(EVALUATOR_DIR, "panel.py")) as fh:
             source = fh.read()
-    if "OVERLAY_SHA256" in source:
-        raise ValueError("panel.py already carries an overlay pin: re-pin it instead")
+    sha = sha or overlay_sha256()
+    pinned = _PIN.findall(source)
+    if pinned:
+        if pinned == [sha]:
+            raise AlreadyPinned("panel.py already pins this overlay.py: nothing to change")
+        return _PIN.sub(f'OVERLAY_SHA256 = "{sha}"', source, count=1)
     found = _BUILD.findall(source)
     if len(found) != 1:
         raise ValueError("could not find exactly one build_policy in panel.py to patch")
-    return _BUILD.sub(lambda _m: _NEW_BUILD.format(sha=sha or overlay_sha256()), source, count=1)
+    return _BUILD.sub(lambda _m: _NEW_BUILD.format(sha=sha), source, count=1)
 
 
 def live_pin() -> Optional[str]:
@@ -138,8 +152,12 @@ def stage(root: str) -> str:
     path = os.path.join(staging, "cda_rsi", "evaluator", "panel.py")
     with open(path) as fh:
         src = fh.read()
+    try:
+        src = patched_panel_source(src)
+    except AlreadyPinned:
+        pass  # the live evaluator already seats this overlay: stage it unchanged
     with open(path, "w") as fh:
-        fh.write(patched_panel_source(src))
+        fh.write(src)
     return staging
 
 
@@ -147,6 +165,7 @@ def export(root: str) -> Dict[str, str]:
     """Stage the patch and write `evaluator.diff` and `review.md` under `root`."""
     from cda_rsi.stress import harden
 
+    patched_panel_source()  # AlreadyPinned when there is nothing to change
     staging = stage(root)
     diff = harden.evaluator_diff(staging)
     digest = harden.staged_digest(staging)

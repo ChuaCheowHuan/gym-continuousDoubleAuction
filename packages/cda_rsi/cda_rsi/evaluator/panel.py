@@ -81,21 +81,44 @@ def module_hash(checkpoint: str, module_id: str) -> str:
 _MODULE_CACHE: Dict[tuple, Any] = {}
 
 
-def build_policy(spec: Dict[str, Any], deterministic: bool) -> opponents.Policy:
-    if spec["kind"] != "module":
-        return opponents.scripted(spec["kind"], spec.get("params"))
-    key = (os.path.abspath(spec["checkpoint"]), spec["module_id"])
-    if key not in _MODULE_CACHE:
-        if spec.get("sha256") and module_hash(*key) != spec["sha256"]:
-            raise ValueError(
-                f"snapshot {spec.get('name')!r}: module files at {key} do not "
-                "match the hash the panel recorded"
-            )
-        from gym_continuousDoubleAuction.train.probe.features import load_module
+#: SHA-256 of `cda_rsi/execution/overlay.py`: the only overlay a candidate's spec may name
+#: (plan section 7.1.5). Its code is part of what the evaluator trusts, so a changed file is
+#: refused until a person re-pins it here and re-freezes; phi, the overlay's settings, is the
+#: candidate's and travels in its spec.
+OVERLAY_SHA256 = "ad29f4ca2a96194180e13434b2ff32680be45fc085afb6022ef49c6dc6d30ffd"
 
-        _MODULE_CACHE[key] = load_module(*key)
-    policy = opponents.Module(_MODULE_CACHE[key], deterministic=deterministic)
-    policy.kind = spec.get("name", spec["module_id"])
+
+def _overlaid(policy: opponents.Policy, phi: Dict[str, Any]) -> opponents.Policy:
+    from cda_rsi.execution import overlay as overlay_mod
+
+    with open(overlay_mod.__file__, "rb") as fh:
+        got = hashlib.sha256(fh.read()).hexdigest()
+    if got != OVERLAY_SHA256:
+        raise ValueError(
+            f"{overlay_mod.__file__} does not match the overlay hash the evaluator pinned"
+        )
+    return overlay_mod.Overlaid(policy, phi)
+
+
+def build_policy(spec: Dict[str, Any], deterministic: bool) -> opponents.Policy:
+    """The seat a spec names; with `overlay` (phi), wrapped in the pinned overlay."""
+    if spec["kind"] != "module":
+        policy = opponents.scripted(spec["kind"], spec.get("params"))
+    else:
+        key = (os.path.abspath(spec["checkpoint"]), spec["module_id"])
+        if key not in _MODULE_CACHE:
+            if spec.get("sha256") and module_hash(*key) != spec["sha256"]:
+                raise ValueError(
+                    f"snapshot {spec.get('name')!r}: module files at {key} do not "
+                    "match the hash the panel recorded"
+                )
+            from gym_continuousDoubleAuction.train.probe.features import load_module
+
+            _MODULE_CACHE[key] = load_module(*key)
+        policy = opponents.Module(_MODULE_CACHE[key], deterministic=deterministic)
+        policy.kind = spec.get("name", spec["module_id"])
+    if spec.get("overlay") is not None:
+        policy = _overlaid(policy, spec["overlay"])
     return policy
 
 

@@ -239,41 +239,80 @@ def test_risk_limits_and_tighter():
 # --------------------------------------------------------------------------- the evaluator change
 
 
+#: `build_policy` as it was before the overlay seat (cda_rsi PR #20), to test the patch on.
+UNPATCHED = """import hashlib
+import os
+from typing import Any, Dict
+
+from cda_rsi.evaluator import opponents
+
+_MODULE_CACHE: Dict[tuple, Any] = {}
+
+
+def build_policy(spec: Dict[str, Any], deterministic: bool) -> opponents.Policy:
+    if spec["kind"] != "module":
+        return opponents.scripted(spec["kind"], spec.get("params"))
+    key = (os.path.abspath(spec["checkpoint"]), spec["module_id"])
+    policy = opponents.Module(_MODULE_CACHE[key], deterministic=deterministic)
+    return policy
+
+
+def run_tasks():
+    pass
+"""
+
+
 def test_patch_touches_build_policy_only_and_pins_the_overlay():
-    src = open(os.path.join(scoring.EVALUATOR_DIR, "panel.py")).read()
-    new = scoring.patched_panel_source(src)
+    new = scoring.patched_panel_source(UNPATCHED)
     assert f'OVERLAY_SHA256 = "{scoring.overlay_sha256()}"' in new
     compile(new, "panel.py", "exec")
-    with pytest.raises(ValueError):
+    with pytest.raises(scoring.AlreadyPinned):
         scoring.patched_panel_source(new)
-    # Formatted as ruff formats it, so applying it does not change the hashes a re-freeze sees.
+    head = UNPATCHED.split("\ndef build_policy(")[0]
+    tail = UNPATCHED.split("\ndef build_policy(")[1].split("\n\n\n", 1)[1]
+    assert new.startswith(head) and new.endswith(tail)
+    # The live panel.py is this patch applied (its build_policy is the patched one).
+    live = open(os.path.join(scoring.EVALUATOR_DIR, "panel.py")).read()
+    assert scoring._NEW_BUILD.format(sha=scoring.overlay_sha256()) in live
+    # Formatted as ruff formats it, so `ruff format` does not move the evaluator's hashes.
     proc = subprocess.run(
         [sys.executable, "-m", "ruff", "format", "--check", "--stdin-filename", "panel.py", "-"],
-        input=new,
+        input=live,
         text=True,
         capture_output=True,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    # Everything outside build_policy is byte for byte the same.
-    head = src.split("\ndef build_policy(")[0]
-    tail = src.split("\ndef build_policy(")[1].split("\n\n\n", 1)[1]
-    assert new.startswith(head) and new.endswith(tail)
 
 
-def test_live_evaluator_is_unpatched_and_live_scorer_refuses():
-    assert scoring.live_pin() is None and not scoring.live_supports_overlay()
+def test_live_evaluator_seats_the_pinned_overlay(monkeypatch):
+    assert scoring.live_pin() == scoring.overlay_sha256() and scoring.live_supports_overlay()
+    scoring.LiveScorer()
+    plain = panel_mod.build_policy({"name": "r", "kind": "random"}, False)
+    assert isinstance(plain, Random)
+    seat = panel_mod.build_policy({"name": "r", "kind": "random", "overlay": {}}, False)
+    assert isinstance(seat, ov.Overlaid) and seat.overlay.phi == ov.DEFAULT
+    with pytest.raises(ov.InvalidPhi):
+        panel_mod.build_policy({"kind": "random", "overlay": {"size_mult": 9}}, False)
+    monkeypatch.setattr(panel_mod, "OVERLAY_SHA256", "0" * 64)
     with pytest.raises(scoring.EvaluatorNotPatched):
         scoring.LiveScorer()
+    with pytest.raises(ValueError, match="does not match the overlay hash"):
+        panel_mod.build_policy({"kind": "random", "overlay": {}}, False)
 
 
-def test_export_writes_diff_and_review_and_leaves_the_evaluator(tmp_path):
+def test_export_drafts_a_re_pin_and_leaves_the_evaluator(tmp_path, monkeypatch, capsys):
     before = freeze.verify()
-    paths = phase5c_main(["evaluator-patch", "--out", str(tmp_path / "p")])
+    assert phase5c_main(["evaluator-patch", "--out", str(tmp_path / "none")]) == 0
+    assert "nothing to change" in capsys.readouterr().out
+    assert not os.path.exists(tmp_path / "none" / "evaluator.diff")
+    # After a change to overlay.py the export is a one-line re-pin.
+    monkeypatch.setattr(scoring, "overlay_sha256", lambda path=None: "a" * 64)
+    assert phase5c_main(["evaluator-patch", "--out", str(tmp_path / "p")]) == 0
     diff = open(tmp_path / "p" / "evaluator.diff").read()
-    assert "a/cda_rsi/evaluator/panel.py" in diff and "OVERLAY_SHA256" in diff
-    assert diff.count("+++ ") == 1
+    assert diff.count("+++ ") == 1 and f'+OVERLAY_SHA256 = "{"a" * 64}"' in diff
+    assert sum(1 for x in diff.splitlines() if x.startswith(("+O", "-O"))) == 2
     assert "git apply" in open(tmp_path / "p" / "review.md").read()
-    assert freeze.verify() == before and paths == 0
+    assert freeze.verify() == before
     root = os.path.dirname(scoring.PACKAGE_DIR)
     if os.path.isdir(os.path.join(root, ".git")):
         chk = subprocess.run(
