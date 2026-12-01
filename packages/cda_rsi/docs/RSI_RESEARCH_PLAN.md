@@ -227,7 +227,8 @@ then one round per V1 window.
 The phases above improve the agent and the loop that trains it. These five improve what surrounds
 them. Each is placed in a phase (the `b` and `c` rows of the table), with a gate, a compute
 estimate and the code it hooks into. Built so far: P1b (`cda_rsi/calibrate/`,
-[phase1b.md](phase1b.md)), not yet run on real recordings.
+[phase1b.md](phase1b.md)), not yet run on real recordings; P5b (`cda_rsi/stress/harden.py`,
+`stress/gap.py`, [phase5b.md](phase5b.md)), smoke-tested only.
 
 | Loop | Phase | Needs first | Gate |
 |---|---|---|---|
