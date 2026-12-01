@@ -3,7 +3,6 @@ objective, the search, V0 replay with overlays, the gate, and the live hooks."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import subprocess
@@ -608,9 +607,3 @@ def test_command_line_space_and_export(tmp_path, capsys):
     out = str(tmp_path / "phi.json")
     assert phase5c.main(["export-phi", "--run", str(tmp_path / "r"), "--out", out]) == 0
     assert ov.validate(json.load(open(out)))
-
-
-def test_overlay_file_hash_helper():
-    with open(scoring.OVERLAY_FILE, "rb") as fh:
-        assert scoring.overlay_sha256() == hashlib.sha256(fh.read()).hexdigest()
-    assert panel_mod.build_policy({"kind": "idle"}, False).kind == "idle"

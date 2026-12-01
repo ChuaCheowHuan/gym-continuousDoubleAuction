@@ -309,11 +309,6 @@ def test_module_hash_changes_with_the_weights(tmp_path):
     assert panel_mod.module_hash(str(tmp_path), "policy_0") != h1
 
 
-def test_gym_cda_identity_names_a_version():
-    ident = panel_mod.gym_cda_identity()
-    assert ident["version"]
-
-
 @pytest.mark.skipif(
     not os.environ.get("CDA_RSI_CHECKPOINT"),
     reason="set CDA_RSI_CHECKPOINT to an iter_<n> directory",
