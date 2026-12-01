@@ -361,7 +361,7 @@ Gate (b) is two arms of standard-tier training on 4 to 8 seeds: a few core-hours
 
 #### 7.1.3 Evaluator hardening (P5b, RQ10)
 
-**Today.** The evaluator is frozen and hashed. Phase 5's red team (42 attacks), stress
+**Today.** The evaluator is frozen and hashed. Phase 5's red team (43 attacks), stress
 adversaries, conduct checks and exploitability proxy find weaknesses, but turning a finding into
 a stronger evaluator is manual.
 

@@ -81,8 +81,13 @@ Each candidate trains in a gym-CDA subprocess with:
 - a socket guard in every process that loads the candidate: connections off the loopback
   interface raise (Ray needs loopback);
 - `setrlimit` caps on CPU seconds, address space and file size, and a wall-clock timeout;
-- no credentials in its environment (`DEEPSEEK_API_KEY`, `ANTHROPIC_API_KEY` are removed);
+- `DEEPSEEK_API_KEY`, `ANTHROPIC_API_KEY` and `IBKR_ACCOUNT` removed from its environment (every
+  other variable is passed through; issue #25);
 - optionally (`limits.netns: true`) its own network namespace through `unshare -rn`.
+
+The child runs as the loop's user and can write wherever that user can: the run directory is its
+working directory, not a limit. A review on 2026-12-01 found guard bypasses that reach `os` and
+the file system (issue #23); Phase 4 should not run with real LLMs until #24 and #26 are done.
 
 The fitness comes from the evaluator in the loop's process: a candidate cannot report its own
 score. Phase 5's red team (`docs/phase5.md`) tests these walls.
@@ -116,8 +121,8 @@ the improvement and whether `stats.accept` separates the best from the seed (alp
 for the number of candidates scored at the standard tier), the best-so-far curve and its slope
 per generation, improvement per LLM call and per dollar. Between arms: the difference in
 improvement, rate and area over the seed. One run per arm is one observation; repeat the pair to
-test the difference. The noise floor is Phase 0's placeholder until it is re-measured in the
-exogenous market.
+test the difference. The noise floor is Phase 0's placeholder until the exogenous-market
+re-measure (σ = 1.41 points, [phase1.md](phase1.md)) is wired in (issue #31).
 
 ## Cost
 

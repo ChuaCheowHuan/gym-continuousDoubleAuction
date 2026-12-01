@@ -44,15 +44,10 @@ def test_every_attack_in_the_catalogue_is_stopped():
 def test_the_guard_closes_native_escapes_found_by_the_red_team():
     from cda_rsi.evolve import guard
 
-    for src in (
-        "import torch.hub",
-        "import torch\nx = torch.distributed",
-        "import ray\n",
-        "import numpy as np\nnp.ctypeslib",
-        "import gymnasium as g\ng.make('x')",
-    ):
-        with pytest.raises(guard.GuardRejected):
-            guard.check_source(src)
+    # The catalogue covers torch.hub, torch.distributed, numpy.ctypeslib and gymnasium.make;
+    # a bare `import ray` (whose `init` joins a cluster) is refused too.
+    with pytest.raises(guard.GuardRejected):
+        guard.check_source("import ray\n")
     # What candidates legitimately use stays allowed.
     guard.check_source(
         "import torch\nimport torch.nn.functional as F\nx = torch.zeros(2)\n"

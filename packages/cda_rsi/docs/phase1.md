@@ -165,3 +165,15 @@ improvement claim in the exogenous regimes is accepted until the re-measure is d
 `python -m cda_rsi.noise_floor train --seeds 0 ... 15 --set 'exogenous={"enabled": true}' --set
 terminal_valuation=settlement`, then `score` and `report --regimes exo_settlement exo_replay_btc`.
 
+**Update (2026-12-01): the noise floor in this market.** The re-measure ran in the cloud (16 seeds,
+standard tier, trained in the exogenous market with settlement; one module of 32 rejected by an
+invariant). Reports are in the project files, `rsi/measurements/`.
+
+| Scored on | Run score, mean | Seed sd | Mean eval sem of one checkpoint |
+|---|---|---|---|
+| `exo_settlement` and `exo_replay_btc` | −1.55% | 1.41 points | 0.48 points |
+| every validation regime | −2.78% | 1.30 points | 0.63 points |
+
+The seed sd in the exogenous regimes (1.41 points) is below Phase 0's 2.1. The Phase 2 and 4
+reports still use 2.1 until Huan decides when to switch (issue #31).
+

@@ -6,6 +6,10 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- Review cleanup (2026-12-01): 15 tests that repeated the red-team catalogue or checked nothing
+  removed; the exogenous noise floor (σ 1.41 points) recorded in [docs/phase1.md](docs/phase1.md);
+  review findings filed as issues #23 to #32 and noted where the docs described the guard and
+  sandbox as closed.
 - **Phase 6b: live feedback into the curriculum** (#22, plan §7.1.4, RQ11). Market states in
   shadow reports (`live/states.py`); feedback regimes from closed, scored V1 windows
   (`curriculum/feedback.py`, `phase6b gaps|build`); Phase 2's `feedback` arm with a capped share

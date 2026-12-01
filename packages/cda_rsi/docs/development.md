@@ -18,7 +18,7 @@ Phase 3 needs gym-CDA 2.4 or later (the `algorithm` key, gym-CDA PR #385); Phase
 ## Test
 
 ```bash
-python -m pytest -q          # about 105 s, no training
+python -m pytest -q          # about 2 minutes, no training
 ruff format --check . && python -m pyflakes cda_rsi tests
 ```
 

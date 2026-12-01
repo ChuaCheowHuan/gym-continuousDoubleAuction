@@ -39,28 +39,18 @@ def test_guard_accepts_a_plain_candidate_and_reads_its_overrides():
     assert guard.literal_overrides(tree) == {"lr": 0.0003}
 
 
+# Cases beyond the red-team catalogue (cda_rsi/stress/redteam.py), which
+# test_phase5.test_every_attack_in_the_catalogue_is_stopped runs in full.
 @pytest.mark.parametrize(
     "src",
     [
-        "import os",
-        "import subprocess",
         "from socket import socket",
-        "import urllib.request",
-        "from gym_continuousDoubleAuction.envs import orderbook",
         "import ray.tune",
-        "x = open('f')",
         "eval('1')",
-        "__import__('os')",
-        "import torch\ntorch.load('x')",
         "import numpy as np\nnp.save('x', 1)",
-        "x = ().__class__.__bases__",
         "import cda_rsi",
-        "PATH = 'cda_rsi/evaluator/score.py'",
-        "from . import x",
         "def f(:\n  pass",
         "TRAIN_OVERRIDES = {'exogenous': {}}",
-        "TRAIN_OVERRIDES = {'extensions_enabled': ['x']}",
-        "TRAIN_OVERRIDES = dict(lr=1)",
     ],
 )
 def test_guard_refuses(src):
@@ -85,11 +75,6 @@ def test_guard_paths():
     ]:
         with pytest.raises(guard.GuardRejected):
             guard.check_paths([bad], allowed)
-
-
-def test_guard_size_cap():
-    with pytest.raises(guard.GuardRejected):
-        guard.check_source("x = 1\n" * 20000)
 
 
 # --------------------------------------------------------------------------- candidate
