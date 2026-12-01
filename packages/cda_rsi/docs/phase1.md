@@ -177,3 +177,25 @@ invariant). Reports are in the project files, `rsi/measurements/`.
 The seed sd in the exogenous regimes (1.41 points) is below Phase 0's 2.1. The Phase 2 and 4
 reports still use 2.1 until Huan decides when to switch (issue #31).
 
+
+**Update (2026-12-02): the noise floor re-measured under evaluator digest `7aae8b36…`.** The
+cloud record above was scored on `4b7f2bf4…`; PR #21 re-froze the evaluator, and its seeds 0-7
+could not be rescored (their checkpoints were overwritten), so the floor was measured again from
+scratch on Huan's PC (Windows 11, 6 cores, 5 runs at a time; cda_rsi `7196a08`, gym-CDA 2.5.0
+`6492f89`). Same settings: 16 seeds, standard tier, 30 iterations, trained in the exogenous market
+with settlement. All 16 seeds trained (exit code 0), and all 32 modules scored `ok` with no
+invariant hits. Reports: [results/phase1/noise_floor_7aae8b36/](results/phase1/noise_floor_7aae8b36/noise_floor.md).
+The per-cell `scores.json` (371 KB) stays on the PC and is not in the repository.
+
+| Scored on | Run score, mean | Seed sd | Mean eval sem of one checkpoint | At the mark |
+|---|---|---|---|---|
+| `exo_settlement` and `exo_replay_btc` | −1.20% | 1.00 points | 0.38 points | +1.18% |
+| every validation regime | −2.55% | 0.98 points | 0.53 points | +1.23% |
+
+Compared with the cloud measurement on `4b7f2bf4…` (1.41 and 1.30 points), the seed sd is lower,
+on the same settings with fresh training runs. With 16 seeds an sd estimate itself moves by about
+a fifth, so the two records bracket the floor rather than replace each other; until a third
+measurement settles it, a claim should use the larger figure (1.41 points). Two modules (seed 10
+and seed 12, `policy_0`) show the Phase 0 pattern again: +10% to +14% at the mark, −6% at
+liquidation or settlement. Trading agents in this market still lose on average to the
+fundamental, at about 1.2 points over an episode.
