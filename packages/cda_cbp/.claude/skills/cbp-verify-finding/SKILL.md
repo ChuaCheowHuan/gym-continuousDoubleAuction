@@ -12,7 +12,7 @@ accumulator and the optimiser slots all have cases a reading misses. Reproduce f
 
 gym-CDA is not on PyPI. In a venv: `pip install torch==2.13.0` (the CPU index is faster),
 `pip install -e <gym-CDA checkout>`, `git submodule update --init`, then
-`pip install -e ".[test]" ruff pyflakes`. `python -m pytest -q` should pass in about 20 s.
+`pip install -e ".[test]" ruff pyflakes`. `python -m pytest -q` should pass in about a minute.
 
 ## Steps
 
@@ -38,7 +38,7 @@ gym-CDA is not on PyPI. In a venv: `pip install torch==2.13.0` (the CPU index is
 ## Filing
 
 - Labels: a severity (`S1-blocking` .. `S4-minor`), one of `bug`, `enhancement`, `documentation`,
-  `test-gap`, `refactor`, and `agent` (an agent can resolve it alone) or `human` (needs a person: a
+  `test-gap`, `refactor`, and `agent` (an agent can resolve it alone) or `req_human` (needs a person: a
   design decision, GPU hardware, a reading of the papers). An issue that needs both is split into
   sub-issues, each labelled; the parent carries both.
 - Set the issue type (Bug, Task or Feature) with the issue tool's `type` parameter.

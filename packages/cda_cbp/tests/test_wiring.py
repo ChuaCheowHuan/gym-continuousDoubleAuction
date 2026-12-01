@@ -50,16 +50,6 @@ FIRING_CFG = cbp(**FIRING)
 class TestCompositionPreservesTheEncodersLearner:
     """CBP subclasses the encoder's Learner instead of replacing it."""
 
-    def test_off_resolves_to_exactly_the_base_learner(self):
-        """Not a subclass that does nothing - the same class object."""
-        cfg = TrainConfig(**TEST_CFG)
-        assert _learner_class(cfg) is CDAPPOTorchLearner
-
-    @requires_jepa
-    def test_off_resolves_to_the_encoders_learner_for_jepa(self):
-        cfg = TrainConfig(**with_jepa(**TEST_CFG))
-        assert _learner_class(cfg) is jepa_learner()
-
     @pytest.mark.parametrize("encoder_type", ["mlp", pytest.param("jepa", marks=requires_jepa)])
     def test_the_loss_still_comes_from_the_base(self, encoder_type):
         """The MoE and JEPA terms must survive the composition.

@@ -615,15 +615,14 @@ class TestState:
 
 
 class TestMetrics:
-    def test_effective_rank_of_a_rank_one_matrix_is_one(self):
-        column = torch.randn(32, 1)
-        assert effective_rank(column @ torch.randn(1, 8)) == 1
+    def test_effective_rank_is_nan_below_two_rows(self):
+        """The one way the metric differs from gym-CDA's probe, which it calls: fewer than two
+        rows is NaN in a metric series, where the probe's 0 would read as total collapse."""
+        from gym_continuousDoubleAuction.train.probe import rank as rank_module
 
-    def test_effective_rank_rises_with_independent_directions(self):
-        torch.manual_seed(0)
-        full = effective_rank(torch.randn(256, 16))
-        collapsed = effective_rank(torch.randn(256, 2) @ torch.randn(2, 16))
-        assert collapsed < full
+        for matrix in (torch.empty(0, 8), torch.ones(1, 8)):
+            assert rank_module.effective_rank(matrix.numpy()) == 0
+            assert math.isnan(effective_rank(matrix))
 
     def test_dead_and_saturated_fractions(self):
         seq, layer = simple_block(units=4)
@@ -715,12 +714,6 @@ class TestDevicePlacement:
     than defaulted, and that nothing hardcodes a CPU one. A meta-device module
     gives a non-CPU device to check against without needing a GPU.
     """
-
-    def test_state_is_allocated_on_the_requested_device(self):
-        state = CBPLayerState.zeros(4, device=torch.device("meta"))
-        assert state.utility.device.type == "meta"
-        assert state.mean_act.device.type == "meta"
-        assert state.age.device.type == "meta"
 
     def test_the_learner_derives_the_device_from_the_weights(self, spaces):
         """`_cbp_attach` must read the device off the layer, not default it.

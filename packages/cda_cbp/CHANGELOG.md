@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Tests of gym-CDA's code removed.** Two effective-rank tests in `test_cbp.py`, and
+  `test_they_agree` and `test_a_tensor_that_requires_grad` in `test_moved_checks.py`, tested
+  gym-CDA's `probe.rank.effective_rank`, which `cbp.effective_rank` only calls. The two
+  `test_off_resolves_to_*` tests in `test_wiring.py` ran with CBP off. One device test was
+  already covered by `test_the_learner_derives_the_device_from_the_weights`. The one check of
+  this package's own rank argument (NaN below two rows) is now in `TestMetrics`, and
+  `test_moved_checks.py` is gone.
+- **Docs.** The README names the algorithms CBP runs under (PPO, APPO, IMPALA; not SAC). The suite
+  takes about a minute, not 20 s. The human label is `req_human`.
+
 - **SAC is listed as not declared.** gym-CDA 2.5 adds a hybrid-action SAC to its `algorithm`
   menu. Its actor and twin critics have separate networks and four optimisers, not the trunk and
   single optimiser CBP replaces units in, so CBP does not declare it and gym-CDA refuses the

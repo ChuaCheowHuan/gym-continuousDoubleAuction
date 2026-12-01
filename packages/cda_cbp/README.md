@@ -6,7 +6,7 @@ as an installable training extension.
 Continual Backprop is backprop plus the continual, selective reinitialisation of low-utility hidden
 units. It keeps a network able to learn when the problem keeps changing, which league self-play
 does by construction: the opponents a policy trains against change under it. This package plugs
-it into gym-CDA's PPO Learner through the `gym_cda.extensions` entry point. It was part of gym-CDA
+it into gym-CDA's Learner (PPO, APPO or IMPALA) through the `gym_cda.extensions` entry point. It was part of gym-CDA
 until it moved here; [docs/migration.md](docs/migration.md) covers what changed.
 
 - Dohare, Hernandez-Garcia, Lan, Rahman, Mahmood & Sutton, *Loss of plasticity in deep continual
@@ -54,8 +54,9 @@ every setting.
 
 | | |
 |---|---|
+| Algorithms | PPO, APPO and IMPALA (gym-CDA 2.4 and later; older ones run PPO only); not gym-CDA's SAC, whose separate networks and four optimisers are not the trunk and single optimiser CBP works on |
 | Encoders | all of gym-CDA's; `lstm` needs `"scope": "recurrent"` (otherwise it has nothing to replace, and says so) |
-| Learners | any number; when replacing, the statistics are all-reduced so every learner replaces the same units |
+| Learners | any number; when replacing, the statistics are all-reduced so every learner replaces the same units (`metrics_only` with several learners has an open bug, [#38](https://github.com/ChuaCheowHuan/cda_cbp/issues/38)) |
 | Composition | wraps every other extension's Learner mixin (`learner_order` 100); keeps the MoE and JEPA loss terms |
 | Resumes | the settings are fixed for a run; checkpoints written with gym-CDA's built-in CBP resume with it on |
 | Optimiser | when replacing, the authors' `AdamGnT` (from the bundled, unchanged `lop` code), so a replacement resets Adam's timestep per weight; `"optimizer": "torch_adam"` keeps torch Adam |
