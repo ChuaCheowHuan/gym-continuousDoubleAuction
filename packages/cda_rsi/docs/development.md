@@ -9,7 +9,7 @@ git clone https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install --extra-index-url https://download.pytorch.org/whl/cpu "torch>=2.13,<3"
 pip install -r gym-continuousDoubleAuction/requirements.txt -e gym-continuousDoubleAuction
-pip install -e 'cda_rsi[dev]'
+pip install -e 'cda_rsi[dev]'      # [calibrate] alone adds only `cma`, for Phase 1b
 ```
 
 Phase 3 needs gym-CDA 2.4 or later (the `algorithm` key, gym-CDA PR #385); Phases 0 to 2 run on
@@ -33,6 +33,7 @@ fails. `CDA_RSI_CHECKPOINT=<iter_n dir>` turns on the one test that scores a tra
 | `tests/test_noise_floor.py` | Power and Holm against textbook values, `accept`, the noise-floor report on known numbers and restricted to named regimes, the training command, `--set` overrides reaching gym-CDA's config |
 | `tests/test_market.py` | The converters: bps distances and cumulative volume to prices and sizes, tick rounding, the bundled sample, gym-CDA reading what is written, a Binance book rebuilt from a snapshot and diffs, gaps and disconnects leaving gaps, the command line |
 | `tests/test_phase1.py` | The gate's pieces: ridge R² on known answers, conservation and zero-sum settlement in an episode, a passive seat earning nothing, the informed seat beating a random one, the book revealing the fundamental only with informed traders, the sample replaying, the report |
+| `tests/test_calibrate.py` | Phase 1b: a recording rebuilt into one series per UTC day (units, the update and trades each sample holds, a disconnect), unscored live windows cut and scored ones kept, replay CSVs without trades; every statistic on books with known answers and none across a gap; the simulator repeating under a seed; the target's scales and floor, the soft cap, an undefined statistic costing the most, gate (a)'s rule; encoding in bounds, every decoded point a valid market; `EXTRA` keys never mutated, the fitted spread as the step, the centre rooting Phase 2; a fit moving toward known parameters; the command line end to end, `train-args` and `gate-b` |
 | `tests/test_curriculum.py` | Phase 2's pieces: the regime space (bounds, integers, repeatable mutation, every mutant a valid gym-CDA market with the same spaces), the state file, the `rsi_curriculum` wrapper (found by gym-CDA, passes the base market through, draws regimes by weight, picks up a new state, overrides only the opponent seats), the oracle's edge and the learnability score, Nash on rock-paper-scissors and a dominated policy, payoffs extended by new rows only, the uniform blend and pruning |
 | `tests/test_phase2.py` | The loop: its training config accepted by gym-CDA, restores after the first generation, regime weights, the regime step keeping admissible markets by regret, the PSRO step, the fixed arm's state never changing, the report on known numbers (paired, by regime, by generation, provisional, the detectable gap corrected for two comparisons). `CDA_RSI_TRAIN=1` adds a two-generation run end to end |
 | `tests/test_phase3.py` | Phase 3: every installed arm a config gym-CDA accepts (defaults and a sampled point), the replay arm reusing more data than APPO, unknown arms and parameters refused, repeatable sampling and in-range perturbation, the learned rule equal to PPO at PPO's weights and refused under APPO, budget parsing (cumulative wall-clock, a cut line, a re-logged iteration), checkpoint selection at each budget, chunked training restoring and stopping, equal tuning trials, PBT exploit and explore, antithetic ES and centred ranks, the method matrix, the report at both budgets, trained steps per checkpoint with untrained trials skipped, untrained PBT generations ranked unfit and untrained runs listed, the SAC arm keeping its replay buffer and refused when gym-CDA lacks SAC. `CDA_RSI_TRAIN=1` adds a budgeted APPO, IMPALA and learned-rule run |
@@ -62,6 +63,9 @@ cda_rsi/
                     V2 paper check (docs/phase6.md)
   market/           converters into gym-CDA's replay format, and a bundled sample (docs/phase1.md)
   phase1.py         Phase 1 gate: probe, informed seat, conservation, replay (docs/phase1.md)
+  calibrate/        Phase 1b: book series (recording, replay CSV, simulator), statistics, the
+                    target and distance, the CMA-ES fit and held-out check, the command line
+                    (docs/phase1b.md)
   curriculum/       Phase 2: regime space, PSRO meta-game, learnability, the rsi_curriculum
                     gym-CDA extension (docs/phase2.md)
   phase2.py         Phase 2 loop: fixed league vs PSRO vs curriculum, score, report

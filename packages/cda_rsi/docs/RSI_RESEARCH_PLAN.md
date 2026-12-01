@@ -226,7 +226,8 @@ then one round per V1 window.
 
 The phases above improve the agent and the loop that trains it. These five improve what surrounds
 them. Each is placed in a phase (the `b` and `c` rows of the table), with a gate, a compute
-estimate and the code it hooks into. None is built yet.
+estimate and the code it hooks into. Built so far: P1b (`cda_rsi/calibrate/`,
+[phase1b.md](phase1b.md)), not yet run on real recordings.
 
 | Loop | Phase | Needs first | Gate |
 |---|---|---|---|

@@ -38,6 +38,21 @@ python -m cda_rsi.phase1 --seeds 16 --steps 512 --out docs/results/phase1
 python -m cda_rsi.market.convert imbalance BTC_sample_7d.csv btc_replay.csv --tick 1
 ```
 
+## Phase 1b (simulator calibration)
+
+[docs/phase1b.md](docs/phase1b.md). Fits the exogenous market's background traders to recorded
+books: 29 statistics of each recorded day (spread, depth, order adds and cancels, trades, returns,
+volatility clustering, order-flow imbalance), a CMA-ES search over the regime keys with
+background traders only, a held-out-day check against gym-CDA's defaults (gate a), and the
+comparison of agents trained in each market on replayed books (gate b). The calibrated market
+can root Phase 2's generator (`--set centre=fit.json`). Built and smoke-tested; no real fit yet.
+
+```bash
+python -m cda_rsi.calibrate stats --recording data/raw --feed binance.BTCUSDT \
+    --real-tick 0.01 --size-per-contract 0.001 --out runs/cal/stats.json
+python -m cda_rsi.calibrate fit --stats runs/cal/stats.json --holdout-last 2 --workers 4 --out runs/cal
+```
+
 ## Phase 2 (the L1 curriculum)
 
 [docs/phase2.md](docs/phase2.md). A PSRO-style opponent population (Nash mixture over past
