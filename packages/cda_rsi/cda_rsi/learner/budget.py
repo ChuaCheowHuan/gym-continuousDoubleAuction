@@ -8,7 +8,10 @@ comparison then takes, for each run, the last checkpoint within each budget.
 
 Both quantities are read from gym-CDA's `progress.jsonl`: env steps from
 `num_env_steps_sampled_lifetime`, wall-clock as the sum of `time_this_iter_s`, which leaves
-out process start-up and restores, the same overhead for every method.
+out process start-up and restores, the same overhead for every method. Each row also carries
+`trained_steps`, the module steps the Learner has trained on: APPO's and IMPALA's Learners run
+behind their samplers, so a short run can sample thousands of steps and train on none, and
+its score is then its initial weights'.
 """
 
 from __future__ import annotations
@@ -54,15 +57,24 @@ def progress_rows(train_dir: str, run_id: str) -> List[Dict[str, Any]]:
             except json.JSONDecodeError:
                 continue  # a line cut by an interruption
             it = int(r["training_iteration"])
+            learners = (r.get("learners") or {}).get("__all_modules__") or {}
             rows[it] = {
                 "iteration": it,
                 "env_steps": float(r.get("num_env_steps_sampled_lifetime") or 0.0),
                 "iter_s": float(r.get("time_this_iter_s") or 0.0),
+                "trained_steps": int(learners.get("num_module_steps_trained_lifetime") or 0),
             }
     out, wall = [], 0.0
     for it in sorted(rows):
         wall += rows[it]["iter_s"]
-        out.append({"iteration": it, "env_steps": rows[it]["env_steps"], "wall_s": wall})
+        out.append(
+            {
+                "iteration": it,
+                "env_steps": rows[it]["env_steps"],
+                "wall_s": wall,
+                "trained_steps": rows[it]["trained_steps"],
+            }
+        )
     return out
 
 

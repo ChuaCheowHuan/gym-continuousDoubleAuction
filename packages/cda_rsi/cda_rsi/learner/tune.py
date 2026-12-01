@@ -77,6 +77,7 @@ def run(
                 "iteration": pick["iteration"],
                 "env_steps": pick["env_steps"],
                 "wall_s": pick["wall_s"],
+                "trained_steps": pick.get("trained_steps", 0),
                 "fitness": common.fitness(scored),
                 "modules": scored,
             }
@@ -85,11 +86,14 @@ def run(
 
 
 def best(results: Dict[str, Any], arm: str) -> Optional[Dict[str, Any]]:
-    """The arm's best scored trial, or None if none scored."""
+    """The arm's best scored trial that trained, or None if none did.
+
+    A trial whose Learner trained on nothing scored its initial weights, which says nothing
+    about its settings (`budget.progress_rows`)."""
     rows = [
         t
         for t in results.get("trials", {}).values()
-        if t["arm"] == arm and t["fitness"] is not None
+        if t["arm"] == arm and t["fitness"] is not None and t.get("trained_steps", 1) > 0
     ]
     return max(rows, key=lambda t: t["fitness"]) if rows else None
 

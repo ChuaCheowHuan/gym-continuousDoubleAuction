@@ -52,6 +52,26 @@ def test_the_off_policy_arm_reuses_more_data_than_appo():
     assert s["circular_buffer_iterations_per_batch"] > default.circular_buffer_iterations_per_batch
 
 
+def test_the_sac_arm_keeps_gym_cdas_replay_buffer_under_its_settings():
+    if not menu.available("sac"):
+        pytest.skip("gym-CDA without SAC")
+    from gym_continuousDoubleAuction.config_loader import group
+
+    shipped = group("train_config.json", "algorithm")["algorithm_settings"]["sac"]
+    block = menu.materialize("sac", {"algorithm_settings.sac.tau": 0.01})["algorithm_settings"][
+        "sac"
+    ]
+    assert block["tau"] == 0.01
+    assert block["replay_buffer_config"] == shipped["replay_buffer_config"]
+
+
+def test_an_arm_whose_algorithm_gym_cda_lacks_is_unavailable(monkeypatch):
+    monkeypatch.setattr(menu, "_gym_cda_algorithms", lambda: ("ppo",))
+    assert menu.available("ppo") and not menu.available("appo")
+    with pytest.raises(RuntimeError, match="gym-CDA with appo"):
+        menu.check(["appo"])
+
+
 def test_a_parameter_outside_the_space_is_refused():
     with pytest.raises(KeyError, match="not in its search space"):
         menu.materialize("ppo", {"clip_param": 0.1})
@@ -59,7 +79,7 @@ def test_a_parameter_outside_the_space_is_refused():
 
 def test_unknown_or_missing_arms_are_refused(monkeypatch):
     with pytest.raises(KeyError):
-        menu.check(["sac"])
+        menu.check(["dqn"])
     monkeypatch.setitem(menu.ARMS["ppo"], "requires", "no_such_package_xyz")
     with pytest.raises(RuntimeError, match="no_such_package_xyz"):
         menu.check(["ppo"])
@@ -154,20 +174,20 @@ def test_the_learned_rule_cannot_train_under_appo(tmp_path):
 # --------------------------------------------------------------------------- budget
 
 
-def _progress(path, rows):
+def _progress(path, rows, trained=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "a") as fh:
         for it, steps, secs in rows:
-            fh.write(
-                json.dumps(
-                    {
-                        "training_iteration": it,
-                        "num_env_steps_sampled_lifetime": steps,
-                        "time_this_iter_s": secs,
-                    }
-                )
-                + "\n"
-            )
+            row = {
+                "training_iteration": it,
+                "num_env_steps_sampled_lifetime": steps,
+                "time_this_iter_s": secs,
+            }
+            if trained is not None:
+                row["learners"] = {
+                    "__all_modules__": {"num_module_steps_trained_lifetime": trained(it)}
+                }
+            fh.write(json.dumps(row) + "\n")
 
 
 def test_progress_rows_accumulate_wall_and_survive_a_cut_line(tmp_path):
@@ -179,6 +199,18 @@ def test_progress_rows_accumulate_wall_and_survive_a_cut_line(tmp_path):
     rows = B.progress_rows(str(tmp_path), "seed0")
     assert [r["iteration"] for r in rows] == [1, 2, 3]
     assert [r["wall_s"] for r in rows] == [2.0, 5.0, 6.5]
+
+
+def test_progress_rows_count_the_steps_the_learner_trained(tmp_path):
+    # APPO's learner runs behind its sampler: its first iterations can train nothing.
+    _progress(str(tmp_path / "seed0" / "progress.jsonl"), [(1, 1500, 2.0), (2, 3050, 2.0)])
+    assert [r["trained_steps"] for r in B.progress_rows(str(tmp_path), "seed0")] == [0, 0]
+    _progress(
+        str(tmp_path / "seed1" / "progress.jsonl"),
+        [(1, 2048, 2.0), (2, 4096, 2.0)],
+        trained=lambda it: 8320.0 * it,
+    )
+    assert [r["trained_steps"] for r in B.progress_rows(str(tmp_path), "seed1")] == [8320, 16640]
 
 
 def test_select_takes_the_last_checkpoint_within_the_budget():
@@ -249,6 +281,30 @@ def test_best_skips_unscored_trials(tmp_path):
     assert tune.best(res, "ppo")["trial"] == 1
     common.write_json(res, str(tmp_path / tune.RESULTS))
     assert tune.best_params(str(tmp_path), ["ppo", "appo"]) == {"ppo": {"lr": 1e-4}, "appo": {}}
+
+
+def test_an_untrained_trial_is_not_a_test_of_its_settings():
+    res = {
+        "trials": {
+            "appo/trial0": {
+                "arm": "appo",
+                "trial": 0,
+                "params": {},
+                "fitness": 0.01,
+                "trained_steps": 0,
+            },
+            "appo/trial1": {
+                "arm": "appo",
+                "trial": 1,
+                "params": {"lr": 1e-4},
+                "fitness": 0.001,
+                "trained_steps": 512,
+            },
+        }
+    }
+    assert tune.best(res, "appo")["trial"] == 1
+    res["trials"]["appo/trial1"]["trained_steps"] = 0
+    assert tune.best(res, "appo") is None
 
 
 # --------------------------------------------------------------------------- PBT
@@ -419,6 +475,13 @@ def test_the_report_compares_each_arm_with_ppo_at_each_budget(tmp_path):
     assert wall["diff"]["mean"] == pytest.approx(-0.01) and wall["wins"] == 0
     assert rep["noise_floor"]["provisional"] is True
     assert "At equal env steps" in (tmp_path / phase3.REPORT_MD).read_text()
+    assert rep["budgets"]["env_steps"]["untrained"] == []
+
+    rows[0]["trained_steps"] = 0
+    common.write_json(rows, str(tmp_path / phase3.SCORES))
+    rep = phase3.report(str(tmp_path))
+    assert rep["budgets"]["env_steps"]["untrained"] == [f"{rows[0]['arm']}/seed{rows[0]['seed']}"]
+    assert "Untrained at this budget" in (tmp_path / phase3.REPORT_MD).read_text()
 
 
 def test_the_menu_command_lists_every_arm(capsys):
@@ -449,3 +512,13 @@ def test_a_budgeted_run_trains_and_checkpoints_every_iteration(arm, tmp_path):
     assert rows[-1]["env_steps"] >= 300
     for r in rows:
         assert os.path.isdir(B.checkpoint_path(str(tmp_path / "t"), r["iteration"]))
+
+
+def test_pbt_ranks_a_generation_that_trained_on_nothing_as_unfit():
+    # APPO's learner lags its sampler: a short generation can be scored on initial weights.
+    trained = {"generation": 0, "fitness": 0.5, "trained_steps": 128}
+    untrained = {"generation": 0, "fitness": 0.9, "trained_steps": 0}
+    older = {"generation": 0, "fitness": 0.2}  # a state written before trained steps
+    assert pbt.generation_fitness(trained) == 0.5
+    assert pbt.generation_fitness(untrained) is None
+    assert pbt.generation_fitness(older) == 0.2

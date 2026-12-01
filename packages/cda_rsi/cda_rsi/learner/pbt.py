@@ -79,6 +79,17 @@ def run_dir(out: str, lineage: Dict[str, Any]) -> str:
     return os.path.join(out, f"lineage{lineage['id']}", f"run{lineage['run']}")
 
 
+def generation_fitness(entry: Dict[str, Any]) -> Optional[float]:
+    """A lineage's fitness for one generation; None when its run trained on nothing.
+
+    APPO's and IMPALA's Learners lag their samplers, so a short generation can be scored on its
+    initial weights. Ranking it as unfit keeps exploit from copying an untrained member.
+    """
+    if entry.get("trained_steps", 1) == 0:
+        return None
+    return entry["fitness"]
+
+
 def exploit_explore(
     lineages: List[Dict[str, Any]],
     fitness: Dict[int, Optional[float]],
@@ -164,7 +175,7 @@ def run(
         for L in state["lineages"]:
             done = [h for h in L["history"] if h["generation"] == gen]
             if done:
-                fitness[L["id"]] = done[0]["fitness"]
+                fitness[L["id"]] = generation_fitness(done[0])
                 checkpoints[L["id"]] = done[0]["checkpoint"]
                 continue
             rdir = run_dir(out, L)
@@ -202,10 +213,11 @@ def run(
                     "env_steps": rows[-1]["env_steps"],
                     "wall_s": rows[-1]["wall_s"],
                     "fitness": fit,
+                    "trained_steps": rows[-1].get("trained_steps", 0),
                     "modules": [{k: r[k] for k in ("module", "score", "status")} for r in scored],
                 }
             )
-            fitness[L["id"]], checkpoints[L["id"]] = fit, ckpt
+            fitness[L["id"]], checkpoints[L["id"]] = generation_fitness(L["history"][-1]), ckpt
             common.write_json(state, path)
         if gen + 1 < int(cfg["generations"]):
             state["log"] += exploit_explore(state["lineages"], fitness, checkpoints, gen, cfg)

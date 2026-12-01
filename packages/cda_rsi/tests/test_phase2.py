@@ -176,6 +176,15 @@ def test_report_pairs_by_seed_and_marks_itself_provisional():
     assert "Provisional" in text and "curriculum-fixed" in text
 
 
+def test_report_corrects_the_detectable_gap_for_the_comparisons():
+    from cda_rsi.evaluator import stats
+
+    rep = phase2.report(_rows(), comparisons=2)
+    expected = stats.min_detectable(phase2.PLACEHOLDER_SIGMA, 6, comparisons=2)
+    assert rep["noise_floor"]["min_detectable"] == pytest.approx(expected)
+    assert rep["noise_floor"]["min_detectable"] > stats.min_detectable(phase2.PLACEHOLDER_SIGMA, 6)
+
+
 def test_rejected_scores_are_left_out():
     rows = _rows()
     for r in rows:

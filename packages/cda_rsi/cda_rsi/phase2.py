@@ -532,7 +532,9 @@ def report(rows: Sequence[Dict[str, Any]], comparisons: int = 2) -> Dict[str, An
             "source": "Phase 0, closed market, liquidation training (placeholder)",
             "seeds_recommended": PLACEHOLDER_SEEDS,
             "seeds_per_arm": seeds_per_arm,
-            "min_detectable": stats.min_detectable(PLACEHOLDER_SIGMA, seeds_per_arm, comparisons)
+            "min_detectable": stats.min_detectable(
+                PLACEHOLDER_SIGMA, seeds_per_arm, comparisons=comparisons
+            )
             if seeds_per_arm >= 2
             else None,
             "provisional": True,
