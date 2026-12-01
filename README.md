@@ -2,11 +2,14 @@
 
 A multi-agent reinforcement learning environment built around a simulated stock exchange: a
 continuous double auction with a price-time priority limit order book. Agents are traders who
-place market, limit, modify and cancel orders against each other. All liquidity, every price and
-every profit come from the agents themselves. There is no external market data.
+place market, limit, modify and cancel orders against each other. By default all liquidity, every
+price and every profit come from the agents themselves. The `exogenous` key adds a hidden
+fundamental value, traders who do not learn and a replayed order book
+([docs/31](docs/31_exogenous_market.md)).
 
 The environment is a Gymnasium / Ray RLlib `MultiAgentEnv`. It comes with a league-based
-self-play PPO training pipeline on RLlib 2.56's new API stack.
+self-play training pipeline on RLlib 2.56's new API stack: PPO by default, with APPO, IMPALA and a
+hybrid-action SAC on the algorithm menu ([docs/32](docs/32_algorithms.md)).
 
 > **Research only.** This repository is not meant for real trading in any form. See the
 > [disclaimer](#disclaimer).
@@ -70,7 +73,7 @@ is needed ([requirements](docs/00_getting_started.md)). After
 ```bash
 python -m gym_continuousDoubleAuction.CDA_rand --steps 200 --agents 4   # the exchange, random agents
 python -m pytest gym_continuousDoubleAuction/test -q                     # the unit tests
-python -m gym_continuousDoubleAuction.train.train                        # league self-play PPO
+python -m gym_continuousDoubleAuction.train.train                        # league self-play (PPO)
 ```
 
 [Getting started](docs/00_getting_started.md) has the full install (CPU, GPU via Docker, Colab)

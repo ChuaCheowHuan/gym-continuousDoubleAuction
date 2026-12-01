@@ -180,7 +180,9 @@ pay for it, best price first, the trader's own orders skipped, the taker fee pai
 contracts the book cannot take at the deepest price reached moved `terminal_haircut` against the
 holder ([`terminal_value.py`](../gym_continuousDoubleAuction/envs/exchg/terminal_value.py),
 [18](18_configuration.md) §3.0.5). Nothing is traded and no account changes; the other five terms
-and every earlier step are as before.
+and every earlier step are as before. Each holder is valued against the whole final book, on its
+own: two longs are both credited the same bids. How to share the book between holders is open
+([#392](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/392)).
 
 Under `terminal_valuation: "settlement"`, which needs the `exogenous` key, the last step measures
 the change to `terminal_value.settlement_nav`: the position paid at the hidden fundamental, with
@@ -191,8 +193,8 @@ Over an episode the `nav_term`s telescope to `terminal_nav - init_nav` instead o
 `nav - init_nav`. The difference is what a holder would lose closing out, so the last step is
 negative-sum by exactly the spread and haircut paid on positions the book could not absorb. That is
 the purpose, and it is not the S1-3 collapse: a flat trader, or one whose position the book can
-take at the mark, loses nothing. The default is `"mark"`, the previous behaviour, because the
-switch changes the game
+take at the mark, loses nothing. A bare env defaults to `"mark"`, the previous behaviour, because the
+switch changes the game; training defaults to `"liquidation"` (`train_config.json`)
 ([S2-16](29_fixed_issues.md#s2-16--an-open-position-is-paid-at-the-mark-however-little-the-book-would-pay-for-it-verified-fixed)).
 
 ---
