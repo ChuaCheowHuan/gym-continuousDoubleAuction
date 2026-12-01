@@ -151,3 +151,24 @@ Scoring every second generation for the RQ1 curve triples the last line. Plan §
 - **The oracle is the informed script** of Phase 1. In a regime without informed traders it can
   still trade on the fundamental, so "edge" means an edge for someone who sees it, not for an
   agent that reads only the book.
+
+## Comparison run, partial (2026-12-01)
+
+The full comparison (`phase2 run --arms fixed psro curriculum --seeds 0 ... 15 --parallel 5
+--workers 1`, settings in [results/phase2/phase2_meta.json](results/phase2/phase2_meta.json): 6 generations of 5 iterations, `base_seed`
+20261201) ran on Huan's PC from 16:09 to 19:08 UTC and stopped with 45 of 48 runs finished:
+
+| Arm | Runs done | Generations done |
+|---|---|---|
+| fixed | 16 / 16 | 96 / 96 |
+| curriculum | 16 / 16 | 96 / 96 |
+| psro | 13 / 16 | 86 / 96 (missing: seed 1 gens 3-5, seed 6 gens 0-5, seed 8 gen 5) |
+
+The three failures are Ray start-up crashes on Windows (raylet `CreateFileMapping()` error 1450,
+`ERROR_NO_SYSTEM_RESOURCES`), before that generation's training began; the checkpoints end at
+the last finished generation, so a resume trains only the 10 missing generations. The likely
+cause, not proven, is five Ray instances each reserving about 6 GB of object store; capping it
+(`RAY_DEFAULT_OBJECT_STORE_MAX_MEMORY_BYTES`) is the proposed fix and waits on Huan. Nothing is
+scored yet, and the arms are not compared until all 48 runs are done: psro would otherwise have
+13 seeds against 16. Timings on that PC: a generation trains in about 65-95 s and its curriculum
+step takes 50-330 s. Checkpoints (3.5 GB) stay on the PC.
