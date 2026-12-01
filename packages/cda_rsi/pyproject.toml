@@ -48,6 +48,7 @@ include = ["cda_rsi*"]
 "cda_rsi.evolve" = ["*.json"]
 "cda_rsi.system" = ["*.md"]
 "cda_rsi.market" = ["samples/*.csv", "samples/*.md"]
+"cda_rsi.stress" = ["cases/*.json", "cases/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
