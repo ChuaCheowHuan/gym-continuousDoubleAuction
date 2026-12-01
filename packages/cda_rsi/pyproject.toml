@@ -27,6 +27,7 @@ cda-rsi-record = "cda_rsi.live.recorder:main"
 cda-rsi-phase1 = "cda_rsi.phase1:main"
 cda-rsi-calibrate = "cda_rsi.calibrate.cli:main"
 cda-rsi-phase2 = "cda_rsi.phase2:main"
+cda-rsi-phase3b = "cda_rsi.phase3b:main"
 cda-rsi-phase4 = "cda_rsi.phase4:main"
 cda-rsi-phase5 = "cda_rsi.phase5:main"
 cda-rsi-shadow = "cda_rsi.live.shadow_run:main"
@@ -38,6 +39,11 @@ cda-rsi-phase7 = "cda_rsi.phase7:main"
 rsi_curriculum = "cda_rsi.curriculum.extension:EXTENSION"
 rsi_learned_rule = "cda_rsi.learner.learned_rule:EXTENSION"
 rsi_evolved = "cda_rsi.evolve.candidate:EXTENSION"
+rsi_lob_cnn = "cda_rsi.learner.lob_cnn:EXTENSION"
+
+# Phase 3b's DeepLOB-style encoder, selectable as `encoder_type: "lob_cnn"` (gym-CDA docs/30).
+[project.entry-points."gym_cda.encoders"]
+lob_cnn = "cda_rsi.learner.lob_cnn"
 
 [tool.setuptools.packages.find]
 include = ["cda_rsi*"]

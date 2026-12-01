@@ -11,6 +11,10 @@ modules). Then the bottom `truncation` share of lineages each copy a lineage fro
 - **explore**: the copied settings are perturbed (`menu.perturb`), or with probability
   `resample` drawn afresh.
 
+A lineage may also carry an architecture (`arch`, from the P3b search, `learner.archsearch`);
+none means gym-CDA's default MLP. An architecture is structural, so exploit copies it with the
+weights and explore never changes it: architectures compete between lineages, never within one.
+
 A lineage changes learning method only by exploiting a better one, which is the plan's "switch
 a lineage to another algorithm when it does better". The share of the population on each arm,
 generation by generation, is what the report shows. Lineages that were not replaced resume
@@ -22,6 +26,7 @@ A lineage whose modules break an invariant scores as unfit and is replaced first
 
 from __future__ import annotations
 
+import copy
 import os
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -29,6 +34,7 @@ import numpy as np
 
 from cda_rsi import noise_floor
 from cda_rsi.learner import budget as budget_mod
+from cda_rsi.learner import arch as arch_mod
 from cda_rsi.learner import common, menu
 
 STATE = "pbt_state.json"
@@ -54,8 +60,16 @@ def settings(overrides: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     return out
 
 
-def initial(arms: Sequence[str], cfg: Dict[str, Any]) -> Dict[str, Any]:
-    """Lineages assigned round-robin over `arms`; the first on each arm takes its defaults."""
+def initial(
+    arms: Sequence[str],
+    cfg: Dict[str, Any],
+    seeds: Optional[Sequence[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Lineages assigned round-robin over `arms`; the first on each arm takes its defaults.
+
+    `seeds` (`{"arm", "params", "arch"}`, the architecture search's survivors) replace the last
+    lineages, never one of the arms' default lineages.
+    """
     rng = common.rng(int(cfg["base_seed"]), "pbt", "init")
     lineages = []
     for i in range(int(cfg["population"])):
@@ -69,9 +83,16 @@ def initial(arms: Sequence[str], cfg: Dict[str, Any]) -> Dict[str, Any]:
                 "run": 0,
                 "run_start_gen": 0,
                 "init_from": None,
+                "arch": None,
                 "history": [],
             }
         )
+    seeds = list(seeds or [])
+    room = len(lineages) - len(arms)
+    if len(seeds) > room:
+        raise ValueError(f"{len(seeds)} seeds, but only {room} lineages are not an arm's default")
+    for L, s in zip(lineages[len(lineages) - len(seeds) :], seeds):
+        L.update(arm=s["arm"], params=dict(s["params"]), arch=s["arch"], seeded=True)
     return {"generation": 0, "arms": list(arms), "settings": cfg, "lineages": lineages, "log": []}
 
 
@@ -126,6 +147,8 @@ def exploit_explore(
                 "parent": parent["id"],
                 "from_arm": child["arm"],
                 "to_arm": arm,
+                "from_arch": arch_mod.label(child.get("arch") or arch_mod.DEFAULT),
+                "to_arch": arch_mod.label(parent.get("arch") or arch_mod.DEFAULT),
                 "child_fitness": fitness.get(child["id"]),
                 "parent_fitness": fitness.get(parent["id"]),
             }
@@ -133,6 +156,7 @@ def exploit_explore(
         child.update(
             arm=arm,
             params=params,
+            arch=copy.deepcopy(parent.get("arch")),
             run=child["run"] + 1,
             run_start_gen=gen + 1,
             init_from=common.module_dirs(checkpoints[parent["id"]]),
@@ -140,15 +164,17 @@ def exploit_explore(
     return events
 
 
-def arm_shares(state: Dict[str, Any]) -> List[Dict[str, float]]:
-    """Per generation, the share of lineages on each arm (from each lineage's history)."""
+def arm_shares(state: Dict[str, Any], field: str = "arm") -> List[Dict[str, float]]:
+    """Per generation, the share of lineages on each arm (from each lineage's history), or with
+    `field="arch"` on each encoder type."""
     gens = max((len(L["history"]) for L in state["lineages"]), default=0)
     out = []
     for g in range(gens):
         counts: Dict[str, int] = {}
         for L in state["lineages"]:
             if g < len(L["history"]):
-                a = L["history"][g]["arm"]
+                h = L["history"][g]
+                a = (h.get("arch") or arch_mod.DEFAULT)["type"] if field == "arch" else h[field]
                 counts[a] = counts.get(a, 0) + 1
         total = sum(counts.values()) or 1
         out.append({a: c / total for a, c in sorted(counts.items())})
@@ -163,11 +189,17 @@ def run(
     workers: int,
     cfg: Dict[str, Any],
     extra: Optional[Dict[str, Any]] = None,
+    seeds: Optional[Sequence[Dict[str, Any]]] = None,
+    pretrained: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """The PBT loop; resumable from `pbt_state.json` (a lineage's finished generation is kept)."""
+    """The PBT loop; resumable from `pbt_state.json` (a lineage's finished generation is kept).
+
+    `seeds` (the architecture search's survivors) replace that many random lineages at the
+    start; `pretrained` is a pretrained-encoder directory for a JEPA lineage.
+    """
     menu.check(arms)
     path = os.path.join(out, STATE)
-    state = common.read_json(path) or initial(list(arms), cfg)
+    state = common.read_json(path) or initial(list(arms), cfg, seeds)
     steps = int(cfg["steps_per_gen"])
     for gen in range(int(state["generation"]), int(cfg["generations"])):
         fitness: Dict[int, Optional[float]] = {}
@@ -184,7 +216,7 @@ def run(
             if L["init_from"]:
                 extra_run["init_weights_from"] = L["init_from"]
             overrides = menu.merge(
-                menu.materialize(L["arm"], L["params"], extra_run),
+                arch_mod.materialize(L["arm"], L["params"], L.get("arch"), extra_run, pretrained),
                 budget_mod.CHECKPOINT_EVERY_ITERATION,
             )
             config = noise_floor.write_config(overrides, os.path.join(rdir, "train_overrides.json"))
@@ -208,6 +240,7 @@ def run(
                     "generation": gen,
                     "arm": L["arm"],
                     "params": dict(L["params"]),
+                    "arch": L.get("arch"),
                     "run": L["run"],
                     "checkpoint": ckpt,
                     "env_steps": rows[-1]["env_steps"],
@@ -234,7 +267,11 @@ def summary(state: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "generations": state["generation"],
         "arm_shares": arm_shares(state),
+        "arch_shares": arm_shares(state, "arch"),
         "switches": [e for e in state["log"] if e["from_arm"] != e["to_arm"]],
+        "arch_switches": [
+            e for e in state["log"] if e.get("from_arch", "") != e.get("to_arch", "")
+        ],
         "best": best,
         "final_fitness": {
             arm: float(np.mean([h["fitness"] for h in scored if h["arm"] == arm]))
