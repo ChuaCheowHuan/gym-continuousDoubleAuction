@@ -102,21 +102,11 @@ class TestRender:
         json.dumps(compare.aggregate(ROWS))
 
 
-def test_cli_defaults_exist():
-    for key in (
-        "encoders",
-        "seeds",
-        "num_iters",
-        "out_dir",
-        "probe_episodes",
-        "probe_steps",
-        "probe_seed",
-        "targets",
-        "horizons",
-        "module_id",
-        "log_level",
-    ):
-        cli_default("cda_compare", key)
+def test_the_parser_builds_from_the_cli_defaults(capsys):
+    """Every flag's default comes from config (`cda_compare`); a missing key fails here."""
+    with pytest.raises(SystemExit) as exit_:
+        compare.main(["--help"])
+    assert exit_.value.code == 0 and "--seeds" in capsys.readouterr().out
     assert len(cli_default("cda_compare", "seeds")) >= 3
 
 

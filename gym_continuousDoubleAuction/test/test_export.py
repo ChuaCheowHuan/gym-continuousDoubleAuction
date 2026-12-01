@@ -13,7 +13,6 @@ import json
 import pytest
 import torch
 
-from gym_continuousDoubleAuction.config_loader import cli_default
 from gym_continuousDoubleAuction.envs.layout_version import LAYOUT_KEY, layout_stamp
 from gym_continuousDoubleAuction.train import export
 from gym_continuousDoubleAuction.train.train import LEAGUE_STATE_FILE
@@ -159,6 +158,8 @@ class TestRender:
         assert "champions: none promoted" in export.render({}, ["policy_0"])
 
 
-def test_cli_defaults_exist():
-    for key in ("module_id", "out", "log_level"):
-        cli_default("cda_export", key)
+def test_the_parser_builds_from_the_cli_defaults(capsys):
+    """Every flag's default comes from config (`cda_export`); a missing key fails here."""
+    with pytest.raises(SystemExit) as exit_:
+        export.main(["--help"])
+    assert exit_.value.code == 0 and "--out" in capsys.readouterr().out

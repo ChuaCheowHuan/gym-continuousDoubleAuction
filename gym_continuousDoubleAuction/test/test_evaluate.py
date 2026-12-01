@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 import torch
 
-from gym_continuousDoubleAuction.config_loader import cli_default
 from gym_continuousDoubleAuction.train import evaluate
 
 
@@ -76,9 +75,11 @@ def test_render_has_a_row_per_module():
     assert any("| - |" in l for l in lines if l.startswith("| policy_2"))
 
 
-def test_cli_defaults_exist():
-    for key in ("episodes", "seed", "out", "log_level"):
-        cli_default("cda_evaluate", key)
+def test_the_parser_builds_from_the_cli_defaults(capsys):
+    """Every flag's default comes from config (`cda_evaluate`); a missing key fails here."""
+    with pytest.raises(SystemExit) as exit_:
+        evaluate.main(["--help"])
+    assert exit_.value.code == 0 and "--episodes" in capsys.readouterr().out
 
 
 class _ScriptedEnv:
