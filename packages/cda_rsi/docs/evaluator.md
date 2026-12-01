@@ -100,12 +100,13 @@ change. Scores carry the evaluator's digest and the gym-CDA version and commit t
 under, so scores from two digests are never compared. Formatting counts: `ruff format`
 over the evaluator changes its hashes too.
 
-### Pending change: the overlay seat (Phase 5c)
+### The overlay seat (Phase 5c)
 
-Phase 5c ([phase5c.md](phase5c.md)) needs the candidate seat to accept a risk and execution
-overlay. The change is drafted, not applied: `python -m cda_rsi.phase5c evaluator-patch --out
-DIR` writes the diff (`panel.py` `build_policy` only, the overlay file pinned by its hash) and a
-review note. A person applies it and re-freezes.
+A candidate spec may carry `overlay`, a risk and execution φ ([phase5c.md](phase5c.md)); the
+seat is then wrapped in `cda_rsi.execution.overlay.Overlaid`. That file lives outside this
+directory, so `panel.py` pins it by its SHA-256 (`OVERLAY_SHA256`) and refuses one that differs.
+A change to the overlay's code is re-pinned (`python -m cda_rsi.phase5c evaluator-patch`) and
+re-frozen like any evaluator change. Applied 2026-12-01.
 
 ## Cross-play and ratings
 

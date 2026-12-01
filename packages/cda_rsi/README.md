@@ -148,11 +148,10 @@ python -m cda_rsi.phase5b draft --out runs/p5b --id F... && python -m cda_rsi.ph
 order (sizing, inventory control, placement, limits), one φ shared by the evaluator seat, the
 shadow runner and the Phase 7 service, searched by CMA-ES with the alpha frozen against the
 evaluator's score less CVaR and drawdown penalties, checked on V0 replay, and gated (RQ12)
-against Phase 6's hand-set limits. The evaluator change it needs is staged for review, not
-applied. Built and smoke-tested only.
+against Phase 6's hand-set limits. The evaluator seats the overlay (applied and re-frozen
+2026-12-01, the overlay file pinned by its hash). Built and smoke-tested only.
 
 ```bash
-python -m cda_rsi.phase5c evaluator-patch --out runs/p5c/evaluator-patch   # for review
 python -m cda_rsi.phase5c tune --checkpoint CK --module policy_0 --out runs/p5c/sim --workers 8
 ```
 
