@@ -188,6 +188,21 @@ python -m cda_rsi.phase7 status --state-dir runs/p7
 encoder type and size inside Phase 3's budget (P3b), calibrating the simulator to recorded books
 (P1b), hardening the evaluator from the loop's own exploits with a person approving each patch
 (P5b), a risk and execution overlay tuned apart from the alpha (P5c), and feeding live shortfalls
-back into the curriculum (P6b). P1b, P3b, P5b and P5c are built; P6b is designed.
+back into the curriculum (P6b). All five are built; none has run at full size, and P6b waits
+for V1 windows.
+
+## Phase 6b (live feedback)
+
+[docs/phase6b.md](docs/phase6b.md). After a V1 shadow window is scored, the market states where
+candidates' live results fall short of their simulated scores are fitted (Phase 1b's CMA-ES on the
+recording cut to those states) into regimes that Phase 2's `feedback` arm trains in, capped at 25%
+of episodes and kept only while learnable, against the `curriculum` arm as control. Candidates
+trained this way can only be registered in fresh windows. Built and tested on synthetic shadow
+data; no live window has run.
+
+```bash
+python -m cda_rsi.phase6b build --window w03 --reports runs/shadow --recording data/raw --feedback runs/p2/feedback.json
+python -m cda_rsi.phase2 run --arms curriculum feedback --seeds 0 1 2 3 --out runs/p2 --set feedback=runs/p2/feedback.json
+```
 
 Install and tests: [docs/development.md](docs/development.md).

@@ -231,7 +231,9 @@ estimate and the code it hooks into. Built so far: P1b (`cda_rsi/calibrate/`,
 `stress/gap.py`, [phase5b.md](phase5b.md)), smoke-tested only; P3b (`cda_rsi/learner/arch.py`,
 `learner/archsearch.py`, `learner/lob_cnn.py`, [phase3b.md](phase3b.md)), smoke-tested only;
 P5c (`cda_rsi/execution/`, [phase5c.md](phase5c.md)), smoke-tested only, its evaluator change
-(the overlay seat) approved and re-frozen on 2026-12-01.
+(the overlay seat) approved and re-frozen on 2026-12-01; P6b (`cda_rsi/curriculum/feedback.py`,
+`live/states.py`, `phase6b.py`, Phase 2's `feedback` arm, [phase6b.md](phase6b.md)), tested on
+synthetic shadow data only, waiting for V1 windows.
 
 | Loop | Phase | Needs first | Gate |
 |---|---|---|---|

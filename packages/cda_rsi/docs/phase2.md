@@ -86,6 +86,9 @@ python -m cda_rsi.phase2 report --out runs/p2 --regimes exo_replay_btc
 `run` and `score` resume where they stopped. Every knob is a `--set KEY=VALUE` (`phase2.DEFAULTS`).
 `--set centre=runs/cal/fit.json` roots every arm in a calibrated market instead of gym-CDA's
 defaults, with the calibration's spread as the mutation step ([phase1b.md](phase1b.md)).
+A fourth arm, `feedback` (Phase 6b), adds regimes made from closed live shadow windows, capped at
+`feedback_cap` of the episodes, with `curriculum` as its control: `--arms curriculum feedback
+--set feedback=PATH` ([phase6b.md](phase6b.md)). It is not in the default `--arms`.
 The report pairs arms by seed, applies the evaluator's acceptance test with a Holm-style
 correction for two comparisons, breaks the final score down by panel regime, and prints the
 score by generation.
