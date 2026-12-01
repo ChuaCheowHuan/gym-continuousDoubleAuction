@@ -1,13 +1,16 @@
-# 32. The Algorithm Menu: PPO, APPO and IMPALA
+# 32. The Algorithm Menu: PPO, APPO, IMPALA and SAC
 
 The league trained with PPO only: `train/build.py` built a `PPOConfig` whatever the config said.
 The `algorithm` key makes the learning algorithm a choice, so a comparison of algorithms (cda_rsi
 Phase 3) changes one key and nothing else. The default is `"ppo"`, which builds exactly the
 config, Learner and modules every run built before. The code is
 [`train/algorithms.py`](../gym_continuousDoubleAuction/train/algorithms.py) and
-[`train/model/vtrace_learner.py`](../gym_continuousDoubleAuction/train/model/vtrace_learner.py),
-the tests [`test_algorithms.py`](../gym_continuousDoubleAuction/test/test_algorithms.py) and
-[`integration/test_algorithms_wiring.py`](../gym_continuousDoubleAuction/test/integration/test_algorithms_wiring.py).
+[`train/model/vtrace_learner.py`](../gym_continuousDoubleAuction/train/model/vtrace_learner.py) and
+[`train/model/sac_learner.py`](../gym_continuousDoubleAuction/train/model/sac_learner.py),
+the tests [`test_algorithms.py`](../gym_continuousDoubleAuction/test/test_algorithms.py),
+[`test_sac.py`](../gym_continuousDoubleAuction/test/test_sac.py),
+[`integration/test_algorithms_wiring.py`](../gym_continuousDoubleAuction/test/integration/test_algorithms_wiring.py) and
+[`integration/test_sac_wiring.py`](../gym_continuousDoubleAuction/test/integration/test_sac_wiring.py).
 
 ## 1. The menu
 
@@ -16,14 +19,15 @@ the tests [`test_algorithms.py`](../gym_continuousDoubleAuction/test/test_algori
 | `"ppo"` (default) | `PPOConfig` | `CDAPPOTorchLearner` | `CDAPPOTorchRLModule` | Clipped surrogate, GAE, several epochs over each batch |
 | `"appo"` | `APPOConfig` | `CDAAPPOTorchLearner` | `CDAAPPOTorchRLModule` | Asynchronous PPO: V-trace off-policy correction, a target network, and a circular buffer that trains on each batch more than once |
 | `"impala"` | `IMPALAConfig` | `CDAIMPALATorchLearner` | `CDAPPOTorchRLModule` | V-trace actor-critic, one pass per batch |
+| `"sac"` | `CDASACConfig` | `CDASACTorchLearner` | `CDASACTorchRLModule` | Hybrid-action Soft Actor-Critic: a replay buffer, twin critics, a learned entropy temperature (§6) |
 
-APPO is the menu's off-policy entry: its circular buffer keeps `circular_buffer_num_batches`
-batches and trains on each `circular_buffer_iterations_per_batch` times, while the policy that
-sampled them falls behind, and V-trace corrects for the gap. Raising both reuses older data. A
-fully off-policy method (SAC or a Q-learner) needs a Learner for gym-CDA's Dict action, whose
-`size` head is continuous; RLlib's SAC and DQN take a Box or a Discrete space only.
+APPO reuses recent data: its circular buffer keeps `circular_buffer_num_batches` batches and
+trains on each `circular_buffer_iterations_per_batch` times, while the policy that sampled them
+falls behind, and V-trace corrects for the gap. Raising both reuses older data. SAC is the fully
+off-policy entry, with a replay buffer of past episodes (§6).
 
-Every algorithm keeps what gym-CDA adds to PPO:
+PPO, APPO and IMPALA keep everything gym-CDA adds to PPO; SAC keeps the action mask and the
+league, and differs as §6 says:
 
 - **The action mask.** The category logits are masked on every forward pass. Under APPO the
   target network's logits are masked too (`CDAAPPOTorchRLModule.forward_target`): V-trace reads
@@ -55,8 +59,10 @@ unselected ones too:
 
 The `ppo` group's `num_epochs`, `lambda_` and `minibatch_size` apply to PPO only. APPO and
 IMPALA default to one pass per batch (`num_epochs` 1) and set their own in their block.
-`lr`, `gamma`, the entropy schedule and `num_episodes_per_iter` apply to every algorithm, so a
-comparison at equal env steps changes `algorithm` alone. The `lr` was tuned for PPO; a fair
+`lr`, `gamma`, the entropy schedule and `num_episodes_per_iter` apply to every algorithm (SAC
+takes no entropy schedule; §6), so a comparison at equal env steps changes `algorithm` alone.
+One key is not a `.training()` argument: `rollout_fragment_length`, accepted in any block and
+passed to `.env_runners()`. The `lr` was tuned for PPO; a fair
 comparison tunes each algorithm's settings with the same budget (cda_rsi Phase 3).
 
 ## 3. What is refused
@@ -97,3 +103,43 @@ wins (§3).
 - The optimiser starts fresh. Ignored when a checkpoint is restored.
 - Checked when the config is built: an id that is not a trainable module, or a path that is not
   a directory, raises.
+
+## 6. Hybrid-action SAC: `algorithm: "sac"`
+
+RLlib's SAC takes one `Box` or one `Discrete` action space. gym-CDA's action is a `Dict` of four
+`Discrete` heads (`category`, `price`, `price_offset`, `order_slot`) and a `Box` (`size`), so
+`sac_learner.py` puts a parameterised-action SAC (Delalleau et al. 2019) on RLlib's SAC
+algorithm, which keeps its replay buffer, target networks, learned temperature and training
+loop:
+
+- **Policy.** An MLP whose head gives the logits of every `Discrete` head and a mean and log-std
+  for `size`. The sampler draws categoricals and a tanh-squashed Gaussian on [-1, 1], which
+  RLlib's action normalisation maps onto `size`'s bounds as it does PPO's Gaussian. The category
+  logits are masked on every pass, including the next-state sample the target value uses.
+- **Critics.** Twin Q-networks over the observation and the whole action (one-hots and the
+  normalised `size`), with target copies.
+- **The actor's gradient.** `size` is reparameterised; each `Discrete` head is a straight-through
+  Gumbel-softmax one-hot, so the critic's gradient reaches its logits.
+- **Entropy.** The `Discrete` heads' exact entropies plus `size`'s sampled log-density, under one
+  learned temperature. The `"auto"` target is half the heads' largest discrete entropy minus one
+  nat for `size`; `target_entropy` in the block overrides it.
+
+With those terms RLlib's continuous SAC loss applies unchanged (`CDASACTorchLearner`).
+
+**Settings.** The shipped block uses a uniform `MultiAgentEpisodeReplayBuffer` of 100,000
+timesteps (RLlib's default buffer is single-agent; a `replay_buffer_config` replaces RLlib's
+whole dict, so a prioritized one needs its `alpha` and `beta` set too; a run whose block names no
+`MultiAgent` buffer, as an override that replaces the block without one does, is refused) and
+`rollout_fragment_length` 64, the steps each env samples between updates (RLlib's `"auto"` is
+one). `actor_lr` and `critic_lr` default to the run's `lr`; `alpha_lr`, `tau`, `initial_alpha`,
+`n_step`, `training_intensity` and `num_steps_sampled_before_learning_starts` are RLlib's
+unless the block sets them. Each update samples `train_batch_size_per_learner` timesteps from
+the buffer. One iteration samples `train_batch_size` env steps
+(`min_sample_timesteps_per_iteration`), so an iteration, a checkpoint interval and an env-step
+budget mean the same as under PPO.
+
+**What SAC does not take.** The `mlp` encoder only: the module builds its own MLPs from
+`fcnet_hiddens` and `fcnet_activation`, and a run with another `encoder_type` is refused. No
+entropy schedule, no MoE term and no `_policy_value_loss` seam, so no extension declares SAC
+yet. RLlib builds a champion on restore from the config's default module, so `CDASACConfig`
+names the hybrid module as that default, with the `ppo` group's network settings.

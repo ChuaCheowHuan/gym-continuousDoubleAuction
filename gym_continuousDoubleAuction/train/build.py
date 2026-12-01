@@ -158,7 +158,43 @@ def _algorithm_training_kwargs(cfg: TrainConfig) -> dict:
         if cfg.minibatch_size is not None:
             kwargs["minibatch_size"] = cfg.minibatch_size
         return kwargs
-    return algorithms.validate_settings(cfg.algorithm, cfg.algorithm_settings)
+    settings = algorithms.validate_settings(cfg.algorithm, cfg.algorithm_settings)
+    return algorithms.split_settings(settings)[0]
+
+
+def _reporting_settings(cfg: TrainConfig) -> dict:
+    """`.reporting()` settings: under SAC, one iteration samples `train_batch_size` env steps."""
+    if cfg.algorithm != "sac":
+        return {}
+    return {"min_sample_timesteps_per_iteration": cfg.train_batch_size}
+
+
+def _env_runner_settings(cfg: TrainConfig) -> dict:
+    """The selected algorithm's `.env_runners()` settings (SAC's fragment length)."""
+    if cfg.algorithm == "ppo":
+        return {}
+    settings = algorithms.validate_settings(cfg.algorithm, cfg.algorithm_settings)
+    return algorithms.split_settings(settings)[1]
+
+
+def _shared_training_kwargs(cfg: TrainConfig) -> dict:
+    """`entropy_coeff` and the learning rate(s), which differ only under SAC.
+
+    `lr` last of the rest, so an encoder that sets one in its spec block wins over
+    the `ppo` group's. The group's value was tuned for the 2x256 tanh MLP;
+    holding an attention stack to it measures the learning rate rather than the
+    architecture. SAC learns its own entropy temperature, takes no
+    `entropy_coeff`, and refuses a set `lr`: its actor and critic rates default
+    to the run's `lr` (docs/32 section 6).
+    """
+    lr = {
+        "lr": cfg.lr,
+        **training_overrides(cfg.encoder_type, cfg.encoder_specs.get(cfg.encoder_type, {})),
+    }
+    if cfg.algorithm == "sac":
+        settings = algorithms.validate_settings(cfg.algorithm, cfg.algorithm_settings)
+        return {**lr, **algorithms.sac_learning_rates(settings, lr["lr"])}
+    return {"entropy_coeff": cfg.entropy_setting, **lr}
 
 
 def build_config(cfg: TrainConfig):
@@ -239,6 +275,7 @@ def build_config(cfg: TrainConfig):
             num_envs_per_env_runner=cfg.num_envs_per_env_runner,
             num_cpus_per_env_runner=cfg.num_cpus_per_env_runner,
             sample_timeout_s=cfg.sample_timeout_s,
+            **_env_runner_settings(cfg),
         )
         .learners(
             num_learners=cfg.num_learners,
@@ -257,19 +294,12 @@ def build_config(cfg: TrainConfig):
         )
         .training(
             train_batch_size_per_learner=cfg.train_batch_size_per_learner,
-            entropy_coeff=cfg.entropy_setting,
             gamma=cfg.gamma,
             # PPO's own group (num_epochs, lambda_, minibatch_size) under PPO, the
             # algorithm's `algorithm_settings` block otherwise (docs/32).
             **_algorithm_training_kwargs(cfg),
-            # `lr` last, so an encoder that sets one in its spec block wins over
-            # the `ppo` group's. The group's value was tuned for the 2x256 tanh
-            # MLP; holding an attention stack to it measures the learning rate
-            # rather than the architecture.
-            **{
-                "lr": cfg.lr,
-                **training_overrides(cfg.encoder_type, cfg.encoder_specs.get(cfg.encoder_type, {})),
-            },
+            # The entropy bonus and `lr` (SAC: its own rates, no bonus).
+            **_shared_training_kwargs(cfg),
             # PPO's loss plus the MoE load-balancing term. Identical to the
             # stock learner for every encoder that produces no such term, which
             # is all of them but moe_transformer - so it is wired
@@ -300,6 +330,10 @@ def build_config(cfg: TrainConfig):
         # Returns the same instance every call, so the driver-side champion pool
         # is the one the mapping fn reads.
         .callbacks(lambda: callback_instance)
+        # An off-policy iteration samples one PPO iteration's worth of env steps,
+        # so iterations, checkpoints and budgets mean the same under every
+        # algorithm. Not set under the others, whose iteration already is that.
+        .reporting(**_reporting_settings(cfg))
         .debugging(log_level=cfg.log_level, seed=cfg.seed)
     )
 

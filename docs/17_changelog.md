@@ -4905,3 +4905,27 @@ learning algorithms, which needs the algorithm to be a config key ([32](32_algor
   total 2,177, integration 135, suite 2,312.
 - **Version** 2.4.0 in `setup.py`, `CITATION.cff` and the README, for the extension field
   packages pin against.
+
+## 124. Hybrid-action SAC on the algorithm menu (version 2.5.0, 2026-11-30)
+
+Issue #386. RLlib's SAC takes one `Box` or one `Discrete` action space, and gym-CDA's action is a
+`Dict` with a continuous `size`, so the menu's only off-policy entry was APPO's circular buffer.
+`algorithm: "sac"` adds a parameterised-action SAC ([32](32_algorithms.md) §6).
+
+- **`train/model/sac_learner.py`**: `CDASACTorchRLModule` (an MLP policy whose head gives every
+  `Discrete` head's logits and a tanh-squashed Gaussian for `size`, masked like PPO's; twin
+  critics over the observation and the one-hot action, with targets), `CDASACTorchLearner`
+  (RLlib's continuous SAC loss over those terms, and the "auto" target entropy for the `Dict`),
+  and `CDASACConfig`, whose default module is the hybrid one so a restore can rebuild the
+  league's champions.
+- **`algorithms.py`**: `sac` on the menu; `rollout_fragment_length` accepted in any
+  `algorithm_settings` block and passed to `.env_runners()`. Under SAC `lr` becomes `actor_lr`
+  and `critic_lr` unless the block sets them, no entropy schedule is passed, and one iteration
+  samples `train_batch_size` env steps.
+- **`train_config.json`**: the `sac` block ships a uniform multi-agent episode replay buffer of
+  100,000 timesteps and `rollout_fragment_length` 64 ([18](18_configuration.md) §5.6.3).
+- **Refused**: SAC with an encoder other than `mlp`, or with a replay buffer that is not
+  `MultiAgent` (an override that replaces the shipped block loses it).
+- **Tests**: `test_sac.py` (11) and `integration/test_sac_wiring.py` (5); `test_algorithms.py`'s
+  unknown-algorithm case now names `dqn`. Unit total 2,189, integration 140, suite 2,329.
+- **Version** 2.5.0 in `setup.py`, `CITATION.cff` and the README.

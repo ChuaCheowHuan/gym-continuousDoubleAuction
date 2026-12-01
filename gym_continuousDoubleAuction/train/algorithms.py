@@ -10,6 +10,10 @@ existed. Each algorithm gets the same additions on top of RLlib's own:
   version with target networks, `vtrace_learner.CDAAPPOTorchRLModule`);
 * the league callback, checkpointing and every env setting, unchanged.
 
+`sac` is the exception to the first item: a hybrid-action SAC
+(`sac_learner`, docs/32 section 6) with its own module and Q-learning loss, no
+MoE term and no seam, trained on the `mlp` encoder only.
+
 `algorithm.algorithm_settings[<name>]` passes extra keyword arguments to that
 algorithm's `.training(...)`. A key it does not accept is refused here, at
 config time; a key gym-CDA already sets from another group (`lr`, `gamma`, the
@@ -29,23 +33,26 @@ import inspect
 from typing import Any, Dict, Mapping, Tuple
 
 #: Every selectable algorithm, in menu order.
-ALGORITHMS: Tuple[str, ...] = ("ppo", "appo", "impala")
+ALGORITHMS: Tuple[str, ...] = ("ppo", "appo", "impala", "sac")
 
 #: name -> (module, AlgorithmConfig class), imported on demand.
 _CONFIG_CLASSES = {
     "ppo": ("ray.rllib.algorithms.ppo", "PPOConfig"),
     "appo": ("ray.rllib.algorithms.appo", "APPOConfig"),
     "impala": ("ray.rllib.algorithms.impala", "IMPALAConfig"),
+    "sac": ("gym_continuousDoubleAuction.train.model.sac_learner", "CDASACConfig"),
 }
 
 _MOE = "gym_continuousDoubleAuction.train.model.moe_learner"
 _VTRACE = "gym_continuousDoubleAuction.train.model.vtrace_learner"
+_SAC = "gym_continuousDoubleAuction.train.model.sac_learner"
 
 #: name -> the Learner every encoder without its own Learner trains with.
 _LEARNERS = {
     "ppo": (_MOE, "CDAPPOTorchLearner"),
     "appo": (_VTRACE, "CDAAPPOTorchLearner"),
     "impala": (_VTRACE, "CDAIMPALATorchLearner"),
+    "sac": (_SAC, "CDASACTorchLearner"),
 }
 
 #: name -> the module class `CDAPPOTorchRLModule` becomes under it. IMPALA needs
@@ -54,7 +61,21 @@ _MODULES = {
     "ppo": (_MOE, "CDAPPOTorchRLModule"),
     "appo": (_VTRACE, "CDAAPPOTorchRLModule"),
     "impala": (_MOE, "CDAPPOTorchRLModule"),
+    "sac": (_SAC, "CDASACTorchRLModule"),
 }
+
+#: Algorithms with a policy-gradient loss: they take the entropy bonus and the
+#: MoE / `_policy_value_loss` seam. SAC learns its own entropy temperature and has
+#: a Q-learning loss, so `entropy_coeff` is not passed to it.
+POLICY_GRADIENT = frozenset({"ppo", "appo", "impala"})
+
+#: Keys an `algorithm_settings` block may hold that go to `.env_runners()` rather
+#: than `.training()`. SAC samples `rollout_fragment_length` steps per env between
+#: updates; RLlib's "auto" is its n_step, one step.
+ENV_RUNNER_KEYS = frozenset({"rollout_fragment_length"})
+
+#: SAC's learning rates. A block that leaves one out gets the run's `lr`.
+SAC_LR_KEYS = ("actor_lr", "critic_lr")
 
 #: `.training()` arguments `build_config` sets from other config groups, for every
 #: algorithm: a second source for one of them would be ignored or would win silently.
@@ -165,13 +186,30 @@ def validate_settings(name: str, all_settings: Mapping[str, Any]) -> Dict[str, A
                 f"algorithm_settings[{algo!r}] sets {owned}, which gym-CDA already sets "
                 "from another group (docs/32 section 2). Set them there."
             )
-        bad = sorted(set(block) - accepted_training_keys(algo))
+        bad = sorted(set(block) - accepted_training_keys(algo) - ENV_RUNNER_KEYS)
         if bad:
             raise ValueError(
                 f"algorithm_settings[{algo!r}]: {bad} are not arguments of "
                 f"{config_class(algo).__name__}.training()."
             )
     return {k: v for k, v in dict(all_settings.get(name) or {}).items() if v is not None}
+
+
+def split_settings(settings: Mapping[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """A validated block as `(training kwargs, env_runners kwargs)`."""
+    training = {k: v for k, v in settings.items() if k not in ENV_RUNNER_KEYS}
+    runners = {k: v for k, v in settings.items() if k in ENV_RUNNER_KEYS}
+    return training, runners
+
+
+def sac_learning_rates(settings: Mapping[str, Any], lr) -> Dict[str, Any]:
+    """SAC's `.training()` learning rates: RLlib refuses a set `lr` under SAC, so it
+    becomes None and each of `actor_lr` and `critic_lr` the block does not set
+    takes the run's `lr`. `alpha_lr` stays the block's or RLlib's."""
+    out: Dict[str, Any] = {"lr": None}
+    for key in SAC_LR_KEYS:
+        out[key] = settings.get(key, lr)
+    return out
 
 
 def name_of(config) -> str:
