@@ -34,7 +34,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from cda_rsi import conduct
-from cda_rsi.live import metrics, registry
+from cda_rsi.live import metrics, registry, states
 from cda_rsi.live.book import L2Book, MarketEvent, parser_for
 from cda_rsi.live.risk import RiskManager
 from cda_rsi.live.shadow import FillModel, ShadowBroker, fill_models
@@ -62,6 +62,7 @@ class ShadowRunner:
         capital: float,
         risk_limits: Optional[Dict[str, Any]] = None,
         decide_ms: float = 1000.0,
+        state_block_s: float = 300.0,
     ):
         self.lanes: List[Lane] = []
         for name, factory in strategies.items():
@@ -83,6 +84,9 @@ class ShadowRunner:
         self.next_decision: Optional[int] = None
         self.events = 0
         self.gaps = 0
+        # (t_ns, mid, spread) at every decision: the market states of the report (`states`).
+        self.points: List[Tuple[int, float, float]] = []
+        self.state_block_s = float(state_block_s)
 
     def on_event(self, ev: MarketEvent) -> None:
         self.events += 1
@@ -107,6 +111,7 @@ class ShadowRunner:
 
     def decide(self, t_ns: int) -> None:
         mid = self.book.mid()
+        self.points.append((t_ns, mid, self.book.best_ask() - self.book.best_bid()))
         for lane in self.lanes:
             b = lane.broker
             lane.risk.mark(t_ns, b.nav(mid), b.capital)
@@ -142,6 +147,11 @@ class ShadowRunner:
             )
             out.append(res)
         return out
+
+    def state_results(self) -> Dict[str, Any]:
+        """Per-state returns of every lane (`live/states.py`), keyed `name|model`."""
+        navs = {f"{lane.name}|{lane.model.name}": lane.navs for lane in self.lanes}
+        return states.summary(self.points, navs, self.capital, self.state_block_s)
 
 
 def judge(lanes: List[Dict[str, Any]], doc: Dict[str, Any]) -> Dict[str, Any]:
@@ -234,6 +244,7 @@ def runner_for(doc: Dict[str, Any], act_fns=None) -> ShadowRunner:
         float(doc["capital"]),
         doc.get("risk"),
         float(doc.get("decide_ms", 1000.0)),
+        float(doc.get("state_block_s", 300.0)),
     )
 
 
@@ -285,6 +296,7 @@ def save_report(
         "gaps": runner.gaps,
         "lanes": lanes,
         "judgement": judge(lanes, doc),
+        "states": runner.state_results(),
         "scoring": doc.get("scoring", []),
     }
     d = os.path.join(out_dir, window)
@@ -329,6 +341,20 @@ def render(rep: Dict[str, Any]) -> str:
         "",
         f"RQ7 rank correlation (sim vs live, conservative): {rep['judgement']['rank_correlation']}",
     ]
+    st = rep.get("states")
+    if st and st.get("share"):
+        cons = [k for k in st["lanes"] if k.endswith("|conservative")]
+        lines += [
+            "",
+            f"Return by market state (conservative fills; {st['block_s']:.0f} s blocks, "
+            f"{st['unlabelled_blocks']} of {st['blocks']} unlabelled):",
+            "",
+            "| State | Share | " + " | ".join(k.split("|")[0] for k in cons) + " |",
+            "|---" * (2 + len(cons)) + "|",
+        ]
+        for state, share in st["share"].items():
+            cells = [pct(st["lanes"][k].get(state, {}).get("return")) for k in cons]
+            lines.append(f"| {state} | {share:.0%} | " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
 
 
@@ -381,6 +407,9 @@ def main(argv=None) -> int:
     p.add_argument("--hours", type=float, required=True)
     p.add_argument("--start-utc", required=True)
     p.add_argument("--decide-ms", type=float, default=1000.0)
+    p.add_argument(
+        "--state-block-s", type=float, default=300.0, help="seconds per market-state block"
+    )
     p.add_argument("--latency-ms", type=float, default=50.0)
     p.add_argument("--taker-fee", type=float, default=0.001)
     p.add_argument("--maker-fee", type=float, default=0.0)
@@ -423,6 +452,7 @@ def main(argv=None) -> int:
             "start_utc": args.start_utc,
             "hours": args.hours,
             "decide_ms": args.decide_ms,
+            "state_block_s": args.state_block_s,
             "fill": {
                 "latency_ms": args.latency_ms,
                 "taker_fee": args.taker_fee,

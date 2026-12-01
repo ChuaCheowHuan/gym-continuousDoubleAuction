@@ -48,6 +48,15 @@ execution overlay (`cda_rsi/execution/overlay.py`, [phase5c.md](phase5c.md)): it
 through φ before the adapter decodes it, as in the evaluator's seat. φ is written into the
 window's registration, so it is fixed with the candidate.
 
+## Market states and live feedback (Phase 6b)
+
+The report splits every lane's return by market state (quiet or volatile, tight or wide,
+reverting or trending; `live/states.py`, blocks of `--state-block-s` seconds, 300 by default) and
+keeps each state's time intervals. After a V1 window is scored, Phase 6b turns the states where
+live falls short of simulation into training regimes for Phase 2 ([phase6b.md](phase6b.md)).
+Registration refuses a candidate trained on a window's feedback in that window, or in one that
+overlaps it on the same feed.
+
 ## Known limits
 
 - The adapter holds `time_left` constant; agents trained with long episodes see a mid-episode

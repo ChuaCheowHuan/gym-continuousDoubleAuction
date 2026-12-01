@@ -29,6 +29,13 @@ off is exactly the run it was before.
   downloads.
 - `cda_rsi/phase1.py`: the gate (`cda-rsi-phase1`).
 
+```bash
+# a depth CSV from the Hugging Face sample, prices rounded to a 1-dollar tick
+python -m cda_rsi.market.convert imbalance BTC_sample_7d.csv btc_replay.csv --tick 1
+# a cda_rsi recording of a Binance feed, one row a second
+python -m cda_rsi.market.convert binance data/raw btc_replay.csv --feed binance.BTCUSDT --interval 1
+```
+
 The frozen evaluator is unchanged (digest `7cda33b8…`). Scoring candidates in the exogenous
 market means adding regimes to its panel, and that change needs your review (below).
 

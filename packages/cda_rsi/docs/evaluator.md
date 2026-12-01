@@ -100,6 +100,21 @@ change. Scores carry the evaluator's digest and the gym-CDA version and commit t
 under, so scores from two digests are never compared. Formatting counts: `ruff format`
 over the evaluator changes its hashes too.
 
+### Freeze history
+
+Each re-freeze was a reviewed change, merged with its new `FROZEN.sha256`. The digest is
+`freeze.digest` over the hashes (the first 8 hex digits are what reports cite).
+
+| Date | Digest | Panel version | Change | PR |
+|---|---|---|---|---|
+| 2026-11-30 | `d1557ae7` | 1 | First freeze: panel, invariants, liquidation-value score, cross-play | #4 |
+| 2026-11-30 | `7cda33b8` | 1 | The taker fee charged on a short's close-out | #5 |
+| 2026-11-30 | `4b7f2bf4` | 2 | The exogenous market: `exo_settlement`, `exo_replay_btc` (validation), `exo_jumpy_lagged` (test), settlement at the fundamental | #7 |
+| 2026-12-01 | `7aae8b36` | 2 | The Phase 5c overlay seat, its file pinned by hash (approved by Huan) | #21 |
+
+Scores made under one digest are not compared with scores made under another; after a re-freeze,
+earlier candidates are rescored (`phase5b rescore` for the Phase 4 archive).
+
 ### The overlay seat (Phase 5c)
 
 A candidate spec may carry `overlay`, a risk and execution φ ([phase5c.md](phase5c.md)); the
