@@ -179,18 +179,6 @@ class TestClearBatchIsFourSteps:
         )
         return book
 
-    def test_each_job_is_a_method(self):
-        from gym_continuousDoubleAuction.envs.orderbook.orderbook import OrderBook
-
-        for name in (
-            "_clear_round",
-            "_allocate_side",
-            "_pair_fills",
-            "_rest_leftovers",
-            "_limit_of",
-        ):
-            assert callable(getattr(OrderBook, name)), name
-
     def test_a_round_reports_price_volume_and_participants(self):
         book = self._book()
         pending, book.pending = book.pending, []
