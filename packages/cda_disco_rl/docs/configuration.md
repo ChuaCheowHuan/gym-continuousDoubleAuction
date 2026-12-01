@@ -12,7 +12,7 @@ source of truth is `DEFAULTS` in [`cda_discorl/config.py`](../cda_discorl/config
 for an extension that is not enabled are ignored, so a config can keep this block while the
 package is uninstalled.
 
-With gym-CDA's command-line tools, pass the same values with `--set`:
+gym-CDA's `train.compare` takes the same values with `--set` (its trainer takes a config file):
 
 ```bash
 --set 'extensions_enabled=["discorl"]' \
