@@ -46,7 +46,7 @@ def test_base_regime_is_gym_cda_exogenous_defaults():
         "exogenous": {"enabled": True},
         "terminal_valuation": "settlement",
     }
-    assert set(R.defaults()) == set(R.SPACE)
+    assert set(R.defaults()) == set(R.KEYS) == set(R.SPACE) | set(R.EXTRA)
 
 
 def test_mutation_stays_in_bounds_and_repeats_under_a_seed():

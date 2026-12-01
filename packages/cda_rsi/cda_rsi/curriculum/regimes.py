@@ -35,16 +35,30 @@ SPACE: Dict[str, Tuple[float, float, bool]] = {
     "market_makers.inventory_skew_ticks": (0.0, 0.2, False),
 }
 
+#: Keys a regime may carry but `mutate` never moves: the depth and flow shape that the
+#: calibration (plan §7.1.2, `cda_rsi.calibrate`) fits to recorded books. Kept out of `SPACE` so
+#: the generator's draws, and Phase 2's runs, are what they were before calibration existed.
+EXTRA: Dict[str, Tuple[float, float, bool]] = {
+    "market_makers.levels": (1, 10, True),
+    "market_makers.level_size": (1, 200, True),
+    "noise_traders.count": (1, 6, True),
+    "informed_traders.threshold_ticks": (0.0, 4.0, False),
+    "informed_traders.max_size": (1, 100, True),
+}
+
+#: Every key a regime may set.
+KEYS: Dict[str, Tuple[float, float, bool]] = {**SPACE, **EXTRA}
+
 BASE_NAME = "base"
 
 
 def defaults() -> Dict[str, Any]:
-    """gym-CDA's value for every key of `SPACE` (its `config/env_defaults.json`)."""
+    """gym-CDA's value for every key of `KEYS` (its `config/env_defaults.json`)."""
     from gym_continuousDoubleAuction import config_loader
 
     exo = config_loader.env_default("exogenous")
     out = {}
-    for key in SPACE:
+    for key in KEYS:
         group, name = key.split(".")
         out[key] = exo[group][name]
     return out
@@ -58,10 +72,11 @@ def regime_name(params: Mapping[str, Any]) -> str:
 
 
 def make(params: Optional[Mapping[str, Any]] = None, parent: Optional[str] = None) -> dict:
-    params = {k: _cast(k, v) for k, v in dict(params or {}).items()}
+    params = dict(params or {})
     for key in params:
-        if key not in SPACE:
-            raise KeyError(f"{key!r} is not in the regime space; known: {sorted(SPACE)}")
+        if key not in KEYS:
+            raise KeyError(f"{key!r} is not in the regime space; known: {sorted(KEYS)}")
+    params = {k: _cast(k, v) for k, v in params.items()}
     return {"name": regime_name(params), "params": params, "parent": parent}
 
 
@@ -95,10 +110,13 @@ def mutate(
     changes: int = 2,
     step: float = 0.25,
     base_values: Optional[Mapping[str, Any]] = None,
+    scales: Optional[Mapping[str, float]] = None,
 ) -> dict:
     """A child of `regime`: `changes` keys moved by a normal step of `step` x their range.
 
-    A key that lands on gym-CDA's default is dropped, so equal markets share one name.
+    `scales`, when given, sets a key's step instead (an absolute standard deviation, such as a
+    calibration's spread, `centre`). A key that lands on gym-CDA's default is dropped, so
+    equal markets share one name. `EXTRA` keys are carried over, never moved.
     """
     default = dict(base_values if base_values is not None else defaults())
     params = dict(regime.get("params", {}))
@@ -107,7 +125,8 @@ def mutate(
         key = keys[int(i)]
         lo, hi, _ = SPACE[key]
         current = float(params.get(key, default[key]))
-        params[key] = _cast(key, current + rng.normal(0.0, step * (hi - lo)))
+        sd = float(scales[key]) if scales and key in scales else step * (hi - lo)
+        params[key] = _cast(key, current + rng.normal(0.0, sd))
     params = {k: v for k, v in params.items() if v != _cast(k, default[k])}
     return make(params, parent=regime.get("name"))
 
@@ -121,16 +140,40 @@ def distance(a: Mapping[str, Any], b: Mapping[str, Any], base_values=None) -> fl
     return max(abs(float(va[k]) - float(vb[k])) / (SPACE[k][1] - SPACE[k][0]) for k in SPACE)
 
 
+def centre(calibration: Mapping[str, Any]) -> Tuple[dict, Dict[str, float]]:
+    """The calibrated market as a regime, and the per-key steps to mutate around it.
+
+    `calibration` is the result `cda_rsi.calibrate` writes (`fit.json`): its `regime` and, per
+    `SPACE` key, its `spread` (the CMA-ES search's final standard deviation, in the key's own
+    units). Phase 2's generator starts from this regime instead of gym-CDA's defaults
+    (`phase2 --set centre=PATH`).
+    """
+    reg = make(calibration["regime"]["params"])
+    reg["name"] = "cal_" + reg["name"].lstrip("r")
+    reg["calibrated"] = True
+    spread = {k: float(v) for k, v in (calibration.get("spread") or {}).items() if k in SPACE}
+    return reg, spread
+
+
+def load_centre(path: str) -> Tuple[dict, Dict[str, float]]:
+    with open(path) as fh:
+        return centre(json.load(fh))
+
+
 def _cast(key: str, value: Any):
-    lo, hi, integer = SPACE[key]
+    lo, hi, integer = KEYS[key]
     v = float(np.clip(float(value), lo, hi))
     return int(round(v)) if integer else round(v, 6)
 
 
 __all__: List[str] = [
     "SPACE",
+    "EXTRA",
+    "KEYS",
     "BASE_NAME",
     "base",
+    "centre",
+    "load_centre",
     "defaults",
     "distance",
     "env_overrides",

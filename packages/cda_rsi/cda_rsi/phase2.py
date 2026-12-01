@@ -75,6 +75,10 @@ DEFAULTS: Dict[str, Any] = {
     "min_edge": 0.0,  # the oracle must make more than this (fraction of cash per episode)
     "min_regret": 0.0,  # and the agent must make less than the oracle by more than this
     "base_seed": 20261201,
+    # A calibration result (`cda_rsi.calibrate fit`'s fit.json): the generator's root market,
+    # and its mutation steps, become the calibrated market and its spread (plan §7.1.2). Empty:
+    # gym-CDA's defaults, as before.
+    "centre": "",
 }
 
 STATE_FILE = "curriculum_state.json"
@@ -143,6 +147,13 @@ def add_generation(state: Dict[str, Any], snapshot: str, gen: int, trained: int)
     return names
 
 
+def root(cfg: Dict[str, Any]):
+    """The market every arm starts in and keeps a share of: (regime, mutation steps or None)."""
+    if cfg.get("centre"):
+        return regimes_mod.load_centre(str(cfg["centre"]))
+    return regimes_mod.base(), None
+
+
 def regime_step(
     state: Dict[str, Any],
     agent_spec: Dict[str, Any],
@@ -152,6 +163,7 @@ def regime_step(
     workers: int,
 ) -> Dict[str, Any]:
     """Propose mutants of the buffer, measure buffer and mutants, keep the admissible best."""
+    anchor, scales = root(cfg)
     buffer = [r for r in state["regimes"]]
     p = state_mod.weights(buffer)
     known = {r["name"] for r in buffer}
@@ -159,7 +171,11 @@ def regime_step(
     for _ in range(int(cfg["proposals"])):
         parent = buffer[int(rng.choice(len(buffer), p=p))]
         child = regimes_mod.mutate(
-            parent, rng, int(cfg["mutation_changes"]), float(cfg["mutation_step"])
+            parent,
+            rng,
+            int(cfg["mutation_changes"]),
+            float(cfg["mutation_step"]),
+            scales=scales,
         )
         if child["name"] not in known:
             known.add(child["name"])
@@ -170,12 +186,12 @@ def regime_step(
     keep = [
         r
         for r in candidates
-        if r["name"] != regimes_mod.BASE_NAME
+        if r["name"] not in (regimes_mod.BASE_NAME, anchor["name"])
         and learnability.admissible(by_name[r["name"]], cfg["min_edge"], cfg["min_regret"])
     ]
     keep.sort(key=lambda r: -by_name[r["name"]]["regret"])
     keep = keep[: int(cfg["buffer_size"])]
-    state["regimes"] = assign_weights(keep, float(cfg["base_weight"]))
+    state["regimes"] = assign_weights(keep, float(cfg["base_weight"]), anchor)
     return {
         "proposed": [r["name"] for r in proposals],
         "measured": {
@@ -187,9 +203,12 @@ def regime_step(
     }
 
 
-def assign_weights(kept: Sequence[Dict[str, Any]], base_weight: float) -> List[Dict[str, Any]]:
-    """Base at `base_weight`, the kept regimes sharing the rest by rank (1/rank, as PLR does)."""
-    base = dict(regimes_mod.base(), weight=1.0 if not kept else base_weight)
+def assign_weights(
+    kept: Sequence[Dict[str, Any]], base_weight: float, anchor: Optional[Dict[str, Any]] = None
+) -> List[Dict[str, Any]]:
+    """The root market (`anchor`, default base) at `base_weight`, the kept regimes sharing the
+    rest by rank (1/rank, as PLR does)."""
+    base = dict(anchor or regimes_mod.base(), weight=1.0 if not kept else base_weight)
     if not kept:
         return [base]
     ranks = np.array([1.0 / (i + 1) for i in range(len(kept))])
@@ -314,7 +333,7 @@ def run_one(
     os.makedirs(train_dir, exist_ok=True)
     state_file = os.path.join(run_dir, STATE_FILE)
     if not os.path.exists(state_file):
-        state_mod.write(state_mod.initial(arm), state_file)
+        state_mod.write(state_mod.initial(arm, root(cfg)[0]), state_file)
     config = noise_floor.write_config(
         train_overrides(state_file, int(cfg["trained_agents"])),
         os.path.join(run_dir, "train_overrides.json"),
