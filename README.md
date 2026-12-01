@@ -40,7 +40,7 @@ flowchart BT
     L3["<b>Environment</b><br/>envs/exchg/<br/>observation, action, reward, episode end"]
     L4["<b>Training</b><br/>train/<br/>RLlib PPO, league self-play, encoders"]
     X["<b>config/</b> · logging<br/>every value, every log record"]
-    E["<b>Extensions</b>, installed separately<br/>cda-cbp · cda-discorl · cda-jepa"]
+    E["<b>Extensions</b>, installed separately<br/>cda-cbp · cda-discorl · cda-jepa · cda-rsi"]
 
     L1 --> L2 --> L3 --> L4
     X -.-> L3

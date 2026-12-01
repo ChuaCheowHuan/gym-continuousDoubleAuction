@@ -17,7 +17,8 @@ the steps on this side.
 
 ## 0. The packages
 
-Three extensions exist, each in its own repository. Each builds on the original authors' code,
+Three general extensions exist, each in its own repository (a fourth package, cda_rsi, has
+extensions for its own research loops, §10). Each builds on the original authors' code,
 which it ships as a git submodule pinned to one commit and installs unchanged; none of the forks is
 edited.
 
@@ -60,6 +61,10 @@ flowchart LR
 | `discorl` | `cda-discorl`, [cda_disco_rl](https://github.com/ChuaCheowHuan/cda_disco_rl) | Learning mechanisms from *Discovering state-of-the-art reinforcement learning algorithms* (Oh et al., 2025), on [disco_rl](https://github.com/ChuaCheowHuan/disco_rl) | §7 |
 | `cbp` | `cda-cbp`, [cda_cbp](https://github.com/ChuaCheowHuan/cda_cbp) | Continual Backprop (Dohare et al., 2024), on [loss-of-plasticity](https://github.com/ChuaCheowHuan/loss-of-plasticity) | §8 |
 | `jepa` | `cda-jepa`, [cda_jepa](https://github.com/ChuaCheowHuan/cda_jepa) | The `jepa` encoder: an auxiliary JEPA loss, an action-conditioned world model and an offline pretrainer, on [ijepa](https://github.com/ChuaCheowHuan/ijepa) and [lejepa](https://github.com/ChuaCheowHuan/lejepa) | §9 |
+| `rsi_curriculum`, `rsi_learned_rule`, `rsi_evolved`, `rsi_lob_cnn` | `cda-rsi`, [cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) | The extensions a research loop enables in its own runs: a curriculum env wrapper, a learned policy objective, an evolved candidate's hooks and the `lob_cnn` encoder. Not meant to be enabled by hand | §10 |
+
+The first three are general extensions. `cda_rsi` is a research package whose extensions serve its
+own loops (§10).
 
 Continual Backprop and the `jepa` encoder were built into this repository and moved out; §8 and §9
 list what stayed here so old configs and checkpoints keep working.
@@ -364,3 +369,23 @@ What stayed here, so nothing written before the move breaks:
   guard treats an old `jepa` checkpoint as having had the extension on (§5).
 - The pretrained-weights format (§3.1), so weights pretrained before the move load, and the probe
   that reads them ([23](23_probe_harness.md) §2).
+
+## 10. cda_rsi
+
+[cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) studies recursive self-improvement on this
+market: a frozen evaluator, then loops that change the curriculum, the learner, the network and the
+code. It is not an extension to enable by hand; its loops write the config that enables these
+for the runs they start:
+
+| Extension | Hook (§1) | Used by |
+|---|---|---|
+| `rsi_curriculum` | `env_wrapper`: each episode draws a market regime and the opponent seats from a state file the loop rewrites between generations | Phase 2 (PSRO and the regime generator) and its live-feedback arm |
+| `rsi_learned_rule` | `learner_mixin`: PPO's policy term replaced by a weighted sum of six surrogate features, the weights meta-trained | Phase 3 |
+| `rsi_evolved` | the hooks one generated candidate file defines (training overrides, reward, observation, Learner and module mixins), checked by a guard before it runs | Phase 4 |
+| `rsi_lob_cnn` | provides the `lob_cnn` encoder (`gym_cda.encoders` entry point), a DeepLOB-style convolution over the book grid | Phase 3b |
+
+It also relies on two keys of this repository: `exogenous` ([31](31_exogenous_market.md)) for a
+market with a hidden fundamental and background traders, and `algorithm`
+([32](32_algorithms.md)) for its comparison of learning methods. Its documentation starts at its
+[README](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/README.md) and
+[plan](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/RSI_RESEARCH_PLAN.md).
