@@ -109,7 +109,7 @@ def _as_config(learner_config_dict: Optional[Dict[str, Any]]) -> CBPConfig:
 
 
 class CBPLearnerMixin:
-    """Continual Backprop, composed over any PPO Learner.
+    """Continual Backprop, composed over any gym-CDA Learner it declares (PPO, APPO, IMPALA).
 
     Composed over the Learner by gym-CDA when `"cbp"` is in
     `extensions_enabled`. Inert if its settings resolve to off (only possible

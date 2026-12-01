@@ -24,7 +24,7 @@ pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/
 git clone --recurse-submodules https://github.com/ChuaCheowHuan/cda_cbp
 cd cda_cbp
 pip install -e ".[test,dev]"
-python -m pytest -q        # about 20 s on CPU
+python -m pytest -q        # about a minute on CPU
 ruff format --check . && python -m pyflakes cda_cbp tests && mypy cda_cbp/cbp.py
 ```
 
@@ -50,7 +50,7 @@ third_party/loss-of-plasticity checkout <sha>`, commit the submodule, and let CI
 
 | File | Covers |
 |---|---|
-| `test_cbp.py` | The algorithm with no Ray and no `Algorithm`: discovery (matching the layers recorded on gym-CDA at f7c1353), utility, replacement, accumulator, determinism, state (including the RNG and update counter), settings types and ranges, metrics (including per-call rank samples and loss masking), device placement, DDP unwrapping, mean compensation, statistics synchronisation for several learners |
+| `test_cbp.py` | The algorithm with no Ray and no `Algorithm`: discovery (matching the layers recorded on gym-CDA at f7c1353), utility, replacement, accumulator, determinism, state (including the RNG and update counter), settings types and ranges, metrics (including per-call rank samples, loss masking, and NaN rank below two rows where gym-CDA's probe gives 0), device placement, DDP unwrapping, mean compensation, statistics synchronisation for several learners |
 | `test_cbp_recurrent.py` | CBP on an LSTM core under `scope: "recurrent"` |
 | `test_wiring.py` | A real gym-CDA `Algorithm`: composition over the encoder's Learner and outermost, real updates, metrics-only, checkpoint state (including the RNG and update counter), a real save and restore, and the resume guards |
 | `test_lop_reference.py` | Step by step against the authors' `lop.algos.gnt.GnT` on the same network, data and `AdamGnT`: the same units replaced, ages, utility ranking, network and Adam state (timestep included) |
@@ -62,7 +62,6 @@ third_party/loss-of-plasticity checkout <sha>`, commit the submodule, and let CI
 | `test_extra_heads.py` | Heads another extension declares in `extra_trunk_heads` are consumers of the trunk's last layer, on MLP and LSTM trunks, and a replacement zeroes the unit in each |
 | `test_adam_gnt.py` | `AdamGnT`'s per-weight timestep is reset with the moments for exactly the replaced slices, torch Adam is left alone, a missing `optimizer` means `torch_adam`, and a real `Algorithm` builds the optimiser asked for |
 | `test_optimizer_ownership.py` | The base registers exactly one default torch Adam; CBP replaces it with `CBPAdamGnT`, and a base that registers a second optimizer is refused (#22) |
-| `test_moved_checks.py` | A check that lived in gym-CDA's suite until CBP moved: the rank metric is gym-CDA's `effective_rank`, with NaN below two rows |
 | `test_docs.py` | The settings table matches `DEFAULTS`, and every relative link resolves |
 
 The tests that build an `Algorithm` share one Ray session (`ray_session` in `tests/conftest.py`),
@@ -111,4 +110,4 @@ test job; `.[dev]` installs all three locally.
 | `cbp-verify-finding` | Reproduce a claimed bug before filing or fixing it; `scripts/hook_rows.py` prints the rows each layer's statistics average over next to `loss_mask` |
 | `cbp-doc-sync` | After a change, list stale gym-CDA-era references and test-inventory drift (`scripts/check_docs.py`) and fix them |
 
-Issues carry a severity, a kind, and `agent` or `human` (see `CLAUDE.md`).
+Issues carry a severity, a kind, and `agent` or `req_human` (see `CLAUDE.md`).

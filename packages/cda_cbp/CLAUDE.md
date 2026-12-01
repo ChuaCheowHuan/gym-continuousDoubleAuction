@@ -11,7 +11,7 @@ the install and the test inventory.
    `tests/test_docs.py` checks the two agree.
 2. **`third_party/loss-of-plasticity` is the authors' code**, installed unchanged as `lop`
    (`tests/test_lop.py` checks the bytes). Never edit or reformat it.
-3. **Run `python -m pytest -q`** (about 20 s), `ruff format --check .` and
+3. **Run `python -m pytest -q`** (about a minute), `ruff format --check .` and
    `python -m pyflakes cda_cbp tests` before committing. gym-CDA must be installed first; see
    docs/development.md.
 4. **Test first.** A fix lands with a regression test that fails on the previous source.
@@ -19,7 +19,7 @@ the install and the test inventory.
 6. **Reproduce before you claim** (skill `cbp-verify-finding`).
 7. **Reviews file, they do not fix.** Each confirmed finding is a GitHub issue with a severity
    (`S1-blocking` to `S4-minor`), a kind (`bug`, `enhancement`, `documentation`, `test-gap`,
-   `refactor`), an issue type (Bug, Task or Feature), and `agent` or `human`. An issue that needs
+   `refactor`), an issue type (Bug, Task or Feature), and `agent` or `req_human`. An issue that needs
    both is split into sub-issues, each labelled.
 8. **Docs follow the code** (skill `cbp-doc-sync`); record a change under `## Unreleased` in
    `CHANGELOG.md`, and never rewrite a released section.
