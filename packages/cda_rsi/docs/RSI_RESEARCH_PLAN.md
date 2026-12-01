@@ -228,7 +228,8 @@ The phases above improve the agent and the loop that trains it. These five impro
 them. Each is placed in a phase (the `b` and `c` rows of the table), with a gate, a compute
 estimate and the code it hooks into. Built so far: P1b (`cda_rsi/calibrate/`,
 [phase1b.md](phase1b.md)), not yet run on real recordings; P5b (`cda_rsi/stress/harden.py`,
-`stress/gap.py`, [phase5b.md](phase5b.md)), smoke-tested only.
+`stress/gap.py`, [phase5b.md](phase5b.md)), smoke-tested only; P3b (`cda_rsi/learner/arch.py`,
+`learner/archsearch.py`, `learner/lob_cnn.py`, [phase3b.md](phase3b.md)), smoke-tested only.
 
 | Loop | Phase | Needs first | Gate |
 |---|---|---|---|

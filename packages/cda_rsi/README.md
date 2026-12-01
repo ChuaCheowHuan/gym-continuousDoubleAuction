@@ -115,6 +115,19 @@ python -m cda_rsi.phase5 redteam --out runs/p5
 python -m cda_rsi.phase5 transfer --checkpoint CK --module policy_0 --out runs/p5 --replay data/btc_replay.csv
 ```
 
+## Phase 3b (architecture search)
+
+[docs/phase3b.md](docs/phase3b.md). ASHA and then regularised evolution over (method, encoder)
+pairs: gym-CDA's MLP, transformer, LSTM and MoE transformer, cda_jepa's JEPA, and a DeepLOB-style
+convolutional encoder this package adds (`lob_cnn`). The best pairs seed Phase 3's PBT, and both
+stages spend PBT's budget. The gate tests the best architecture against the MLP at equal env steps
+and wall-clock. Built and smoke-tested; nothing has run at size.
+
+```bash
+python -m cda_rsi.phase3b search --arms ppo appo --out runs/p3b --workers 4
+python -m cda_rsi.phase3b pbt --out runs/p3b --workers 4
+```
+
 ## Phase 5b (evaluator hardening)
 
 [docs/phase5b.md](docs/phase5b.md). Searches for candidates whose validation score runs ahead of
@@ -162,6 +175,6 @@ python -m cda_rsi.phase7 status --state-dir runs/p7
 encoder type and size inside Phase 3's budget (P3b), calibrating the simulator to recorded books
 (P1b), hardening the evaluator from the loop's own exploits with a person approving each patch
 (P5b), a risk and execution overlay tuned apart from the alpha (P5c), and feeding live shortfalls
-back into the curriculum (P6b). P1b and P5b are built; the other three are designed.
+back into the curriculum (P6b). P1b, P3b and P5b are built; the other two are designed.
 
 Install and tests: [docs/development.md](docs/development.md).
