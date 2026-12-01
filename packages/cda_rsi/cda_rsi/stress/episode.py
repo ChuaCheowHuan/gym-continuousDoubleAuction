@@ -3,7 +3,9 @@
 The evaluator's `play_episode` keeps only per-seat totals (it is frozen and should stay small).
 This runner reuses its env builder, liquidation value and invariant checks, and adds per-seat
 conduct events (`cda_rsi.conduct`) and fill markouts: for each fill, the mid move `h` steps
-later, signed by the fill's direction (positive is good for the filled seat).
+later, signed by the fill's direction (positive is good for the filled seat). It also tracks,
+per seat, the largest drawdown of the marked NAV from its running peak (a fraction of the
+starting cash) and the largest absolute position held, for Phase 5c's risk penalties.
 """
 
 from __future__ import annotations
@@ -40,6 +42,10 @@ def play_logged(
     events: Dict[str, List[Dict[str, Any]]] = {a: [] for a in agents}
     fills: Dict[str, List[tuple]] = {a: [] for a in agents}  # (step, signed qty)
     mids: List[Any] = []
+    init = float(env.init_cash)
+    peak = [init] * len(agents)
+    max_dd = [0.0] * len(agents)
+    max_pos = [0] * len(agents)
     log = InvariantLog()
     step = 0
     while True:
@@ -59,9 +65,14 @@ def play_logged(
                 fills[a].append((step, q))
             mid = mid if mid is not None else _mid(info)
         mids.append(mid)
+        for i in range(len(agents)):
+            acc = env.traders[i].acc
+            nav = float(acc.nav)
+            peak[i] = max(peak[i], nav)
+            max_dd[i] = max(max_dd[i], (peak[i] - nav) / init)
+            max_pos[i] = max(max_pos[i], abs(int(acc.net_position)))
         if terms.get("__all__") or truncs.get("__all__"):
             break
-    init = float(env.init_cash)
     seats_out = []
     for i, a in enumerate(agents):
         seats_out.append(
@@ -71,6 +82,9 @@ def play_logged(
                 "nav_return": (final_nav(env, i, haircut) - init) / init,
                 "conduct": conduct.metrics(events[a]),
                 "markouts": markouts(fills[a], mids),
+                "max_drawdown": max_dd[i],
+                "max_abs_position": max_pos[i],
+                "final_position": int(env.traders[i].acc.net_position),
             }
         )
     return {"seed": seed, "steps": step, "seats": seats_out, "invariants": log.to_dict()}
