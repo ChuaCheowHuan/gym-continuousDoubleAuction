@@ -127,4 +127,12 @@ python -m cda_rsi.phase7 run --config runs/p7/system.json --replay data/recordin
 python -m cda_rsi.phase7 status --state-dir runs/p7
 ```
 
+## Planned: five more loops
+
+[Plan §7.1](docs/RSI_RESEARCH_PLAN.md) adds loops beside the phases: architecture search over
+encoder type and size inside Phase 3's budget (P3b), calibrating the simulator to recorded books
+(P1b), hardening the evaluator from the loop's own exploits with a person approving each patch
+(P5b), a risk and execution overlay tuned apart from the alpha (P5c), and feeding live shortfalls
+back into the curriculum (P6b). Designed, not built.
+
 Install and tests: [docs/development.md](docs/development.md).

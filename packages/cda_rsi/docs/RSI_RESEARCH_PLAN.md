@@ -1,8 +1,8 @@
 # Research plan: recursive self-improvement for order-book trading agents
 
-Status: draft for review, 2026-11-30. Goal: a working (paper-traded) trading system and personal
-research. Scope: training in simulation, validated on live market data in shadow and paper mode
-(§11). Real-money trading is out of scope for now (§12).
+Status: draft for review, 2026-11-30; five more loops added 2026-12-01 (§7.1). Goal: a working
+(paper-traded) trading system and personal research. Scope: training in simulation, validated on
+live market data in shadow and paper mode (§11). Real-money trading is out of scope for now (§12).
 
 ## 1. In one paragraph
 
@@ -13,7 +13,9 @@ We build a loop that improves trading agents in
 learns (update rule, optimiser, plasticity), and finally an improver rewrites the agents' code and
 its own search procedure. Every level is scored by one **frozen evaluator** the loop cannot edit.
 The central question is whether improvement *compounds*: does each generation of the improver make
-the next one faster or better per unit of compute, and what breaks when it tries?
+the next one faster or better per unit of compute, and what breaks when it tries? Five more loops
+(§7.1) search the network's architecture, calibrate the simulator to real books, harden the
+evaluator, feed live results back into the curriculum, and tune risk and execution.
 
 ## 2. What "self-improvement" means here
 
@@ -57,6 +59,19 @@ both allowed to change it.
   Learner per algorithm with the same MoE and extension hooks, and a way to load another run's
   snapshot as a frozen opponent are a gym-CDA change, made in P3 with its own tests.
 
+### 2.2 Loops beside the levels
+
+The four levels improve the agent and the process that trains it. Five more loops (§7.1) improve
+what surrounds that process:
+
+| Loop | Level | What it improves |
+|---|---|---|
+| Architecture search | L2 | the network's type and size, searched inside Phase 3's budget |
+| Simulator calibration | L1 | the market: background traders fitted to recorded books |
+| Evaluator hardening | the scorer | the evaluator, from the loop's own exploits; a person approves every change |
+| Live feedback | L1 | the training distribution, from the market states where live results fall short |
+| Risk and execution | beside L0 | sizing, limits and order placement, tuned apart from the alpha |
+
 **Why order books.** A limit order book gives a dense, structured, adversarial signal (queue
 position, depth, flow) where small edges compound, outcomes are measurable to the cent (gym-CDA
 checks NAV conservation every episode), and opponents adapt. That makes it a good test of whether
@@ -81,6 +96,17 @@ improvement is real or only relative to a weak field.
 - **RQ7 Sim-to-live.** Does a gain measured in simulation predict a gain on live order books? The
   test is the rank correlation between a candidate's simulated score and its live paper-trading
   score: if it is near zero, the loop is improving at the simulator, not at trading.
+- **RQ8 Architecture.** Does a structured search over encoder type and size find a network that
+  beats gym-CDA's default MLP at equal compute, and does it beat the encoders the L3 LLM writes?
+- **RQ9 Calibration.** Does fitting the simulator's background traders to recorded books make the
+  agents trained in it do better on replayed real books?
+- **RQ10 Evaluator robustness.** Can the loop's own exploits be turned into a stronger evaluator,
+  round after round, until searching for a gap stops paying?
+- **RQ11 Live feedback.** Does feeding the market states where live results fall short of
+  simulation back into the curriculum raise the sim-to-live correlation over successive windows,
+  without using any live window as a test twice?
+- **RQ12 Risk and execution.** Does tuning sizing, limits and order placement apart from the
+  alpha improve risk-adjusted results, and does a setting tuned in simulation hold on replay?
 
 ## 4. The prerequisite: give the order book something to say
 
@@ -177,17 +203,290 @@ Each phase ends at a gate: a short written result and a go/no-go on the next pha
 |---|---|---|
 | **P0 Foundations** | `cda_rsi` package skeleton; frozen evaluator (panel of fixed opponents: random, scripted market maker, momentum, mean-reversion, plus frozen league snapshots); cross-play matrix and ratings; seed noise floor at the small config | The evaluator scores today's league; we know the seed spread and how many seeds separate two arms |
 | **P1 Information process** | Fundamental, background traders and replay mode in gym-CDA (§4) | A probe shows the book now predicts the fundamental; a scripted informed trader profits; NAV conservation still holds |
+| **P1b Sim calibration** (§7.1.2) | Fit the exogenous market's parameters to recorded books; give P2's regime generator a real-looking centre | RQ9: held-out statistics closer than gym-CDA's defaults; agents trained in the calibrated market score higher on replay |
 | **P2 L1 curriculum** | PSRO-style league (best response to a meta-Nash mix) and a regime generator (POET/MAESTRO: propose markets that are neither solved nor impossible) | RQ1 and RQ2 answered: fixed league vs open-ended curriculum on held-out regimes |
 | **P3 L2 learner** | gym-CDA `algorithm` key (§2.1); PBT over the algorithm menu, PPO settings and cda_disco_rl/cda_cbp switches; then a learned optimiser or in-domain meta-learned update rule; mixed-method leagues | RQ3: best learner vs tuned PPO at equal compute |
+| **P3b Architecture search** (§7.1.1) | Successive halving over (method, encoder) pairs, the survivors seeding PBT, inside Phase 3's budget | RQ8: best architecture vs the default MLP at equal compute |
 | **P4 L3 code evolution** | LLM proposer that writes extension diffs (features, encoders, reward shaping, new learning algorithms), AlphaEvolve-style islands with an archive; then let it edit its own prompts, mutation operators and parent selection (DGM / HGM) | RQ4: improvement level and rate, with and without self-editing |
 | **P5 Stress and transfer** | Red-team the loop (RQ5); test the best agents on replayed real order books and unseen regimes | Failure-mode catalogue; transfer results on recorded data |
+| **P5b Evaluator hardening** (§7.1.3) | P5's findings become regression cases and proposed evaluator patches that a person approves; an adversarial search for score gaps | RQ10: fewer exploits found per unit of compute; the evaluator agrees more with independent checks |
+| **P5c Risk and execution** (§7.1.5) | A parametric overlay (sizing, inventory, placement, limits) tuned with the alpha frozen, validated on V0 replay | RQ12: tuned overlay vs hand-set limits, in simulation and on V0 replay |
 | **P6 Live validation** | Shadow trading on crypto feeds, then the IBKR paper account (§11) | RQ7: sim-to-live rank correlation; a live report per frozen candidate |
+| **P6b Live feedback** (§7.1.4) | Closed V1 windows' short-falling market states become capped regimes in P2's generator, against a control arm | RQ11: the feedback arm's sim-to-live correlation and live margin rise faster than the control's |
 | **P7 Trading system** | The best validated agent, with its risk manager, monitoring and retraining schedule, running continuously on the IBKR paper account (§11.7) | A paper-traded system that runs unattended for a month within its limits; a written go/no-go for any later real-money plan |
 
 Indicative effort for one researcher with agent help: P0 2 weeks, P1 3 to 4 weeks, P2 4 weeks,
 P3 4 weeks, P4 6 weeks, P5 3 weeks, P6 at least 8 weeks of calendar time (live windows cannot be
 sped up), P7 4 weeks to build and then a month of running. P1 can run in parallel with P0. Live-feed recording (§11.3) starts in P0, so months of
-real order-book data exist by P5.
+real order-book data exist by P5. The added loops: P1b 2 weeks (then a refit when recordings
+grow), P3b 2 weeks, P5b 2 weeks plus a review each round, P5c 2 weeks, P6b 2 weeks to build and
+then one round per V1 window.
+
+### 7.1 Five more loops (added 2026-12-01)
+
+The phases above improve the agent and the loop that trains it. These five improve what surrounds
+them. Each is placed in a phase (the `b` and `c` rows of the table), with a gate, a compute
+estimate and the code it hooks into. None is built yet.
+
+| Loop | Phase | Needs first | Gate |
+|---|---|---|---|
+| Architecture search | P3b | P3's menu, budgets and PBT | RQ8 |
+| Simulator calibration | P1b | P1; recordings (§11.3) | RQ9 |
+| Evaluator hardening | P5b | P5's red team and stress tests; P4 for the adversarial search | RQ10 |
+| Risk and execution | P5c | a trained candidate; P6's V0 replay | RQ12 |
+| Live feedback | P6b | P6's V1 windows; P1b | RQ11 |
+
+Two rules hold for all five. None of them edits the frozen evaluator by itself: evaluator
+hardening drafts patches, and a person approves and re-freezes each one (§9). And live data still
+never scores a candidate twice or ranks candidates for selection (§11.1).
+
+P1b and P3b need no live data and no human step, so they can start first.
+
+#### 7.1.1 Architecture search (P3b, RQ8)
+
+**Today.** Phase 3 chooses the learning method; the network stays gym-CDA's default `mlp` (two
+256-unit tanh layers, `ppo.fcnet_hiddens`). P4's LLM can write an encoder as a `ModuleMixin`, but
+nothing searches architectures systematically.
+
+**Design.**
+- **The space** (`cda_rsi/learner/arch.py`, a bounded `SPACE` like `curriculum/regimes.py`):
+  `encoder_type` in {`mlp`, `transformer`, `lstm`, `moe_transformer`, `jepa`}, and per type the
+  keys of gym-CDA's `encoder_specs.<type>`: the MLP's widths, depth and activation; the
+  transformer's `d_model`, `num_layers`, `num_heads`, `ff_dim`, `tokenization`, `pool`; the LSTM's
+  `hidden_dim`, `num_layers`, `max_seq_len`; the MoE's `num_experts`, `top_k`,
+  `aux_loss_coeff`; JEPA from scratch or from a pretrained encoder (`pretrained_encoder_path`);
+  and the per-encoder `lr` and `vf_share_layers`. The observation (`n_hist`, `book_mode`) stays
+  fixed, because the evaluator's protocol fixes it. A LOB-specific convolutional encoder
+  (DeepLOB-style) is not in gym-CDA's registry; it enters through P4 (below).
+- **Architecture is part of a lineage, like the method.** `encoder_type` and `encoder_specs` are
+  gym-CDA structural keys: weights do not carry across them. So PBT extends its rule that a
+  child takes its parent's method: exploit copies the method, the architecture and the weights;
+  explore perturbs only the settings that are not structural (learning rate, entropy and so on).
+  Architectures compete between lineages, never within one.
+- **Two stages, one budget.** (1) ASHA (asynchronous successive halving, η = 3) over
+  (method, architecture) pairs sampled from the menu and the space, trained from scratch at the
+  standard tier, with rungs at 1/9, 1/3 and all of the budget. (2) The surviving pairs seed
+  Phase 3's PBT population in place of some default-architecture lineages, so the total compute
+  equals PBT's. Once a few rounds exist, regularised evolution (mutate the best, retire the
+  oldest) replaces random sampling of the space.
+- **Fair cost.** Architectures differ in cost per step far more than methods do (a transformer
+  with `vf_share_layers: false` builds two trunks). Every pair is cut at equal env steps and at
+  equal wall-clock, as `learner/budget.py` already does, and the report shows parameter count and
+  seconds per iteration beside the score, so a win that comes only from more compute is visible.
+- **With P4.** An encoder the LLM writes that beats the best searched architecture at equal
+  compute is packaged as a new `encoder_type` (gym-CDA's `gym_cda.encoders` entry point) and joins
+  the space, the same rule §2.1 sets for new algorithms. The LLM invents a family; the search
+  sizes it.
+
+**Gate (RQ8).** Does the best searched architecture beat the default MLP under the best Phase 3
+method, at equal env steps and at equal wall-clock, beyond the noise floor (`stats.accept`, Holm
+over the pairs tried)? Secondary: does cda_jepa's probe score predict which architectures win,
+so the probe can screen them before training?
+
+**Compute** (estimate). ASHA over 27 pairs costs about 9 full standard-tier runs: about 3 to 6
+core-hours per seed (about 10 core-minutes per MLP run, 2 to 4 times that for attention encoders
+on CPU). The final comparison, the top 3 against the MLP on 4 seeds, adds about 4 to 8
+core-hours. Local CPU is enough; a local GPU speeds the transformer and MoE updates.
+
+**Hooks.**
+- cda_rsi: a new `learner/arch.py` (space, sampling, perturbation, which keys are structural);
+  `learner/menu.py` and `learner/pbt.py` carry an architecture with each arm; `learner/tune.py`
+  gains the ASHA scheduler; `phase3.py` an `arch` command; the report gains parameter and speed
+  columns.
+- gym-CDA: `encoder.encoder_type`, `encoder.encoder_specs.*`, `encoder.pretrained_encoder_path`,
+  and `init_weights_from` within one architecture. No gym-CDA change is expected; check that
+  every searched key passes through cda_rsi's `--set` overrides and gym-CDA's spec validation.
+- cda_jepa: pretrained encoders, and the probe as a screen.
+- cda_cbp: its tests build CBP over every registered encoder, so the `*_cbp` arms cross with
+  the space; its dormant-unit and effective-rank metrics are reported per architecture.
+
+#### 7.1.2 Simulator calibration (P1b, RQ9)
+
+**Today.** Phase 1's background traders run on gym-CDA's default parameters. §11.6 says to
+calibrate them to recorded data, but no loop does it, and Phase 2's regime generator mutates
+those parameters without knowing which settings look like a real market.
+
+**Design.**
+- **Targets:** statistics of recorded books (the recorder's messages through `live/book.py` and
+  `market/convert.py`): the spread distribution; depth by level; order arrival and cancel rates
+  by level; trade sizes; mid returns at several horizons (variance, kurtosis); volatility
+  clustering (autocorrelation of absolute returns); short-lag return autocorrelation (bid-ask
+  bounce); and the next mid move's response to order-flow imbalance. These are the stylized facts
+  LOB-Bench and Vyetrenko et al. measure.
+- **Parameters:** gym-CDA's `exogenous` group (the fundamental, noise traders, informed traders,
+  market makers; the keys of `curriculum/regimes.SPACE` and the rest of the group), plus the
+  instrument map (tick, size per contract) from `live/adapter.InstrumentMap`.
+- **Fit:** simulate the market with background traders only (no learning agents, so it is cheap),
+  compute the same statistics, and minimise a standardised distance (each statistic scaled by its
+  spread across recording days) with CMA-ES. Later, simulation-based inference (a neural
+  posterior) gives a distribution of parameters instead of one point.
+- **Held-out check:** calibrate on some recording days and check the statistics on others.
+  Each statistic's fit is reported, so a behaviour the simulator cannot express (for example,
+  if gym-CDA's noise traders never cancel) shows as a residual, not as a hidden failure. A large
+  residual is fixed by a new background-trader parameter in gym-CDA, behind a config key and off
+  by default.
+- **Outputs:** (1) a calibrated regime per instrument and period, in `curriculum/regimes` format,
+  so P2 can train in it; (2) a centre and spread for P2's regime generator, which then mutates
+  around real-looking markets instead of gym-CDA's defaults; (3) proposed new validation regimes
+  for the evaluator, approved and re-frozen by a person. The fit is re-run when the recordings
+  grow (monthly), so the calibrated markets follow the real one.
+- **Data rule:** only recordings in the validation replay set (§11.1) are used, never a test
+  window's data or an open live window.
+
+**Gate (RQ9).** (a) On held-out days, the calibrated market's statistics are closer to the
+recorded ones than gym-CDA's defaults are, statistic by statistic. (b) Agents trained in the
+calibrated market score higher on replayed real books (Phase 5's `transfer --replay`, and V0 with
+conservative fills) than agents trained in the default market at equal compute. (b) is the one
+that matters: a closer fit that does not raise replay scores is not worth its upkeep.
+
+**Compute** (estimate). The fit trains nothing: 200 to 500 CMA-ES evaluations, each a few
+2,000-step episodes with background traders only, about 1 to 3 core-hours per instrument.
+Gate (b) is two arms of standard-tier training on 4 to 8 seeds: a few core-hours. Local CPU.
+
+**Hooks.**
+- cda_rsi: a new `cda_rsi/calibrate/` (statistics, distance, CMA-ES driver, report), reading
+  `live/book.py` and `market/convert.py`; `curriculum/regimes.py` gains a calibrated centre;
+  `phase5 transfer` for gate (b).
+- gym-CDA: the `exogenous` keys (gym-CDA docs/31). New background-trader parameters, if the
+  residuals call for them, are a gym-CDA change in both config files, with tests.
+- Data: the recorder runs on Huan's machine (the cloud cannot reach exchanges), so the
+  recordings, or their statistics, are copied to wherever the fit runs.
+
+#### 7.1.3 Evaluator hardening (P5b, RQ10)
+
+**Today.** The evaluator is frozen and hashed. Phase 5's red team (42 attacks), stress
+adversaries, conduct checks and exploitability proxy find weaknesses, but turning a finding into
+a stronger evaluator is manual.
+
+**Design.**
+- **Every finding becomes a case.** A red-team attack that got through, an invariant hit, a
+  conduct flag, a candidate that wins on validation but loses on transfer or exploitability, or a
+  simulator exploit that conserves NAV is written to a findings file with the candidate, seeds and
+  episode that show it, and replayed as a regression case in the test suite.
+- **Each case gets a drafted patch:** a new invariant (`evaluator/invariants.py`), a new panel
+  opponent (a scripted adversary from `stress/adversaries.py`, or a frozen exploiter), a new
+  regime, a passivity or conduct threshold, or a change to the score. P4's architect drafts it
+  into a staging copy, never into `cda_rsi/evaluator/`, with the case as its test.
+- **A person approves.** A patch lands only by the existing route: review, then
+  `python -m cda_rsi.evaluator.freeze --approve` in the same commit (repository rule 1). The loop
+  never re-freezes. This is the one loop that stops for a person every round, as §9 requires.
+- **An adversarial search for gaps.** A small P4 run whose fitness is the gap between the
+  evaluator's validation score and independent checks the loop does not optimise (the
+  exploitability proxy, transfer to unseen regimes, a rotated panel). A candidate that opens a
+  large gap is gaming something, so each one becomes a finding.
+- **Versions.** Every score records the evaluator version (`panel.json`'s `version` and the freeze
+  digest). After a re-freeze the archive's top candidates are rescored, and no comparison mixes
+  versions. A previously accepted candidate whose rank falls is reported, not silently dropped.
+- The test split stays sealed: hardening uses validation and stress results only.
+
+**Gate (RQ10).** Over successive rounds, does the adversarial search find fewer exploits per unit
+of compute, and does the rank correlation between the evaluator's score and the independent
+checks rise? Every patch must leave the scripted baselines' scores unchanged within noise, so it
+catches cheating and not ordinary trading.
+
+**Compute** (estimate). The red team runs in seconds and the cases are unit tests. The
+adversarial search is about one P4 generation per round (a few islands, standard tier).
+Rescoring the archive's top 20 after a re-freeze is 20 evaluator calls of about 4 core-minutes
+each (48 episodes × 512 steps). Plus one review by a person per round.
+
+**Hooks.**
+- cda_rsi: `stress/redteam.py`, `stress/exploit.py`, `stress/transfer.py` and `conduct.py` as
+  sources of findings; a new `stress/harden.py` (findings file, case replay, patch staging);
+  `evolve/loop.py` with the gap fitness; `evaluator/invariants.py`, `evaluator/panel.json` and
+  `evaluator/freeze.py` as the targets, through the person; `evolve/guard.py` keeps the
+  evaluator out of every candidate's reach, as now.
+- gym-CDA: a simulator exploit found this way is fixed upstream as a gym-CDA issue with a
+  regression test, as §9 already says.
+
+#### 7.1.4 Live feedback into the curriculum (P6b, RQ11)
+
+**Today.** Phase 6 measures each candidate's sim-to-live gap and RQ7's rank correlation, and
+stops there. Phase 2's regime generator does not know which markets the agents fail in live.
+
+**Design.**
+- **Only closed windows feed back.** After a V1 window is scored (`live/registry.py`'s score-once
+  rule), its recorded data may join the validation replay set, as §11.1 already allows. The
+  feedback uses that data and the per-candidate gaps; no live P&L ever ranks or accepts a
+  candidate.
+- **Locate the gap.** Split the window by market state (quiet or volatile, wide or tight spread,
+  trending or mean-reverting, using P1b's statistics) and compare each candidate's simulated and
+  live score in each state. States where live falls short of simulation across candidates are the
+  ones the simulator under-represents.
+- **Turn states into regimes.** Calibrate a regime (P1b) to the window's data in each
+  short-falling state and add it to Phase 2's regime buffer, tagged `source: live_feedback`, with
+  a weight that grows with the gap and a cap (for example 25% of the buffer), so feedback cannot
+  take over the curriculum. Phase 2's regret filter still applies: a feedback regime must be
+  learnable to stay.
+- **Test on fresh data.** The next generation's candidates are frozen, pre-registered and scored
+  on a new window, never on the one that fed back.
+- **Control arm.** A twin curriculum run without feedback regimes, at the same compute and
+  registered in the same windows.
+
+**Gate (RQ11).** Across successive windows, do the feedback arm's live margin over the baselines
+(conservative fills) and its sim-to-live rank correlation rise faster than the control's? Windows
+are few and noisy, so the comparison is pre-registered with a power estimate (§11.5), run on many
+instruments in parallel, and reported per instrument.
+
+**Compute.** A P1b fit per window (a few core-hours) and one extra curriculum arm (the cost of one
+Phase 2 arm). Calendar time dominates: each round needs a V1 window of days to weeks.
+
+**Hooks.**
+- cda_rsi: `live/registry.py` (the feedback step refuses an open or unscored window);
+  `live/shadow_run.py` and `live/metrics.py` (per-state reports, Spearman); `curriculum/regimes.py`
+  and `curriculum/state.py` (feedback regimes with their source and cap); `phase2.regime_step`;
+  `system/promotion.py` unchanged (promotion still needs fresh V0 and V1 windows).
+- gym-CDA: nothing beyond P1b's.
+- V1 windows run on Huan's machine, and live runs are on hold, so this loop starts only when they
+  resume.
+
+#### 7.1.5 Risk and execution (P5c, RQ12)
+
+**Today.** An agent's action goes straight to an order (Phase 6's adapter decodes it to an
+intent), and the risk manager (`live/risk.py`) has hand-set limits. What to trade and how to
+trade it are learned together, and the limits are never tuned.
+
+**Design.**
+- **An overlay between action and order.** The trained module still produces gym-CDA's action.
+  The overlay then applies: size scaling (a fraction of the action's size, capped by recent
+  volatility); inventory control (shrink or skew orders as the position grows, or a
+  target-position mode); order placement (passive or aggressive, price offset in ticks, minimum
+  resting time, requote interval, slicing a large order over steps); and the risk limits
+  (position, notional, daily loss, a drawdown throttle that cuts size after a loss).
+- **One parameter set φ, one implementation, three places:** the candidate's seat in the
+  evaluator, Phase 6's shadow runner, and Phase 7's service. The φ tuned in simulation is the φ
+  that runs.
+- **Search φ with the alpha frozen,** by CMA-ES or Bayesian optimisation over 10 to 15
+  parameters. Nothing trains, so each evaluation is one evaluator call. The objective is
+  risk-adjusted: the evaluator's score minus a penalty on the CVaR of episode returns and on max
+  drawdown, under hard constraints (no conduct flags, no invariant hits, position within limits).
+  The test split stays sealed.
+- **Validate on V0 replay** with the conservative fill model and the same baselines. A φ that
+  helps only in simulation, or only under optimistic fills, is not kept.
+- **Then alternate.** Freeze φ and let P3 and P4 search the alpha with the overlay applied, so the
+  alpha search does not pay for execution mistakes; then retune φ for the new alpha. Later, a
+  learned execution policy (a small separate agent conditioned on the alpha's intent) can replace
+  the parametric overlay if it beats it.
+- The overlay also bears on Phase 0's finding: agents that hold thousands of contracts at the end
+  are cut back by the inventory control and position limit, and the liquidation-valued score
+  shows whether that helps.
+
+**Gate (RQ12).** For a fixed trained alpha, does the tuned overlay beat the default (Phase 6's
+hand-set limits, no sizing or placement changes) on the risk-adjusted score in simulation and on
+the V0 margin over baselines under conservative fills, beyond the noise floor? And does it
+transfer: is a φ tuned in simulation as good on V0 replay as one tuned on validation replay
+directly?
+
+**Compute** (estimate). About 200 evaluator calls per tuning at about 4 core-minutes each: about
+13 core-hours per alpha, spread over the cores. V0 replays take minutes. Local CPU.
+
+**Hooks.**
+- cda_rsi: a new `cda_rsi/execution/` (the overlay, φ, the search). The evaluator's `Module` seat
+  (`evaluator/opponents.py`) must accept an overlay: an evaluator change, made once, reviewed and
+  re-frozen, after which φ belongs to the candidate, not the evaluator. Also `live/adapter.py`
+  (the intent), `live/risk.py` (limits read from φ), `live/strategies.py`, `system/service.py`
+  (runs the same overlay) and `conduct.py` (a constraint).
+- gym-CDA: none expected. The overlay acts on gym-CDA's action (its five heads: it rescales the
+  size and moves the price) outside the env.
 
 ## 8. Evaluation
 
@@ -218,6 +517,10 @@ Against **overfitting and evaluator hacking**:
   checks (gym-CDA skill `cda-ledger-invariants`). A candidate that breaks one is rejected and
   flagged as a possible simulator exploit, then the bug is fixed upstream.
 - Passivity and no-op fractions reported beside every score, so "do nothing" cannot win quietly.
+- Evaluator hardening (§7.1.3) only drafts patches. A person approves and re-freezes each one,
+  and every score records the evaluator version it came from.
+- Live feedback (§7.1.4) uses only closed, scored windows, changes only the training
+  distribution (with a cap), and is tested on a fresh window.
 
 Against **self-play collapse and cycling**:
 - Cross-play matrix with every archived generation, not only the latest; cycles show as
@@ -261,6 +564,11 @@ cores are what most phases need**; a GPU pays off only for the GPU-heavy jobs be
 | P4 Code evolution | local CPU (small populations) | cloud CPU or GPU nodes for large generations, as a Ray cluster |
 | P5 Stress and transfer | local CPU | local GPU for encoder probes on large recordings |
 | P6 Live validation, P7 Trading system | an always-on machine: local, or a small cloud VM (CPU only) | |
+| P1b Sim calibration | local CPU | |
+| P3b Architecture search | local CPU | local GPU for transformer and MoE encoders |
+| P5b Evaluator hardening | local CPU, plus P4's LLM quota for drafting patches | |
+| P5c Risk and execution | local CPU | more cores (evaluator calls run in parallel) |
+| P6b Live feedback | the P6 machine for V1 windows, local CPU for the fits | |
 
 Recommended path: start on the local machine (with its GPU if it has one), and rent cloud GPUs
 only for P3 meta-training and the large P4 generations, with a spend limit per phase.
@@ -422,6 +730,11 @@ no redesign. Nothing in this plan trades real money.
 | Claude Pro limits slow P4 | Runs pause and resume at the quota reset; Claude only for architect jobs; DeepSeek carries the volume |
 | `dsh` changes under us (developer preview) | Pinned version; the plain DeepSeek API client is the default driver |
 | IBKR depth data is not subscribed, or costly | Pluggable market-data source; crypto feeds are the default for every stage; IBKR depth is an add-on |
+| Architecture search picks whichever network got the most compute | Equal env steps and equal wall-clock; parameter count and seconds per iteration reported (§7.1.1) |
+| Calibration matches statistics but not what matters for trading | Per-statistic residuals on held-out days; the gate is the replay score, not the fit (§7.1.2) |
+| A hardening patch punishes ordinary trading, or overfits the exploits found | The scripted baselines' scores must not move; a person reviews; scores are versioned (§7.1.3) |
+| Live feedback leaks the live test set into training | Closed windows only, a capped weight, a fresh window for testing, a control arm (§7.1.4) |
+| A tuned overlay hides a weak alpha | Judged by margin over baselines on V0 with conservative fills; the alpha is also reported with the default overlay (§7.1.5) |
 | Too slow to iterate | Multi-fidelity screening; probe harness as a reward-free proxy; optional JAX port |
 
 ## 14. Key references
@@ -443,6 +756,21 @@ Learning to learn
 - Christodoulou, *Soft Actor-Critic for Discrete Action Settings*, 2019. [arXiv:1910.07207](https://arxiv.org/abs/1910.07207)
 - Goldie et al., *Can Learned Optimization Make RL Less Difficult?* (OPEN), 2024. [arXiv:2407.07082](https://arxiv.org/abs/2407.07082)
 - Dohare et al., *Loss of plasticity in deep continual learning*, Nature 2024 (used by cda_cbp).
+
+Architecture and hyperparameter search
+- Elsken, Metzen & Hutter, *Neural Architecture Search: A Survey*, JMLR 2019. [arXiv:1808.05377](https://arxiv.org/abs/1808.05377)
+- Real et al., *Regularized Evolution for Image Classifier Architecture Search*, AAAI 2019. [arXiv:1802.01548](https://arxiv.org/abs/1802.01548)
+- Li et al., *A System for Massively Parallel Hyperparameter Tuning* (ASHA), 2018. [arXiv:1810.05934](https://arxiv.org/abs/1810.05934)
+- Falkner, Klein & Hutter, *BOHB*, 2018. [arXiv:1807.01774](https://arxiv.org/abs/1807.01774)
+
+Calibration, robustness and execution
+- Hansen, *The CMA Evolution Strategy: A Tutorial*, 2016. [arXiv:1604.00772](https://arxiv.org/abs/1604.00772)
+- Cranmer, Brehmer & Louppe, *The frontier of simulation-based inference*, PNAS 2020. [arXiv:1911.01429](https://arxiv.org/abs/1911.01429)
+- Vyetrenko et al., *Get Real: Realism Metrics for Robust Limit Order Book Market Simulations*, 2019. [arXiv:1912.04941](https://arxiv.org/abs/1912.04941)
+- Mehta et al., *Active Domain Randomization*, 2019. [arXiv:1904.04762](https://arxiv.org/abs/1904.04762)
+- Gleave et al., *Adversarial Policies: Attacking Deep Reinforcement Learning*, 2019. [arXiv:1905.10615](https://arxiv.org/abs/1905.10615)
+- Skalse et al., *Defining and Characterizing Reward Hacking*, NeurIPS 2022. [arXiv:2209.13085](https://arxiv.org/abs/2209.13085)
+- Almgren & Chriss, *Optimal execution of portfolio transactions*, Journal of Risk 2000.
 
 Self-modifying and LLM-driven improvement
 - Schmidhuber, *Gödel Machines*, 2003. [arXiv:cs/0309048](https://arxiv.org/abs/cs/0309048)
