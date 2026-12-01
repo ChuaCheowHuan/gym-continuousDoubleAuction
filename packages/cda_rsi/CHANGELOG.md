@@ -1,0 +1,55 @@
+# Changelog
+
+What each merged pull request added, in order. The phase pages in `docs/` describe the current
+code; this file records when each piece arrived. Results live in the phase pages, as new sections,
+never rewritten (CLAUDE.md rule 6).
+
+## Unreleased
+
+- **Phase 6b: live feedback into the curriculum** (#22, plan §7.1.4, RQ11). Market states in
+  shadow reports (`live/states.py`); feedback regimes from closed, scored V1 windows
+  (`curriculum/feedback.py`, `phase6b gaps|build`); Phase 2's `feedback` arm with a capped share
+  and `curriculum` as its control; registration refusing a candidate in a window it was fed or one
+  overlapping it; the RQ11 gate and a power estimate (`phase6b gate|power`). Built and tested on
+  synthetic shadow data. [docs/phase6b.md](docs/phase6b.md).
+- Docs audit: README sections in phase order, the evaluator's freeze history, the Binance replay
+  converter's command, console scripts for Phases 3, 5b, 5c and 6b, and this changelog.
+
+## 2026-12-01
+
+- **Evaluator: the Phase 5c overlay seat** (#21). Approved by Huan and re-frozen (digest
+  `7aae8b36`). [docs/evaluator.md](docs/evaluator.md).
+- **Phase 5c: risk and execution** (#20, §7.1.5, RQ12). The overlay and φ, CMA-ES with the alpha
+  frozen, V0 replay, the gate. [docs/phase5c.md](docs/phase5c.md).
+- **Phase 3b: architecture search** (#19, §7.1.1, RQ8). The space, the `lob_cnn` encoder, ASHA
+  and seeded PBT inside Phase 3's budget. [docs/phase3b.md](docs/phase3b.md).
+- **Phase 5b: evaluator hardening** (#18, §7.1.3, RQ10). Gap search, findings, cases, staged
+  patches for a person to approve, rescoring. [docs/phase5b.md](docs/phase5b.md).
+- **Phase 1b: simulator calibration** (#17, §7.1.2, RQ9). Book series, statistics, CMA-ES fit,
+  held-out check, a calibrated centre for Phase 2. [docs/phase1b.md](docs/phase1b.md).
+- **Plan: five more loops** (#16). [docs/RSI_RESEARCH_PLAN.md](docs/RSI_RESEARCH_PLAN.md) §7.1.
+- README's Phase 3 names the SAC arm and the untrained-run rule (#15).
+- Phase 2's report fixed (issue #10); Phase 3 flags untrained runs and adds a SAC arm (#14).
+
+## 2026-11-30
+
+- **Phases 4 to 7, build only** (#13): code evolution, stress and red team, shadow trading and the
+  IBKR paper connector, the trading system. [docs/phase4.md](docs/phase4.md),
+  [phase5.md](docs/phase5.md), [phase6.md](docs/phase6.md), [phase7.md](docs/phase7.md),
+  [runbook.md](docs/runbook.md).
+- Phase 3 docs and where the smoke run stopped (#12).
+- **Phase 3: the L2 learner** (#11). Method menu at equal compute, tuning, PBT, the learned rule,
+  mixed leagues. [docs/phase3.md](docs/phase3.md).
+- **Phase 2: PSRO league and regime curriculum** (#9). [docs/phase2.md](docs/phase2.md).
+- The noise-floor re-measure cancelled; Phase 0's figure stands in (#8).
+- **Evaluator: the exogenous market** (#7). Panel version 2, re-frozen (digest `4b7f2bf4`).
+- **Phase 1: an informative book** (#6). Replay converters, a bundled BTC sample, the gate.
+  [docs/phase1.md](docs/phase1.md).
+- Evaluator: the taker fee on a short's close-out, re-frozen (digest `7cda33b8`) (#5).
+- **Phase 0: foundations** (#4). The frozen evaluator, the seed noise floor, the live recorder.
+  [docs/phase0.md](docs/phase0.md), [evaluator.md](docs/evaluator.md),
+  [recorder.md](docs/recorder.md).
+- The research plan and its revisions (#1, #2, #3).
+
+gym-CDA changes made for this work: `terminal_valuation` (#381, #382), the `exogenous` market
+(#383, #384), the `algorithm` key with APPO and IMPALA (#385), hybrid-action SAC (#387, #388).

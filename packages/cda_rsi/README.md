@@ -85,6 +85,19 @@ python -m cda_rsi.phase3 score --out runs/p3 --workers 4
 python -m cda_rsi.phase3 report --out runs/p3
 ```
 
+## Phase 3b (architecture search)
+
+[docs/phase3b.md](docs/phase3b.md). ASHA and then regularised evolution over (method, encoder)
+pairs: gym-CDA's MLP, transformer, LSTM and MoE transformer, cda_jepa's JEPA, and a DeepLOB-style
+convolutional encoder this package adds (`lob_cnn`). The best pairs seed Phase 3's PBT, and both
+stages spend PBT's budget. The gate tests the best architecture against the MLP at equal env steps
+and wall-clock. Built and smoke-tested; nothing has run at size.
+
+```bash
+python -m cda_rsi.phase3b search --arms ppo appo --out runs/p3b --workers 4
+python -m cda_rsi.phase3b pbt --out runs/p3b --workers 4
+```
+
 ## Phase 4 (L3 code evolution)
 
 [docs/phase4.md](docs/phase4.md). An LLM edits the training code (reward shaping, observation
@@ -113,19 +126,6 @@ has run.
 ```bash
 python -m cda_rsi.phase5 redteam --out runs/p5
 python -m cda_rsi.phase5 transfer --checkpoint CK --module policy_0 --out runs/p5 --replay data/btc_replay.csv
-```
-
-## Phase 3b (architecture search)
-
-[docs/phase3b.md](docs/phase3b.md). ASHA and then regularised evolution over (method, encoder)
-pairs: gym-CDA's MLP, transformer, LSTM and MoE transformer, cda_jepa's JEPA, and a DeepLOB-style
-convolutional encoder this package adds (`lob_cnn`). The best pairs seed Phase 3's PBT, and both
-stages spend PBT's budget. The gate tests the best architecture against the MLP at equal env steps
-and wall-clock. Built and smoke-tested; nothing has run at size.
-
-```bash
-python -m cda_rsi.phase3b search --arms ppo appo --out runs/p3b --workers 4
-python -m cda_rsi.phase3b pbt --out runs/p3b --workers 4
 ```
 
 ## Phase 5b (evaluator hardening)
@@ -168,6 +168,20 @@ python -m cda_rsi.live.shadow_run run --window v0-btc-1 --replay data/recordings
 python -m cda_rsi.live.paper_check --contract '{"secType":"FUT","symbol":"MES"}' --price 5000
 ```
 
+## Phase 6b (live feedback)
+
+[docs/phase6b.md](docs/phase6b.md). After a V1 shadow window is scored, the market states where
+candidates' live results fall short of their simulated scores are fitted (Phase 1b's CMA-ES on the
+recording cut to those states) into regimes that Phase 2's `feedback` arm trains in, capped at 25%
+of episodes and kept only while learnable, against the `curriculum` arm as control. Candidates
+trained this way can only be registered in fresh windows. Built and tested on synthetic shadow
+data; no live window has run.
+
+```bash
+python -m cda_rsi.phase6b build --window w03 --reports runs/shadow --recording data/raw --feedback runs/p2/feedback.json
+python -m cda_rsi.phase2 run --arms curriculum feedback --seeds 0 1 2 3 --out runs/p2 --set feedback=runs/p2/feedback.json
+```
+
 ## Phase 7 (the trading system)
 
 [docs/phase7.md](docs/phase7.md) and the [runbook](docs/runbook.md). A strategy service on
@@ -191,18 +205,4 @@ encoder type and size inside Phase 3's budget (P3b), calibrating the simulator t
 back into the curriculum (P6b). All five are built; none has run at full size, and P6b waits
 for V1 windows.
 
-## Phase 6b (live feedback)
-
-[docs/phase6b.md](docs/phase6b.md). After a V1 shadow window is scored, the market states where
-candidates' live results fall short of their simulated scores are fitted (Phase 1b's CMA-ES on the
-recording cut to those states) into regimes that Phase 2's `feedback` arm trains in, capped at 25%
-of episodes and kept only while learnable, against the `curriculum` arm as control. Candidates
-trained this way can only be registered in fresh windows. Built and tested on synthetic shadow
-data; no live window has run.
-
-```bash
-python -m cda_rsi.phase6b build --window w03 --reports runs/shadow --recording data/raw --feedback runs/p2/feedback.json
-python -m cda_rsi.phase2 run --arms curriculum feedback --seeds 0 1 2 3 --out runs/p2 --set feedback=runs/p2/feedback.json
-```
-
-Install and tests: [docs/development.md](docs/development.md).
+Install and tests: [docs/development.md](docs/development.md). What arrived when: [CHANGELOG.md](CHANGELOG.md).
