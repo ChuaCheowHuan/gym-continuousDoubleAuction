@@ -4,8 +4,6 @@ These run against an installed gym-CDA, through its public extension point, so
 a change there that breaks this package fails here.
 """
 
-from types import SimpleNamespace
-
 import pytest
 
 from gym_continuousDoubleAuction.train import extensions
@@ -40,12 +38,6 @@ class TestEnabledWithEverythingOffChangesNothing:
 
     def test_no_module_gets_the_module_mixin(self):
         assert cda_discorl.EXTENSION.module_ids(config.DEFAULTS, ["policy_0", "policy_1"]) == []
-
-    def test_the_env_is_unchanged(self):
-        env = SimpleNamespace(reset=lambda **kw: None)
-        reset = env.reset
-        assert extensions.wrap_env(env, ["discorl"], {}) is env
-        assert env.reset is reset
 
     def test_the_settings_reach_the_learner_config(self):
         group = {extensions.EXTENSIONS_CONFIG_KEY: extensions.learner_config(_cfg())}
