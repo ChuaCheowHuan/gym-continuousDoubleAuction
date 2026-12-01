@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from cda_rsi.curriculum import regimes as regimes_mod
 
@@ -28,14 +28,15 @@ LEAGUE = "league"
 VERSION = 1
 
 
-def initial(arm: str) -> Dict[str, Any]:
+def initial(arm: str, root: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """A new run's state; `root` is its starting market (a calibrated centre), else base."""
     return {
         "version": VERSION,
         "arm": arm,
         "generation": 0,
         "population": [],
         "opponent_mix": [{"member": LEAGUE, "weight": 1.0}],
-        "regimes": [dict(regimes_mod.base(), weight=1.0)],
+        "regimes": [dict(root or regimes_mod.base(), weight=1.0)],
         "payoffs": {"names": [LEAGUE], "matrix": [[0.0]]},
         "history": [],
     }

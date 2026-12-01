@@ -61,7 +61,9 @@ flowchart LR
   fundamental's volatility, jumps and mean reversion; how many informed traders there are, how
   late and how noisily they see the fundamental; noise-trader flow; maker spread and skew. A
   mutation moves two of them by a normal step of a quarter of their range. It never changes the
-  matching rule, fees, horizon or observation, so every module plays in every regime.
+  matching rule, fees, horizon or observation, so every module plays in every regime. A regime
+  may also carry the depth and flow keys of `EXTRA` (maker levels and size, noise-trader count,
+  informed threshold and size), which Phase 1b's calibration fits and mutation never moves.
 - **`learnability.py`: neither solved nor impossible.** In each market, seat 0 plays the agent
   (the generation's `policy_0`), then an oracle (Phase 1's informed script, which reads the
   hidden fundamental), on the same seeds against random seats. A regime is kept if the oracle
@@ -82,6 +84,8 @@ python -m cda_rsi.phase2 report --out runs/p2 --regimes exo_replay_btc
 ```
 
 `run` and `score` resume where they stopped. Every knob is a `--set KEY=VALUE` (`phase2.DEFAULTS`).
+`--set centre=runs/cal/fit.json` roots every arm in a calibrated market instead of gym-CDA's
+defaults, with the calibration's spread as the mutation step ([phase1b.md](phase1b.md)).
 The report pairs arms by seed, applies the evaluator's acceptance test with a Holm-style
 correction for two comparisons, breaks the final score down by panel regime, and prints the
 score by generation.

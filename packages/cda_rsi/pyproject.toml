@@ -16,13 +16,16 @@ dependencies = ["gym_continuousDoubleAuction>=2.3,<3", "numpy", "scipy"]
 live = ["websockets>=13"]
 # Phase 6 V2/V3 and Phase 7: an IBKR paper account through IB Gateway (optional).
 ibkr = ["ib_async>=1.0"]
-dev = ["pytest", "ruff==0.17.4", "pyflakes", "websockets>=13"]
+# Phase 1b: the simulator calibration's CMA-ES search.
+calibrate = ["cma>=3.3"]
+dev = ["pytest", "ruff==0.17.4", "pyflakes", "websockets>=13", "cma>=3.3"]
 
 [project.scripts]
 cda-rsi-eval = "cda_rsi.evaluator.cli:main"
 cda-rsi-noise = "cda_rsi.noise_floor:main"
 cda-rsi-record = "cda_rsi.live.recorder:main"
 cda-rsi-phase1 = "cda_rsi.phase1:main"
+cda-rsi-calibrate = "cda_rsi.calibrate.cli:main"
 cda-rsi-phase2 = "cda_rsi.phase2:main"
 cda-rsi-phase4 = "cda_rsi.phase4:main"
 cda-rsi-phase5 = "cda_rsi.phase5:main"
