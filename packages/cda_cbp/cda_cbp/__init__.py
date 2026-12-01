@@ -27,8 +27,15 @@ LEARNER_ORDER = 100
 
 #: The gym-CDA `algorithm` menu entries CBP works under (gym-CDA docs/32). CBP acts on the
 #: optimiser step and the trunk's layers, not on any algorithm's loss, so it runs under every
-#: entry. Passed only to a gym-CDA that has the field (2.4 and later); an older one runs PPO only.
+#: actor-critic entry. Passed only to a gym-CDA that has the field (2.4 and later); an older one
+#: runs PPO only.
 ALGORITHMS = ("ppo", "appo", "impala")
+
+#: Menu entries CBP is not declared for, with the reason; gym-CDA refuses CBP under them.
+NOT_DECLARED = {
+    "sac": "gym-CDA's hybrid-action SAC (2.5) has separate actor and twin-critic networks with "
+    "four optimisers, not the trunk and single optimiser CBP replaces units in",
+}
 
 _menu = {"algorithms": ALGORITHMS} if "algorithms" in Extension.__dataclass_fields__ else {}
 

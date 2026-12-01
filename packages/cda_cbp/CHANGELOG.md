@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **SAC is listed as not declared.** gym-CDA 2.5 adds a hybrid-action SAC to its `algorithm`
+  menu. Its actor and twin critics have separate networks and four optimisers, not the trunk and
+  single optimiser CBP replaces units in, so CBP does not declare it and gym-CDA refuses the
+  pair. `cda_cbp.NOT_DECLARED` records each such entry with its reason; `tests/test_algorithms.py`
+  checks every menu entry is declared or listed, and that gym-CDA refuses a listed one.
 - **Runs under gym-CDA's APPO and IMPALA.** gym-CDA 2.4 adds an `algorithm` key and an
   `Extension.algorithms` field, PPO only by default (gym-CDA docs/32). CBP acts on the optimiser
   step and the trunk's layers, not on a loss, so `EXTENSION` declares `ppo`, `appo` and
