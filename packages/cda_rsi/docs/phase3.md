@@ -152,7 +152,7 @@ The rest of the pipeline at the same screen tier, plus SAC; checked end to end, 
 - **`pbt`** (population 2, 2 generations): one method switch, an APPO lineage replacing PPO.
   That APPO lineage had not trained either, so the switch was on initial weights; PBT does not
   yet skip untrained members the way `tune` does. At full budgets APPO trains, but a short PBT
-  generation would need the same check.
+  generation would need the same check. (Added the same day: PBT now ranks an untrained generation as unfit.)
 - **`league build` and `league train`**: a 2-arm matrix (ppo, appo) with a Nash mix, then a
   league-trained run of each arm, scored.
 - **`report`** renders every section on real rows: equal-steps table and tests, tuning, PBT
