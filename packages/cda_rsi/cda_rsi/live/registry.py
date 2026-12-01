@@ -12,6 +12,10 @@ module before the window runs, so the agent that trades is the agent that was re
 
 The default registry is `cda_rsi/live/registry/` in this repository, so a registration is a
 commit (plan §11.1); `--registry` points elsewhere.
+
+A candidate trained with live feedback (plan §7.1.4) is tested on fresh data only: `register`
+refuses a candidate whose Phase 2 run was fed this window, or a window that overlaps one it was
+fed on the same feed (`curriculum.feedback.fed_windows` finds them from the checkpoint).
 """
 
 from __future__ import annotations
@@ -63,7 +67,34 @@ def module_hash(checkpoint: str, module_id: str) -> str:
     return _h(checkpoint, module_id)
 
 
-def register(spec: Dict[str, Any], registry: str = DEFAULT_DIR, hasher=module_hash) -> str:
+def _default_lineage(checkpoint: str) -> List[str]:
+    from cda_rsi.curriculum.feedback import fed_windows
+
+    return fed_windows(checkpoint)
+
+
+def check_fresh(spec: Dict[str, Any], registry: str = DEFAULT_DIR, lineage=None) -> None:
+    """Refuse a candidate fed back from this window, or from one overlapping it."""
+    from cda_rsi.curriculum.feedback import overlaps
+
+    lineage = lineage or _default_lineage
+    for c in spec["candidates"]:
+        fed = list(c.get("feedback_windows") or [])
+        if c.get("checkpoint"):
+            fed += lineage(c["checkpoint"])
+        for w in fed:
+            if w == spec["window"]:
+                raise RegistryError(f"candidate {c['name']!r} was trained on window {w!r}")
+            if os.path.exists(path_for(w, registry)) and overlaps(load(w, registry), spec):
+                raise RegistryError(
+                    f"candidate {c['name']!r} was trained on window {w!r}, which overlaps "
+                    f"{spec['window']!r}: live feedback is tested on fresh data only"
+                )
+
+
+def register(
+    spec: Dict[str, Any], registry: str = DEFAULT_DIR, hasher=module_hash, lineage=None
+) -> str:
     missing = [k for k in REQUIRED if k not in spec]
     if missing:
         raise RegistryError(f"registration is missing {missing}")
@@ -72,6 +103,7 @@ def register(spec: Dict[str, Any], registry: str = DEFAULT_DIR, hasher=module_ha
     path = path_for(spec["window"], registry)
     if os.path.exists(path):
         raise RegistryError(f"{path} exists: a window is registered once")
+    check_fresh(spec, registry, lineage)
     doc = dict(spec)
     doc["thresholds"] = dict(DEFAULT_THRESHOLDS, **spec["thresholds"])
     cands = []

@@ -11,6 +11,10 @@ market, in generations of `iters_per_gen` iterations, each generation restoring 
 - `curriculum`: `psro`, plus a market-regime generator: each generation mutates the regimes in
   its buffer and keeps those that are neither solved nor impossible for the current agent
   (`curriculum.learnability`), and the next generation's episodes are drawn from them.
+- `feedback` (Phase 6b, plan §7.1.4): `curriculum`, plus the regimes live feedback made from
+  closed shadow windows (`--set feedback=PATH`, `curriculum.feedback`), capped together at
+  `feedback_cap` of the episodes and kept only while learnable. Its control arm is
+  `curriculum`, at the same compute. Not in the default `--arms`: it needs a feedback file.
 
 All three run with the `rsi_curriculum` extension enabled (`curriculum.extension`), so the code
 path is the same; in `fixed` its state never changes. Every arm's market is settled at the
@@ -42,6 +46,7 @@ import numpy as np
 
 from cda_rsi import noise_floor
 from cda_rsi.curriculum import extension, learnability, meta
+from cda_rsi.curriculum import feedback as feedback_mod
 from cda_rsi.curriculum import regimes as regimes_mod
 from cda_rsi.curriculum import state as state_mod
 from cda_rsi.evaluator import stats
@@ -50,7 +55,10 @@ ARMS = {
     "fixed": {"psro": False, "regimes": False},
     "psro": {"psro": True, "regimes": False},
     "curriculum": {"psro": True, "regimes": True},
+    "feedback": {"psro": True, "regimes": True, "feedback": True},
 }
+#: The arms `run` trains when `--arms` is not given (the feedback arm needs a feedback file).
+DEFAULT_ARMS = ("fixed", "psro", "curriculum")
 
 #: Every knob of the loop, with its default. `--set KEY=VALUE` overrides one.
 DEFAULTS: Dict[str, Any] = {
@@ -79,6 +87,10 @@ DEFAULTS: Dict[str, Any] = {
     # and its mutation steps, become the calibrated market and its spread (plan §7.1.2). Empty:
     # gym-CDA's defaults, as before.
     "centre": "",
+    # Live feedback (plan §7.1.4): a `curriculum.feedback` file, read by the `feedback` arm
+    # only, and the share of episodes its regimes may take together.
+    "feedback": "",
+    "feedback_cap": 0.25,
 }
 
 STATE_FILE = "curriculum_state.json"
@@ -154,6 +166,25 @@ def root(cfg: Dict[str, Any]):
     return regimes_mod.base(), None
 
 
+def feedback_regimes(cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The live-feedback regimes of `cfg["feedback"]`; the feedback arm refuses to run without."""
+    if not cfg.get("feedback"):
+        raise ValueError("the feedback arm needs --set feedback=PATH (a curriculum.feedback file)")
+    return [dict(r) for r in feedback_mod.load(str(cfg["feedback"]))["regimes"]]
+
+
+def initial_state(arm: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """A run's first state; the feedback arm starts with its regimes in (capped) and records
+    which windows fed it, so `live/registry` can keep its candidates out of those windows."""
+    state = state_mod.initial(arm, root(cfg)[0])
+    if ARMS[arm].get("feedback"):
+        state["regimes"] = feedback_mod.capped(
+            state["regimes"], feedback_regimes(cfg), float(cfg["feedback_cap"])
+        )
+        state["feedback_windows"] = feedback_mod.windows(feedback_mod.load(str(cfg["feedback"])))
+    return state
+
+
 def regime_step(
     state: Dict[str, Any],
     agent_spec: Dict[str, Any],
@@ -161,10 +192,17 @@ def regime_step(
     protocol: Dict[str, Any],
     rng: np.random.Generator,
     workers: int,
+    fed: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """Propose mutants of the buffer, measure buffer and mutants, keep the admissible best."""
+    """Propose mutants of the buffer, measure buffer and mutants, keep the admissible best.
+
+    With `fed` (the feedback arm), the live-feedback regimes are measured too; the admissible
+    ones are kept beside the buffer, sharing `feedback_cap` of the episodes by gap.
+    """
     anchor, scales = root(cfg)
-    buffer = [r for r in state["regimes"]]
+    buffer = [r for r in state["regimes"] if not feedback_mod.is_feedback(r)]
+    if not buffer:
+        buffer = [dict(anchor, weight=1.0)]
     p = state_mod.weights(buffer)
     known = {r["name"] for r in buffer}
     proposals = []
@@ -180,20 +218,31 @@ def regime_step(
         if child["name"] not in known:
             known.add(child["name"])
             proposals.append(child)
-    candidates = [dict(r) for r in buffer] + proposals
+    fed = [dict(r) for r in (fed or []) if r["name"] not in known]
+    candidates = [dict(r) for r in buffer] + proposals + fed
     measured = measure_regimes(candidates, agent_spec, cfg, protocol, workers)
     by_name = {m["regime"]: m for m in measured}
+
+    def ok(r):
+        return learnability.admissible(by_name[r["name"]], cfg["min_edge"], cfg["min_regret"])
+
     keep = [
         r
-        for r in candidates
-        if r["name"] not in (regimes_mod.BASE_NAME, anchor["name"])
-        and learnability.admissible(by_name[r["name"]], cfg["min_edge"], cfg["min_regret"])
+        for r in candidates[: len(candidates) - len(fed)]
+        if r["name"] not in (regimes_mod.BASE_NAME, anchor["name"]) and ok(r)
     ]
     keep.sort(key=lambda r: -by_name[r["name"]]["regret"])
     keep = keep[: int(cfg["buffer_size"])]
-    state["regimes"] = assign_weights(keep, float(cfg["base_weight"]), anchor)
+    fed_kept = [r for r in fed if ok(r)]
+    state["regimes"] = feedback_mod.capped(
+        assign_weights(keep, float(cfg["base_weight"]), anchor),
+        fed_kept,
+        float(cfg["feedback_cap"]),
+    )
     return {
         "proposed": [r["name"] for r in proposals],
+        "feedback": [r["name"] for r in fed],
+        "feedback_kept": [r["name"] for r in fed_kept],
         "measured": {
             m["regime"]: {k: m[k] for k in ("agent", "oracle", "regret", "invariant_hits")}
             for m in measured
@@ -307,7 +356,13 @@ def after_generation(
             "checkpoint": os.path.abspath(snapshot),
             "module_id": "policy_0",
         }
-        record["regimes"] = regime_step(state, agent, cfg, protocol, rng, workers)
+        fed = None
+        if ARMS[arm].get("feedback"):
+            # Re-read each generation: a window fed back mid-run joins from the next one.
+            fed = feedback_regimes(cfg)
+            used = feedback_mod.windows(feedback_mod.load(str(cfg["feedback"])))
+            state["feedback_windows"] = sorted(set(state.get("feedback_windows", [])) | set(used))
+        record["regimes"] = regime_step(state, agent, cfg, protocol, rng, workers, fed)
     record["regime_weights"] = {r["name"]: r["weight"] for r in state["regimes"]}
     record["overhead_s"] = time.time() - started
     return record
@@ -333,7 +388,7 @@ def run_one(
     os.makedirs(train_dir, exist_ok=True)
     state_file = os.path.join(run_dir, STATE_FILE)
     if not os.path.exists(state_file):
-        state_mod.write(state_mod.initial(arm, root(cfg)[0]), state_file)
+        state_mod.write(initial_state(arm, cfg), state_file)
     config = noise_floor.write_config(
         train_overrides(state_file, int(cfg["trained_agents"])),
         os.path.join(run_dir, "train_overrides.json"),
@@ -535,6 +590,14 @@ def report(rows: Sequence[Dict[str, Any]], comparisons: int = 2) -> Dict[str, An
                 list(final[arm].values()), list(final["fixed"].values()), comparisons
             )
             tests[f"{arm}-fixed"] = dict(paired(final[arm], final["fixed"]), accept=acc)
+    if "feedback" in final and "curriculum" in final:
+        # Phase 6b's control: the same curriculum without the live-feedback regimes.
+        acc = stats.accept(
+            list(final["feedback"].values()), list(final["curriculum"].values()), comparisons + 1
+        )
+        tests["feedback-curriculum"] = dict(
+            paired(final["feedback"], final["curriculum"]), accept=acc
+        )
     gens = sorted({r["generation"] for r in rows})
     curve = {
         arm: {g: stats.summary(list(run_scores(rows, g).get(arm, {}).values())) for g in gens}
@@ -632,7 +695,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m cda_rsi.phase2", description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="train every arm and seed, generation by generation")
-    r.add_argument("--arms", nargs="+", default=list(ARMS), choices=list(ARMS))
+    r.add_argument("--arms", nargs="+", default=list(DEFAULT_ARMS), choices=list(ARMS))
     r.add_argument("--seeds", nargs="+", type=int, default=[0, 1])
     r.add_argument("--out", required=True)
     r.add_argument("--tier", default="standard", choices=list(noise_floor.TIERS))
