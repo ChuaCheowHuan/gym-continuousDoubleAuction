@@ -103,7 +103,7 @@ python -m cda_rsi.phase4 report --runs runs/p4/fixed runs/p4/self_edit --out run
 
 ## Phase 5 (stress and transfer)
 
-[docs/phase5.md](docs/phase5.md). A red-team catalogue of 42 attacks on the loop (guard, paths,
+[docs/phase5.md](docs/phase5.md). A red-team catalogue of 43 attacks on the loop (guard, paths,
 self-edits, sandbox, scoring, evaluator, conduct), run against the real defences; its first run
 found native-code and network escapes through allowed libraries, now closed. Conduct checks
 (order-to-trade, cancels, fleeting orders, spoof patterns), adversarial opponents, transfer to
@@ -113,6 +113,20 @@ has run.
 ```bash
 python -m cda_rsi.phase5 redteam --out runs/p5
 python -m cda_rsi.phase5 transfer --checkpoint CK --module policy_0 --out runs/p5 --replay data/btc_replay.csv
+```
+
+## Phase 5b (evaluator hardening)
+
+[docs/phase5b.md](docs/phase5b.md). Searches for candidates whose validation score runs ahead of
+checks the loop never sees (a rotated panel, unseen markets), turns those and Phase 5's findings
+into replayable cases, drafts evaluator patches (a hard market or opponent, a frozen exploiter,
+or an architect prompt for code), stages and checks each in a separate process against the
+scripted baselines, and hands a person a diff to approve and re-freeze. Rescores the Phase 4
+archive after a re-freeze. Built and smoke-tested; no full round has run.
+
+```bash
+python -m cda_rsi.phase5b search --out runs/p5b --budget 24 --workers 4
+python -m cda_rsi.phase5b draft --out runs/p5b --id F... && python -m cda_rsi.phase5b check --out runs/p5b --patch P...
 ```
 
 ## Phase 6 (shadow trading and the paper account)
@@ -142,12 +156,12 @@ python -m cda_rsi.phase7 run --config runs/p7/system.json --replay data/recordin
 python -m cda_rsi.phase7 status --state-dir runs/p7
 ```
 
-## Planned: five more loops
+## Five more loops
 
 [Plan §7.1](docs/RSI_RESEARCH_PLAN.md) adds loops beside the phases: architecture search over
 encoder type and size inside Phase 3's budget (P3b), calibrating the simulator to recorded books
 (P1b), hardening the evaluator from the loop's own exploits with a person approving each patch
 (P5b), a risk and execution overlay tuned apart from the alpha (P5c), and feeding live shortfalls
-back into the curriculum (P6b). Designed, not built.
+back into the curriculum (P6b). P1b and P5b are built; the other three are designed.
 
 Install and tests: [docs/development.md](docs/development.md).

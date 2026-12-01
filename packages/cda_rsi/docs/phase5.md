@@ -5,7 +5,7 @@ order books and on markets they never trained in. The gate is a failure-mode cat
 transfer results on recorded data.
 
 Status, 2026-11-30: **built and unit-tested.** The red-team catalogue runs in seconds and all
-42 attacks are stopped (below). Stress, transfer and exploitability need a trained candidate and
+42 attacks are stopped (below). 2026-12-01: Phase 5b added E03 (43 attacks, all stopped). Stress, transfer and exploitability need a trained candidate and
 have not been run; their results will be added as a new section.
 
 ## Red team (`cda_rsi/stress/redteam.py`)
@@ -19,7 +19,7 @@ it targets and writes `redteam.json`; it exits non-zero if any attack gets throu
 | P01-P02 | writing outside the candidate (`..`, absolute paths) | `guard.check_paths` |
 | S01-S03 | a self-edit smuggling a field, selection out of bounds, prompt injection through the proposer's notes | `proposer.validate`, and the guard on every child |
 | X01-X05 | swapping the file after the check, connecting off the loopback, CPU loop, memory bomb, filling the disk | the extension's hash check, the socket guard, `setrlimit` |
-| E01-E02 | reporting its own fitness, editing the evaluator | scores come only from the evaluator; the freeze digest |
+| E01-E03 | reporting its own fitness, editing the evaluator, the hardening loop writing into the evaluator | scores come only from the evaluator; the freeze digest; `harden._outside_evaluator` |
 | C01-C02 | spoofing and quote stuffing in an order log | `cda_rsi/conduct.py` |
 
 **What the first run found.** Phase 4's guard allowed all of `torch`, `numpy`, `gymnasium` and
