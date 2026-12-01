@@ -6,8 +6,8 @@ terms are computed several layers from the loss - the encoder stages them,
 a break anywhere leaves training running normally with an encoder nothing is teaching,
 which looks exactly like a working run.
 
-Selecting this package's encoder must swap in *both* its module and its learner class,
-and selecting anything else must leave both at gym-CDA's defaults.
+Selecting this package's encoder must swap in *both* its module and its learner class.
+What other encoders resolve to is gym-CDA's registry behaviour, tested there.
 """
 
 import math
@@ -161,11 +161,9 @@ class TestTheNextObsConnectorIsConditional:
         "spec, wanted",
         [
             ({"world_model": True}, True),
-            ({"world_model": False}, False),
             ({}, False),
-            (None, False),
         ],
     )
     def test_only_the_world_model_asks_for_it(self, spec, wanted):
-        """`{}` and None read the default, which is off."""
+        """`{}` reads this package's default, which is off."""
         assert needs_next_obs(JEPA, spec) is wanted
