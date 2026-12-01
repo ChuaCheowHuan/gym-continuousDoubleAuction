@@ -42,16 +42,6 @@ class TestTheValuePassDoesNotRunTheObjective:
         module.compute_values(sample_batch(spaces[0], n=8, module=module))
         assert encoder.take_jepa_stats() is None
 
-    def test_the_global_torch_rng_is_not_advanced(self, spaces):
-        module, _ = _shared_module(spaces)
-        batch = sample_batch(spaces[0], n=8, module=module)
-        torch.manual_seed(123)
-        before = torch.get_rng_state().clone()
-
-        module.compute_values(batch)
-
-        assert torch.equal(before, torch.get_rng_state())
-
     def test_the_objective_is_back_on_afterwards(self, spaces):
         module, encoder = _shared_module(spaces)
         module.compute_values(sample_batch(spaces[0], n=8, module=module))
@@ -127,11 +117,3 @@ class TestMaskSamplingHasItsOwnGenerator:
             ).tolist()
 
         assert first_mask() == first_mask()
-
-    def test_two_encoders_with_the_same_settings_share_the_initial_stream(self, spaces):
-        """Only the actor runs the objective, so identical settings may share masks;
-        what matters is that the stream does not depend on how many were built first."""
-        torch.manual_seed(5)
-        _, first = _shared_module(spaces)
-        _, second = _shared_module(spaces)
-        assert first._mask_rng().initial_seed() == second._mask_rng().initial_seed()

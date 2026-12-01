@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Tests pruned (142 to 130, about a quarter faster).** Removed tests that another test already
+  implies or that exercise only gym-CDA: the separate "inference forward works" check (the
+  rollout-determinism test runs the same path), "unknown spec key" (gym-CDA's
+  `test_encoder_registry`), a dense encoder producing no JEPA loss (never reaches this package),
+  the world model's "target takes no gradient" (the target's `requires_grad` is already pinned
+  off), the inference-only size check (folded into the inference-only build test, which now
+  turns the world model on and checks all three parts are gone), the missing-axis fallback (the
+  `n_hist` mask test covers it), the value pass's global-RNG check, the shared-initial-stream
+  check (the build-order test catches the same bug), the direct `verify_fingerprint` calls
+  (gym-CDA's `test_pretrained_format.py`) and two default-resolution cases of the NEXT_OBS test.
+- **Docs corrected.** The measured `jepa_latent_std` scale (about 0.006 fresh, 0.15-0.18 after a
+  short pretraining run) replaces the claim that 0.2 is a fresh encoder's healthy scale, in the
+  `VARIANCE_TARGET` comment and `docs/settings.md`. `docs/migration.md` says training changed
+  after 0.1.0 (#4, #22, #13). `docs/jepa.md` names `jepa_offdiag_cov` correctly, drops a test
+  that does not exist here, and says how episode boundaries are handled.
 - **Tests that belonged to gym-CDA removed.** `test_wiring.py` no longer asserts that the
   other encoders keep the default Learner and module classes, or that they do not ask for the
   NEXT_OBS connector: that is gym-CDA's registry behaviour and gym-CDA's own

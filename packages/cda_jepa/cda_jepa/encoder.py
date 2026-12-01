@@ -159,16 +159,17 @@ DISCRETE_ACTIONS = ("category", "order_slot", "price", "price_offset")
 BOX_ACTIONS = ("size",)
 
 #: Floor the variance hinge pushes the across-batch standard deviation above.
-#: Not a knob. The statistic is now taken across observations at each masked
-#: position (#4), whose healthy scale on a fresh default encoder is about 0.2,
-#: not the ~0.9 the old position-mixed statistic reported. A target of 1.0 is
-#: reachable for layer-normed rows only when the batch mean is zero in every
-#: dimension; it made the corrected hinge dominate the objective, so the first
-#: 100 pretraining steps raised the spread but never reduced the prediction
-#: loss. 0.2 is the scale at which the hinge is near-off on a healthy encoder
-#: and bites when the spread falls. The target stays a research decision
-#: (cda_jepa #22); this is the value that keeps #4's corrected statistic
-#: trainable.
+#: Not a knob. The statistic is taken across observations at each masked
+#: position (#4). It reads about 0.006 on a fresh default encoder and about
+#: 0.15-0.18 after 60-300 pretraining steps on random-agent books, against the
+#: ~0.9 the old position-mixed statistic reported. A target of 1.0 is reachable
+#: for layer-normed rows only when the batch mean is zero in every dimension;
+#: it made the corrected hinge dominate the objective, so the first 100
+#: pretraining steps raised the spread but never reduced the prediction loss.
+#: At 0.2 the hinge is fully on at initialisation and still slightly on at
+#: those trained readings, so it is a mild, constant pressure rather than a
+#: switch that only bites in a collapse. The target stays a research decision
+#: (cda_jepa #22); this is the value that keeps #4's statistic trainable.
 VARIANCE_TARGET = 0.2
 
 
@@ -849,10 +850,10 @@ class TorchJEPAEncoder(TorchModel, Encoder):
         # applies its variance term to the embeddings being trained; BYOL stops the
         # gradient on the target branch alone.
         #
-        # Layer-normed like the target before the statistics are taken, so
-        # `VARIANCE_TARGET` of 1.0 means the same thing on both sides. The
+        # Layer-normed like the target before the statistics are taken, so the
+        # statistic is on the same scale as the target the predictor chases. The
         # normalisation is per token, over the feature dimension, so it does not
-        # touch the across-batch variance these terms are about.
+        # remove the across-batch variance these terms are about.
         online = F.layer_norm(predicted, predicted.shape[-1:])
 
         # A collapsed JEPA drives `loss` to ZERO, which reads as success - so

@@ -21,7 +21,7 @@ submodules, so nothing runs until all four are in place.
    `pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@<ref>"`.
    Record the gym-CDA commit next to any result: CI tests against `master`, which moves.
 5. **This package.** `pip install -e ".[test]"`. Editable is fine for every test.
-6. **Run.** `python -m pytest -q` (about half a minute; `test_wiring` builds and trains a real
+6. **Run.** `python -m pytest -q` (under a minute; `test_wiring` builds and trains a real
    `Algorithm`, so it needs no GPU but does start Ray). Then `ruff check . && ruff format --check .`.
 
 ## Reproducing a claim

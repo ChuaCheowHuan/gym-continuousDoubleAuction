@@ -37,15 +37,6 @@ class TestTheEncoderContract:
         assert torch.isfinite(out[Columns.ACTION_DIST_INPUTS]).all()
         assert torch.isfinite(values).all()
 
-    def test_inference_forward_works(self, spaces):
-        """The rollout path, which is a different method from the train one."""
-        obs_space, _ = spaces
-        module = build_module(spaces, JEPA)
-
-        out = module.forward_inference(sample_batch(obs_space, module=module))
-
-        assert torch.isfinite(out[Columns.ACTION_DIST_INPUTS]).all()
-
     def test_state_round_trips(self, spaces):
         """Checkpointing and champion snapshots both depend on this."""
         obs_space, _ = spaces
@@ -427,18 +418,6 @@ class TestJEPA:
         with pytest.raises(ValueError, match="mask_axis"):
             build_module(spaces, JEPA, spec={"mask_axis": "diagonal"})
 
-    def test_unknown_spec_key_raises(self, spaces):
-        with pytest.raises(ValueError, match="Unknown key"):
-            build_module(spaces, JEPA, spec={"mask_rate": 0.5})
-
-    def test_a_dense_encoder_produces_no_jepa_loss(self, spaces):
-        """The plumbing is inert for every other architecture."""
-        obs_space, _ = spaces
-        module = build_module(spaces, "transformer")
-        module.train()
-        out = module._forward_train(sample_batch(obs_space, n=4, module=module))
-        assert JEPA_AUX_LOSS not in out
-
 
 class TestJEPAWorldModel:
     """`z_hat_{t+1} = P(z_t, a_t)`, the action-conditioned term.
@@ -494,19 +473,6 @@ class TestJEPAWorldModel:
         assert JEPA_WORLD_LOSS not in out
         # The masked objective still ran; only the world-model term is absent.
         assert JEPA_AUX_LOSS in out
-
-    def test_the_target_takes_no_gradient(self, spaces):
-        """The world model's target comes from the EMA trunk, same as the
-        masked objective's. A gradient reaching it would end the asymmetry."""
-        obs_space, act_space = spaces
-        module = build_module(spaces, JEPA, spec={"world_model": True})
-        module.train()
-
-        out = module._forward_train(self._batch(obs_space, act_space))
-        out[JEPA_WORLD_LOSS].backward()
-
-        target = module.encoder.actor_encoder.target_trunk
-        assert all(p.grad is None for p in target.parameters())
 
     def test_the_prediction_depends_on_the_action(self, spaces):
         """Otherwise it is not action-conditioned at all - it would be
@@ -576,37 +542,10 @@ class TestJEPAReviewRegressions:
         RLlib's own stripping loop, for a dotted path whose target *exists*,
         traverses to the leaf and calls `delattr` on the **module** rather than
         the leaf's parent.
+
+        The world model is on, so all three training-only parts must be gone.
         """
         obs_space, act_space = spaces
-        spec = build_trainable_module_spec(obs_space, act_space, encoder_type=JEPA)
-        spec.inference_only = True
-
-        module = spec.build()
-        encoder = module.encoder.actor_encoder
-        for part in ("target_trunk", "predictor"):
-            assert getattr(encoder, part, None) is None, part
-
-    def test_the_world_model_is_declared_only_when_it_exists(self, spaces):
-        """It is an attribute set to None when off, so `hasattr` alone would
-        declare a submodule that is not there - and `setup` would then try to
-        delete it."""
-        off = build_module(spaces, JEPA, vf_share_layers=False)
-        on = build_module(spaces, JEPA, spec={"world_model": True}, vf_share_layers=False)
-
-        assert "encoder.actor_encoder.world_model" not in (off.get_non_inference_attributes())
-        assert "encoder.actor_encoder.world_model" in (on.get_non_inference_attributes())
-
-    def test_an_inference_only_module_is_smaller(self, spaces):
-        """The point of declaring them: a champion should not carry a second
-        encoder it never runs."""
-        obs_space, act_space = spaces
-        full = build_trainable_module_spec(
-            obs_space,
-            act_space,
-            encoder_type=JEPA,
-            encoder_specs={JEPA: {"world_model": True}},
-        ).build()
-
         spec = build_trainable_module_spec(
             obs_space,
             act_space,
@@ -614,11 +553,20 @@ class TestJEPAReviewRegressions:
             encoder_specs={JEPA: {"world_model": True}},
         )
         spec.inference_only = True
-        stripped = spec.build()
 
-        assert sum(p.numel() for p in stripped.parameters()) < 0.5 * sum(
-            p.numel() for p in full.parameters()
-        )
+        module = spec.build()
+        encoder = module.encoder.actor_encoder
+        for part in ("target_trunk", "predictor", "world_model"):
+            assert getattr(encoder, part, None) is None, part
+
+    def test_the_world_model_is_declared_when_it_exists(self, spaces):
+        """It is an attribute set to None when off, so `hasattr` alone would
+        declare a submodule that is not there - and `setup` would then try to
+        delete it."""
+        on = build_module(spaces, JEPA, spec={"world_model": True}, vf_share_layers=False)
+
+        # Off is pinned by `test_non_inference_attributes_extend_the_base_list`.
+        assert "encoder.actor_encoder.world_model" in on.get_non_inference_attributes()
 
     def test_only_one_branch_runs_the_objective(self, spaces):
         """`vf_share_layers` is false by default, so the critic gets its own
@@ -733,20 +681,6 @@ class TestMasksFollowTheirAxis:
         assert layout.k_rows not in masked, "the global token must stay visible"
         assert 0 < len(masked) < layout.k_rows
         assert masked == list(range(masked[0], masked[-1] + 1)), "the band is not contiguous"
-
-    def test_a_missing_axis_still_falls_back_to_a_random_mask(self, layout_for_spaces):
-        """`time` tokenisation has no level axis; asking for one is not an error."""
-        layout = layout_for_spaces
-        total = layout.n_hist
-        masked = sample_mask(
-            total,
-            layout,
-            "time",
-            "level",
-            0.4,
-            torch.Generator().manual_seed(0),
-        )
-        assert 0 < len(masked) < total
 
 
 class TestTheLearnerReadsThroughADDPWrapper:

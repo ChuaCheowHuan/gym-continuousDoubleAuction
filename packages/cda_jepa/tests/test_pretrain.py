@@ -303,19 +303,6 @@ class TestTheCheckpoint:
             features_module.latents(target, corpus),
         )
 
-    def test_a_mismatched_architecture_is_refused(self, saved, spec_block):
-        """The weights are *that* architecture's weights. Loading a d_model 128
-        checkpoint into a d_model 256 encoder must fail here, not as a shape
-        error several frames away - or, worse, as a partial load."""
-        path, _module = saved
-        with pytest.raises(ValueError, match="does not match"):
-            pretrain_pkg.verify_fingerprint(path, JEPA, {**spec_block, "d_model": 256})
-
-    def test_a_different_encoder_type_is_refused(self, saved, spec_block):
-        path, _module = saved
-        with pytest.raises(ValueError, match="does not match"):
-            pretrain_pkg.verify_fingerprint(path, "transformer", spec_block)
-
 
 class TestTrainingStartsFromIt:
     """The point of pretraining: a real training spec must carry the weights."""

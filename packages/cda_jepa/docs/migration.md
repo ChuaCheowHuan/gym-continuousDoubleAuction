@@ -56,3 +56,13 @@ off and on and the trunk shared or not. That test was removed after 0.1.0: it co
 gym-CDA 2.2, and later gym-CDA versions have no `jepa` of their own to compare with. The gather is
 now written inline again (#5), so the tensors are still identical and the encoder no longer imports
 the fork's top-level `src` package.
+
+Training is **not** the same as 0.1.0 after the fixes that followed it, so compare runs only
+within one version:
+
+- `jepa_latent_std` is taken across the batch at each masked position (#4). The old statistic stayed
+  near 0.9 even when every observation mapped to one latent; the new one falls to near 0 then.
+- The variance hinge's target is 0.2, not 1.0 (#22), so the objective itself changed.
+- The mask stream is seeded from the encoder's settings and saved in its `state_dict` as
+  `_mask_state` (#13), so the same seed draws different masks than before. A checkpoint written
+  before that change still loads; its stream starts fresh.
