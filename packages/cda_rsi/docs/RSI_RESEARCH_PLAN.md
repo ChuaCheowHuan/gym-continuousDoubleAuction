@@ -77,6 +77,62 @@ position, depth, flow) where small edges compound, outcomes are measurable to th
 checks NAV conservation every episode), and opponents adapt. That makes it a good test of whether
 improvement is real or only relative to a weak field.
 
+### 2.3 How the levels and loops fit together
+
+Read the diagram from the inside out. L0 trades in the market and learns from it. Each level above
+it changes how the level below learns, and L3 can also rewrite its own proposer. The five loops
+(dashed boxes) feed in from the side. Nothing is kept on training return: the frozen evaluator
+scores every candidate, and its scores go to the archive that every proposer reads.
+
+```mermaid
+flowchart TB
+    subgraph LEVELS["The four levels (each changes how the level below learns)"]
+        direction TB
+        L3["<b>L3 Code</b><br/>LLM coder: features, encoder, reward,<br/>new algorithms, its own prompts"]
+        L2["<b>L2 Learner</b><br/>algorithm, loss, optimiser,<br/>hyperparameters, plasticity"]
+        L1["<b>L1 Curriculum</b><br/>opponent pool, market regimes,<br/>information process"]
+        L0["<b>L0 Policy</b><br/>network weights,<br/>trained by RL in a league"]
+        L3 -->|"a new algorithm joins the menu"| L2
+        L3 -->|"new features, encoder, reward"| L0
+        L3 -.->|"edits its own proposer<br/>(the recursive step)"| L3
+        L2 -->|"how L0 learns"| L0
+        L1 -->|"who and what L0 trades against"| L0
+    end
+
+    subgraph SCORE["Scoring (outside the editable tree)"]
+        EVAL["<b>Frozen evaluator</b><br/>held-out panel and regimes,<br/>scores at liquidation value"]
+        ARC[("archive<br/>every candidate and its score")]
+        EVAL --> ARC
+    end
+
+    L0 -->|"trained candidate"| EVAL
+    ARC -->|"scores pick the next proposals"| L1
+    ARC --> L2
+    ARC --> L3
+
+    ARCH["Architecture search (P3b)<br/>network type and size"]:::loop
+    CAL["Simulator calibration (P1b)<br/>background traders fitted<br/>to recorded books"]:::loop
+    LIVE["Live feedback (P6b)<br/>market states where<br/>live results fall short"]:::loop
+    HARD["Evaluator hardening (P5b)<br/>patches from the loop's<br/>own exploits"]:::loop
+    RISK["Risk and execution (P5c)<br/>sizing, limits,<br/>order placement"]:::loop
+
+    ARCH -->|"part of L2's search"| L2
+    CAL -->|"a more realistic market"| L1
+    LIVE -->|"capped extra regimes"| L1
+    HARD -->|"a person approves<br/>every re-freeze"| EVAL
+    L0 -->|"the alpha"| RISK
+    RISK -->|"orders"| MKT["Live market<br/>(shadow, then paper)"]
+    MKT -->|"recordings"| CAL
+    MKT -->|"closed, scored windows"| LIVE
+    EVAL -.->|"exploits it missed"| HARD
+
+    classDef loop fill:#fff7e0,stroke:#c08a00,stroke-dasharray:4 3
+```
+
+Two rules keep the picture honest. Only a person changes the evaluator (evaluator
+hardening drafts, a person re-freezes), and live data only shapes training (live feedback,
+calibration); it never ranks or accepts a candidate (§11.1).
+
 ## 3. Research questions
 
 - **RQ1 Baseline dynamics.** Against a fixed held-out panel, does today's league improve
