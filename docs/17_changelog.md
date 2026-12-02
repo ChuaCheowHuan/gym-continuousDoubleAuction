@@ -4958,3 +4958,12 @@ overview documents.
   market has no outside data or that training is PPO only (the `exogenous` key, [31](31_exogenous_market.md),
   and the algorithm menu, [32](32_algorithms.md)); [07](07_reward_function.md) §2.2 says training
   defaults to `liquidation` and that each holder is valued against the whole book (#392).
+
+## 126. Stateful modules in `train.evaluate.act` (2026-12-02)
+
+- **#401 · evaluate.** `act` can play an `lstm` module: the caller passes `memory`, a per-agent
+  dict emptied at each episode start, and the recurrent state is carried in it step to step.
+  Stateless modules are unchanged. `roll_episode` passes one per agent. cda_rsi's evaluator calls
+  `act` for its module seats, so scoring an `lstm` candidate there also needs its seat to pass
+  `memory` (a cda_rsi evaluator change). Unit total 2,174 (4 new in `test_evaluate.py`),
+  integration 140, suite 2,314 ([29](29_fixed_issues.md)).

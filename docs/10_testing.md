@@ -70,7 +70,7 @@ Counts re-measured with `--collect-only`.
 | `test_order_slot.py` | 17 | `order_slot`: cancel by slot, cancel-all, modify by slot and by FIFO, clamping, the cash check on the slotted order, the head in the action space, and a random-play hit-rate floor (S3-24 phase 2) |
 | `test_dead_action_penalty.py` | 3 | The sixth reward term: zero by default and bit-for-bit neutral, charged per miss when set, forwarded by `TrainConfig` |
 | `test_layout_version.py` | 16 | The layout stamp: written beside every checkpoint, passes for the current layout, refuses a version, field or `book_mode` mismatch by name (S4-19, S3-15) |
-| `test_evaluate.py` | 10 | `train.evaluate`'s pure half: unbatching a Dict action, per-module means, the rendered table, the CLI defaults (S4-12), a relative checkpoint path reaching Ray absolute (#316), the extension and class guards before a restore (#336), and the Python-minor refusal before unpickling (#367) |
+| `test_evaluate.py` | 14 | `train.evaluate`'s pure half: unbatching a Dict action, per-module means, the rendered table, the CLI defaults (S4-12), a relative checkpoint path reaching Ray absolute (#316), the extension and class guards before a restore (#336), the Python-minor refusal before unpickling (#367), and `act` on a stateful `lstm` module: its state carried step to step in a per-agent `memory`, a clear refusal without one, a stateless module unchanged, and `roll_episode` playing it (#401) |
 | `test_tick_grid.py` | 18 | Every action price sits on the `tick_size` grid; upsert and cancel find their order on a fractional tick (S3-4) |
 | `test_modify_order.py` | 6 | The six modify-order accounting scenarios |
 | `test_new_action_space.py` | 18 | Action decoding, ghost pricing, `tick_size` reaching the action layer, price levels matching book depth |
@@ -167,7 +167,7 @@ Counts re-measured with `--collect-only`.
 | `test_exogenous.py` | 37 | The `exogenous` key: off by default and drawing nothing, the merge and every refused value, background accounts after the agents with the spaces unchanged, NAV conservation on every step under both clearing modes with fees, seeded repeats, the fundamental independent of the agents, the book tracking it and the informed trader profiting, settlement hand-worked for a long and a short, the replay book, its scaling, start and refusals ([31](31_exogenous_market.md)) |
 | `test_algorithms.py` | 36 | The `algorithm` menu ([32](32_algorithms.md)): PPO builds what it did, APPO and IMPALA their own config, Learner and module, APPO's target network masked like the live one, settings reaching the algorithm and nulls keeping RLlib's default, every refused key, the algorithm unrestorable and read from the config class, extensions PPO-only unless they list another, and `init_weights_from` checked |
 | `test_sac.py` | 11 | Hybrid-action SAC ([32](32_algorithms.md) §6) on the env's spaces: heads in the Dict's order and the "auto" entropy target, no masked category ever sampled, the actor's one-hot sample carrying gradients, replayed actions encoded, `_forward_train` giving RLlib's continuous loss its keys with the critic frozen for the actor, target networks, the menu entry, settings split between `.training()` and `.env_runners()` with SAC's learning rates, and the refusals (a non-`mlp` encoder, a key SAC does not take, a single-agent replay buffer) |
-| **unit total** | **2,170** | |
+| **unit total** | **2,174** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -194,7 +194,7 @@ Counts re-measured with `--collect-only`.
 
 ```mermaid
 mindmap
-  root((2,310 tests))
+  root((2,314 tests))
     Simulator
       orderbook 88
         the demo scripts as tests, a shadow model
@@ -267,7 +267,7 @@ mindmap
         obs layout, tokenisation
         the contract every encoder meets
         transformer, lstm, MoE specifics
-      tooling 53
+      tooling 57
         speed regression against a calibration loop
         lint enforced, comparison driver
         evaluate a checkpoint, export its weights

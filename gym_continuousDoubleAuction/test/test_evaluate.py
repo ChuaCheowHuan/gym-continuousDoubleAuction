@@ -5,6 +5,7 @@ from typing import ClassVar
 import numpy as np
 import pytest
 import torch
+import tree
 
 from gym_continuousDoubleAuction.train import evaluate
 
@@ -243,3 +244,76 @@ class TestARestoreIsGuardedLikeTraining:
         )
         with pytest.raises(ValueError, match="was written by Python"):
             evaluate.evaluate(str(tmp_path), episodes=1, seed=0, deterministic=True)
+
+
+@pytest.fixture(scope="module")
+def stateful_setup():
+    """An untrained `lstm` and `transformer` module, and one observation."""
+    from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv,
+    )
+    from gym_continuousDoubleAuction.test.test_encoder_architectures import build_module
+
+    env = continuousDoubleAuctionEnv({})
+    agent = env.agents[0]
+    spaces = (env.get_observation_space(agent), env.get_action_space(agent))
+    obs, _ = env.reset(seed=0)
+    return build_module(spaces, "lstm"), build_module(spaces, "transformer"), obs[agent]
+
+
+class TestAStatefulModule:
+    """`act` on an `lstm` module (issue #401).
+
+    `act` fed one observation with no time rank and no recurrent state, so a
+    stateful module could not be played at all: evaluate.py and every scorer
+    built on `act` (cda_rsi's evaluator) crashed on the first step.
+    """
+
+    def test_plays_several_steps_and_carries_its_state(self, stateful_setup):
+        module, _, obs = stateful_setup
+        assert module.is_stateful()
+        memory: dict = {}
+        action = evaluate.act(module, obs, True, True, False, memory=memory)
+        first = [t.clone() for t in tree.flatten(memory["state"])]
+        evaluate.act(module, obs, True, True, False, memory=memory)
+        second = tree.flatten(memory["state"])
+
+        assert module.action_space.contains(action)
+        assert any(not torch.equal(a, b) for a, b in zip(first, second))
+
+    def test_without_memory_it_says_why(self, stateful_setup):
+        module, _, obs = stateful_setup
+        with pytest.raises(ValueError, match="memory"):
+            evaluate.act(module, obs, True, True, False)
+
+    def test_a_stateless_module_ignores_memory(self, stateful_setup):
+        _, module, obs = stateful_setup
+        memory: dict = {}
+        torch.manual_seed(0)
+        with_memory = evaluate.act(module, obs, False, True, False, memory=memory)
+        torch.manual_seed(0)
+        without = evaluate.act(module, obs, False, True, False)
+
+        assert memory == {}
+        for key in without:
+            assert np.array_equal(np.asarray(with_memory[key]), np.asarray(without[key]))
+
+    def test_roll_episode_plays_it_with_a_state_per_agent(self, stateful_setup):
+        """The evaluate loop gives each agent its own state, fresh each episode."""
+        from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
+            continuousDoubleAuctionEnv,
+        )
+
+        module, _, _ = stateful_setup
+
+        class _Algo:
+            config = type("C", (), {"normalize_actions": True, "clip_actions": False})()
+
+            def get_module(self, module_id):
+                return module
+
+        env = continuousDoubleAuctionEnv({"max_step": 5})
+        record = evaluate.roll_episode(
+            _Algo(), env, lambda agent, ep: "policy_0", 0, seed=0, deterministic=True
+        )
+        assert record["steps"] == 5

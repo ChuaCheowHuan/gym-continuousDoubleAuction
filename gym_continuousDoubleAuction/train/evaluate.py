@@ -70,7 +70,40 @@ def _unbatch(value):
     return int(row) if row.ndim == 0 and np.issubdtype(row.dtype, np.integer) else row
 
 
-def act(module, obs: np.ndarray, deterministic: bool, normalize: bool, clip: bool):
+def _step_batch(module, obs: np.ndarray, memory: Optional[dict]):
+    """The one-step forward batch, and whether it carries a time rank.
+
+    A stateful module (the `lstm` encoder) is trained on `(B, T, obs)` with a
+    `STATE_IN` tree, which RLlib's connectors add and thread through. Here that
+    is `(1, 1, obs)`, and the state lives in `memory["state"]`: the caller owns
+    `memory`, keeps one per agent, and starts each episode with an empty one
+    (issue #401). A stateless module takes `(1, obs)` and leaves `memory` alone.
+    """
+    import torch
+    import tree
+    from ray.rllib.core.columns import Columns
+
+    x = torch.as_tensor(obs, dtype=torch.float32)
+    if not module.is_stateful():
+        return {Columns.OBS: x[None, :]}, False
+    if memory is None:
+        raise ValueError(
+            "a stateful module needs `memory`: pass a dict per agent, empty at each episode start"
+        )
+    if "state" not in memory:
+        memory["state"] = module.get_initial_state()
+    state_in = tree.map_structure(lambda s: torch.as_tensor(s)[None], memory["state"])
+    return {Columns.OBS: x[None, None, :], Columns.STATE_IN: state_in}, True
+
+
+def act(
+    module,
+    obs: np.ndarray,
+    deterministic: bool,
+    normalize: bool,
+    clip: bool,
+    memory: Optional[dict] = None,
+):
     """One agent's action from one module, the env-runner way.
 
     A PPO module's Box heads are Gaussians over a *normalised* range when the
@@ -81,8 +114,12 @@ def act(module, obs: np.ndarray, deterministic: bool, normalize: bool, clip: boo
     the same unsquash (or clip, under `clip_actions`) is applied here. A module that
     emits `Columns.ACTIONS` directly, the random baselines, already samples
     inside the space.
+
+    A stateful module needs `memory` (see `_step_batch`); its time rank of 1 is
+    dropped from the outputs, so the rest is the stateless path.
     """
     import torch
+    import tree
     from ray.rllib.core.columns import Columns
     from ray.rllib.utils.spaces.space_utils import (
         clip_action,
@@ -90,9 +127,12 @@ def act(module, obs: np.ndarray, deterministic: bool, normalize: bool, clip: boo
         unsquash_action,
     )
 
-    batch = {Columns.OBS: torch.as_tensor(obs[None, :], dtype=torch.float32)}
+    batch, timed = _step_batch(module, obs, memory)
     with torch.no_grad():
         out = module.forward_inference(batch)
+    if timed:
+        memory["state"] = tree.map_structure(lambda s: s[0], out.pop(Columns.STATE_OUT))
+        out = {k: tree.map_structure(lambda v: v[:, 0], v) for k, v in out.items()}
     if Columns.ACTIONS in out:
         return _unbatch(out[Columns.ACTIONS])
     dist_cls = module.get_inference_action_dist_cls()
@@ -180,9 +220,18 @@ def roll_episode(
     # the whole episode's length understated every fraction.
     agent_steps = {agent: 0 for agent in env.possible_agents}
     terminated = set()
+    # One recurrent state per agent, fresh each episode (issue #401).
+    memory: Dict[str, dict] = {agent: {} for agent in env.possible_agents}
     while True:
         actions = {
-            agent: act(modules[assignment[agent]], obs[agent], deterministic, normalize, clip)
+            agent: act(
+                modules[assignment[agent]],
+                obs[agent],
+                deterministic,
+                normalize,
+                clip,
+                memory=memory[agent],
+            )
             for agent in env.agents
         }
         obs, rewards, terminateds, truncateds, infos = env.step(actions)
