@@ -6,6 +6,8 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- Plan §2.3: one diagram of how the four levels and the five loops fit together
+  ([docs/RSI_RESEARCH_PLAN.md](docs/RSI_RESEARCH_PLAN.md)).
 - Review cleanup (2026-12-01): 15 tests that repeated the red-team catalogue or checked nothing
   removed; the exogenous noise floor (σ 1.41 points) recorded in [docs/phase1.md](docs/phase1.md);
   review findings filed as issues #23 to #32 and noted where the docs described the guard and
