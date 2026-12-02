@@ -80,9 +80,10 @@ improvement is real or only relative to a weak field.
 ### 2.3 How the levels and loops fit together
 
 Read the diagram from the inside out. L0 trades in the market and learns from it. Each level above
-it changes how the level below learns, and L3 can also rewrite its own proposer. The five loops
-(dashed boxes) feed in from the side. Nothing is kept on training return: the frozen evaluator
-scores every candidate, and its scores go to the archive that every proposer reads.
+it changes how the level below learns, and L3 can also rewrite its own proposer. The levels are
+the blue boxes. The five loops are the orange dashed boxes labelled "Loop 1" to "Loop 5", grouped
+in their own box, and they feed in from the side. Nothing is kept on training return: the frozen
+evaluator scores every candidate, and its scores go to the archive that every proposer reads.
 
 ```mermaid
 flowchart TB
@@ -110,11 +111,14 @@ flowchart TB
     ARC --> L2
     ARC --> L3
 
-    ARCH["Architecture search (P3b)<br/>network type and size"]:::loop
-    CAL["Simulator calibration (P1b)<br/>background traders fitted<br/>to recorded books"]:::loop
-    LIVE["Live feedback (P6b)<br/>market states where<br/>live results fall short"]:::loop
-    HARD["Evaluator hardening (P5b)<br/>patches from the loop's<br/>own exploits"]:::loop
-    RISK["Risk and execution (P5c)<br/>sizing, limits,<br/>order placement"]:::loop
+    subgraph LOOPS["The five loops (orange, dashed)"]
+        direction LR
+        ARCH["<b>Loop 1: Architecture search</b> (P3b)<br/>network type and size"]:::loop
+        CAL["<b>Loop 2: Simulator calibration</b> (P1b)<br/>background traders fitted<br/>to recorded books"]:::loop
+        HARD["<b>Loop 3: Evaluator hardening</b> (P5b)<br/>patches from the loop's<br/>own exploits"]:::loop
+        LIVE["<b>Loop 4: Live feedback</b> (P6b)<br/>market states where<br/>live results fall short"]:::loop
+        RISK["<b>Loop 5: Risk and execution</b> (P5c)<br/>sizing, limits,<br/>order placement"]:::loop
+    end
 
     ARCH -->|"part of L2's search"| L2
     CAL -->|"a more realistic market"| L1
@@ -126,7 +130,22 @@ flowchart TB
     MKT -->|"closed, scored windows"| LIVE
     EVAL -.->|"exploits it missed"| HARD
 
-    classDef loop fill:#fff7e0,stroke:#c08a00,stroke-dasharray:4 3
+    subgraph KEY["Key"]
+        direction LR
+        KL["level"]:::level
+        KO["loop"]:::loop
+        KS["scoring"]:::score
+        KM["outside world"]:::world
+    end
+
+    class L0,L1,L2,L3 level
+    class EVAL,ARC score
+    class MKT world
+    classDef level fill:#e3f0ff,stroke:#2b6cb0,stroke-width:2px
+    classDef loop fill:#fff1d6,stroke:#c05621,stroke-width:2px,stroke-dasharray:6 3
+    classDef score fill:#e6f6ea,stroke:#2f855a
+    classDef world fill:#f2f2f2,stroke:#666
+    style LOOPS fill:#fffaf0,stroke:#c05621,stroke-dasharray:6 3
 ```
 
 Two rules keep the picture honest. Only a person changes the evaluator (evaluator

@@ -6,6 +6,8 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- Plan §2.3 diagram: the five loops grouped and numbered "Loop 1" to "Loop 5", with colours for
+  levels, loops and scoring, and a key.
 - Plan §2.3: one diagram of how the four levels and the five loops fit together
   ([docs/RSI_RESEARCH_PLAN.md](docs/RSI_RESEARCH_PLAN.md)).
 - Review cleanup (2026-12-01): 15 tests that repeated the red-team catalogue or checked nothing
