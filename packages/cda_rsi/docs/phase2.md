@@ -172,3 +172,23 @@ cause, not proven, is five Ray instances each reserving about 6 GB of object sto
 scored yet, and the arms are not compared until all 48 runs are done: psro would otherwise have
 13 seeds against 16. Timings on that PC: a generation trains in about 65-95 s and its curriculum
 step takes 50-330 s. Checkpoints (3.5 GB) stay on the PC.
+
+## Comparison run, final (2026-12-02)
+
+The three missing psro runs were resumed on 2026-12-02, with Ray's object store capped at 2 GB
+(`RAY_DEFAULT_OBJECT_STORE_MAX_MEMORY_BYTES=2000000000`), which stopped the error 1450 crashes.
+All 48 runs finished and were scored on evaluator digest 7aae8b36. The report is
+[results/phase2/phase2.md](results/phase2/phase2.md) ([json](results/phase2/phase2.json)).
+
+| Arm | Seeds | Final score (mean) | SD across seeds |
+|---|---|---|---|
+| curriculum | 16 | -2.545% | 0.653% |
+| fixed | 16 | -2.692% | 0.931% |
+| psro | 16 | -3.113% | 1.791% |
+
+Neither comparison is accepted: psro-fixed -0.421% (7/16 wins, p 0.413), curriculum-fixed
++0.148% (8/16 wins, p 0.607). By regime, curriculum is ahead in `exo_settlement` (-1.30% against
+fixed's -2.33%), and the arms are close elsewhere. Two modules were rejected at scoring (fixed
+seed 13 gen 5 policy_0, psro seed 7 gen 5 policy_0). The report still uses the placeholder
+noise floor σ 2.1%; the floor re-measured in [phase1.md](phase1.md) (about 1.0 to 1.4 points)
+would not change the verdict, since no p-value is near the threshold.
