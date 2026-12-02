@@ -3239,3 +3239,21 @@ installed extension as a namespace package: with both extensions installed edita
 (`module 'cda_cbp' has no attribute 'EXTENSION'`). CI installs no extension, so it never showed
 there. The appends are gone, and `test_lint.py` refuses a relative path literal on `sys.path` in
 the tests ([17](17_changelog.md) §108).
+
+### From the cda_rsi Phase 3b run (2026-12-02)
+
+Found when cda_rsi's architecture search drew an `lstm` trial and its evaluator, which plays
+modules through `train.evaluate.act`, crashed while scoring it; reproduced on Linux before the fix.
+
+#### `train.evaluate.act` could not run a stateful module (#401)
+
+Register: none (GitHub issue #401).
+
+`act` built `{OBS: obs[None, :]}`: no time rank and no `STATE_IN`, so an `lstm` module failed on
+its first step (`KeyError: 'state_in'` untrained; a reshape error in `tokenize.py` trained). It now
+takes `memory`, a dict the caller keeps per agent and empties at each episode start: a stateful
+module gets `(1, 1, obs)` plus the state from `memory`, its `STATE_OUT` is stored back and the time
+rank is dropped from the outputs. Without `memory` a stateful module is refused with a message
+naming it; a stateless module ignores `memory` and runs exactly as before. `roll_episode` keeps one
+`memory` per agent. `test_evaluate.py` (`TestAStatefulModule`) pins all four
+([17](17_changelog.md) §126).
