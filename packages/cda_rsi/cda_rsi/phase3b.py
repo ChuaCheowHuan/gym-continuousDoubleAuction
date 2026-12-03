@@ -197,6 +197,11 @@ def main(argv=None) -> int:
     rp.add_argument("--out", required=True)
 
     args = p.parse_args(argv)
+    if args.cmd in ("search", "pbt", "gate"):
+        from cda_rsi import sanity_gate
+
+        if sanity_gate.guard(f"phase3b {args.cmd}"):
+            return 3
     if args.cmd == "space":
         for kind, space in arch_mod.SPACE.items():
             mark = "" if arch_mod.available(kind) else f"  [needs {arch_mod.REQUIRES[kind]}]"

@@ -25,6 +25,11 @@ python -m cda_rsi.noise_floor score --out runs/noise --workers 4
 python -m cda_rsi.live.recorder --out data/raw
 ```
 
+**The sanity gate** ([docs/sanity_gate.md](docs/sanity_gate.md)): no loop above L0 (Phase 2, 3,
+3b, 4, 5c and 6b's `build`) runs until an L0 agent beats both the passive and the random seat under
+the frozen evaluator: `python -m cda_rsi.sanity_gate check --checkpoint CK --module policy_0`.
+`sanity_gate curve` scores a long L0 run's checkpoints against the same two baselines.
+
 ## Phase 1 (an order book with something to say)
 
 [docs/phase1.md](docs/phase1.md). gym-CDA's `exogenous` key adds a hidden fundamental, settlement

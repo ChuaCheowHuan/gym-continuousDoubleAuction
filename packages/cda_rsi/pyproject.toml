@@ -23,6 +23,7 @@ dev = ["pytest", "ruff==0.17.4", "pyflakes", "websockets>=13", "cma>=3.3"]
 [project.scripts]
 cda-rsi-eval = "cda_rsi.evaluator.cli:main"
 cda-rsi-noise = "cda_rsi.noise_floor:main"
+cda-rsi-sanity-gate = "cda_rsi.sanity_gate:main"
 cda-rsi-record = "cda_rsi.live.recorder:main"
 cda-rsi-phase1 = "cda_rsi.phase1:main"
 cda-rsi-calibrate = "cda_rsi.calibrate.cli:main"

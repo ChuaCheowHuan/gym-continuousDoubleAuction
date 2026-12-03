@@ -158,6 +158,11 @@ def main(argv=None) -> int:
     x.add_argument("--run", required=True)
     x.add_argument("--out")
     args = ap.parse_args(argv)
+    if args.cmd in ("tune", "replay-tune"):
+        from cda_rsi import sanity_gate
+
+        if sanity_gate.guard(f"phase5c {args.cmd}"):
+            return 3
 
     if args.cmd == "space":
         print("| key | type | range | default |\n|---|---|---|---|")

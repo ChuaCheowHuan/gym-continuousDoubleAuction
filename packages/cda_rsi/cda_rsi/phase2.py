@@ -713,6 +713,11 @@ def main(argv=None) -> int:
     rep.add_argument("--out", required=True)
     rep.add_argument("--regimes", nargs="+", default=None, help="restrict to these panel regimes")
     args = p.parse_args(argv)
+    if args.cmd in ("run",):
+        from cda_rsi import sanity_gate
+
+        if sanity_gate.guard(f"phase2 {args.cmd}"):
+            return 3
 
     if args.cmd == "run":
         cfg = settings(noise_floor.parse_sets(args.set))

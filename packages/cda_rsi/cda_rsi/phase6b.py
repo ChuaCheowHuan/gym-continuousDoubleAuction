@@ -242,6 +242,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     pw.add_argument("--alpha", type=float, default=0.05)
     pw.add_argument("--power", type=float, default=0.8)
     args = ap.parse_args(argv)
+    if args.cmd in ("build",):
+        from cda_rsi import sanity_gate
+
+        if sanity_gate.guard(f"phase6b {args.cmd}"):
+            return 3
 
     if args.cmd == "power":
         print(windows_needed(args.sd, args.effect, args.alpha, args.power))

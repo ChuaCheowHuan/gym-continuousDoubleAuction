@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Sanity gate** (2026-12-03). Phase 2 `run`, Phase 3 `tune|run|pbt|meta|league`, Phase 3b
+  `search|pbt|gate`, Phase 4 `run`, Phase 5c `tune|replay-tune` and Phase 6b `build` refuse to
+  start (exit 3) until an L0 agent beats both the passive and the random seat under the current
+  frozen evaluator, paired by cell with Holm's correction. `sanity_gate curve` scores a long run's
+  checkpoints against both. An override for pipeline checks is logged.
+  [docs/sanity_gate.md](docs/sanity_gate.md).
 - **Evaluator: lstm modules can be scored** (#41). The `Module` seat keeps the recurrent state
   between steps (gym-CDA #401, needs gym-CDA with PR #402); stateless modules play exactly as
   before. Re-frozen (digest `88bf31f6`). [docs/evaluator.md](docs/evaluator.md).
