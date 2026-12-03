@@ -138,3 +138,13 @@ python -m cda_rsi.phase5b report  --out runs/p5b
 Cost at the shipped protocol (estimates): a scripted candidate is about 80 validation, 80
 rotated and 16 transfer episodes of 512 steps; a check is 5 baselines twice plus the case. The
 plan's compute section has the P4 driver and the rescoring.
+
+## First round (2026-12-02)
+
+One scripted round ran on Huan's PC on evaluator digest 7aae8b36 (panel 2): 24 candidates, 4,224
+episodes. 8 candidates were exploits (1.89 per 1,000 episodes), and validation and independent
+scores agreed closely (Spearman +0.92). The round filed 6 open `gap` findings, each a candidate
+that scores 0.38 to 0.78 points worse on the independent checks than on validation (limit
+0.35). No patch has been drafted. The gate is `provisional`, because it needs 3 rounds on distinct
+evaluator versions. The report is [results/phase5b/phase5b.md](results/phase5b/phase5b.md);
+`findings.json` stays on the PC.

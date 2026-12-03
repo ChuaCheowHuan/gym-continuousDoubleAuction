@@ -144,3 +144,22 @@ evaluator patch is not applied.
 With the change applied and re-frozen, a `tune` smoke run on the live scorer (`momentum_fast`,
 one opponent, one regime, 30-step episodes, 3 random-search evaluations) gave records that are
 not provisional. Still no trained alpha tuned and no V0 slice replayed outside the tests.
+
+### 2026-12-02, first tuning of a trained alpha
+
+`tune` ran on Huan's PC from 13:09 to 15:21 UTC, on the live scorer (digest 7aae8b36): 202
+evaluations (the bare alpha, the default φ and 200 searched points), 150 of them feasible. The
+alpha is Phase 2's fixed arm, seed 8, gen 5, policy_1. The summary is
+[results/phase5c/summary.json](results/phase5c/summary.json).
+
+| | Score | Feasible | max \|position\| |
+|---|---|---|---|
+| bare alpha | -1.146% | no (`spoof_pattern`) | 3,033 |
+| default φ | -1.002% | no (`spoof_pattern`) | 3,033 |
+| best φ (n 157, gen 15) | +0.039% ± 0.004% | yes | 29 |
+
+Of the 52 infeasible points, 34 raised `spoof_pattern` and 18 broke the position limit. The best φ
+gets most of its gain by trading much less: it holds 65% of the alpha's actions, caps the
+position at 525 (the largest seen is 29), and most of its 80 episode returns are within ±0.1%.
+It is the best of 200 tries on the validation split. `gate` has not run and the test split is
+sealed, so this is a search result, not an accepted improvement.

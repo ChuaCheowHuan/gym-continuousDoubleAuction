@@ -93,3 +93,25 @@ At the defaults the search spends 163,840 env steps, about 2.7 standard-tier run
 plus about 2 core-minutes of scoring per module per rung visit (roughly 12 to 16 visits). A
 transformer or MoE costs several times an MLP per step; the plan puts those on a local GPU
 (§10). Run it as a long run (project rule: in the cloud overnight).
+
+## Run at size, without LSTM (2026-12-02)
+
+The search ran on Huan's PC at the default budget, on evaluator digest 7aae8b36, with
+`--types mlp transformer lob_cnn moe_transformer`. LSTM was left out because the evaluator could
+not score a stateful module (gym-CDA issue #401, fixed in gym-CDA PR #402; cda_rsi's evaluator
+seat still has to pass the recurrent state). The run took 15:21 to 23:15 UTC; one Ray worker hung
+at start-up in trial T9 and the search was restarted at 19:25, resuming at T9. The report is
+[results/phase3b/phase3b.md](results/phase3b/phase3b.md) ([json](results/phase3b/phase3b.json)).
+
+- **Search:** 10 trials, 158,402 of 163,840 env steps. At the bottom rung the MLP led
+  (-1.50% mean over 3 trials), ahead of lob_cnn (-1.81%), transformer (-2.18%) and MoE transformer
+  (-3.18%). The transformers and the MoE cost 30 to 100 s per iteration, against 8 s for the MLP.
+  The appo transformer (T5) could not be ranked.
+- **PBT:** by generation 3 every lineage was an MLP; the best lineage was appo mlp(default),
+  -1.25%.
+- **Gate (RQ8, ppo, 4 seeds, corrected for 10 pairs, alpha 0.005):** not passed. The finalist,
+  lob_cnn T3, scored -0.77 points against the MLP at equal env steps (2/4 wins, p 0.54) and -2.04
+  points at equal wall-clock (0/4 wins, p 0.17), being about 2.5 times slower per iteration.
+
+So in this market, at this budget, no architecture beat the plain MLP. The report uses the
+placeholder noise floor σ 2.1%. LSTM and JEPA are not in this result.
