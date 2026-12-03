@@ -463,6 +463,9 @@ def test_power_on_known_numbers():
 def test_command_line_gaps_build_gate(tmp_path, monkeypatch, capsys):
     rec, reg, out, doc, rep = _shadow(tmp_path)
     monkeypatch.setattr(F.time, "time_ns", lambda: AFTER)
+    # `build` feeds L1, which the sanity gate closes; this test checks the pipeline on toy data.
+    monkeypatch.setenv("CDA_RSI_SANITY_GATE_OVERRIDE", "test: toy pipeline")
+    monkeypatch.setenv("CDA_RSI_SANITY_GATE_LOG", str(tmp_path / "overrides.jsonl"))
     base = ["--registry", reg]
     assert phase6b.main(base + ["gaps", "--window", "w1", "--reports", out]) == 0
     assert "Live feedback: window w1" in capsys.readouterr().out

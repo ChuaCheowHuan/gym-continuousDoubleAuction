@@ -428,6 +428,11 @@ def main(argv=None) -> int:
     rp.add_argument("--out", required=True)
 
     args = p.parse_args(argv)
+    if args.cmd in ("tune", "run", "pbt", "meta", "league"):
+        from cda_rsi import sanity_gate
+
+        if sanity_gate.guard(f"phase3 {args.cmd}"):
+            return 3
     if args.cmd == "menu":
         for name, arm in menu.ARMS.items():
             mark = "" if menu.available(name) else f"  [needs {arm['requires']}]"

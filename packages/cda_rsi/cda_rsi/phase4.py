@@ -164,6 +164,11 @@ def main(argv=None) -> int:
     p.add_argument("--runs", nargs="+", required=True)
     p.add_argument("--out", required=True)
     args = ap.parse_args(argv)
+    if args.cmd in ("run",):
+        from cda_rsi import sanity_gate
+
+        if sanity_gate.guard(f"phase4 {args.cmd}"):
+            return 3
 
     if args.cmd == "init":
         seed = None
