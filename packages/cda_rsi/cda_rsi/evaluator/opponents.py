@@ -223,6 +223,11 @@ class Module(Policy):
     Actions are drawn the way gym-CDA's `train.evaluate` draws them: `forward_inference`,
     sampled from the module's distribution (or its mode when `deterministic`), unsquashed into
     the space's bounds, since gym-CDA trains with RLlib's default `normalize_actions=True`.
+
+    A stateful module (lstm) carries its recurrent state in `memory` from step to step, and
+    `reset` empties it, so each episode starts from the module's initial state (gym-CDA issue
+    #401; needs gym-CDA with `act(..., memory=)`). A stateless module is called exactly as
+    before, with no `memory`.
     """
 
     kind = "module"
@@ -231,6 +236,7 @@ class Module(Policy):
         self.module = module
         self.deterministic = bool(deterministic)
         self.normalize = bool(normalize)
+        self.memory: Dict[str, Any] = {}
 
     def reset(self, seed):
         import torch
@@ -239,10 +245,15 @@ class Module(Policy):
         space = getattr(self.module, "action_space", None)
         if space is not None:
             space.seed(seed)
+        self.memory = {}
 
     def act(self, env, index, obs):
         from gym_continuousDoubleAuction.train.evaluate import act
 
+        if self.module.is_stateful():
+            return act(
+                self.module, obs, self.deterministic, self.normalize, clip=False, memory=self.memory
+            )
         return act(self.module, obs, self.deterministic, self.normalize, clip=False)
 
 

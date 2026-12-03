@@ -29,6 +29,7 @@ fails. `CDA_RSI_CHECKPOINT=<iter_n dir>` turns on the one test that scores a tra
 | File | What it checks |
 |---|---|
 | `tests/test_evaluator.py` | The freeze (refuses a changed file, re-freeze), panel splits and seeds, the sealed test split and its log, every scripted policy acting validly and repeating under a seed, idle scoring exactly 0, parallel equal to serial, invariant hits rejecting a candidate, liquidation value against a known book, Nash averaging on rock-paper-scissors and on a dominated policy |
+| `tests/test_evaluator_stateful.py` | The `Module` seat with an lstm module: a whole episode played, the state carried between steps and dropped at `reset`, and a stateless module acting exactly as gym-CDA's `act` does (gym-CDA #401) |
 | `tests/test_evaluator_exogenous.py` | The evaluator in the exogenous market: the ledger with background traders, settlement valued at the fundamental and differing from the mark, exogenous regimes in both splits, the replay regime playing the bundled book and refusing a changed file, idle scoring 0 in every validation cell |
 | `tests/test_noise_floor.py` | Power and Holm against textbook values, `accept`, the noise-floor report on known numbers and restricted to named regimes, the training command, `--set` overrides reaching gym-CDA's config |
 | `tests/test_market.py` | The converters: bps distances and cumulative volume to prices and sizes, tick rounding, the bundled sample, gym-CDA reading what is written, a Binance book rebuilt from a snapshot and diffs, gaps and disconnects leaving gaps, the command line |
