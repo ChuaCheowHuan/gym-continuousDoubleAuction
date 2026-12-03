@@ -318,16 +318,18 @@ def curve(
     workers: int,
     every: int = 1,
     modules: Sequence[str] = ("policy_0", "policy_1"),
+    baselines_cache: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Score each not-yet-scored checkpoint whose iteration is a multiple of `every`; append a
-    row per module to `out/curve.jsonl`; return every row so far."""
+    row per module to `out/curve.jsonl`; return every row so far. The baseline records are
+    cached in `baselines_cache` (default `out/baselines.json`)."""
     from cda_rsi.evaluator.score import score
 
     os.makedirs(out, exist_ok=True)
     rows_path = os.path.join(out, "curve.jsonl")
     rows = _read_rows(rows_path)
     done = {(r["iteration"], r["module"]) for r in rows}
-    base = score_baselines(workers, os.path.join(out, "baselines.json"))
+    base = score_baselines(workers, baselines_cache or os.path.join(out, "baselines.json"))
     steps = env_steps(run_dir)
     for it, ck in checkpoints(run_dir):
         if it % max(1, every):
@@ -492,13 +494,14 @@ def main(argv=None) -> int:
 
 
 def _curve_cli(args) -> int:
+    cache = os.path.join(args.out, "baselines.json")
     while True:
         rows: List[Dict[str, Any]] = []
         for run in args.run:
             sub_out = os.path.join(args.out, os.path.basename(os.path.normpath(run)))
-            for r in curve(run, sub_out, args.workers, args.every, args.modules):
+            for r in curve(run, sub_out, args.workers, args.every, args.modules, cache):
                 rows.append(dict(r, run=os.path.basename(os.path.normpath(run))))
-        base = score_baselines(args.workers, os.path.join(args.out, "baselines.json"))
+        base = score_baselines(args.workers, cache)
         if rows:
             with open(os.path.join(args.out, "curve.md"), "w") as fh:
                 fh.write(render_curve(rows, base) + "\n")
