@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Evaluator: lstm modules can be scored** (#41). The `Module` seat keeps the recurrent state
+  between steps (gym-CDA #401, needs gym-CDA with PR #402); stateless modules play exactly as
+  before. Re-frozen (digest `88bf31f6`). [docs/evaluator.md](docs/evaluator.md).
+- Results of the PC measurement runs (#40): Phase 2's full comparison, Phase 5b's first round,
+  Phase 5c's first tuning and Phase 3b without lstm, as new sections in the phase pages and
+  reports under `docs/results/`.
 - Plan §2.3 diagram: the five loops grouped and numbered "Loop 1" to "Loop 5", with colours for
   levels, loops and scoring, and a key.
 - Plan §2.3: one diagram of how the four levels and the five loops fit together

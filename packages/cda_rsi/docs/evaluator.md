@@ -111,6 +111,7 @@ Each re-freeze was a reviewed change, merged with its new `FROZEN.sha256`. The d
 | 2026-11-30 | `7cda33b8` | 1 | The taker fee charged on a short's close-out | #5 |
 | 2026-11-30 | `4b7f2bf4` | 2 | The exogenous market: `exo_settlement`, `exo_replay_btc` (validation), `exo_jumpy_lagged` (test), settlement at the fundamental | #7 |
 | 2026-12-01 | `7aae8b36` | 2 | The Phase 5c overlay seat, its file pinned by hash (approved by Huan) | #21 |
+| 2026-12-03 | `88bf31f6` | 2 | The `Module` seat carries an lstm module's recurrent state (gym-CDA #401); stateless modules play exactly as before | #41 |
 
 Scores made under one digest are not compared with scores made under another; after a re-freeze,
 earlier candidates are rescored (`phase5b rescore` for the Phase 4 archive).
