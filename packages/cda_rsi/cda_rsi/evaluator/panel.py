@@ -3,6 +3,8 @@
 A *policy spec* is a plain dict, so it can cross a process boundary:
 
 - `{"name": ..., "kind": "<scripted kind>", "params": {...}}` for a scripted opponent;
+- `{"name": ..., "kind": "oracle" | "large_print" | "predictor", "params": {...}}` for a
+  baseline seat (`baselines.py`; a predictor's `params.model` is the fitted model itself);
 - `{"name": ..., "kind": "module", "checkpoint": <iter_n dir>, "module_id": "policy_0"}` for a
   trained module (a candidate, or a frozen league snapshot from the panel's `snapshots`).
 

@@ -1,12 +1,9 @@
-"""Unofficial scores: a baseline in the panel's validation cells, and tuning on dataset seeds.
+"""Baseline scores: official records from the evaluator, and tuning on dataset seeds.
 
-`panel_score` plays exactly the tasks the evaluator's `score` would (same cells, seeds, seat
-rotation, noise seats, haircut) with the baseline in the candidate seat, and aggregates them the
-same way, so `sanity_gate.decide` can compare the record with the cached passive and random
-baselines. It is marked `"unofficial": true`: the evaluator does not know these seats, so the
-record cannot open the gate or be cited as an evaluator score (Approval 1, not given). The
-evaluator's files are only read; `freeze.verify` still runs, so a record carries the digest of
-the evaluator whose cells it played.
+`panel_score` is the evaluator's own `score` on the validation split, with the baseline in the
+candidate seat: the baselines are evaluator seats (Approval 1, given 2026-12-04), so the record
+carries the evaluator's digest and `sanity_gate.decide` reads it like any candidate's. The oracle
+reads the hidden fundamental; its record says `reads_hidden_state` and the gate never passes it.
 
 `tune` chooses a rule's settings on the dataset's validation seeds (exogenous market, panel
 opponents), never on panel cells, so the panel score is not tuned on itself.
@@ -22,60 +19,12 @@ import numpy as np
 from cda_rsi.baseline import dataset, episodes, rules
 from cda_rsi.evaluator.stats import summary
 
-ACTIVITY = ("pass_fraction", "trades")
 
+def panel_score(candidate: Dict[str, Any], workers: int = 1) -> Dict[str, Any]:
+    """The evaluator's official record of a baseline on the validation split."""
+    from cda_rsi.evaluator.score import score as evaluator_score
 
-def panel_tasks(candidate: Dict[str, Any], split: str = "validation") -> List[Dict[str, Any]]:
-    from cda_rsi.evaluator import panel as panel_mod
-    from cda_rsi.evaluator.score import tasks_for
-
-    if split != "validation":
-        raise ValueError(
-            "unofficial scores use the validation split only (the test split is sealed)"
-        )
-    placeholder = {"name": "candidate", "kind": "idle"}
-    tasks = tasks_for(placeholder, panel_mod.load_panel(), split)
-    for t in tasks:
-        t["seats"][t["labels"]["candidate_seat"]] = candidate
-    return tasks
-
-
-def aggregate(records: Sequence[Dict[str, Any]], candidate: Dict[str, Any], digest) -> Dict:
-    """The evaluator's record shape (cells, score, status) from played tasks."""
-    cells: Dict[tuple, List[dict]] = {}
-    hits = 0
-    for rec in records:
-        lab = rec["labels"]
-        cells.setdefault((lab["opponent"], lab["regime"]), []).append(
-            rec["seats"][lab["candidate_seat"]]
-        )
-        hits += sum(rec["invariants"]["hits"].values())
-    rows = []
-    for (opp, reg), seats in cells.items():
-        rets = [s["nav_return"] for s in seats]
-        row = {
-            "opponent": opp,
-            "regime": reg,
-            **{f"return_{k}": v for k, v in summary(rets).items()},
-            "marked_return_mean": float(np.mean([s["marked_return"] for s in seats])),
-        }
-        for k in ACTIVITY:
-            row[k] = float(np.mean([s[k] for s in seats]))
-        rows.append(row)
-    means = [c["return_mean"] for c in rows]
-    return {
-        "unofficial": True,
-        "evaluator": {"digest": digest},
-        "candidate": {"name": rules.describe(candidate), **_slim_spec(candidate)},
-        "split": "validation",
-        "status": "ok" if hits == 0 else "rejected",
-        "score": float(np.mean(means)) if means else None,
-        "score_sem": summary([s["nav_return"] for v in cells.values() for s in v])["sem"],
-        "marked_score": float(np.mean([c["marked_return_mean"] for c in rows])) if rows else None,
-        "episodes": sum(len(v) for v in cells.values()),
-        "invariant_hits": hits,
-        "cells": rows,
-    }
+    return evaluator_score(dict(candidate, name=rules.describe(candidate)), "validation", workers)
 
 
 def _slim_spec(spec: Dict[str, Any]) -> Dict[str, Any]:
@@ -85,13 +34,6 @@ def _slim_spec(spec: Dict[str, Any]) -> Dict[str, Any]:
     return {"kind": spec["kind"], "params": params}
 
 
-def panel_score(candidate: Dict[str, Any], workers: int = 1) -> Dict[str, Any]:
-    from cda_rsi.evaluator import freeze
-
-    digest = freeze.verify()
-    return aggregate(episodes.run_all(panel_tasks(candidate), workers), candidate, digest)
-
-
 def versus_baselines(
     record: Dict[str, Any], workers: int = 1, cache: Optional[str] = None
 ) -> Dict[str, Any]:
@@ -99,9 +41,7 @@ def versus_baselines(
     from cda_rsi import sanity_gate
 
     base = sanity_gate.score_baselines(workers, cache)
-    out = sanity_gate.decide(record, base)
-    out["unofficial"] = True
-    return out
+    return sanity_gate.decide(record, base)
 
 
 def grid(space: Dict[str, Sequence[Any]]) -> List[Dict[str, Any]]:

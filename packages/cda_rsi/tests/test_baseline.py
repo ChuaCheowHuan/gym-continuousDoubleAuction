@@ -1,4 +1,4 @@
-"""Priority 1's baselines: public data only, the tape, the dataset, the unofficial scorer."""
+"""Priority 1's baselines: public data only, the tape, the dataset, official evaluator seats."""
 
 import json
 from collections import deque
@@ -200,45 +200,78 @@ def test_dataset_round_trips_and_a_predictor_refuses_other_features(tmp_path, mo
         rules.Predictor()
 
 
-def test_panel_tasks_are_the_evaluators_with_the_candidate_seated():
+def _small_panel(max_step=16):
+    import copy
+
     from cda_rsi.evaluator import panel as panel_mod
-    from cda_rsi.evaluator.score import tasks_for
 
-    cand = rules.spec("large_print", contracts=5)
-    ours = score.panel_tasks(cand)
-    theirs = tasks_for({"name": "x", "kind": "idle"}, panel_mod.load_panel(), "validation")
-    assert len(ours) == len(theirs) == 80
-    for a, b in zip(ours, theirs):
-        seat = a["labels"]["candidate_seat"]
-        assert a["seed"] == b["seed"] and a["env"] == b["env"]
-        assert a["seats"][seat] == cand
-        assert [s for i, s in enumerate(a["seats"]) if i != seat] == [
-            s for i, s in enumerate(b["seats"]) if i != seat
-        ]
-    with pytest.raises(ValueError, match="sealed"):
-        score.panel_tasks(cand, "test")
+    p = copy.deepcopy(panel_mod.load_panel())
+    p["protocol"]["episodes_per_cell"] = 1
+    p["protocol"]["env"]["max_step"] = max_step
+    return p
 
 
-def test_an_unofficial_record_is_what_the_sanity_gate_decides_on():
+def test_the_evaluator_seats_every_baseline(model):
+    from cda_rsi.evaluator import baselines, panel as panel_mod
+
+    params = {"oracle": {}, "large_print": {"window": 4}, "predictor": {"model": model}}
+    assert set(params) == set(baselines.RULES)
+    for kind, p in params.items():
+        seat = panel_mod.build_policy({"kind": kind, "params": p}, deterministic=False)
+        assert isinstance(seat, baselines.RULES[kind])
+    # The baseline package builds the evaluator's classes, not copies of them.
+    assert rules.Oracle is baselines.Oracle and public.PublicView is baselines.PublicView
+
+
+def test_a_baseline_score_is_an_official_evaluator_record_and_the_oracle_never_passes():
     from cda_rsi import sanity_gate
+    from cda_rsi.evaluator import freeze
+    from cda_rsi.evaluator.score import score as evaluator_score
 
-    cand = rules.spec("oracle", contracts=6)
-    tasks = [dict(t, env=dict(t["env"], max_step=16)) for t in score.panel_tasks(cand)[:8]]
-    rec = score.aggregate(episodes.run_all(tasks), cand, digest="d")
-    assert rec["unofficial"] and rec["status"] == "ok" and rec["cells"]
-    idle = score.aggregate(
-        episodes.run_all(
-            [
-                dict(t, seats=[{"kind": "idle"} if s == cand else s for s in t["seats"]])
-                for t in tasks
-            ]
-        ),
-        {"kind": "idle"},
-        digest="d",
-    )
+    panel = _small_panel()
+    oracle = evaluator_score(rules.spec("oracle", contracts=6), panel=panel)
+    assert oracle["evaluator"]["digest"] == freeze.verify()
+    assert "unofficial" not in oracle and oracle["status"] == "ok" and oracle["cells"]
+    assert oracle["reads_hidden_state"] is True
+    flow = evaluator_score(rules.spec("large_print", contracts=6), panel=panel)
+    assert flow["reads_hidden_state"] is False
+    idle = evaluator_score({"name": "idle", "kind": "idle"}, panel=panel)
     assert idle["score"] == 0.0
-    out = sanity_gate.decide(rec, {"passive": idle, "random": idle})
-    assert set(out["tests"]) == {"passive", "random"}
+
+    # Rig the cells so both candidates beat both baselines: the oracle still never passes.
+    def up(rec):
+        return dict(
+            rec, cells=[dict(c, return_mean=0.01 + 0.001 * i) for i, c in enumerate(rec["cells"])]
+        )
+
+    base = {"passive": idle, "random": idle}
+    assert sanity_gate.decide(up(flow), base)["passed"] is True
+    hidden = sanity_gate.decide(up(oracle), base)
+    assert hidden["passed"] is False and hidden["reads_hidden_state"] is True
+
+
+def test_evaluator_command_line_scores_a_baseline_with_its_model_inlined(
+    tmp_path, model, monkeypatch
+):
+    from cda_rsi.evaluator import cli as ev_cli, score as score_mod
+
+    (tmp_path / "model.json").write_text(json.dumps(model))
+    seen = []
+
+    def fake_score(spec, split, workers, unseal):
+        seen.append(spec)
+        return {"status": "ok", "candidate": spec}
+
+    monkeypatch.setattr(score_mod, "score", fake_score)
+    monkeypatch.setattr(score_mod, "render", lambda rec: "")
+    params = json.dumps({"model": str(tmp_path / "model.json"), "threshold": 2.0})
+    assert ev_cli.main(["score", "--baseline", "predictor", "--params", params]) == 0
+    assert seen[0]["kind"] == "predictor" and seen[0]["params"]["model"] == model
+    assert seen[0]["name"] == "predictor(model=<fitted>,threshold=2.0)"
+    with pytest.raises(SystemExit):
+        ev_cli.main(["score", "--scripted", "idle", "--params", "{}"])
+    with pytest.raises(TypeError):
+        ev_cli.main(["score", "--baseline", "large_print", "--params", '{"nope": 1}'])
 
 
 def test_command_line_dataset_fit_tune_and_score(tmp_path, monkeypatch):
@@ -260,7 +293,11 @@ def test_command_line_dataset_fit_tune_and_score(tmp_path, monkeypatch):
 
     def fake_panel_score(spec, workers=1):
         played.append(spec)
-        return {"candidate": {"name": rules.describe(spec)}, "score": 0.0}
+        return {
+            "candidate": {"name": rules.describe(spec)},
+            "score": 0.0,
+            "evaluator": {"digest": "d"},
+        }
 
     monkeypatch.setattr(score, "panel_score", fake_panel_score)
     monkeypatch.setattr(
@@ -270,4 +307,4 @@ def test_command_line_dataset_fit_tune_and_score(tmp_path, monkeypatch):
     )
     assert cli.main(["score", "--kind", "predictor", "--out", out]) == 0
     assert played[0]["params"]["threshold"] == tuned["best"]["params"]["threshold"]
-    assert "Unofficial" in open(tmp_path / "score_predictor.md").read()
+    assert "Official evaluator records" in open(tmp_path / "score_predictor.md").read()

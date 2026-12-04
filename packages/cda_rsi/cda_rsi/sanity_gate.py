@@ -128,9 +128,12 @@ def decide(
         tests[n]["separated"] = bool(sep)
         tests[n]["beaten"] = bool(sep and (tests[n]["diff"] or 0.0) > 0)
     ok = candidate["status"] == "ok"
+    # A seat that reads the hidden fundamental (the oracle) is a ceiling, not a candidate.
+    hidden = bool(candidate.get("reads_hidden_state"))
     return {
-        "passed": bool(ok and all(t["beaten"] for t in tests.values())),
+        "passed": bool(ok and not hidden and all(t["beaten"] for t in tests.values())),
         "candidate_ok": ok,
+        "reads_hidden_state": hidden,
         "alpha": alpha,
         "tests": tests,
         "score": candidate["score"],
