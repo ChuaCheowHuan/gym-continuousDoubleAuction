@@ -326,6 +326,15 @@ def _setup(tmp_path, content):
     return root, f
 
 
+def test_diff_headers_use_forward_slashes_on_windows():
+    # ntpath.relpath gives `cda_rsi\\evaluator`; git apply refuses that header (#35).
+    import ntpath
+
+    rel = harden.posix_relpath(r"C:\src\cda_rsi\evaluator", r"C:\src", pathmod=ntpath)
+    assert rel == "cda_rsi/evaluator"
+    assert harden.posix_relpath("/src/cda_rsi/evaluator", "/src") == "cda_rsi/evaluator"
+
+
 def test_a_staged_code_patch_is_checked_in_its_own_process(tmp_path):
     with open(os.path.join(harden.EVALUATOR_DIR, "score.py")) as fh:
         src = fh.read()

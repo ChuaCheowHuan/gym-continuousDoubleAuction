@@ -174,7 +174,7 @@ def export(root: str) -> Dict[str, str]:
         "diff": os.path.join(root, "evaluator.diff"),
         "review": os.path.join(root, "review.md"),
     }
-    with open(paths["diff"], "w") as fh:
+    with open(paths["diff"], "w", newline="\n") as fh:  # LF on Windows too, for git apply
         fh.write(diff)
     with open(paths["review"], "w") as fh:
         fh.write(review_text(digest))

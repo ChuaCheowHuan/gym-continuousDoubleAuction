@@ -867,6 +867,12 @@ def check(
     return res
 
 
+def posix_relpath(path: str, start: str, pathmod=os.path) -> str:
+    """`relpath` with `/` separators: git reads diff headers as POSIX paths on every OS, so
+    `cda_rsi\\evaluator/score.py` from a Windows machine is refused (cda_rsi #35)."""
+    return "/".join(pathmod.relpath(path, start).split(pathmod.sep))
+
+
 def evaluator_diff(staging: str) -> str:
     """A unified diff from the live evaluator to the staged one, applicable with `git apply`
     from the repository root."""
@@ -876,7 +882,7 @@ def evaluator_diff(staging: str) -> str:
         set(n for n in os.listdir(EVALUATOR_DIR) if n.endswith(freeze.SUFFIXES))
         | set(n for n in os.listdir(ev) if n.endswith(freeze.SUFFIXES))
     )
-    rel = os.path.relpath(EVALUATOR_DIR, os.path.dirname(PACKAGE_DIR))
+    rel = posix_relpath(EVALUATOR_DIR, os.path.dirname(PACKAGE_DIR))
     for n in names:
         a_path, b_path = os.path.join(EVALUATOR_DIR, n), os.path.join(ev, n)
         a = open(a_path).read().splitlines(keepends=True) if os.path.exists(a_path) else []
@@ -901,7 +907,7 @@ def export(root: str, pid: str) -> Dict[str, str]:
     staging = os.path.join(d, "staging")
     diff = evaluator_diff(staging)
     diff_path = os.path.join(d, "evaluator.diff")
-    with open(diff_path, "w") as fh:
+    with open(diff_path, "w", newline="\n") as fh:  # LF on Windows too, for git apply
         fh.write(diff)
     finding = load_findings(root)[patch["finding"]]
     lines = [
