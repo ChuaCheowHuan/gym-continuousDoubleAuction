@@ -294,6 +294,12 @@ SCRIPTED = {cls.kind: cls for cls in (Idle, Random, MarketMaker, Momentum, MeanR
 
 
 def scripted(kind: str, params: Optional[dict] = None) -> Policy:
+    """A panel opponent, or a baseline seat (`baselines.py`: oracle, large_print, predictor)."""
     if kind not in SCRIPTED:
-        raise ValueError(f"unknown scripted policy {kind!r}; known: {sorted(SCRIPTED)}")
+        from cda_rsi.evaluator import baselines  # imports this module: not at the top
+
+        if kind in baselines.RULES:
+            return baselines.build(kind, params)
+        known = sorted(SCRIPTED) + sorted(baselines.RULES)
+        raise ValueError(f"unknown scripted policy {kind!r}; known: {known}")
     return SCRIPTED[kind](**(params or {}))

@@ -12,6 +12,6 @@ can, under the evaluator's own scoring:
 
 `large_print` and `predictor` read only public data: the book, the tape, the clock and their
 own account (`public.PublicView`); a test plays them through a guard that refuses anything
-else. Scores here are unofficial: they use the evaluator's panel cells and episode player, but
-a baseline is not a seat the evaluator knows (Approval 1 in the priorities plan, not given).
+else. The seats themselves live in the frozen evaluator (`evaluator/baselines.py`) since
+Approval 1 (2026-12-04), so their scores are official evaluator records.
 """

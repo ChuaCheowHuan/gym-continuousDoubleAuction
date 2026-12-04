@@ -2,6 +2,8 @@
 
     python -m cda_rsi.evaluator score --checkpoint RUN/chkpt/iter_00030 --module policy_0
     python -m cda_rsi.evaluator score --scripted momentum_fast       # score a panel member
+    python -m cda_rsi.evaluator score --baseline large_print --params '{"window": 4}'
+    python -m cda_rsi.evaluator score --baseline predictor --params '{"model": "model.json"}'
     python -m cda_rsi.evaluator crossplay --checkpoint A --checkpoint B --with-panel
     python -m cda_rsi.evaluator snapshot --checkpoint C --module policy_0 --name league_g0
 
@@ -17,7 +19,7 @@ import json
 import os
 import sys
 
-from cda_rsi.evaluator import crossplay, panel as panel_mod, score as score_mod
+from cda_rsi.evaluator import baselines, crossplay, panel as panel_mod, score as score_mod
 
 
 def _module_spec(checkpoint: str, module_id: str, name=None) -> dict:
@@ -42,6 +44,19 @@ def _scripted_spec(name: str) -> dict:
     raise SystemExit(f"no panel opponent named {name!r}")
 
 
+def _baseline_spec(kind: str, params_json) -> dict:
+    """A baseline seat's spec; a predictor's model file is read in, so the record holds it."""
+    params = json.loads(params_json) if params_json else {}
+    if not isinstance(params, dict):
+        raise SystemExit("--params must be a JSON object")
+    if isinstance(params.get("model"), str):
+        with open(params["model"]) as fh:
+            params["model"] = json.load(fh)
+    baselines.build(kind, params)  # refuse bad params here, not in a worker
+    inner = ",".join(f"{k}={'<fitted>' if k == 'model' else v}" for k, v in sorted(params.items()))
+    return {"name": f"{kind}({inner})", "kind": kind, "params": params}
+
+
 def _write(out, record):
     if out:
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
@@ -58,6 +73,13 @@ def main(argv=None) -> int:
     g = s.add_mutually_exclusive_group(required=True)
     g.add_argument("--checkpoint", help="A gym-CDA iter_<n> checkpoint directory.")
     g.add_argument("--scripted", help="A panel opponent by name, or idle / random.")
+    g.add_argument(
+        "--baseline", choices=sorted(baselines.RULES), help="A baseline seat (baselines.py)."
+    )
+    s.add_argument(
+        "--params",
+        help="--baseline's settings as a JSON object; a predictor's model as a path or inline.",
+    )
     s.add_argument("--module", default="policy_0")
     s.add_argument("--split", choices=panel_mod.SPLITS, default="validation")
     s.add_argument(
@@ -95,11 +117,14 @@ def main(argv=None) -> int:
     args = p.parse_args(argv)
 
     if args.cmd == "score":
-        spec = (
-            _module_spec(args.checkpoint, args.module)
-            if args.checkpoint
-            else _scripted_spec(args.scripted)
-        )
+        if args.params and not args.baseline:
+            raise SystemExit("--params goes with --baseline")
+        if args.checkpoint:
+            spec = _module_spec(args.checkpoint, args.module)
+        elif args.baseline:
+            spec = _baseline_spec(args.baseline, args.params)
+        else:
+            spec = _scripted_spec(args.scripted)
         record = score_mod.score(spec, args.split, args.workers, args.unseal_test)
         print(score_mod.render(record))
         _write(args.out, record)

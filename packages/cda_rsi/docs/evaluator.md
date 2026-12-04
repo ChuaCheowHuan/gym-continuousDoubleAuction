@@ -5,8 +5,9 @@ improvement loop reads its scores and never edits it.
 
 ## What a score is
 
-A candidate is a trained gym-CDA module (`policy_0` of an `iter_<n>` checkpoint) or a scripted
-policy. For every (opponent, regime) cell of a split it plays `episodes_per_cell` seeded
+A candidate is a trained gym-CDA module (`policy_0` of an `iter_<n>` checkpoint), a scripted
+policy, or a baseline seat ([baselines.py](../cda_rsi/evaluator/baselines.py): `oracle`,
+`large_print`, `predictor`; see [baseline.md](baseline.md)). For every (opponent, regime) cell of a split it plays `episodes_per_cell` seeded
 episodes:
 
 - 4 scored seats: the candidate in one (rotating with the episode), the opponent in the others;
@@ -89,6 +90,13 @@ fewer prints or none, every checkpoint before this one and the league snapshots 
 is fed the observation it knows: the newest prints it read, or none
 (`opponents.fit_observation`). Any other width is refused. Needs gym-CDA 2.6.
 
+**Baseline seats** (Approval 1 of the 2026-12-04 priorities plan). `oracle`, `large_print` and
+`predictor` are evaluator code, under the freeze, so their scores are official.
+`opponents.scripted` builds them by `kind`; they are candidates only, not panel opponents.
+`large_print` and `predictor` read only the book, the tape, the clock and their own account.
+The oracle reads the hidden fundamental, so a record of it says `"reads_hidden_state": true`
+and the sanity gate never passes it.
+
 **Test split.** `--split test` needs `--unseal-test "<reason>"`, and each use is appended to
 `~/.cda_rsi/test_access.jsonl` (override with `CDA_RSI_TEST_LOG`). A phase uses it once, at
 its gate. The loop is never given the flag.
@@ -123,6 +131,7 @@ Each re-freeze was a reviewed change, merged with its new `FROZEN.sha256`. The d
 | 2026-12-01 | `7aae8b36` | 2 | The Phase 5c overlay seat, its file pinned by hash (approved by Huan) | #21 |
 | 2026-12-03 | `88bf31f6` | 2 | The `Module` seat carries an lstm module's recurrent state (gym-CDA #401); stateless modules play exactly as before | #41 |
 | 2026-12-04 | `eb53188c` | 3 | Every seat at the training order sizes (`mkt_max_size` 10, `limit_size_multiple` 2) and a 16-print trade tape in the observation, older modules fed the width they know (gym-CDA 2.6; approved by Huan) | #44 |
+| 2026-12-04 | `4b997b77` | 3 | The baseline seats (`oracle`, `large_print`, `predictor`) moved into the evaluator, `score --baseline`, `reads_hidden_state` in the record (Approval 1, given by Huan). Panel and episodes unchanged: existing candidates score the same, but records cite the new digest | this PR |
 
 Scores made under one digest are not compared with scores made under another; after a re-freeze,
 earlier candidates are rescored (`phase5b rescore` for the Phase 4 archive).
@@ -160,6 +169,7 @@ floor ([phase0.md](phase0.md)) says how many seeds per arm that takes.
 ```bash
 python -m cda_rsi.evaluator score --checkpoint RUN/chkpt/iter_00030 --module policy_0 --workers 4 --out s.json
 python -m cda_rsi.evaluator score --scripted mm_tight
+python -m cda_rsi.evaluator score --baseline large_print --params '{"window": 4}' --workers 4
 python -m cda_rsi.evaluator crossplay --checkpoint A --checkpoint B --scripted idle --with-panel --workers 4
 python -m cda_rsi.evaluator.freeze            # unchanged, or what changed
 ```

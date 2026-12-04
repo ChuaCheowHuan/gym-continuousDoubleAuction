@@ -32,7 +32,7 @@ fails. `CDA_RSI_CHECKPOINT=<iter_n dir>` turns on the one test that scores a tra
 | `tests/test_evaluator_stateful.py` | The `Module` seat with an lstm module: a whole episode played, the state carried between steps and dropped at `reset`, and a stateless module acting exactly as gym-CDA's `act` does (gym-CDA #401) |
 | `tests/test_evaluator_exogenous.py` | The evaluator in the exogenous market: the ledger with background traders, settlement valued at the fundamental and differing from the mark, exogenous regimes in both splits, the replay regime playing the bundled book and refusing a changed file, idle scoring 0 in every validation cell |
 | `tests/test_sanity_gate.py` | The sanity gate: a clear winner passing, an agent level with random but below passive failing, a noisy edge and a rejected candidate failing, records from two evaluators refused; the gate file (closed without a pass, open under this evaluator, closed by a failed record or an older digest), the override logged, every gated command exiting 3 while closed and ungated ones running; checkpoints and env steps found in a run |
-| `tests/test_baseline.py` | Priority 1's baselines: the public rules played through an env that refuses anything but the book, tape, clock and their own account (and refusing the oracle); prints grouped per aggressing order with own prints dropped; contracts round-tripping through the size action at both size settings; the recorder's target; idle earning nothing and the oracle sitting out a closed market; flattening only shrinking the position; dataset splits by episode and ridge on known answers; the dataset file; the unofficial tasks equal to the evaluator's with the candidate seated, the test split refused; a record `sanity_gate.decide` reads; the command line |
+| `tests/test_baseline.py` | Priority 1's baselines: the public rules played through an env that refuses anything but the book, tape, clock and their own account (and refusing the oracle); prints grouped per aggressing order with own prints dropped; contracts round-tripping through the size action at both size settings; the recorder's target; idle earning nothing and the oracle sitting out a closed market; flattening only shrinking the position; dataset splits by episode and ridge on known answers; the dataset file; the evaluator seating every baseline as the same classes; an official record under the current digest, the oracle's marked `reads_hidden_state` and never passed by `sanity_gate.decide`; `evaluator score --baseline` with a predictor's model read into the spec; the baseline command line |
 | `tests/test_l0.py` | The L0 arms: the plan's overrides in the scored market, every arm a config gym-CDA accepts (A2's bots state, X1's extension), the warm arm refusing a missing module, stacked parts; the speed preset; the profiler; demonstrations from public rules only, in the arm's sizes; cloning learning an observation-dependent rule; the mispricing label equal to the baseline target, spaces kept, a closed market unlabelled; the extension found and its settings checked; the command line. `CDA_RSI_TRAIN=1` adds one-iteration runs: X1 logging the auxiliary loss, W1's modules starting from the clone |
 | `tests/test_seedplan.py` | The seed stopping rule: no pass at 3 seeds, futility stops, a clear win at 5 needing the gate share, one lucky seed not carrying 8, family-wise error under α on 2,000 heavy-tailed null trials, Wilcoxon and bootstrap on known answers, the power table at sd 1.41, the command line |
 | `tests/test_noise_floor.py` | Power and Holm against textbook values, `accept`, the noise-floor report on known numbers and restricted to named regimes, the training command, `--set` overrides reaching gym-CDA's config |
@@ -60,6 +60,7 @@ cda_rsi/
     panel.json      protocol, opponents, regimes, snapshots, each in a split
     replay/         the replay regime's recorded book, pinned by its hash in panel.json
     opponents.py    scripted policies and the trained-module seat
+    baselines.py    the baseline seats (oracle, large_print, predictor) and their public view
     play.py         one episode: invariants, liquidation value
     score.py        a candidate against the panel
     crossplay.py    matrix, mean and Nash ratings, cycles
@@ -67,8 +68,8 @@ cda_rsi/
     freeze.py       the hashes
   noise_floor.py    seed noise floor: train, score, report (docs/phase0.md)
   sanity_gate.py    no loop above L0 until an agent beats passive and random (docs/sanity_gate.md)
-  baseline/         Priority 1: oracle, large-print and ridge-predictor seats, public view and
-                    tape, the mispricing dataset, unofficial panel scores (docs/baseline.md)
+  baseline/         Priority 1: re-exports of the evaluator's baseline seats, the mispricing
+                    dataset, tuning, official panel scores (docs/baseline.md)
   l0/               Priorities 2, 3, 5: L0 training arms, run directories, behaviour-cloned warm
                     start, the `rsi_mispricing` extension, the sampling preset and profiler
                     (docs/l0.md)
