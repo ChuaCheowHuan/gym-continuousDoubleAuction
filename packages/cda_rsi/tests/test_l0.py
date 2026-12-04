@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from cda_rsi.baseline import episodes, rules
+from cda_rsi.evaluator import panel as panel_mod
 from cda_rsi.l0 import __main__ as cli
 from cda_rsi.l0 import arms, config, mispricing, speed, warmstart
 
@@ -28,6 +29,11 @@ def test_arms_are_the_plan_s_overrides_in_the_scored_market():
     assert (a1["mkt_max_size"], a1["limit_size_multiple"]) == (10, 2)
     assert (a1["entropy_coeff_final"], a1["entropy_decay_iters"]) == (0.003, 400)
     assert "mkt_max_size" not in arms.overrides("long_explore")
+    # The sizes and the tape an arm trains with are the evaluator's (Approvals 2 and 3).
+    protocol = panel_mod.load_panel()["protocol"]["env"]
+    for key in ("mkt_max_size", "limit_size_multiple", "trade_history"):
+        assert a1[key] == protocol[key]
+    assert "trade_history" not in arms.overrides("A0")
     assert "entropy_decay_iters" not in arms.overrides("small_orders")
     assert arms.overrides("A0") == arms.EXO
     with pytest.raises(ValueError, match="unknown arm"):
@@ -37,7 +43,9 @@ def test_arms_are_the_plan_s_overrides_in_the_scored_market():
     assert arms.iterations(1_000_000) == 489 and arms.checkpoint_freq() == 49
 
 
-@pytest.mark.parametrize("name", ["A0", "small_orders", "long_explore", "A1", "A2", "X1"])
+@pytest.mark.parametrize(
+    "name", ["A0", "small_orders", "long_explore", "trade_tape", "A1", "A2", "X1"]
+)
 def test_every_arm_is_a_config_gym_cda_accepts(name, tmp_path):
     meta = config.prepare(name, str(tmp_path), steps=4096)
     cfg = _cfg(meta, tmp_path)
@@ -46,6 +54,7 @@ def test_every_arm_is_a_config_gym_cda_accepts(name, tmp_path):
     assert cfg.terminal_valuation == "settlement"
     if "small_orders" in meta["parts"]:
         assert cfg.mkt_max_size == 10
+    assert cfg.trade_history == (16 if "trade_tape" in meta["parts"] else 0)
     if name == "A2":
         assert cfg.extensions_enabled == ["rsi_curriculum"]
         state = json.load(open(tmp_path / "A2" / config.STATE_FILE))
@@ -61,7 +70,7 @@ def test_the_warm_arm_refuses_a_missing_module_and_extra_parts_stack(tmp_path):
     with pytest.raises(ValueError, match="warmstart"):
         config.prepare("W1", str(tmp_path))
     meta = config.prepare("A1", str(tmp_path), extra_parts=["mispricing_aux"])
-    assert meta["parts"] == ["small_orders", "long_explore", "mispricing_aux"]
+    assert meta["parts"] == ["small_orders", "long_explore", "trade_tape", "mispricing_aux"]
     cmd = config.train_command(meta, 3, "logs")
     assert cmd[cmd.index("--seed") + 1] == "3" and "--no-episode-data" in cmd
 
@@ -87,7 +96,7 @@ def test_demonstrations_come_from_public_rules_only_in_the_arm_s_env(tmp_path):
     with pytest.raises(ValueError, match="public"):
         warmstart.demonstrations(rules.spec("oracle"), env, 1, 8)
     d = warmstart.demonstrations(rules.spec("large_print", contracts=3, trigger=1.0), env, 2, 16)
-    assert d["obs"].shape == (32, 233) and set(d["category"]) <= {0, 1, 5}
+    assert d["obs"].shape == (32, 233 + 3 * 16) and set(d["category"]) <= {0, 1, 5}
     # Sizes are fractions of the arm's small order ceiling: 3 contracts under mkt_max_size 10.
     from cda_rsi.baseline.public import contracts_to_size
     from cda_rsi.evaluator.play import make_env

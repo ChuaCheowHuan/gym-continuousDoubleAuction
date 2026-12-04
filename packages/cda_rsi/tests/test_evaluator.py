@@ -309,6 +309,57 @@ def test_module_hash_changes_with_the_weights(tmp_path):
     assert panel_mod.module_hash(str(tmp_path), "policy_0") != h1
 
 
+# --- the protocol's sizes and recent-trade block (Approvals 2 and 3, 2026-12-04) ----------
+
+
+def test_the_protocol_plays_at_the_training_sizes_with_a_trade_tape():
+    p = panel_mod.load_panel()
+    for regime in panel_mod.regimes(p, "validation"):
+        env = make_env(panel_mod.env_for(p, regime))
+        assert (env.mkt_max_size, env.limit_size_multiple) == (10, 2)
+        assert env.trade_history == 16
+
+
+def _tape_env(trade_history):
+    env = make_env(dict(small_panel()["protocol"]["env"], trade_history=trade_history))
+    obs, _ = env.reset(seed=4)
+    return env, obs["agent_0"]
+
+
+def test_an_older_module_reads_the_observation_it_was_trained_on():
+    env, obs = _tape_env(16)
+    plain_env, plain = _tape_env(0)
+    stack = env.n_hist * env.snapshot_dim
+    obs = obs.copy()
+    obs[stack : stack + env.tape_dim] = np.arange(env.tape_dim)  # stand-in prints
+    assert np.array_equal(opponents.fit_observation(env, obs, len(plain)), plain)
+    fewer = opponents.fit_observation(env, obs, len(plain) + 8 * 3)
+    assert np.array_equal(fewer[stack : stack + 24], np.arange(24))  # the newest 8 prints
+    assert np.array_equal(fewer[stack + 24 :], plain[stack:])
+    assert opponents.fit_observation(env, obs, len(obs)) is obs
+    with pytest.raises(ValueError, match="cannot play"):
+        opponents.fit_observation(env, obs, len(plain) + 1)
+    with pytest.raises(ValueError, match="cannot play"):
+        opponents.fit_observation(env, obs, len(obs) + 3)
+
+
+def test_a_module_seat_is_fed_its_own_width(monkeypatch):
+    import types
+
+    import gymnasium as gym
+    from gym_continuousDoubleAuction.train import evaluate
+
+    env, obs = _tape_env(16)
+    width = len(obs) - env.tape_dim
+    module = types.SimpleNamespace(
+        observation_space=gym.spaces.Box(-1, 1, shape=(width,)), is_stateful=lambda: False
+    )
+    seen = []
+    monkeypatch.setattr(evaluate, "act", lambda m, o, *a, **k: seen.append(o) or {})
+    opponents.Module(module).act(env, 0, obs)
+    assert len(seen[0]) == width
+
+
 @pytest.mark.skipif(
     not os.environ.get("CDA_RSI_CHECKPOINT"),
     reason="set CDA_RSI_CHECKPOINT to an iter_<n> directory",

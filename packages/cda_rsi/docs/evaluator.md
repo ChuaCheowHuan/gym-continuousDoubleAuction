@@ -79,6 +79,16 @@ observation. The protocol's env keys match the training run's observation-shapin
 (initial cash, tick, history, grid mode, a fixed 512-step horizon), so a module sees the
 observation it was trained on.
 
+**Order sizes and the trade tape** (panel version 3, Approvals 2 and 3 of the 2026-12-04
+priorities plan). Every seat plays at `mkt_max_size` 10 and `limit_size_multiple` 2, the L0
+arms' training sizes: the size action is a fraction of `mkt_max_size`, so at gym-CDA's defaults
+(100, 10) a policy trained small was scored sending orders up to ten times larger. The env shows
+the newest 16 prints (`trade_history` 16, gym-CDA's recent-trade block: signed size, distance
+from mid, age), a plain tape rather than hand-built order-flow features. A module trained with
+fewer prints or none, every checkpoint before this one and the league snapshots among them,
+is fed the observation it knows: the newest prints it read, or none
+(`opponents.fit_observation`). Any other width is refused. Needs gym-CDA 2.6.
+
 **Test split.** `--split test` needs `--unseal-test "<reason>"`, and each use is appended to
 `~/.cda_rsi/test_access.jsonl` (override with `CDA_RSI_TEST_LOG`). A phase uses it once, at
 its gate. The loop is never given the flag.
@@ -112,6 +122,7 @@ Each re-freeze was a reviewed change, merged with its new `FROZEN.sha256`. The d
 | 2026-11-30 | `4b7f2bf4` | 2 | The exogenous market: `exo_settlement`, `exo_replay_btc` (validation), `exo_jumpy_lagged` (test), settlement at the fundamental | #7 |
 | 2026-12-01 | `7aae8b36` | 2 | The Phase 5c overlay seat, its file pinned by hash (approved by Huan) | #21 |
 | 2026-12-03 | `88bf31f6` | 2 | The `Module` seat carries an lstm module's recurrent state (gym-CDA #401); stateless modules play exactly as before | #41 |
+| 2026-12-04 | `eb53188c` | 3 | Every seat at the training order sizes (`mkt_max_size` 10, `limit_size_multiple` 2) and a 16-print trade tape in the observation, older modules fed the width they know (gym-CDA 2.6; approved by Huan) | #44 |
 
 Scores made under one digest are not compared with scores made under another; after a re-freeze,
 earlier candidates are rescored (`phase5b rescore` for the Phase 4 archive).

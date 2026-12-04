@@ -1,6 +1,6 @@
 {
   "_note": "The frozen evaluator's panel: who a candidate plays, in which markets, under which protocol. Part of the frozen tree: editing it changes FROZEN.sha256, and scoring refuses until a human re-freezes (docs/evaluator.md). 'split' is 'validation' (the loop sees these scores) or 'test' (sealed: touched once per phase, plan section 9).",
-  "version": 2,
+  "version": 3,
   "protocol": {
     "_note": "env is passed to gym-CDA's env; keys it does not list fall back to gym-CDA config/env_defaults.json at the pinned commit. It matches the training run's observation-shaping keys (init_cash, tick, n_hist, book_mode, a fixed 512-step horizon) so a candidate sees the observation it was trained on. The candidate takes one of num_agents seats, rotating with the episode; the other seats are the opponent. noise_seats more seats are uniformly random traders, unscored: gym-CDA has no exogenous flow until Phase 1, and without them the scripted rules never trade with each other. Two, because one alone cannot trade with itself (self-match prevention), so the price would move only when the candidate trades.",
     "env": {
@@ -12,8 +12,12 @@
       "book_mode": "grid",
       "initial_price_min": 10,
       "initial_price_max": 100,
-      "liquidation": "market_adl"
+      "liquidation": "market_adl",
+      "mkt_max_size": 10,
+      "limit_size_multiple": 2,
+      "trade_history": 16
     },
+    "_note_sizes_and_tape": "Approvals 2 and 3 of the 2026-12-04 priorities plan (Huan, 2026-12-04). mkt_max_size 10 and limit_size_multiple 2 are the L0 arms' training sizes: the size action is a fraction of mkt_max_size, so at gym-CDA's defaults (100, 10) a policy trained at 10 was scored sending orders up to ten times larger, about 500 contracts against 20 a level. Every seat plays at these sizes, the league snapshots included. trade_history 16 shows the newest 16 prints (gym-CDA's recent-trade block: signed size, distance from mid, age), a plain tape rather than hand-built order-flow features, which would lean on the simulator's informed-versus-noise size gap. A module trained with fewer prints or none reads the newest prints it knows (opponents.fit_observation), so the league snapshots and every earlier checkpoint still play. Scores before this re-freeze (digest 88bf31f6 and earlier) were made at the default sizes with no tape and are not comparable with later ones.",
     "num_agents": 4,
     "noise_seats": 2,
     "episodes_per_cell": 4,

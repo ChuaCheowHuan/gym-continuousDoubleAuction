@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 # gym-CDA is not on PyPI: install it first (docs/development.md). The evaluator records the
 # gym-CDA version and commit it scored under, so a score is tied to one simulator.
-dependencies = ["gym_continuousDoubleAuction>=2.3,<3", "numpy", "scipy"]
+dependencies = ["gym_continuousDoubleAuction>=2.6,<3", "numpy", "scipy"]
 
 [project.optional-dependencies]
 live = ["websockets>=13"]

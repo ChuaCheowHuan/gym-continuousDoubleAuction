@@ -6,6 +6,14 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Evaluator: training order sizes and a trade tape** (2026-12-04, Approvals 2 and 3). Panel
+  version 3: every seat at `mkt_max_size` 10 and `limit_size_multiple` 2, and a 16-print
+  recent-trade block in the observation (gym-CDA 2.6 `trade_history`, a plain tape). Modules
+  trained with fewer prints or none are fed the width they know, so the league snapshots still
+  play. The L0 arms read both from the panel; A1, A2, W1 and X1 add the tape, and `trade_tape`
+  is a single-change arm. Re-frozen (digest `eb53188c`). Scores under earlier digests are not
+  comparable; baselines are re-scored when run. Needs gym-CDA >= 2.6.
+  [docs/evaluator.md](docs/evaluator.md), [docs/l0.md](docs/l0.md).
 - **The priorities plan's code, no runs** (2026-12-04). Non-RL baselines with unofficial
   scores: the oracle ceiling, a large-print follower and a ridge mispricing rule that read only
   public data, the mispricing dataset ([docs/baseline.md](docs/baseline.md)). L0 arms in the
