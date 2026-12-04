@@ -350,10 +350,12 @@ The L2 menu's default (`phase3` without `--arms`) is now `ppo`, `ppo_cbp`, `ppo_
 default (APPO's learner lagged its sampler and barely updated in short runs); `disco103` and
 `learned_rule` wait until L0 passes. Nothing is deleted: every arm runs when named.
 
-Two evaluator changes the priorities need are not approved yet and are not made: matching the
-training order sizes in the panel's protocol (Approval 2), and an order-flow block in the
-observation (Approval 3). Baseline scores are unofficial until a baseline is made a seat
-(Approval 1).
+Approvals 2 and 3 were given on 2026-12-04 and made (panel version 3, evaluator digest
+`eb53188c`): the panel's protocol plays every seat at the training order sizes, and the
+observation carries a plain 16-print trade tape (gym-CDA 2.6's `trade_history`), not hand-built
+order-flow features. Scores from earlier digests are not compared with later ones; the
+baselines are re-scored when their runs happen. Baseline scores are unofficial until a baseline
+is made a seat (Approval 1, not given).
 
 #### 7.1.1 Architecture search (P3b, RQ8)
 
