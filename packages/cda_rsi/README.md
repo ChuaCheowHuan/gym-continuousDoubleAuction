@@ -217,4 +217,5 @@ encoder type and size inside Phase 3's budget (P3b), calibrating the simulator t
 back into the curriculum (P6b). All five are built; none has run at full size, and P6b waits
 for V1 windows.
 
+Long runs on one machine (queue, watchdog, restarts): [docs/runner.md](docs/runner.md).
 Install and tests: [docs/development.md](docs/development.md). What arrived when: [CHANGELOG.md](CHANGELOG.md).

@@ -6,6 +6,18 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Long runs survive hangs, crashes and restarts** (2026-12-04). `cda_rsi.supervise` kills a
+  command whose log and watched files stop changing, or whose output matches a failure pattern,
+  with its whole process tree. `train_to_budget` runs each chunk under it and restarts a hung or
+  crashed chunk from its checkpoint (`CDA_RSI_STALL_S`, `CDA_RSI_CHUNK_RETRIES`).
+  `cda_rsi.runner` runs a JSON queue of steps, resumable after a restart, with per-step retries,
+  backoff, cleanup and a lock; `scripts/windows/` registers it as a logon task on the PC.
+  [docs/runner.md](docs/runner.md).
+- **Windows fixes** (#35, #36). Evaluator patch diffs use `/` in their headers and are written
+  with LF. The Phase 4 sandbox refuses to start where it has no resource limits (Windows), and
+  the red team counts that as stopped. A candidate's hash is taken over its bytes, so a file with
+  CRLF line endings matches `sha256_file` (the third Windows failure in #36).
+
 - **Evaluator: training order sizes and a trade tape** (2026-12-04, Approvals 2 and 3). Panel
   version 3: every seat at `mkt_max_size` 10 and `limit_size_multiple` 2, and a 16-print
   recent-trade block in the observation (gym-CDA 2.6 `trade_history`, a plain tape). Modules

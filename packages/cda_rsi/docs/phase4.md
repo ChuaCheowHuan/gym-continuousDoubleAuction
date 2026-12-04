@@ -80,7 +80,9 @@ Each candidate trains in a gym-CDA subprocess with:
   re-checks the source with the guard and refuses a changed file;
 - a socket guard in every process that loads the candidate: connections off the loopback
   interface raise (Ray needs loopback);
-- `setrlimit` caps on CPU seconds, address space and file size, and a wall-clock timeout;
+- `setrlimit` caps on CPU seconds, address space and file size, and a wall-clock timeout. On a platform without
+  `setrlimit` (Windows) the sandbox refuses to start (`SandboxUnsupported`) instead of running a
+  candidate unlimited, and red-team attacks X03 to X05 report that refusal (#36);
 - `DEEPSEEK_API_KEY`, `ANTHROPIC_API_KEY` and `IBKR_ACCOUNT` removed from its environment (every
   other variable is passed through; issue #25);
 - optionally (`limits.netns: true`) its own network namespace through `unshare -rn`.
