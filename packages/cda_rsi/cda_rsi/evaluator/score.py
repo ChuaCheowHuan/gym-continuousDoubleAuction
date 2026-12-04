@@ -8,6 +8,9 @@ two scores are paired.
 The headline is the mean NAV return over cells. Beside it: the per-cell means, the activity
 fractions (so "do nothing" cannot win quietly, plan §9) and the invariant log. A candidate
 whose episodes break an invariant is `rejected`, whatever its score.
+
+A candidate is a trained module, a panel opponent, or a baseline seat (`baselines.py`). A
+record of a seat that reads hidden state (the oracle) says so in `reads_hidden_state`.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
-from cda_rsi.evaluator import freeze, panel as panel_mod
+from cda_rsi.evaluator import baselines, freeze, panel as panel_mod
 from cda_rsi.evaluator.invariants import NAMES as INVARIANTS
 from cda_rsi.evaluator.stats import summary
 
@@ -146,6 +149,9 @@ def score(
             "gym_cda": panel_mod.gym_cda_identity(),
         },
         "candidate": candidate,
+        # The oracle reads the hidden fundamental: a ceiling to read scores against, never a
+        # candidate (the sanity gate refuses such a record).
+        "reads_hidden_state": candidate.get("kind") in baselines.HIDDEN,
         "split": split,
         "status": "ok" if ok else "rejected",
         "score": float(np.mean(cell_means)) if cell_means else None,

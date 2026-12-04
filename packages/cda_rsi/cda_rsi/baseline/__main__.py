@@ -1,4 +1,4 @@
-"""Command line for the baselines (docs/baseline.md). Every score here is unofficial.
+"""Command line for the baselines (docs/baseline.md). Every score here is an official evaluator record.
 
     python -m cda_rsi.baseline oracle  --out runs/p1 --workers 4
     python -m cda_rsi.baseline dataset --seeds 64 --out runs/p1 --workers 4
@@ -45,7 +45,9 @@ def _pct(v: Optional[float]) -> str:
 
 def render_scores(rows: List[Dict[str, Any]]) -> str:
     lines = [
-        "Unofficial: the panel's validation cells, a baseline the evaluator does not seat.",
+        "Official evaluator records (validation split), digest "
+        + ", ".join(sorted({str(r["record"]["evaluator"]["digest"]) for r in rows}))
+        + ". The oracle reads the hidden fundamental: a ceiling, never passed.",
         "",
         "| Baseline | Score | Exo score | vs passive (p) | vs random (p) | Passed |",
         "|---|---|---|---|---|---|",
