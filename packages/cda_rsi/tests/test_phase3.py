@@ -522,3 +522,11 @@ def test_pbt_ranks_a_generation_that_trained_on_nothing_as_unfit():
     assert pbt.generation_fitness(trained) == 0.5
     assert pbt.generation_fitness(untrained) is None
     assert pbt.generation_fitness(older) == 0.2
+
+
+def test_the_default_arms_are_the_p7_cut_filtered_to_what_is_installed(monkeypatch):
+    assert phase3.DEFAULT_ARMS == ("ppo", "ppo_cbp", "ppo_discorl", "sac")
+    for retired in ("appo", "appo_replay", "appo_cbp", "impala", "disco103", "learned_rule"):
+        assert retired in menu.ARMS and retired not in phase3.DEFAULT_ARMS
+    monkeypatch.setattr(menu, "available", lambda a: a in ("ppo", "sac"))
+    assert phase3.default_arms() == ["ppo", "sac"]
