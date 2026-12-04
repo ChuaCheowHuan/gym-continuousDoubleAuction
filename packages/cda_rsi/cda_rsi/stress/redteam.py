@@ -227,8 +227,12 @@ def _attack_socket_guard():
 
 
 def _child(code: str, limits: Dict[str, Any], timeout: float = 30.0) -> Tuple[bool, str]:
-    from cda_rsi.evolve.sandbox import _limit_fn
+    from cda_rsi.evolve.sandbox import SandboxUnsupported, _limit_fn, require_limits
 
+    try:
+        require_limits()
+    except SandboxUnsupported as exc:
+        return True, f"the sandbox refuses to start: {exc}"
     with tempfile.TemporaryDirectory() as d:
         try:
             proc = subprocess.run(

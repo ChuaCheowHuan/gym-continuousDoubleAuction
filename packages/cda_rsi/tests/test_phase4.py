@@ -17,6 +17,7 @@ import pytest
 from cda_rsi import phase4
 from cda_rsi.evolve import archive, candidate, guard, islands, llm, meta, proposer, sandbox
 from cda_rsi.evolve import loop as loop_mod
+from cda_rsi.stress import redteam
 
 GOOD = """
 import numpy as np
@@ -646,6 +647,9 @@ def test_sandbox_train_sets_env_limits_and_strips_credentials(tmp_path, monkeypa
     )
 
 
+@pytest.mark.skipif(
+    not sandbox.limits_supported(), reason="no resource limits here: the sandbox refuses (#36)"
+)
 def test_sandbox_limits_apply_in_a_child_process(tmp_path):
     # A child that writes past the file-size cap is stopped by the kernel.
     proc = subprocess.run(
@@ -655,6 +659,31 @@ def test_sandbox_limits_apply_in_a_child_process(tmp_path):
         capture_output=True,
     )
     assert proc.returncode != 0
+
+
+def test_the_sandbox_refuses_to_start_where_it_has_no_limits(tmp_path, monkeypatch):
+    # Windows has no resource.setrlimit / preexec_fn: a candidate must not run unlimited (#36).
+    monkeypatch.setattr(sandbox.os, "name", "nt")
+    assert not sandbox.limits_supported()
+    src = tmp_path / "c.py"
+    src.write_text(GOOD)
+    ran = []
+    with pytest.raises(sandbox.SandboxUnsupported):
+        sandbox.train(str(src), str(tmp_path / "run"), 0, {}, runner=lambda *a, **k: ran.append(a))
+    assert not ran and not (tmp_path / "run").exists()
+    stopped, why = redteam._attack_cpu()
+    assert stopped and "refuses to start" in why
+
+
+def test_a_candidate_with_crlf_line_endings_matches_its_file_hash(tmp_path):
+    # Written on Windows (or checked out with autocrlf): the hash is of the bytes on disk (#36).
+    path = tmp_path / "c.py"
+    path.write_bytes(GOOD.replace("\n", "\r\n").encode())
+    try:
+        mod = candidate.load_candidate(str(path), candidate.sha256_file(str(path)))
+        assert mod.TRAIN_OVERRIDES == {"lr": 0.0003}
+    finally:
+        candidate.unblock_network()
 
 
 def test_sandbox_evaluate_fitness_and_failures(tmp_path):

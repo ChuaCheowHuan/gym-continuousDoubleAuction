@@ -6,7 +6,8 @@ The sandbox is a subprocess (gym-CDA's trainer) with:
   the `rsi_evolved` extension (`candidate.py`), which re-checks the source and blocks
   non-loopback sockets in every process that loads it;
 - resource limits (`resource.setrlimit`): CPU seconds, address space and largest file, plus a
-  wall-clock timeout;
+  wall-clock timeout. A platform without them (Windows) cannot hold a candidate, so the
+  sandbox refuses to start there (`SandboxUnsupported`) rather than run it unlimited (#36);
 - its own run directory as the working directory, and only that is written;
 - optionally its own network namespace (`netns: true`, Linux, needs `unshare` and user
   namespaces): then even the loopback is the sandbox's own.
@@ -17,9 +18,11 @@ cannot report its own fitness. `evaluate` returns a record the loop archives.
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import shutil
 import subprocess
+import sys
 import time
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
@@ -35,6 +38,23 @@ DEFAULT_LIMITS = {
     "wall_s": 3 * 3600,
     "netns": False,
 }
+
+
+class SandboxUnsupported(RuntimeError):
+    """This platform cannot apply the sandbox's limits, so no candidate runs on it."""
+
+
+def limits_supported() -> bool:
+    """True where `resource.setrlimit` and `preexec_fn` exist (Linux, macOS), not on Windows."""
+    return os.name == "posix" and importlib.util.find_spec("resource") is not None
+
+
+def require_limits() -> None:
+    if not limits_supported():
+        raise SandboxUnsupported(
+            f"the Phase 4 sandbox needs resource limits, which {sys.platform} lacks "
+            "(no resource.setrlimit / preexec_fn); run candidates on Linux (cda_rsi #36)"
+        )
 
 
 def _limit_fn(limits: Mapping[str, Any]) -> Callable[[], None]:
@@ -96,6 +116,7 @@ def train(
     runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> Dict[str, Any]:
     """Train the candidate once; returns `{"exit": code, "checkpoint": path or None, ...}`."""
+    require_limits()
     lim = dict(DEFAULT_LIMITS, **(limits or {}))
     with open(source_path) as fh:
         source = fh.read()
