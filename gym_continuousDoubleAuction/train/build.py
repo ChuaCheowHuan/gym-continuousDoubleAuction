@@ -371,7 +371,7 @@ def build_algo(cfg: TrainConfig):
         # Likewise one written by another Python minor, whose pickles may not
         # load - or may crash the process - before any shape is checked (#367).
         check_python_version(sidecar, path)
-        check_layout_stamp(sidecar, path, book_mode=cfg.book_mode)
+        check_layout_stamp(sidecar, path, book_mode=cfg.book_mode, trade_history=cfg.trade_history)
         # Likewise a checkpoint trained with an extension that is not installed
         # here: unpickling it would fail inside RLlib, on every older save too.
         extensions.check_installed(sidecar, path)

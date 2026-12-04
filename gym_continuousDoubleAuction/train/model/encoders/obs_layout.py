@@ -106,6 +106,11 @@ class ObsLayout:
     #: not carry one - a layout built by hand in a test, or a pre-S3-24 env -
     #: in which case `tokenize` adds no own-size channels.
     own_book_offset: Optional[int] = None
+    #: Floats of the recent-trade block (`trade_history` prints of
+    #: State_Helper.TRADE_HISTORY_FIELDS) between the stack and the private
+    #: tail; 0 when the run has none. Not derivable from the width, so a caller
+    #: that built its env with the block passes it to `from_obs_space`.
+    tape_dim: int = 0
 
     @property
     def own_channels(self) -> int:
@@ -144,8 +149,8 @@ class ObsLayout:
 
     @property
     def flat_dim(self) -> int:
-        """Floats in the whole observation, private block included."""
-        return self.book_flat_dim + self.private_dim
+        """Floats in the whole observation, trade block and private block included."""
+        return self.book_flat_dim + self.tape_dim + self.private_dim
 
     @property
     def num_tokens_time(self) -> int:
@@ -163,14 +168,17 @@ class ObsLayout:
         return self.n_hist * self.k_rows
 
     @classmethod
-    def from_obs_space(cls, obs_space: gym.Space, book_mode: Optional[str] = None) -> "ObsLayout":
+    def from_obs_space(
+        cls, obs_space: gym.Space, book_mode: Optional[str] = None, tape_dim: int = 0
+    ) -> "ObsLayout":
         """Derive the layout from a single agent's observation space.
 
         `book_mode` names the mode the env was built in. When it is None
         every mode is tried: a space that fits only one of them is read
         correctly, and a width that fits both (it happens at exactly one
         `n_hist` per pair) raises `AmbiguousObsLayout` rather than being read as
-        the process default.
+        the process default. `tape_dim` is the width of the run's recent-trade
+        block (`trade_history * len(TRADE_HISTORY_FIELDS)`), 0 without one.
 
         Raises:
             AmbiguousObsLayout: if no `book_mode` was given and the width fits more than one.
@@ -201,7 +209,7 @@ class ObsLayout:
         private_dim = layout["private_dim"]
 
         flat_dim = int(obs_space.shape[0])
-        book_flat_dim = flat_dim - private_dim
+        book_flat_dim = flat_dim - private_dim - int(tape_dim)
         if book_mode is not None:
             candidates = [check_book_mode(book_mode)]
         else:
@@ -258,6 +266,7 @@ class ObsLayout:
             own_book_offset=offset,
             book_mode=book_mode,
             levels=levels,
+            tape_dim=int(tape_dim),
         )
 
 
@@ -272,6 +281,7 @@ def split_private(obs, layout: "ObsLayout"):
         `(book, private)` of widths `layout.book_flat_dim` and
         `layout.private_dim`. `tokenize` takes the first; an encoder that wants
         the second projects it itself - see this module's docstring for why it
-        is not folded into the token width.
+        is not folded into the token width. A recent-trade block between the
+        two (`layout.tape_dim`) is in neither.
     """
-    return obs[..., : layout.book_flat_dim], obs[..., layout.book_flat_dim :]
+    return obs[..., : layout.book_flat_dim], obs[..., layout.book_flat_dim + layout.tape_dim :]

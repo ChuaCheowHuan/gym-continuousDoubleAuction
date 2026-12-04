@@ -52,9 +52,16 @@ private block (per agent) = 41 floats = 9 base + 2 x k_rows own book + 2 counts 
          32-40   can_<category>  the action mask: 1.0 where that category is possible for
                                  this agent on the coming step (06 section 7); pass always 1.0
 
-observation = n_hist frames concatenated, then the private block
+recent-trade block (optional, `trade_history` N > 0; off by default) = 3 x N floats, newest print first
+          3i   print_size      aggressor-signed sqrt(q / limit_max_size): + the initiator bought
+        3i+1   print_price     (price - M_t) / tick / k_rows
+        3i+2   print_age       log1p(steps since it printed), 0 for the step just taken
+                               a slot with no print is all zeros (a real print never has size 0)
+
+observation = n_hist frames concatenated, then the recent-trade block, then the private block
   default n_hist = 4  →  shape (233,) = 4x48 + 41 in grid mode; (305,) = 4x66 + 41 in levels mode
-  layout: [ O_{t-3} | O_{t-2} | O_{t-1} | O_t | private ]
+  with trade_history N: + 3N (16 prints: 281 in grid mode)
+  layout: [ O_{t-3} | O_{t-2} | O_{t-1} | O_t | prints | private ]
   the most recent frame ends at index n_hist * SNAPSHOT_DIM, NOT at the end
 ```
 
@@ -479,6 +486,28 @@ and the three flow scalars describe the interval that *ended* at it, so a stack 
 four intervals of order flow rather than one. Appending at the *end* also keeps all existing
 `[0:10] / [10:20] / [20:30] / [30:40]` block slicing correct.
 
+### 3.6 The recent-trade block (`trade_history`)
+
+The per-frame flow scalars (§3.4) sum each interval; they cannot say that one print of 40
+contracts went through rather than forty of one. `trade_history: N` adds the newest N prints
+themselves, as they printed, between the stack and the private block, three floats each
+(§1): the aggressor-signed size on the book's size scale, the distance from the current
+midpoint in grid widths, and the age. It is a plain tape, not hand-built order-flow features: in
+the exogenous market ([31](31_exogenous_market.md)) informed orders run larger than noise orders,
+and a feature that encoded that gap would lean on the simulator rather than learn from the tape.
+
+- **Off by default** (`0`), which emits no block, so the observation is the one before the key.
+- **Shared**, like the book: every agent sees the same prints, its own among them.
+- **Bounds** (`observation_bounds.trade_history`, §1.2): size ±8, price ±16 grid widths, age
+  `log1p` up to 10.
+- **Where it sits.** Before the private block, so the private block and its action mask are still
+  the tail. `mask_slice` reads the mask from the end and does not depend on the block's width.
+  `ObsLayout.from_obs_space(..., tape_dim=)` reads past it; the width does not say it, so a caller
+  that built the env with the block passes it. The tokenising encoders do not read the block yet,
+  and `TrainConfig` refuses a non-`mlp` `encoder_type` with it on.
+- **Checkpoints.** A non-zero length is written into the layout stamp, like `book_mode`, and is a
+  structural restore key; at 0 the stamp has no such key, so existing checkpoints still match.
+
 ---
 
 ## 4. Temporal history stacking
@@ -685,7 +714,7 @@ Anything that slices an observation must use `SNAPSHOT_DIM` / `BOOK_DIM`:
 
 | Site | Usage |
 |---|---|
-| [`continuousDoubleAuction_env.py`](../gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py) | `Box` shape is `(n_hist * SNAPSHOT_DIM + PRIVATE_DIM,)`, with `low` / `high` from `State_Helper.observation_bounds` (§1.2) |
+| [`continuousDoubleAuction_env.py`](../gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py) | `Box` shape is `(n_hist * SNAPSHOT_DIM + tape_dim + PRIVATE_DIM,)`, `tape_dim` being `3 * trade_history` (§3.6), with `low` / `high` from `State_Helper.observation_bounds` (§1.2) |
 | [`exchg_helper.py`](../gym_continuousDoubleAuction/envs/exchg/exchg_helper.py) `print_table` | Slices the emitted book block (`obs_book_dim`) before reshaping it `(rows, cells)` for the mode, then prints trailing scalars on their own line. Without the slice, `reshape` raises `ValueError` on **every rendered step**. |
 | [`visualize_orderbook.py`](../gym_continuousDoubleAuction/visualize/visualize_orderbook.py) | Slices the newest frame at `[(n_hist-1) * SNAPSHOT_DIM : n_hist * SNAPSHOT_DIM]`, deriving `n_hist` from the width after taking `PRIVATE_DIM` off — deliberately **not** `obs[-SNAPSHOT_DIM:]`, which returns the private block plus a truncated frame — and reads rows by name through `obs_row_slice`, which follows the process default `book_mode` |
 | `test_obs_normalization.py`, `test_observation_history.py`, `test_obs_market_features.py` | All shape literals derive from the constants |

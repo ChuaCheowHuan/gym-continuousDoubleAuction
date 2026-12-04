@@ -177,7 +177,7 @@ def warn_about_layout(state: Dict[str, Any]) -> Optional[str]:
     stamped = state.get(LAYOUT_KEY)
     if not stamped:
         return None
-    current = layout_stamp(stamped.get("book_mode"))
+    current = layout_stamp(stamped.get("book_mode"), stamped.get("trade_history", 0))
     differs = [
         key
         for key in ("observation_version", "action_version")

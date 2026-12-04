@@ -146,10 +146,13 @@ class continuousDoubleAuctionEnv(Exchg_Helper, MultiAgentEnv):
         # these and counts what it clipped, so the Box is a true statement
         # about what the env emits rather than the `(-inf, inf)` it used to
         # declare, which disabled RLlib's space checks and observation filters.
-        if self.obs_low.shape != (self.n_hist * self.snapshot_dim + self.private_dim,):
+        # Between the stack and the private block: the recent-trade block,
+        # `trade_history` prints of TRADE_HISTORY_FIELDS (0 wide when off).
+        width = self.n_hist * self.snapshot_dim + self.tape_dim + self.private_dim
+        if self.obs_low.shape != (width,):
             raise ValueError(
                 f"observation_bounds built {self.obs_low.shape[0]} floats but the "
-                f"observation is {self.n_hist * self.snapshot_dim + self.private_dim}."
+                f"observation is {width}."
             )
         self.observation_spaces = {
             agent_id: gym.spaces.Box(low=self.obs_low, high=self.obs_high, dtype=np.float32)

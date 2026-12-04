@@ -49,14 +49,16 @@ def action_head_sizes() -> dict:
     }
 
 
-def layout_stamp(book_mode=None) -> dict:
+def layout_stamp(book_mode=None, trade_history=0) -> dict:
     """The current layout, as plain JSON-able data.
 
     `book_mode` is the run's (docs/29 S3-15); None means the process default.
     It travels in the stamp because the two modes have different widths and
-    meanings under the same version number.
+    meanings under the same version number. So does a non-zero
+    `trade_history` (the recent-trade block); at 0 the key is left out, so a
+    stamp written before the block existed is still equal to the current one.
     """
-    return {
+    stamp = {
         "observation_version": OBSERVATION_LAYOUT_VERSION,
         "action_version": ACTION_LAYOUT_VERSION,
         "book_mode": check_book_mode(BOOK_MODE if book_mode is None else book_mode),
@@ -64,9 +66,12 @@ def layout_stamp(book_mode=None) -> dict:
         "action_keys": list(ACTION_KEYS),
         "action_sizes": action_head_sizes(),
     }
+    if trade_history:
+        stamp["trade_history"] = int(trade_history)
+    return stamp
 
 
-def check_layout_stamp(sidecar, path: str, book_mode=None) -> None:
+def check_layout_stamp(sidecar, path: str, book_mode=None, trade_history=None) -> None:
     """Raise if a checkpoint's recorded layout is not the current one.
 
     Args:
@@ -78,6 +83,9 @@ def check_layout_stamp(sidecar, path: str, book_mode=None) -> None:
             the checkpoint's. None skips that comparison - `train.evaluate`
             builds its env from the checkpoint's own config, so the two agree
             by construction.
+        trade_history: the run's recent-trade block length, compared with the
+            checkpoint's (a stamp without the key recorded 0). None skips it,
+            for the same reason as `book_mode`.
 
     Raises:
         ValueError: naming both versions and the fields or keys that differ.
@@ -119,6 +127,9 @@ def check_layout_stamp(sidecar, path: str, book_mode=None) -> None:
     theirs = stamp.get("book_mode")
     if book_mode is not None and theirs is not None and theirs != book_mode:
         problems.append(f"book_mode {theirs!r} (checkpoint) != {book_mode!r} (this run)")
+    theirs = int(stamp.get("trade_history", 0) or 0)
+    if trade_history is not None and theirs != int(trade_history):
+        problems.append(f"trade_history {theirs} (checkpoint) != {int(trade_history)} (this run)")
     for listing in ("private_fields", "action_keys"):
         theirs, ours = stamp.get(listing), current[listing]
         if theirs is not None and list(theirs) != list(ours):

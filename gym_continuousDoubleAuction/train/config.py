@@ -169,6 +169,7 @@ class TrainConfig:
     # The observation's action mask says what each agent can do this step and
     # the modules refuse the rest; False emits all ones (docs/06 section 7).
     action_mask: bool = _default("action_mask")
+    trade_history: int = _default("trade_history")
     # The matching regime (docs/06 section 8): how a price level is shared out
     # ("fifo" / "pro_rata") and whether a step's crossing orders clear on
     # arrival or at one uniform price ("sequential" / "batch").
@@ -430,6 +431,11 @@ class TrainConfig:
         algorithms.check_init_weights(self.init_weights_from, self.num_trained_agents)
         from gym_continuousDoubleAuction.train.model.encoders import MLP_ENCODER_TYPE
 
+        if self.trade_history and self.encoder_type != MLP_ENCODER_TYPE:
+            raise ValueError(
+                f"trade_history {self.trade_history} adds a block the tokenising encoders do "
+                f"not read yet, so it needs encoder_type 'mlp'; got {self.encoder_type!r}."
+            )
         if self.algorithm == "sac" and self.encoder_type != MLP_ENCODER_TYPE:
             raise ValueError(
                 f"algorithm 'sac' builds its own MLP policy and critics, so it trains only "
