@@ -250,11 +250,43 @@ class Module(Policy):
     def act(self, env, index, obs):
         from gym_continuousDoubleAuction.train.evaluate import act
 
+        obs = fit_observation(env, obs, _input_width(self.module))
         if self.module.is_stateful():
             return act(
                 self.module, obs, self.deterministic, self.normalize, clip=False, memory=self.memory
             )
         return act(self.module, obs, self.deterministic, self.normalize, clip=False)
+
+
+def _input_width(module) -> Optional[int]:
+    space = getattr(module, "observation_space", None)
+    shape = getattr(space, "shape", None)
+    return int(shape[0]) if shape else None
+
+
+def fit_observation(env, obs, width: Optional[int]):
+    """`obs` as a module whose input is `width` floats was trained to read it.
+
+    The protocol's env shows the newest `trade_history` prints between the book stack and the
+    private block (gym-CDA's recent-trade block, Approval 3 of the 2026-12-04 priorities plan).
+    The block is newest first, so a module trained with fewer prints, or with none (every
+    checkpoint before it, the league snapshots among them), reads the newest prints it knows
+    and nothing else. Any other mismatch is refused rather than fed in.
+    """
+    if width is None or len(obs) == width:
+        return obs
+    stack = int(env.n_hist) * int(env.snapshot_dim)
+    tape = int(getattr(env, "tape_dim", 0))
+    private = len(obs) - stack - tape
+    keep = width - stack - private
+    from gym_continuousDoubleAuction.envs.exchg.state_helper import TRADE_HISTORY_FIELDS
+
+    if 0 <= keep <= tape and keep % len(TRADE_HISTORY_FIELDS) == 0:
+        return np.concatenate([obs[: stack + keep], obs[stack + tape :]])
+    raise ValueError(
+        f"a module reading {width} floats cannot play an env emitting {len(obs)} "
+        f"({stack} book, {tape} recent trades, {private} private)"
+    )
 
 
 #: `kind` in the panel file -> class. A new scripted opponent is added here and in panel.json.
