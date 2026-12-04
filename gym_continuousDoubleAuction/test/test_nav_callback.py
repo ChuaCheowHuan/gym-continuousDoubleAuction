@@ -562,6 +562,13 @@ class TestDriverCheck:
         parse must degrade to "nothing seen", not stop a healthy run."""
         assert nav_violations({ENV_RUNNER_RESULTS: {NAV_VIOLATIONS_METRIC: {}}}) == 0.0
 
+    def test_a_nan_metric_reads_as_no_violations(self):
+        """RLlib reduces an empty window to NaN: at 9 runners x 4 envs no episode
+        of 512 steps ends in the first iterations. That is "nothing checked", not
+        a broken ledger, and must not stop a strict run."""
+        assert nav_violations(self._result(float("nan"))) == 0.0
+        _check_nav_conservation(3, self._result(float("nan")), self._cfg(strict_nav_check=True))
+
 
 def test_episode_account_metrics_include_an_agent_terminated_midway():
     """Through a real MultiAgentEpisode. `get_infos(-1)` is the last *env*
