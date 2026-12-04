@@ -207,7 +207,7 @@ def from_rollouts(
         run_config["init_cash"] = init_cash
     env = continuousDoubleAuctionEnv(run_config)
     layout = ObsLayout.from_obs_space(
-        env.get_observation_space(env.agents[0]), book_mode=env.book_mode
+        env.get_observation_space(env.agents[0]), book_mode=env.book_mode, tape_dim=env.tape_dim
     )
 
     rows: List[np.ndarray] = []

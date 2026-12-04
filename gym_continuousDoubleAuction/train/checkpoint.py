@@ -241,7 +241,9 @@ def _write_league_state(path: str, algo, iteration: int) -> None:
     # trained against (docs/29 S4-19). A restore into a different layout fails
     # by name at `build_algo`, before RLlib gets as far as a tensor shape.
     env_config = getattr(getattr(algo, "config", None), "env_config", None) or {}
-    state[LAYOUT_KEY] = layout_stamp(env_config.get("book_mode"))
+    state[LAYOUT_KEY] = layout_stamp(
+        env_config.get("book_mode"), env_config.get("trade_history", 0)
+    )
     # The interpreter that wrote the pickles in this checkpoint (issue #367).
     # Read before anything is unpickled; a checkpoint from another minor is
     # refused by name rather than left to fail (or crash) inside RLlib.
@@ -404,6 +406,7 @@ STRUCTURAL_CONFIG_KEYS = (
     "env_config.num_of_agents",
     "env_config.n_hist",
     "env_config.book_mode",
+    "env_config.trade_history",
     "encoder_type",
     "encoder_spec",
 )

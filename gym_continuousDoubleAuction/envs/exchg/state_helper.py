@@ -207,6 +207,31 @@ MASK_FIELDS = (
 )
 
 
+#: One print of the recent-trade block (`trade_history`), in order: the
+#: aggressor-signed size on the book's `sqrt(q / limit_max_size)` scale (+ when
+#: the initiator bought), the price's distance from the current midpoint in
+#: `ticks / k_rows`, and `log1p` of the print's age in steps (0 for a print on
+#: the step just taken). The block holds the newest `trade_history` prints,
+#: newest first, and a slot with no print is all zeros - a real print never has
+#: size 0. It sits between the book stack and the private block, so it is part
+#: of the shared public prefix and the private block (with the mask that closes
+#: it) is still the tail of the vector.
+TRADE_HISTORY_FIELDS = ("print_size", "print_price", "print_age")
+
+
+def check_trade_history(value) -> int:
+    """`value` as a valid `trade_history` length, or ValueError naming the key."""
+    limit = int(constant("observation_layout", "trade_history_max_length"))
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise ValueError(f"trade_history must be a whole number of prints; got {value!r}.")
+    if not 0 <= int(value) <= limit:
+        raise ValueError(
+            f"trade_history must be between 0 (off) and {limit} "
+            f"(observation_layout.trade_history_max_length); got {value!r}."
+        )
+    return int(value)
+
+
 def own_book_fields(k_rows):
     """Names of the own-book sizes: bids at levels 0..k-1, then asks."""
     return tuple(f"own_bid_size_{k}" for k in range(k_rows)) + tuple(
@@ -274,7 +299,10 @@ ACTION_MASK_OFFSET = action_mask_offset(K_ROWS)
 #: fixed tick-offset grid (48 floats, 224 in all at defaults) and the mode
 #: travels in the layout stamp, so a `levels` checkpoint cannot restore into a
 #: `grid` run or the reverse. 6 appended the nine-entry action mask to the
-#: private block (41 fields; 233 floats at defaults in grid mode).
+#: private block (41 fields; 233 floats at defaults in grid mode). The optional
+#: recent-trade block (`trade_history`) did not bump it: at its default of 0 the
+#: vector is unchanged, and a non-zero length travels in the layout stamp, like
+#: `book_mode`, so a checkpoint cannot restore into a run with another length.
 OBSERVATION_LAYOUT_VERSION = 6
 
 
@@ -286,6 +314,7 @@ class State_Helper(SharedState):
         initial_price_max=UNSET,
         position_scale=UNSET,
         book_mode=None,
+        trade_history=UNSET,
         **kwargs,
     ):
         # UNSET means the configured default, read when the helper is built.
@@ -299,6 +328,16 @@ class State_Helper(SharedState):
             initial_price_max = env_default("initial_price_max")
         if position_scale is UNSET:
             position_scale = env_default("position_scale")
+        if trade_history is UNSET:
+            trade_history = env_default("trade_history")
+        # How many recent prints the observation shows (TRADE_HISTORY_FIELDS);
+        # 0 is off. `_prints` holds them as (frame, signed quantity, price),
+        # newest last, and `_frame` counts committed frames so a print's age is
+        # in steps.
+        self.trade_history = check_trade_history(trade_history)
+        self.tape_dim = self.trade_history * len(TRADE_HISTORY_FIELDS)
+        self._prints: deque = deque(maxlen=max(self.trade_history, 1))
+        self._frame = 0
         self.n_hist = n_hist
         # How the public book is emitted (BOOK_MODES above). Per instance, so a
         # test or a `train.compare` run can build the other mode beside the
@@ -422,7 +461,9 @@ class State_Helper(SharedState):
         self.obs_history = deque([self.agg_LOB_frame] * n_hist, maxlen=n_hist)
         self._prev_frame_mid = float(self.agg_LOB_frame[self.book_dim + _FRAME_M])
 
-        stacked_obs = self._stack(float(self._prev_frame_mid))
+        self._prints.clear()
+        self._frame = 0
+        stacked_obs = self._public(float(self._prev_frame_mid))
 
         # Per agent, not one shared array: the book prefix is identical for
         # everyone but the private tail is not, and returning the same object
@@ -465,11 +506,36 @@ class State_Helper(SharedState):
 
         # Only here, because only here does a frame enter the history. See the
         # note on `_tape_cursor` in __init__.
+        self._frame += 1
+        if self.trade_history:
+            for entry in islice(self.LOB.tape, self._tape_cursor, len(self.LOB.tape)):
+                initiator = (entry.get('init_party') or {}).get('side')
+                sign = 1.0 if initiator == 'bid' else -1.0
+                quantity = float(entry.get('quantity', 0) or 0)
+                self._prints.append((self._frame, sign * quantity, float(entry['price'])))
         self._tape_cursor = len(self.LOB.tape)
         M_t = float(self.agg_LOB_frame[self.book_dim + _FRAME_M])
         self._prev_frame_mid = M_t
 
-        return self._stack(M_t)
+        return self._public(M_t)
+
+    def _public(self, M_t):
+        """The shared prefix: the book stack, then the recent-trade block (if on)."""
+        stack = self._stack(M_t)
+        if not self.trade_history:
+            return stack
+        return np.concatenate([stack, self._trade_block(M_t)])
+
+    def _trade_block(self, M_t):
+        """The newest `trade_history` prints, newest first (TRADE_HISTORY_FIELDS)."""
+        block = np.zeros((self.trade_history, len(TRADE_HISTORY_FIELDS)))
+        size_scale = float(self.limit_max_size)
+        window = float(self.min_tick) * self.k_rows
+        for row, (frame, signed, price) in enumerate(reversed(self._prints)):
+            block[row, 0] = np.sign(signed) * np.sqrt(abs(signed) / size_scale)
+            block[row, 1] = (price - M_t) / window
+            block[row, 2] = np.log1p(self._frame - frame)
+        return block.reshape(-1)
 
     def _stack(self, M_t):
         """Every frame in the history, normalised by `M_t`, end to end."""
@@ -920,8 +986,13 @@ class State_Helper(SharedState):
         snap_high = np.concatenate(
             [np.full(cells, hi) for _, hi in book] + [np.array([hi for _, hi in extra])]
         )
-        low = np.concatenate([np.tile(snap_low, self.n_hist), [lo for lo, _ in private]])
-        high = np.concatenate([np.tile(snap_high, self.n_hist), [hi for _, hi in private]])
+        tape = [pair("trade_history", name) for name in TRADE_HISTORY_FIELDS]
+        tape_low = np.tile([lo for lo, _ in tape], self.trade_history)
+        tape_high = np.tile([hi for _, hi in tape], self.trade_history)
+        low = np.concatenate([np.tile(snap_low, self.n_hist), tape_low, [lo for lo, _ in private]])
+        high = np.concatenate(
+            [np.tile(snap_high, self.n_hist), tape_high, [hi for _, hi in private]]
+        )
         return low.astype(np.float32), high.astype(np.float32)
 
     def set_next_state(

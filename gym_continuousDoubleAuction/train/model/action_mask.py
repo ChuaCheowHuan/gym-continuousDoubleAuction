@@ -36,9 +36,11 @@ from typing import Optional, Tuple
 import gymnasium as gym
 import numpy as np
 
+from gym_continuousDoubleAuction.config_loader import constant
 from gym_continuousDoubleAuction.envs.exchg.state_helper import (
     BOOK_MODE,
     MASK_FIELDS,
+    TRADE_HISTORY_FIELDS,
     action_mask_offset,
     private_fields,
 )
@@ -78,20 +80,35 @@ def mask_slice(obs_space: gym.Space, book_mode: Optional[str] = None) -> Optiona
     None for an observation whose private block is not the current layout
     (a hand-built test space, or a pre-mask env), in which case the module
     applies no mask.
+
+    The mask sits at a fixed offset from the END of the vector, so the slice does
+    not depend on how the part before the private block is cut: not on the book
+    mode, and not on a recent-trade block (`trade_history`), whose width the
+    space does not say. The layout is parsed only to check the space is this
+    env's, trying no trade block first and then every width the env allows.
     """
-    try:
+    layout = None
+    for tape_dim in _tape_widths():
         try:
-            layout = ObsLayout.from_obs_space(obs_space, book_mode=book_mode)
-        except AmbiguousObsLayout:
-            # The mask sits at a fixed offset from the END of the vector, which does not
-            # depend on how the book part is cut, so either reading gives the same slice.
-            layout = ObsLayout.from_obs_space(obs_space, book_mode=BOOK_MODE)
-    except (TypeError, ValueError):
+            try:
+                layout = ObsLayout.from_obs_space(obs_space, book_mode=book_mode, tape_dim=tape_dim)
+            except AmbiguousObsLayout:
+                layout = ObsLayout.from_obs_space(obs_space, book_mode=BOOK_MODE, tape_dim=tape_dim)
+        except (TypeError, ValueError):
+            continue
+        break
+    if layout is None:
         return None
     if layout.private_dim != len(private_fields(layout.own_levels)):
         return None
-    start = layout.book_flat_dim + action_mask_offset(layout.own_levels)
+    start = layout.flat_dim - layout.private_dim + action_mask_offset(layout.own_levels)
     return slice(start, start + len(MASK_FIELDS))
+
+
+def _tape_widths():
+    """0, then every recent-trade block width the env accepts, shortest first."""
+    limit = int(constant("observation_layout", "trade_history_max_length"))
+    return [0] + [n * len(TRADE_HISTORY_FIELDS) for n in range(1, limit + 1)]
 
 
 def slices_for(obs_space: gym.Space, action_space: gym.Space) -> Tuple[Optional[slice], slice]:

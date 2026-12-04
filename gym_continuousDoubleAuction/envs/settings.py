@@ -46,6 +46,7 @@ class EnvSettings:
     n_hist: int
     book_mode: str
     action_mask: bool
+    trade_history: int
     matching_rule: str
     step_clearing: str
     allow_multiple_orders_per_level: bool
@@ -166,6 +167,9 @@ class EnvSettings:
             )
         if self.n_hist < 1:
             raise ValueError(f"n_hist must be at least 1; got {self.n_hist!r}.")
+        from .exchg.state_helper import check_trade_history
+
+        check_trade_history(self.trade_history)
         if self.initial_price_min < self.tick_size:
             raise ValueError(
                 f"initial_price_min must be at least tick_size ({self.tick_size!r}); "

@@ -9,6 +9,8 @@
     "book_rows": 6,
     "extra_dim": 6,
     "private_dim": 41,
+    "_note_trade_history_max_length": "The largest trade_history (env_defaults.json) the env accepts. The action mask's slice is read from the end of the vector and does not depend on it, but mask_slice checks that a space is this env's by trying every tape width up to this one.",
+    "trade_history_max_length": 64,
     "_note_own_book": "The OWN-BOOK block (docs/29 S3-24 phase 1, closing the S1-2 tail): for each of the k_rows public levels on each side, THIS agent's resting size at that level on the public book's sqrt(V / limit_max_size) scale (non-negative on both sides since S4-17), then this agent's resting order count per side over action_space.max_own_orders, then unmatched_last_step - 1.0 if the agent's last modify/cancel named no resting order (phase 3), so the consequence of a dead action is in the next observation. Level k of the own book is level k of the public book in the same snapshot, which is what lets a tokenising encoder carry own size as two extra channels of each level token (tokenize.py)."
   },
   "observation_bounds": {
@@ -65,6 +67,21 @@
       "trade_direction": [
         -1.0,
         1.0
+      ]
+    },
+    "_note_trade_history": "Bounds of the recent-trade block (trade_history in env_defaults.json). print_size is sign * sqrt(q / limit_max_size), the book's size scale, so it shares bid_size's envelope of 8 (a single fill of 64 times limit_max_size). print_price is ticks from the midpoint / k_rows: 16 is 160 ticks at k_rows 10, sixteen grid half-widths. print_age is log1p(steps): 10 is 22,025 steps, longer than any episode.",
+    "trade_history": {
+      "print_size": [
+        -8.0,
+        8.0
+      ],
+      "print_price": [
+        -16.0,
+        16.0
+      ],
+      "print_age": [
+        0.0,
+        10.0
       ]
     },
     "private": {
