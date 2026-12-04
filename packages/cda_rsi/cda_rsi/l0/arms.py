@@ -4,11 +4,13 @@ Every arm trains in the scored market (`exogenous` on, `terminal_valuation: "set
 An arm is a list of named parts, each a set of `train_config.json` overrides, so what an arm
 changes is readable from its name:
 
-- `small_orders`: `mkt_max_size` 10, `limit_size_multiple` 2. The size action is a fraction
-  of `mkt_max_size`, so the default 100 / 10 let an order reach about 500 contracts against
-  20 a level. NOTE: the evaluator plays with gym-CDA's defaults (its protocol does not set
-  sizes), so a small-order policy is scored sending up to ten times larger orders. Matching
-  them is Approval 2 of the priorities plan (a re-freeze), not given yet.
+- `small_orders`: `mkt_max_size` 10, `limit_size_multiple` 2, read from the evaluator's
+  protocol, which plays every seat at these sizes since Approval 2 (2026-12-04). The size
+  action is a fraction of `mkt_max_size`, so gym-CDA's default 100 / 10 let an order reach
+  about 500 contracts against 20 a level.
+- `trade_tape`: gym-CDA's recent-trade block, the newest `trade_history` prints (16, the
+  protocol's, Approval 3): a plain tape of signed size, distance from mid and age, so the
+  policy can see order flow without hand-built features. Needs encoder_type `mlp`.
 - `long_explore`: entropy falls from 0.01 to 0.003 over 400 iterations instead of to 0.001
   over 16, so the policy is not deterministic before it has seen a trade pay.
 - `panel_bots`: the panel's validation opponents (mm_tight, momentum_fast, meanrev_fast,
@@ -29,11 +31,18 @@ import copy
 import math
 from typing import Any, Dict, List, Mapping, Sequence
 
+from cda_rsi.evaluator import panel as _panel
+
 #: The scored market: gym-CDA docs/31, the panel's `exo_settlement` regime.
 EXO: Dict[str, Any] = {"exogenous": {"enabled": True}, "terminal_valuation": "settlement"}
 
+#: The evaluator's env: the order sizes and the trade tape an arm trains with are the ones it
+#: is scored with.
+PROTOCOL_ENV: Dict[str, Any] = _panel.load_panel()["protocol"]["env"]
+
 PARTS: Dict[str, Dict[str, Any]] = {
-    "small_orders": {"mkt_max_size": 10, "limit_size_multiple": 2},
+    "small_orders": {k: PROTOCOL_ENV[k] for k in ("mkt_max_size", "limit_size_multiple")},
+    "trade_tape": {"trade_history": PROTOCOL_ENV["trade_history"]},
     "long_explore": {"entropy_coeff_final": 0.003, "entropy_decay_iters": 400},
     # The next three need files or extensions; `config.py` fills them in.
     "panel_bots": {},
@@ -42,22 +51,29 @@ PARTS: Dict[str, Dict[str, Any]] = {
     "cbp_metrics": {},
 }
 
+#: A1's parts: the three causes of L0's collapse the 2.05M-step curve showed, all addressed.
+_A1 = ["small_orders", "long_explore", "trade_tape"]
+
 #: The arms of the plan's P2 experiment table, plus the single-change arms and P5's arm.
 ARMS: Dict[str, Dict[str, Any]] = {
     "A0": {"parts": [], "note": "control: the scored market, gym-CDA's defaults"},
     "small_orders": {"parts": ["small_orders"], "note": "smaller orders only"},
     "long_explore": {"parts": ["long_explore"], "note": "longer exploration only"},
-    "A1": {"parts": ["small_orders", "long_explore"], "note": "small orders + long entropy"},
+    "trade_tape": {"parts": ["trade_tape"], "note": "the recent-trade block only"},
+    "A1": {
+        "parts": _A1,
+        "note": "small orders + long entropy + the recent-trade block",
+    },
     "A2": {
-        "parts": ["small_orders", "long_explore", "panel_bots"],
+        "parts": _A1 + ["panel_bots"],
         "note": "A1 + the panel's validation bots in the opponent seats",
     },
     "W1": {
-        "parts": ["small_orders", "long_explore", "warm_start"],
+        "parts": _A1 + ["warm_start"],
         "note": "A1 started from a behaviour-cloned Priority 1 rule",
     },
     "X1": {
-        "parts": ["small_orders", "long_explore", "mispricing_aux"],
+        "parts": _A1 + ["mispricing_aux"],
         "note": "A1 + the auxiliary mispricing head (Priority 5)",
     },
 }
