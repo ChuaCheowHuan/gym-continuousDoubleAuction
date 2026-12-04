@@ -1,0 +1,120 @@
+"""The L0 training arms, as gym-CDA config overrides (plan P2, stages A and C, and P5).
+
+Every arm trains in the scored market (`exogenous` on, `terminal_valuation: "settlement"`).
+An arm is a list of named parts, each a set of `train_config.json` overrides, so what an arm
+changes is readable from its name:
+
+- `small_orders`: `mkt_max_size` 10, `limit_size_multiple` 2. The size action is a fraction
+  of `mkt_max_size`, so the default 100 / 10 let an order reach about 500 contracts against
+  20 a level. NOTE: the evaluator plays with gym-CDA's defaults (its protocol does not set
+  sizes), so a small-order policy is scored sending up to ten times larger orders. Matching
+  them is Approval 2 of the priorities plan (a re-freeze), not given yet.
+- `long_explore`: entropy falls from 0.01 to 0.003 over 400 iterations instead of to 0.001
+  over 16, so the policy is not deterministic before it has seen a trade pay.
+- `panel_bots`: the panel's validation opponents (mm_tight, momentum_fast, meanrev_fast,
+  random) in the opponent seats, through the `rsi_curriculum` wrapper's scripted members.
+- `warm_start`: both trainable modules start from a behaviour-cloned Priority 1 rule
+  (`warmstart.py`, gym-CDA `init_weights_from`).
+- `mispricing_aux`: the `rsi_mispricing` extension's auxiliary loss (Priority 5).
+- `cbp_metrics`: Continual Backprop's `metrics_only` mode, if cda-cbp is installed: no change
+  to training, a record of dead units.
+
+`speed` (Priority 3) is not an arm: it changes how fast a run samples, not what it learns, and
+any arm can take it (`--speed`).
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+from typing import Any, Dict, List, Mapping, Sequence
+
+#: The scored market: gym-CDA docs/31, the panel's `exo_settlement` regime.
+EXO: Dict[str, Any] = {"exogenous": {"enabled": True}, "terminal_valuation": "settlement"}
+
+PARTS: Dict[str, Dict[str, Any]] = {
+    "small_orders": {"mkt_max_size": 10, "limit_size_multiple": 2},
+    "long_explore": {"entropy_coeff_final": 0.003, "entropy_decay_iters": 400},
+    # The next three need files or extensions; `config.py` fills them in.
+    "panel_bots": {},
+    "warm_start": {},
+    "mispricing_aux": {},
+    "cbp_metrics": {},
+}
+
+#: The arms of the plan's P2 experiment table, plus the single-change arms and P5's arm.
+ARMS: Dict[str, Dict[str, Any]] = {
+    "A0": {"parts": [], "note": "control: the scored market, gym-CDA's defaults"},
+    "small_orders": {"parts": ["small_orders"], "note": "smaller orders only"},
+    "long_explore": {"parts": ["long_explore"], "note": "longer exploration only"},
+    "A1": {"parts": ["small_orders", "long_explore"], "note": "small orders + long entropy"},
+    "A2": {
+        "parts": ["small_orders", "long_explore", "panel_bots"],
+        "note": "A1 + the panel's validation bots in the opponent seats",
+    },
+    "W1": {
+        "parts": ["small_orders", "long_explore", "warm_start"],
+        "note": "A1 started from a behaviour-cloned Priority 1 rule",
+    },
+    "X1": {
+        "parts": ["small_orders", "long_explore", "mispricing_aux"],
+        "note": "A1 + the auxiliary mispricing head (Priority 5)",
+    },
+}
+
+#: The opponent mix of `panel_bots`: the panel's validation opponents, equally weighted, beside
+#: gym-CDA's own pool. The league share keeps the run's champions in some seats.
+BOTS_LEAGUE_WEIGHT = 0.2
+
+#: The plan's run length and checkpoint spacing, in env steps.
+STEPS = 1_000_000
+CHECKPOINT_EVERY = 100_000
+#: The plan's L0 tier: 4 agents (2 trained), 512-step episodes.
+AGENTS, TRAINED, MAX_STEP = 4, 2, 512
+
+
+def merge(base: Mapping[str, Any], over: Mapping[str, Any]) -> Dict[str, Any]:
+    out = copy.deepcopy(dict(base))
+    for k, v in over.items():
+        if isinstance(v, Mapping) and isinstance(out.get(k), Mapping):
+            out[k] = merge(out[k], v)
+        else:
+            out[k] = copy.deepcopy(v)
+    return out
+
+
+def arm(name: str) -> Dict[str, Any]:
+    if name not in ARMS:
+        raise ValueError(f"unknown arm {name!r}; known: {sorted(ARMS)}")
+    return ARMS[name]
+
+
+def overrides(name: str, extra_parts: Sequence[str] = ()) -> Dict[str, Any]:
+    """The arm's config-only overrides (the scored market and every config part)."""
+    out = dict(EXO)
+    for part in list(arm(name)["parts"]) + list(extra_parts):
+        if part not in PARTS:
+            raise ValueError(f"unknown part {part!r}; known: {sorted(PARTS)}")
+        out = merge(out, PARTS[part])
+    return out
+
+
+def parts(name: str, extra_parts: Sequence[str] = ()) -> List[str]:
+    return list(dict.fromkeys(list(arm(name)["parts"]) + list(extra_parts)))
+
+
+def batch_steps(max_step: int = MAX_STEP, episodes_per_iter: int | None = None) -> int:
+    if episodes_per_iter is None:
+        from gym_continuousDoubleAuction.train.config import TrainConfig
+
+        episodes_per_iter = int(TrainConfig().num_episodes_per_iter)
+    return int(max_step) * int(episodes_per_iter)
+
+
+def iterations(steps: int, max_step: int = MAX_STEP, episodes_per_iter: int | None = None) -> int:
+    """Iterations to reach `steps` env steps (gym-CDA trains one batch per iteration)."""
+    return max(1, math.ceil(int(steps) / batch_steps(max_step, episodes_per_iter)))
+
+
+def checkpoint_freq(every: int = CHECKPOINT_EVERY, max_step: int = MAX_STEP) -> int:
+    return max(1, round(int(every) / batch_steps(max_step)))
