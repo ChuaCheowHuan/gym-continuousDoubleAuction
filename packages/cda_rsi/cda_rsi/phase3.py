@@ -6,6 +6,7 @@ Disco103, PPO and APPO with Continual Backprop, and a learned PPO objective meta
 Every arm trains in Phase 1's exogenous market, settled at the fundamental.
 
     python -m cda_rsi.phase3 menu
+    (without --arms: ppo, ppo_cbp, ppo_discorl and sac, those installed; the rest run when named)
     python -m cda_rsi.phase3 tune   --arms ppo appo impala --trials 8 --out runs/p3
     python -m cda_rsi.phase3 meta   --out runs/p3                     # meta-train the learned rule
     python -m cda_rsi.phase3 run    --arms ppo appo impala learned_rule --seeds 0 1 2 3 --out runs/p3
@@ -37,7 +38,18 @@ from cda_rsi.evaluator import stats
 from cda_rsi.learner import budget as budget_mod
 from cda_rsi.learner import common, league, menu, meta, pbt, tune
 
-DEFAULT_ARMS = ("ppo", "appo", "appo_replay", "impala")
+#: The arms a run takes when `--arms` is not given (the priorities plan's P7 cut, 2026-12-04):
+#: APPO, its replay variant, appo_cbp and IMPALA are retired from the default, because APPO's
+#: learner lagged its sampler and barely updated in short runs; disco103 and learned_rule wait
+#: until L0 beats passive. Retired arms stay in the menu and run when named.
+DEFAULT_ARMS = ("ppo", "ppo_cbp", "ppo_discorl", "sac")
+
+
+def default_arms() -> list:
+    """`DEFAULT_ARMS` that are installed here (cda-cbp, cda-discorl, gym-CDA's SAC)."""
+    return [a for a in DEFAULT_ARMS if menu.available(a)]
+
+
 TUNE_DIR, META_DIR, PBT_DIR, LEAGUE_DIR, COMPARE_DIR = "tune", "meta", "pbt", "league", "compare"
 SCORES = "scores.json"
 REPORT_JSON, REPORT_MD = "phase3.json", "phase3.md"
@@ -376,7 +388,11 @@ def main(argv=None) -> int:
         sp.add_argument("--workers", type=int, default=1, help="processes for the evaluator")
         if arms:
             sp.add_argument(
-                "--arms", nargs="+", default=list(DEFAULT_ARMS), choices=list(menu.ARMS)
+                "--arms",
+                nargs="+",
+                default=None,
+                choices=list(menu.ARMS),
+                help=f"default: those of {', '.join(DEFAULT_ARMS)} that are installed",
             )
 
     sub.add_parser("menu", help="list the arms")
@@ -428,6 +444,8 @@ def main(argv=None) -> int:
     rp.add_argument("--out", required=True)
 
     args = p.parse_args(argv)
+    if getattr(args, "arms", False) is None:
+        args.arms = default_arms()
     if args.cmd in ("tune", "run", "pbt", "meta", "league"):
         from cda_rsi import sanity_gate
 
