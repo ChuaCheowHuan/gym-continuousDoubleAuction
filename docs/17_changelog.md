@@ -4967,3 +4967,20 @@ overview documents.
   `act` for its module seats, so scoring an `lstm` candidate there also needs its seat to pass
   `memory` (a cda_rsi evaluator change). Unit total 2,174 (4 new in `test_evaluate.py`),
   integration 140, suite 2,314 ([29](29_fixed_issues.md)).
+
+## 127. An optional recent-trade block in the observation (version 2.6.0, 2026-12-04)
+
+Asked for by cda_rsi's priorities plan (its Approval 3, 2026-12-04): the L0 agents converged to not
+trading, and the observation carried order flow only as per-frame sums.
+
+- **`trade_history`** (env and training key, default `0`, off): the newest N prints between the
+  book stack and the private block, newest first, three floats each: aggressor-signed size on the
+  book's `sqrt(q / limit_max_size)` scale, distance from mid in `ticks / k_rows`, and `log1p` of the
+  age in steps ([05](05_observation_space.md) §3.6, [18](18_configuration.md) §3.0.1a). A plain tape
+  rather than hand-built features. Bounds in `observation_bounds.trade_history`, the cap in
+  `observation_layout.trade_history_max_length` (64).
+- **Layout.** `OBSERVATION_LAYOUT_VERSION` stays 6: at 0 the vector is unchanged. A non-zero length
+  travels in the layout stamp and is a structural restore key. `mask_slice` now reads the mask from
+  the end of the vector; `ObsLayout` takes `tape_dim`; the probe corpus passes it. `TrainConfig`
+  refuses a non-`mlp` encoder with the block on.
+- **Tests**: `test_trade_history.py` (16). Unit total 2,190, integration 140, suite 2,330.

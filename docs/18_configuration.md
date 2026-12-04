@@ -237,6 +237,16 @@ and the policy is free to choose dead actions. Same layout either way, so
 `train.compare --set action_mask=false` is the unmasked baseline. `TrainConfig.action_mask` carries
 it into training.
 
+### 3.0.1a The recent-trade block: `trade_history`
+
+An integer, `0` (default, off) to `observation_layout.trade_history_max_length` (64) in
+`tunable_constants.json`. With N > 0 the observation shows the newest N prints between the book
+stack and the private block, three floats each (`print_size`, `print_price`, `print_age`; bounds in
+`observation_bounds.trade_history`); see [05](05_observation_space.md) §3.6. A layout change: the
+length travels in the checkpoint's layout stamp and is a structural key a restore cannot change.
+It needs `encoder_type: "mlp"`, because the tokenising encoders do not read the block yet.
+`TrainConfig.trade_history` carries it into training.
+
 ### 3.0.2 The matching regime: `matching_rule`, `step_clearing`
 
 | Key | Default | Meaning |
