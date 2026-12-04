@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 import torch
 
-from cda_rsi import noise_floor, phase3
+from cda_rsi import noise_floor, phase3, supervise
 from cda_rsi.learner import budget as B
 from cda_rsi.learner import common, learned_rule, league, menu, meta, pbt, tune
 
@@ -236,18 +236,14 @@ def test_a_budget_needs_both_steps_and_wall_clock():
 def test_train_to_budget_trains_in_chunks_then_restores_and_stops(tmp_path, monkeypatch):
     calls = []
 
-    def fake_run(cmd, **kw):
+    def fake_run(cmd, log_path, **kw):
         calls.append(cmd)
         it = len(calls)
         _progress(str(tmp_path / "seed3" / "progress.jsonl"), [(it, 100 * it, 1.0)])
         os.makedirs(tmp_path / "chkpt" / f"iter_{it:05d}", exist_ok=True)
+        return supervise.Outcome("ok", 0, 1.0)
 
-        class R:
-            returncode = 0
-
-        return R()
-
-    monkeypatch.setattr(B.subprocess, "run", fake_run)
+    monkeypatch.setattr(B.supervise, "run", fake_run)
     tier = {"agents": 4, "max_step": 64, "iters": 1}
     rows = B.train_to_budget(
         str(tmp_path), 3, "c.json", B.Budget(250), tier, 2, 1, str(tmp_path / "log")
