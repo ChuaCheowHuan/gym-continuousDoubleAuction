@@ -8,8 +8,11 @@ episode reset:
    built from the run's own env config with that regime's overrides (one env per regime, kept);
 2. draws, for every opponent seat, a member of the state's `opponent_mix`. A frozen module
    member then acts in that seat: its action replaces whatever the league's module sent, so
-   the trainable modules play the member while RLlib still trains only them. `league` leaves
-   the seat to gym-CDA's own pool.
+   the trainable modules play the member while RLlib still trains only them. A scripted
+   member (any `kind` the evaluator's `opponents.SCRIPTED` knows, e.g. the panel's
+   `mm_tight`) acts the same way, reading the env as the evaluator's scripted seats do; it is
+   reset with a seed drawn from the wrapper's generator at each episode. `league` leaves the
+   seat to gym-CDA's own pool.
 
 With the initial state (one regime, `base`, and `league` only) every episode is the run's own
 market and pool: the wrapper changes nothing but the market it was given, which `phase2` sets to
@@ -102,6 +105,7 @@ class CurriculumEnv(_base_class()):  # type: ignore[misc]
         self._modules = _ModuleCache()
         self._rng = np.random.default_rng()
         self._seat_members: Dict[str, Optional[Dict[str, Any]]] = {}
+        self._scripted: Dict[str, Any] = {}
         self._last_obs: Dict[str, Any] = {}
         self.regime_name: Optional[str] = None
         self._sync_spaces()
@@ -159,11 +163,17 @@ class CurriculumEnv(_base_class()):  # type: ignore[misc]
         mix = state["opponent_mix"]
         p = state_mod.weights(mix)
         self._seat_members = {}
+        self._scripted = {}
         for agent in self.possible_agents[self._trained :]:
             name = mix[int(self._rng.choice(len(mix), p=p))]["member"]
-            self._seat_members[agent] = (
-                None if name == state_mod.LEAGUE else state_mod.member(state, name)
-            )
+            spec = None if name == state_mod.LEAGUE else state_mod.member(state, name)
+            self._seat_members[agent] = spec
+            if spec is not None and spec.get("kind", "module") != "module":
+                from cda_rsi.evaluator import opponents
+
+                policy = opponents.scripted(spec["kind"], spec.get("params"))
+                policy.reset(int(self._rng.integers(2**31 - 1)))
+                self._scripted[agent] = policy
         env_seed = None if seed is None else int(self._rng.integers(2**31 - 1))
         obs, infos = self.env.reset(seed=env_seed, options=options)
         self._last_obs = dict(obs)
@@ -176,6 +186,10 @@ class CurriculumEnv(_base_class()):  # type: ignore[misc]
         actions = dict(actions)
         for agent, spec in self._seat_members.items():
             if spec is None or agent not in actions or agent not in self._last_obs:
+                continue
+            if agent in self._scripted:
+                index = self.env.possible_agents.index(agent)
+                actions[agent] = self._scripted[agent].act(self.env, index, self._last_obs[agent])
                 continue
             module = self._modules.get(spec)
             actions[agent] = act(

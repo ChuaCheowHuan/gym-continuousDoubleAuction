@@ -6,6 +6,15 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **The priorities plan's code, no runs** (2026-12-04). Non-RL baselines with unofficial
+  scores: the oracle ceiling, a large-print follower and a ridge mispricing rule that read only
+  public data, the mispricing dataset ([docs/baseline.md](docs/baseline.md)). L0 arms in the
+  scored market (smaller orders, longer exploration, the panel's bots as scripted curriculum
+  members, a behaviour-cloned warm start, the `rsi_mispricing` auxiliary head), a sampling
+  preset and an env profiler ([docs/l0.md](docs/l0.md)). A seed stopping rule over 3, 5 and 8
+  seeds ([docs/seed_plan.md](docs/seed_plan.md)). Plan §7.2: the current order of work; P3b,
+  P6b and P5b folded into other work; Phase 3's default arms cut to `ppo`, `ppo_cbp`,
+  `ppo_discorl` and `sac`. No evaluator change.
 - **Sanity gate** (2026-12-03). Phase 2 `run`, Phase 3 `tune|run|pbt|meta|league`, Phase 3b
   `search|pbt|gate`, Phase 4 `run`, Phase 5c `tune|replay-tune` and Phase 6b `build` refuse to
   start (exit 3) until an L0 agent beats both the passive and the random seat under the current

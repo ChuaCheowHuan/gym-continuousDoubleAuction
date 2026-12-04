@@ -1,0 +1,184 @@
+"""An arm's run directory: its gym-CDA config file, the files it names, and the train command.
+
+`prepare` writes `<out>/<arm>/train_overrides.json` (a gym-CDA `--config` file holding only
+overrides, as `noise_floor` writes) and, for the parts that need them:
+
+- `panel_bots`: `<out>/<arm>/curriculum_state.json`, the `rsi_curriculum` state with the
+  panel's validation opponents as scripted members;
+- `warm_start`: `init_weights_from` pointing every trainable module at a cloned module
+  directory (`warmstart.clone` writes it; `prepare` refuses a missing one);
+- `mispricing_aux` and `cbp_metrics`: the extension enabled with its settings.
+
+`train` then runs gym-CDA's trainer once per seed, as `noise_floor train` does, with the iteration
+count that reaches the arm's env-step budget and a checkpoint every `CHECKPOINT_EVERY` steps,
+so `sanity_gate curve` reads a learning curve. Runs are long: they belong on Huan's PC.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Dict, List, Optional, Sequence
+
+from cda_rsi.l0 import arms
+from cda_rsi.l0 import speed as speed_mod
+
+OVERRIDES_FILE = "train_overrides.json"
+STATE_FILE = "curriculum_state.json"
+META_FILE = "arm.json"
+
+
+def bots_state(path: str) -> Dict[str, Any]:
+    """The curriculum state that seats the panel's validation opponents (and the league)."""
+    from cda_rsi.curriculum import state as state_mod
+    from cda_rsi.evaluator import panel as panel_mod
+
+    st = state_mod.initial("panel_bots")
+    opps = panel_mod.opponent_specs(panel_mod.load_panel(), "validation")
+    st["population"] = [state_mod.scripted_member(o) for o in opps if o["kind"] != "module"]
+    share = (1.0 - arms.BOTS_LEAGUE_WEIGHT) / max(1, len(st["population"]))
+    st["opponent_mix"] = [{"member": state_mod.LEAGUE, "weight": arms.BOTS_LEAGUE_WEIGHT}] + [
+        {"member": m["name"], "weight": share} for m in st["population"]
+    ]
+    state_mod.write(st, path)
+    return st
+
+
+def _enable(over: Dict[str, Any], name: str, settings: Dict[str, Any]) -> None:
+    enabled = list(over.get("extensions_enabled", []))
+    if name not in enabled:
+        enabled.append(name)
+    over["extensions_enabled"] = enabled
+    over.setdefault("extension_settings", {})[name] = settings
+
+
+def build_overrides(
+    arm_name: str,
+    run_dir: str,
+    trained: int = arms.TRAINED,
+    warm_module: Optional[str] = None,
+    speed: Optional[Dict[str, Any]] = None,
+    extra_parts: Sequence[str] = (),
+) -> Dict[str, Any]:
+    over = arms.overrides(arm_name, extra_parts)
+    names = arms.parts(arm_name, extra_parts)
+    if "panel_bots" in names:
+        state_path = os.path.abspath(os.path.join(run_dir, STATE_FILE))
+        bots_state(state_path)
+        _enable(over, "rsi_curriculum", {"state_file": state_path, "trained_seats": int(trained)})
+    if "warm_start" in names:
+        if not warm_module or not os.path.isdir(warm_module):
+            raise ValueError(
+                f"arm {arm_name!r} starts from a cloned module: run `python -m cda_rsi.l0 "
+                f"warmstart` first and pass --warm-module (got {warm_module!r})"
+            )
+        from gym_continuousDoubleAuction.train.policy.policy_handler import trainable_policy_ids
+
+        path = os.path.abspath(warm_module)
+        over["init_weights_from"] = {pid: path for pid in trainable_policy_ids(int(trained))}
+    if "mispricing_aux" in names:
+        from cda_rsi.l0 import mispricing
+
+        _enable(over, mispricing.NAME, dict(mispricing.DEFAULTS))
+    if "cbp_metrics" in names:
+        from gym_continuousDoubleAuction.train import extensions
+
+        if "cbp" not in extensions.available():
+            raise ValueError("cbp_metrics needs cda-cbp installed (the `cbp` extension)")
+        _enable(over, "cbp", {"metrics_only": True})
+    if speed:
+        over = arms.merge(over, speed)
+    return over
+
+
+def prepare(
+    arm_name: str,
+    out: str,
+    steps: int = arms.STEPS,
+    trained: int = arms.TRAINED,
+    warm_module: Optional[str] = None,
+    speed: Optional[Dict[str, Any]] = None,
+    extra_parts: Sequence[str] = (),
+) -> Dict[str, Any]:
+    """Write the arm's run directory; return its metadata (also `<run>/arm.json`)."""
+    run_dir = os.path.join(out, arm_name)
+    os.makedirs(run_dir, exist_ok=True)
+    over = build_overrides(arm_name, run_dir, trained, warm_module, speed, extra_parts)
+    over["chkpt_freq"] = arms.checkpoint_freq()
+    path = os.path.join(run_dir, OVERRIDES_FILE)
+    with open(path, "w") as fh:
+        json.dump({"_note": f"cda_rsi.l0 arm {arm_name}", "overrides": over}, fh, indent=2)
+    meta = {
+        "arm": arm_name,
+        "parts": arms.parts(arm_name, extra_parts),
+        "note": arms.arm(arm_name)["note"],
+        "steps": int(steps),
+        "iters": arms.iterations(steps),
+        "agents": arms.AGENTS,
+        "trained_agents": int(trained),
+        "max_step": arms.MAX_STEP,
+        "config": os.path.abspath(path),
+        "overrides": over,
+        "speed": bool(speed),
+    }
+    with open(os.path.join(run_dir, META_FILE), "w") as fh:
+        json.dump(meta, fh, indent=2)
+    return meta
+
+
+def train_args(meta: Dict[str, Any], seed: int, log_dir: str) -> List[str]:
+    """gym-CDA trainer arguments (after `-m gym_continuousDoubleAuction.train.train`)."""
+    return [
+        "--agents",
+        str(meta["agents"]),
+        "--trained-agents",
+        str(meta["trained_agents"]),
+        "--max-step",
+        str(meta["max_step"]),
+        "--iters",
+        str(meta["iters"]),
+        "--seed",
+        str(seed),
+        "--log-base-dir",
+        log_dir,
+        "--run-id",
+        f"seed{seed}",
+        "--no-episode-data",
+        "--config",
+        meta["config"],
+    ]
+
+
+def train_command(meta: Dict[str, Any], seed: int, log_dir: str) -> List[str]:
+    return [sys.executable, "-m", "gym_continuousDoubleAuction.train.train"] + train_args(
+        meta, seed, log_dir
+    )
+
+
+def train(meta: Dict[str, Any], seeds: Sequence[int], out: str, parallel: int = 3) -> List[int]:
+    """One gym-CDA run per seed under `<out>/<arm>/seed<k>`; returns the exit codes."""
+    run_dir = os.path.join(out, meta["arm"])
+    env = dict(os.environ, OMP_NUM_THREADS="1")
+    env.setdefault("CDA_LOG_LEVEL", "WARNING")
+
+    def one(seed):
+        cmd = train_command(meta, seed, os.path.join(run_dir, f"seed{seed}"))
+        started = time.time()
+        with open(os.path.join(run_dir, f"seed{seed}.log"), "w") as log:
+            code = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, env=env).returncode
+        print(f"{meta['arm']} seed {seed}: exit {code} in {time.time() - started:.0f}s", flush=True)
+        return code
+
+    with ThreadPoolExecutor(max_workers=max(1, parallel)) as pool:
+        codes = list(pool.map(one, seeds))
+    with open(os.path.join(run_dir, "train_meta.json"), "w") as fh:
+        json.dump({**meta, "seeds": list(seeds), "exit_codes": codes}, fh, indent=2)
+    return codes
+
+
+def speed_preset(cores: Optional[int] = None) -> Dict[str, Any]:
+    return speed_mod.preset(cores)

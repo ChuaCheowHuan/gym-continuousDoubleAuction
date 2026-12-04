@@ -104,6 +104,11 @@ python -m cda_rsi.phase3 league train --out runs/p3
 python -m cda_rsi.phase3 report --out runs/p3
 ```
 
+Without `--arms`, a command takes the default menu (plan §7.2, 2026-12-04): `ppo`, `ppo_cbp`,
+`ppo_discorl` and `sac`, those installed. APPO, `appo_replay`, `appo_cbp` and IMPALA left the
+default because APPO's learner lagged its sampler in short runs; `disco103` and `learned_rule`
+wait until L0 beats passive. Named on the command line, every arm still runs, as above.
+
 Every step resumes where it stopped. `pbt` and `meta` take `--set KEY=VALUE` (their `DEFAULTS`).
 `run` uses each arm's best tuning trial and the meta-trained weights in `runs/p3/meta/theta.json`
 if they exist. The report pairs every arm with PPO by seed at each budget and applies

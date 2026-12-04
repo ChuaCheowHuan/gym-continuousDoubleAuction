@@ -1,0 +1,273 @@
+"""Priority 1's baselines: public data only, the tape, the dataset, the unofficial scorer."""
+
+import json
+from collections import deque
+
+import numpy as np
+import pytest
+
+from cda_rsi.baseline import __main__ as cli
+from cda_rsi.baseline import dataset, episodes, public, rules, score
+from cda_rsi.evaluator.opponents import Policy
+from cda_rsi.evaluator.play import make_env, play_episode
+
+#: What a public rule may read off the env (public.PublicView's docstring).
+ALLOWED = {
+    "LOB",
+    "min_tick",
+    "traders",
+    "t_step",
+    "episode_horizon",
+    "mkt_size_mul",
+    "limit_size_mul",
+    "min_size",
+    "mark_price",
+    "last_price",
+}
+
+
+class _OwnTraderOnly:
+    def __init__(self, traders, index):
+        self._traders, self._index = traders, index
+
+    def __getitem__(self, i):
+        if i != self._index:
+            raise PermissionError(f"read another seat's account ({i})")
+        return self._traders[i]
+
+
+class _PublicEnv:
+    """The env as a public rule may see it: anything outside ALLOWED raises."""
+
+    def __init__(self, env, index):
+        object.__setattr__(self, "_env", env)
+        object.__setattr__(self, "_index", index)
+
+    def __getattr__(self, name):
+        if name not in ALLOWED:
+            raise PermissionError(f"a public rule read env.{name}")
+        if name == "traders":
+            return _OwnTraderOnly(self._env.traders, self._index)
+        return getattr(self._env, name)
+
+
+class _Guarded(Policy):
+    kind = "guarded"
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def reset(self, seed):
+        self.inner.reset(seed)
+
+    def act(self, env, index, obs):
+        return self.inner.act(_PublicEnv(env, index), index, obs)
+
+
+def _model():
+    data = dataset.collect(4, 48)
+    return dataset.fit(data)
+
+
+@pytest.fixture(scope="module")
+def model():
+    return _model()
+
+
+def _episode(seat0, steps=96, seed=5, opponent=1):
+    env = episodes.exo_env(steps)
+    opp = rules.build(episodes.validation_opponents()[opponent])
+    seats = [seat0, opp, rules.build(episodes.validation_opponents()[opponent])]
+    seats += [rules.build({"kind": "random"}) for _ in range(3)]
+    return play_episode(env, seats, seed)
+
+
+def test_public_rules_read_only_the_book_tape_clock_and_their_own_account(model):
+    for policy in (
+        rules.LargePrint(contracts=6, trigger=1.0),
+        rules.Predictor(model=model, threshold=0.0, contracts=6),
+    ):
+        rec = _episode(_Guarded(policy))
+        assert rec["steps"] == 96 and rec["seats"][0]["trades"] > 0
+    # The guard bites: the oracle reads env.exogenous and is refused.
+    with pytest.raises(PermissionError, match="exogenous"):
+        _episode(_Guarded(rules.Oracle(contracts=6)))
+
+
+def test_prints_are_grouped_per_aggressing_order_and_own_prints_dropped():
+    def rec(who, side, qty):
+        return {"quantity": qty, "init_party": {"ID": who, "side": side}}
+
+    tape = deque([rec(7, "bid", 4), rec(7, "bid", 6), rec(3, "ask", 2), rec(9, "bid", 12)])
+    assert public.prints_since(tape, 0, own_id=None) == [(7, 10.0), (3, -2.0), (9, 12.0)]
+    assert public.prints_since(tape, 0, own_id=9) == [(7, 10.0), (3, -2.0)]
+    assert public.prints_since(tape, 2, own_id=None) == [(3, -2.0), (9, 12.0)]
+    t = public.Tape(large=10)
+    assert t.update(tape, own_id=None) == (20.0, 12.0)
+    tape.append(rec(7, "ask", 11))
+    assert t.update(tape, own_id=None) == (-11.0, -11.0)
+    assert t.window(4, large=True) == 1.0 and t.cum_all == 9.0
+    # A new episode's tape (another object) starts over.
+    assert t.update(deque([rec(1, "bid", 1)]), own_id=None) == (1.0, 0.0)
+
+
+@pytest.mark.parametrize("cfg", [{}, {"mkt_max_size": 10, "limit_size_multiple": 2}])
+def test_contracts_round_trip_through_the_size_action(cfg):
+    env = make_env(dict(episodes.exo_env(8), **cfg))
+    top = public.size_to_contracts(env, 1.0)
+    for n in range(int(env.min_size), top + 1):
+        assert public.size_to_contracts(env, public.contracts_to_size(env, n)) == n
+    assert public.size_to_contracts(env, public.contracts_to_size(env, top + 50)) == top
+
+
+def test_the_recorder_target_is_expected_settlement_minus_mid():
+    env = episodes.exo_env(16)
+    seen = []
+
+    class Spy(Policy):
+        def act(self, env, index, obs):
+            exo = env.exogenous
+            v = exo.expected_settlement(env, exo.value)
+            seen.append((v - public.mid_of(env)) / float(env.min_tick))
+            return rules.build({"kind": "idle"}).act(env, index, obs)
+
+    rec = episodes.Recorder(Spy())
+    play_episode(env, [rec] + [rules.build({"kind": "random"}) for _ in range(5)], 11)
+    assert np.allclose(rec.y, seen) and len(rec.y) == 16
+    assert rec.view.vector().shape == (len(public.PublicView.FEATURES),)
+
+
+def test_idle_earns_nothing_and_the_oracle_sits_out_a_market_without_a_fundamental():
+    rec = _episode(rules.build({"kind": "idle"}), steps=32)
+    assert rec["seats"][0]["nav_return"] == 0.0
+    from cda_rsi.evaluator import panel as panel_mod
+
+    panel = panel_mod.load_panel()
+    base = panel_mod.env_for(panel, panel["regimes"][0])
+    seats = [rules.Oracle(contracts=6)] + [rules.build({"kind": "random"}) for _ in range(5)]
+    out = play_episode(dict(base, max_step=32), seats, 2)
+    assert out["seats"][0]["trades"] == 0
+
+
+def test_flatten_last_only_reduces_the_position():
+    # From 40 steps out the rule may only shrink |position|; checked step by step.
+    env = make_env(episodes.exo_env(64))
+    seats = [rules.LargePrint(contracts=6, trigger=1.0, flatten_last=40)]
+    seats += [rules.build({"kind": "random"}) for _ in range(5)]
+    obs, _ = env.reset(seed=9)
+    for s in seats:
+        s.reset(0)
+    last = None
+    while True:
+        acts = {a: seats[i].act(env, i, obs[a]) for i, a in enumerate(env.agents)}
+        obs, _, term, trunc, _ = env.step(acts)
+        pos = abs(int(env.traders[0].acc.net_position))
+        if env.episode_horizon - env.t_step < 40 and last is not None:
+            assert pos <= last
+        last = pos if env.episode_horizon - env.t_step < 40 else None
+        if term["__all__"] or trunc["__all__"]:
+            break
+
+
+def test_dataset_splits_by_episode_and_ridge_recovers_known_weights():
+    s = dataset.split_seeds(64)
+    assert [len(s[k]) for k in dataset.SPLITS] == [32, 16, 16]
+    assert not set(s["train"]) & set(s["test"]) and min(s["train"]) == dataset.SEED_BASE
+    rng = np.random.default_rng(0)
+    w = rng.normal(size=len(public.PublicView.FEATURES))
+
+    def part(n):
+        X = rng.normal(size=(n, len(w)))
+        return {"X": X, "y": X @ w + 3.0, "episode": np.zeros(n)}
+
+    model = dataset.fit({"train": part(400), "validation": part(200), "test": part(200)})
+    assert model["report"]["test_r2"] == pytest.approx(1.0, abs=1e-3)
+    assert model["lambda"] == min(dataset.LAMBDAS)
+    noise = {
+        k: {"X": rng.normal(size=(200, len(w))), "y": rng.normal(size=200)} for k in dataset.SPLITS
+    }
+    assert dataset.fit(noise)["report"]["test_r2"] < 0.05
+
+
+def test_dataset_round_trips_and_a_predictor_refuses_other_features(tmp_path, model):
+    data = dataset.collect(4, 24)
+    dataset.save(data, tmp_path / "d.npz")
+    back = dataset.load(tmp_path / "d.npz")
+    assert np.array_equal(back["train"]["y"], data["train"]["y"])
+    with pytest.raises(ValueError, match="features"):
+        rules.Predictor(model=dict(model, features=["mid"]))
+    with pytest.raises(ValueError, match="fitted model"):
+        rules.Predictor()
+
+
+def test_panel_tasks_are_the_evaluators_with_the_candidate_seated():
+    from cda_rsi.evaluator import panel as panel_mod
+    from cda_rsi.evaluator.score import tasks_for
+
+    cand = rules.spec("large_print", contracts=5)
+    ours = score.panel_tasks(cand)
+    theirs = tasks_for({"name": "x", "kind": "idle"}, panel_mod.load_panel(), "validation")
+    assert len(ours) == len(theirs) == 80
+    for a, b in zip(ours, theirs):
+        seat = a["labels"]["candidate_seat"]
+        assert a["seed"] == b["seed"] and a["env"] == b["env"]
+        assert a["seats"][seat] == cand
+        assert [s for i, s in enumerate(a["seats"]) if i != seat] == [
+            s for i, s in enumerate(b["seats"]) if i != seat
+        ]
+    with pytest.raises(ValueError, match="sealed"):
+        score.panel_tasks(cand, "test")
+
+
+def test_an_unofficial_record_is_what_the_sanity_gate_decides_on():
+    from cda_rsi import sanity_gate
+
+    cand = rules.spec("oracle", contracts=6)
+    tasks = [dict(t, env=dict(t["env"], max_step=16)) for t in score.panel_tasks(cand)[:8]]
+    rec = score.aggregate(episodes.run_all(tasks), cand, digest="d")
+    assert rec["unofficial"] and rec["status"] == "ok" and rec["cells"]
+    idle = score.aggregate(
+        episodes.run_all(
+            [
+                dict(t, seats=[{"kind": "idle"} if s == cand else s for s in t["seats"]])
+                for t in tasks
+            ]
+        ),
+        {"kind": "idle"},
+        digest="d",
+    )
+    assert idle["score"] == 0.0
+    out = sanity_gate.decide(rec, {"passive": idle, "random": idle})
+    assert set(out["tests"]) == {"passive", "random"}
+
+
+def test_command_line_dataset_fit_tune_and_score(tmp_path, monkeypatch):
+    out = str(tmp_path)
+    assert cli.main(["dataset", "--seeds", "4", "--steps", "24", "--out", out]) == 0
+    assert cli.main(["fit", "--out", out]) == 0
+    model = json.load(open(tmp_path / "model.json"))
+    assert model["features"] == list(public.PublicView.FEATURES) and "test_r2" in model["report"]
+    monkeypatch.setitem(cli.SPACES, "predictor", {"threshold": (1.0,), "contracts": (5, 10)})
+    assert (
+        cli.main(["tune", "--kind", "predictor", "--seeds", "4", "--steps", "24", "--out", out])
+        == 0
+    )
+    tuned = json.load(open(tmp_path / "tune_predictor.json"))
+    assert len(tuned["trials"]) == 2 and tuned["fixed"]["model"]["fitted"]
+
+    # `score` against stub baselines, on a shortened panel.
+    played = []
+
+    def fake_panel_score(spec, workers=1):
+        played.append(spec)
+        return {"candidate": {"name": rules.describe(spec)}, "score": 0.0}
+
+    monkeypatch.setattr(score, "panel_score", fake_panel_score)
+    monkeypatch.setattr(
+        score,
+        "versus_baselines",
+        lambda rec, w, c: {"passed": False, "tests": {}, "exo_score": None},
+    )
+    assert cli.main(["score", "--kind", "predictor", "--out", out]) == 0
+    assert played[0]["params"]["threshold"] == tuned["best"]["params"]["threshold"]
+    assert "Unofficial" in open(tmp_path / "score_predictor.md").read()

@@ -4,7 +4,8 @@ One JSON file per run, written by `cda_rsi.phase2` between generations and read 
 wrapper (`extension`) at every episode reset in every env runner. It holds:
 
 - `population`: frozen modules from earlier generations, each a policy spec the evaluator's
-  `panel.build_policy` accepts (`kind: "module"`, `checkpoint`, `module_id`);
+  `panel.build_policy` accepts (`kind: "module"`, `checkpoint`, `module_id`), or scripted
+  members (`kind` and `params` of an evaluator scripted policy, e.g. the panel's opponents);
 - `opponent_mix`: a weight per population member plus `league`, the seat left to gym-CDA's own
   opponent pool (random baselines and champions). Opponent seats are drawn from it;
 - `regimes`: the markets of the next generation, each with a sampling weight;
@@ -66,6 +67,15 @@ def weights(entries: List[Dict[str, Any]]) -> List[float]:
     if total <= 0:
         return [1.0 / len(entries)] * len(entries) if entries else []
     return [x / total for x in w]
+
+
+def scripted_member(spec: Dict[str, Any]) -> Dict[str, Any]:
+    """A population entry for an evaluator scripted policy (a panel opponent spec)."""
+    from cda_rsi.evaluator import opponents
+
+    if spec["kind"] not in opponents.SCRIPTED:
+        raise ValueError(f"unknown scripted policy {spec['kind']!r}")
+    return {"name": spec["name"], "kind": spec["kind"], "params": dict(spec.get("params") or {})}
 
 
 def member(state: Dict[str, Any], name: str) -> Dict[str, Any]:

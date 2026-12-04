@@ -72,6 +72,11 @@ what surrounds that process:
 | Live feedback | L1 | the training distribution, from the market states where live results fall short |
 | Risk and execution | beside L0 | sizing, limits and order placement, tuned apart from the alpha |
 
+Since 2026-12-04 (§7.2) three of these are folded into other work: architecture search is the
+encoder dimension of P3's menu, live feedback is P1b's calibration run on shadow windows, and
+evaluator hardening is maintenance of the scorer rather than a self-improvement loop. Their
+code and results stay where they are.
+
 **Why order books.** A limit order book gives a dense, structured, adversarial signal (queue
 position, depth, flow) where small edges compound, outcomes are measurable to the cent (gym-CDA
 checks NAV conservation every episode), and opponents adapt. That makes it a good test of whether
@@ -323,6 +328,32 @@ hardening drafts patches, and a person approves and re-freezes each one (§9). A
 never scores a candidate twice or ranks candidates for selection (§11.1).
 
 P1b and P3b need no live data and no human step, so they can start first.
+
+### 7.2 Current order of work (2026-12-04)
+
+The 2026-12-03 design review found that no L0 agent beats passive: every loop above L0 tunes
+noise until one does. So the sanity gate ([sanity_gate.md](sanity_gate.md)) closes P2, P3, P3b,
+P4, P5c and P6b's `build`, and the work runs in this order (the priorities plan of 2026-12-04):
+
+| # | Priority | Code | Status |
+|---|---|---|---|
+| 1 | Non-RL baseline: is there a public edge? | `cda_rsi/baseline/` ([baseline.md](baseline.md)) | built, not run |
+| 2 | Fix L0: smaller orders, longer exploration, the panel's bots, a cloned warm start | `cda_rsi/l0/` ([l0.md](l0.md)) | built, not run |
+| 3 | Faster simulator: parallel sampling first, code only where a profile points | `l0/speed.py` | preset and profiler built, not benchmarked |
+| 4 | Seed counts: a stopping rule fixed before the runs | `cda_rsi/seedplan.py` ([seed_plan.md](seed_plan.md)) | built |
+| 5 | The mispricing as an auxiliary target in the sim (JEPA kept for real books) | `l0/mispricing.py` | built, not run |
+| 6 | orderflow_rec converters for IBKR recordings | | waits for the subscription and recordings |
+| 7 | Tidy-ups: P3b into P3, P6b into P1b, P5b as maintenance, a smaller default L2 menu | this section; `phase3.DEFAULT_ARMS` | done |
+
+The L2 menu's default (`phase3` without `--arms`) is now `ppo`, `ppo_cbp`, `ppo_discorl` and
+`sac`, those installed. APPO, its replay variant, `appo_cbp` and IMPALA are retired from the
+default (APPO's learner lagged its sampler and barely updated in short runs); `disco103` and
+`learned_rule` wait until L0 passes. Nothing is deleted: every arm runs when named.
+
+Two evaluator changes the priorities need are not approved yet and are not made: matching the
+training order sizes in the panel's protocol (Approval 2), and an order-flow block in the
+observation (Approval 3). Baseline scores are unofficial until a baseline is made a seat
+(Approval 1).
 
 #### 7.1.1 Architecture search (P3b, RQ8)
 
