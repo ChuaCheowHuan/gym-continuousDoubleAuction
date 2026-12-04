@@ -192,6 +192,23 @@ def test_initial_state_plays_the_market_it_was_given(tmp_path):
     assert _play(again, seed=5)[0] == navs
 
 
+def test_a_scripted_member_plays_its_seat(tmp_path):
+    """The panel's bots as opponents (cda_rsi.l0 arm A2): the member's action replaces the
+    league's, read from the env the way the evaluator's scripted seats read it."""
+    st = S.initial("panel_bots")
+    st["population"] = [S.scripted_member({"name": "still", "kind": "idle"})]
+    st["opponent_mix"] = [{"member": "still", "weight": 1.0}]
+    wrapped, _ = _wrapper(tmp_path, st)
+    _play(wrapped, seed=3, steps=16)
+    assert wrapped.seat_members() == {"agent_2": "still", "agent_3": "still"}
+    # Random actions were sent for every seat; the idle member never traded or quoted.
+    for agent in ("agent_2", "agent_3"):
+        trader = wrapped.env.traders[wrapped.env.possible_agents.index(agent)]
+        assert trader.acc.net_position == 0 and float(trader.acc.cash_on_hold) == 0.0
+    with pytest.raises(ValueError, match="unknown scripted"):
+        S.scripted_member({"name": "x", "kind": "nope"})
+
+
 def test_regimes_are_drawn_by_weight(tmp_path):
     st = S.initial("curriculum")
     hard = R.make({"informed_traders.count": 3, "fundamental.jump_prob": 0.04})
