@@ -354,8 +354,9 @@ Approvals 2 and 3 were given on 2026-12-04 and made (panel version 3, evaluator 
 `eb53188c`): the panel's protocol plays every seat at the training order sizes, and the
 observation carries a plain 16-print trade tape (gym-CDA 2.6's `trade_history`), not hand-built
 order-flow features. Scores from earlier digests are not compared with later ones; the
-baselines are re-scored when their runs happen. Baseline scores are unofficial until a baseline
-is made a seat (Approval 1, not given).
+baselines are re-scored when their runs happen. Approval 1 was given on 2026-12-04 as well: the
+baselines are evaluator seats (`evaluator/baselines.py`, digest `4b997b77`), so their scores are
+official; the oracle's record is marked as reading hidden state and never passes the gate.
 
 #### 7.1.1 Architecture search (P3b, RQ8)
 

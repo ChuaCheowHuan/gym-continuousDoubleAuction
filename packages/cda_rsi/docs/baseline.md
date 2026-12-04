@@ -3,9 +3,9 @@
 Is there an edge in the exogenous market that public information can find? L0's PPO agents
 never beat passive and converge to not trading ([sanity_gate.md](sanity_gate.md)). These
 scripted seats separate "there is no edge" from "PPO cannot find it". Built 2026-12-04; **not
-yet run**: every number below the line "Results" will be a new section, never a rewrite.
+yet run** beyond a smoke check: every number below the line "Results" will be a new section, never a rewrite.
 
-## The seats (`cda_rsi/baseline/rules.py`)
+## The seats (`cda_rsi/evaluator/baselines.py`)
 
 | Seat | Reads | Rule |
 |---|---|---|
@@ -37,14 +37,26 @@ validation opponents in turn and the protocol's two random noise seats. Seeds st
 1/4 held out (32 / 16 / 16 at 64 seeds). `fit` chooses the ridge penalty on validation R² and
 reports held-out R² beside Phase 1's −0.56 for the raw 233-float observation.
 
-## Scores are unofficial (`score.py`)
+## Scores are official (`score.py`)
 
-`panel_score` plays exactly the evaluator's validation tasks (cells, seeds, seat rotation,
-noise seats, haircut) with the baseline in the candidate seat, aggregates them the way the
-evaluator does, and tests the record against the cached passive and random records with
-`sanity_gate.decide`. The record is marked `"unofficial": true`: the evaluator does not seat
-these policies, so it cannot open the gate (Approval 1 of the priorities plan, not given; the
-plan recommends asking only if a baseline wins). The evaluator's files are only read.
+The three seats live in the frozen evaluator, [evaluator/baselines.py](../cda_rsi/evaluator/baselines.py)
+(Approval 1 of the priorities plan, given by Huan on 2026-12-04; digest `4b997b77`).
+`cda_rsi/baseline/rules.py` and `public.py` re-export them. `panel_score` is the evaluator's own
+`score` on the validation split with the baseline in the candidate seat, so its record carries
+the evaluator's digest and is compared with passive, random and any trained candidate like
+theirs. `sanity_gate.decide` tests it against the cached passive and random records.
+
+The oracle reads the hidden fundamental. Its record says `"reads_hidden_state": true` and
+`sanity_gate.decide` never passes it: it is the ceiling a candidate is read against, not a
+candidate. Directly from the evaluator:
+
+```bash
+python -m cda_rsi.evaluator score --baseline large_print --params '{"window": 4, "contracts": 10}'
+python -m cda_rsi.evaluator score --baseline predictor --params '{"model": "runs/p1/model.json"}'
+```
+
+A predictor's model file is read into the spec, so the record holds the weights it was scored
+with.
 
 `tune` picks settings on the dataset's validation seeds, never on panel cells.
 

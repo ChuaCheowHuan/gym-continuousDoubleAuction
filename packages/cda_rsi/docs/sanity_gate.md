@@ -24,7 +24,8 @@ python -m cda_rsi.sanity_gate status
 validation split. All three play the same cells with the same seeds, so the comparison is paired
 by cell. The candidate passes when:
 
-1. its record is `ok` (no invariant hits), and
+1. its record is `ok` (no invariant hits) and does not read hidden state (the oracle baseline's
+   record says `reads_hidden_state`: a ceiling, never a pass), and
 2. against each baseline, the mean of its cell-by-cell differences is positive and a one-sided
    paired t-test over the cells is significant after Holm's correction for the two baselines
    (alpha 0.05).

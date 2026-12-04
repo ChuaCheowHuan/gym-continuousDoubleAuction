@@ -6,6 +6,13 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Evaluator: the baselines are official seats** (2026-12-04, Approval 1). `oracle`,
+  `large_print` and `predictor` move into `cda_rsi/evaluator/baselines.py`;
+  `evaluator score --baseline KIND --params JSON` scores one, and `baseline score` now returns
+  the evaluator's own record (no `unofficial` flag). The oracle's record says
+  `reads_hidden_state` and `sanity_gate.decide` never passes it. Re-frozen (digest
+  `4b997b77`); the panel and episodes are unchanged, so existing candidates score the same, but
+  passive and random records are re-made under the new digest. [docs/baseline.md](docs/baseline.md).
 - **Evaluator: training order sizes and a trade tape** (2026-12-04, Approvals 2 and 3). Panel
   version 3: every seat at `mkt_max_size` 10 and `limit_size_multiple` 2, and a 16-print
   recent-trade block in the observation (gym-CDA 2.6 `trade_history`, a plain tape). Modules
