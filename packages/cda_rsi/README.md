@@ -30,6 +30,12 @@ python -m cda_rsi.live.recorder --out data/raw
 the frozen evaluator: `python -m cda_rsi.sanity_gate check --checkpoint CK --module policy_0`.
 `sanity_gate curve` scores a long L0 run's checkpoints against the same two baselines.
 
+**The current order of work** ([plan §7.2](docs/RSI_RESEARCH_PLAN.md)), all built, none run yet:
+non-RL baselines that ask whether a public edge exists ([docs/baseline.md](docs/baseline.md)),
+L0 training arms with smaller orders, longer exploration, the panel's bots, a cloned warm start
+and an auxiliary mispricing head ([docs/l0.md](docs/l0.md)), and a stopping rule for seed counts
+([docs/seed_plan.md](docs/seed_plan.md)).
+
 ## Phase 1 (an order book with something to say)
 
 [docs/phase1.md](docs/phase1.md). gym-CDA's `exogenous` key adds a hidden fundamental, settlement
