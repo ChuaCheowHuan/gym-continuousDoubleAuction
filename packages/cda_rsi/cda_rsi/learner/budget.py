@@ -12,18 +12,23 @@ out process start-up and restores, the same overhead for every method. Each row 
 `trained_steps`, the module steps the Learner has trained on: APPO's and IMPALA's Learners run
 behind their samplers, so a short run can sample thousands of steps and train on none, and
 its score is then its initial weights'.
+
+Each chunk runs under `cda_rsi.supervise`: a chunk whose log, progress rows and checkpoints
+stop changing for `stall_s` seconds (a Ray worker that never registered) is killed with its
+process tree, and a chunk that hangs or exits non-zero is started again from the last
+checkpoint, up to `retries` times in a row without a new iteration. The defaults come from
+`CDA_RSI_STALL_S` (seconds, 0 turns the check off) and `CDA_RSI_CHUNK_RETRIES`.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import subprocess
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
-from cda_rsi import noise_floor
+from cda_rsi import noise_floor, supervise
 
 #: gym-CDA settings every budgeted run adds: a checkpoint every iteration, none pruned.
 CHECKPOINT_EVERY_ITERATION = {"chkpt_freq": 1, "chkpt_keep": 0}
@@ -103,18 +108,35 @@ def train_to_budget(
     chunk_iters: int,
     log_path: str,
     max_chunks: int = 1000,
+    stall_s: Optional[float] = None,
+    retries: Optional[int] = None,
+    runner: Optional[Callable[..., supervise.Outcome]] = None,
 ) -> List[Dict[str, Any]]:
     """Train `chunk_iters` iterations at a time, restoring, until `budget` is reached.
 
-    Resumable: a run already past its budget trains nothing. Returns the progress rows.
+    Resumable: a run already past its budget trains nothing. A chunk that hangs or fails is
+    started again from the last checkpoint, at most `retries` times in a row without a new
+    iteration (module docstring). Returns the progress rows.
     """
     os.makedirs(train_dir, exist_ok=True)
     run_id = f"seed{seed}"
     env = dict(os.environ, OMP_NUM_THREADS="1")
     env.setdefault("CDA_LOG_LEVEL", "WARNING")
+    if stall_s is None:
+        stall_s = supervise.env_float(supervise.STALL_ENV, supervise.DEFAULT_STALL_S)
+    if retries is None:
+        retries = supervise.env_int(supervise.RETRIES_ENV, supervise.DEFAULT_RETRIES)
+    run = runner or supervise.run
+    watch = [
+        os.path.join(train_dir, run_id, "progress.jsonl"),
+        os.path.join(train_dir, "chkpt", "*"),
+    ]
+    failures, last_iter = 0, None
     for _ in range(max_chunks):
         rows = progress_rows(train_dir, run_id)
-        last = rows[-1] if rows else {"env_steps": 0.0, "wall_s": 0.0}
+        last = rows[-1] if rows else {"env_steps": 0.0, "wall_s": 0.0, "iteration": 0}
+        if last["iteration"] != last_iter:
+            failures, last_iter = 0, last["iteration"]
         if budget.reached(last["env_steps"], last["wall_s"]):
             return rows
         cmd = noise_floor.train_command(
@@ -122,13 +144,15 @@ def train_to_budget(
         )
         if noise_floor.final_checkpoint(train_dir) is not None:
             cmd += ["--restore", "--iters-is-delta"]
-        started = time.time()
+        os.makedirs(os.path.dirname(os.path.abspath(log_path)), exist_ok=True)
         with open(log_path, "a") as log:
             log.write(f"\n# chunk at {time.strftime('%Y-%m-%d %H:%M:%S')}: {' '.join(cmd)}\n")
-            log.flush()
-            code = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, env=env).returncode
-        if code != 0:
-            raise RuntimeError(
-                f"{train_dir}: trainer exit {code} after {time.time() - started:.0f}s"
-            )
+        out = run(cmd, log_path, stall_s=stall_s, watch=watch, env=env)
+        if out.ok:
+            continue
+        failures += 1
+        what = f"{train_dir}: trainer {out.reason} ({out.detail}) after {out.seconds:.0f}s"
+        if failures > retries:
+            raise RuntimeError(f"{what}; gave up after {retries} restarts without progress")
+        supervise.note(log_path, f"{what}; restart {failures} of {retries} from the checkpoint")
     raise RuntimeError(f"{train_dir}: budget {budget} not reached in {max_chunks} chunks")

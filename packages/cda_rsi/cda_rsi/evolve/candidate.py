@@ -91,10 +91,12 @@ def sha256_file(path: str) -> str:
 
 def load_candidate(path: str, sha256: Optional[str] = None) -> types.ModuleType:
     """Check and execute a candidate file; returns it as a module."""
-    with open(path) as fh:
-        source = fh.read()
-    if sha256 and hashlib.sha256(source.encode()).hexdigest() != sha256:
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    # Hash the bytes, as `sha256_file` does: text mode turns CRLF into LF on Windows (#36).
+    if sha256 and hashlib.sha256(raw).hexdigest() != sha256:
         raise ValueError(f"{NAME}: {path} does not match the sha256 the run was given")
+    source = raw.decode("utf-8")
     tree = guard.check_source(source)
     guard.literal_overrides(tree)
     block_network()
