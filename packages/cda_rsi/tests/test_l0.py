@@ -1,0 +1,230 @@
+"""Priority 2, 3 and 5: the L0 arms, the warm start, the speed preset, the mispricing head.
+
+No training by default. `CDA_RSI_TRAIN=1` adds one-iteration real runs: the X1 arm logging the
+auxiliary loss, and the W1 arm's trainable modules starting from the cloned module."""
+
+import json
+import os
+
+import numpy as np
+import pytest
+
+from cda_rsi.baseline import episodes, rules
+from cda_rsi.l0 import __main__ as cli
+from cda_rsi.l0 import arms, config, mispricing, speed, warmstart
+
+TRAIN = os.environ.get("CDA_RSI_TRAIN") == "1"
+
+
+def _cfg(meta, tmp_path):
+    from gym_continuousDoubleAuction.train.cli import _parse_args
+
+    return _parse_args(config.train_args(meta, 0, str(tmp_path / "log")))
+
+
+def test_arms_are_the_plan_s_overrides_in_the_scored_market():
+    a1 = arms.overrides("A1")
+    assert a1["exogenous"] == {"enabled": True} and a1["terminal_valuation"] == "settlement"
+    assert (a1["mkt_max_size"], a1["limit_size_multiple"]) == (10, 2)
+    assert (a1["entropy_coeff_final"], a1["entropy_decay_iters"]) == (0.003, 400)
+    assert "mkt_max_size" not in arms.overrides("long_explore")
+    assert "entropy_decay_iters" not in arms.overrides("small_orders")
+    assert arms.overrides("A0") == arms.EXO
+    with pytest.raises(ValueError, match="unknown arm"):
+        arms.overrides("B7")
+    # 1M env steps at 4 episodes of 512 steps an iteration; a checkpoint every ~100k.
+    assert arms.batch_steps() == 2048
+    assert arms.iterations(1_000_000) == 489 and arms.checkpoint_freq() == 49
+
+
+@pytest.mark.parametrize("name", ["A0", "small_orders", "long_explore", "A1", "A2", "X1"])
+def test_every_arm_is_a_config_gym_cda_accepts(name, tmp_path):
+    meta = config.prepare(name, str(tmp_path), steps=4096)
+    cfg = _cfg(meta, tmp_path)
+    assert cfg.num_iters == 2 and cfg.chkpt_freq == arms.checkpoint_freq()
+    assert cfg.env_config["exogenous"]["enabled"] is True
+    assert cfg.terminal_valuation == "settlement"
+    if "small_orders" in meta["parts"]:
+        assert cfg.mkt_max_size == 10
+    if name == "A2":
+        assert cfg.extensions_enabled == ["rsi_curriculum"]
+        state = json.load(open(tmp_path / "A2" / config.STATE_FILE))
+        kinds = sorted(m["kind"] for m in state["population"])
+        assert kinds == ["market_maker", "mean_reversion", "momentum", "random"]
+        w = {m["member"]: m["weight"] for m in state["opponent_mix"]}
+        assert w["league"] == arms.BOTS_LEAGUE_WEIGHT and sum(w.values()) == pytest.approx(1.0)
+    if name == "X1":
+        assert cfg.extensions_enabled == [mispricing.NAME]
+
+
+def test_the_warm_arm_refuses_a_missing_module_and_extra_parts_stack(tmp_path):
+    with pytest.raises(ValueError, match="warmstart"):
+        config.prepare("W1", str(tmp_path))
+    meta = config.prepare("A1", str(tmp_path), extra_parts=["mispricing_aux"])
+    assert meta["parts"] == ["small_orders", "long_explore", "mispricing_aux"]
+    cmd = config.train_command(meta, 3, "logs")
+    assert cmd[cmd.index("--seed") + 1] == "3" and "--no-episode-data" in cmd
+
+
+def test_the_speed_preset_parallelises_sampling_and_fits_the_timeout(tmp_path):
+    p = speed.preset(cores=16, parallel_runs=3)
+    assert p["num_env_runners"] == 3 and p["num_envs_per_env_runner"] == speed.ENVS_PER_RUNNER
+    assert p["sample_timeout_s"] >= 600
+    assert speed.preset(cores=2)["num_env_runners"] == 0
+    meta = config.prepare("A1", str(tmp_path), speed=p)
+    cfg = _cfg(meta, tmp_path)
+    assert (cfg.num_env_runners, cfg.num_envs_per_env_runner) == (3, speed.ENVS_PER_RUNNER)
+
+
+def test_profile_reports_steps_per_second_and_hot_spots():
+    res = speed.profile_env(steps=32, top=5)
+    assert res["steps"] == 32 and res["steps_per_s"] > 0 and len(res["top_tottime"]) == 5
+
+
+def test_demonstrations_come_from_public_rules_only_in_the_arm_s_env(tmp_path):
+    meta = config.prepare("A1", str(tmp_path))
+    env = dict(_cfg(meta, tmp_path).env_config)
+    with pytest.raises(ValueError, match="public"):
+        warmstart.demonstrations(rules.spec("oracle"), env, 1, 8)
+    d = warmstart.demonstrations(rules.spec("large_print", contracts=3, trigger=1.0), env, 2, 16)
+    assert d["obs"].shape == (32, 233) and set(d["category"]) <= {0, 1, 5}
+    # Sizes are fractions of the arm's small order ceiling: 3 contracts under mkt_max_size 10.
+    from cda_rsi.baseline.public import contracts_to_size
+    from cda_rsi.evaluator.play import make_env
+
+    small = make_env(dict(episodes.exo_env(8), mkt_max_size=10, limit_size_multiple=2))
+    traded = d["size"][np.isin(d["category"], warmstart.MARKET)]
+    assert np.allclose(traded, contracts_to_size(small, 3))
+
+
+class _TinyModule:
+    """Enough of an RLModule for `clone_into`: a linear map to the action-distribution inputs."""
+
+    def __init__(self, obs_dim):
+        import gymnasium as gym
+        import torch
+
+        self.action_space = gym.spaces.Dict(
+            {
+                "category": gym.spaces.Discrete(9),
+                "order_slot": gym.spaces.Discrete(5),
+                "price": gym.spaces.Discrete(10),
+                "price_offset": gym.spaces.Discrete(3),
+                "size": gym.spaces.Box(0.0, 1.0, (1,), np.float32),
+            }
+        )
+        self.net = torch.nn.Linear(obs_dim, 29)
+
+    def parameters(self):
+        return self.net.parameters()
+
+    def train(self):
+        pass
+
+    def forward_train(self, batch):
+        from ray.rllib.core.columns import Columns
+
+        return {Columns.ACTION_DIST_INPUTS: self.net(batch[Columns.OBS])}
+
+
+def test_cloning_learns_a_rule_that_depends_on_the_observation():
+    rng = np.random.default_rng(0)
+    obs = rng.normal(size=(2000, 6)).astype(np.float32)
+    cat = np.where(obs[:, 0] > 0.5, 1, np.where(obs[:, 0] < -0.5, 5, 0))
+    demos = {"obs": obs, "category": cat, "size": np.full(len(cat), 0.4, np.float32)}
+    rep = warmstart.clone_into(_TinyModule(6), demos, epochs=30, lr=1e-2)
+    assert rep["final"]["acc"] > rep["majority_acc"] + 0.1
+    assert rep["history"][-1]["size_nll"] < rep["history"][0]["size_nll"]
+
+
+def test_the_mispricing_label_is_the_baseline_target_and_the_wrapper_keeps_spaces():
+    from cda_rsi.evaluator.play import make_env
+
+    env = make_env(dict(episodes.exo_env(8), num_of_agents=4))
+    wrapped = mispricing.wrap(env, dict(mispricing.DEFAULTS))
+    obs, infos = wrapped.reset(seed=1)
+    assert wrapped.observation_spaces == env.observation_spaces
+    for _ in range(4):
+        exo = env.exogenous
+        from cda_rsi.baseline.public import mid_of
+
+        want = (exo.expected_settlement(env, exo.value) - mid_of(env)) / float(env.min_tick)
+        assert all(infos[a][mispricing.LABEL] == pytest.approx(want) for a in obs)
+        assert all(infos[a][mispricing.VALID] == 1.0 for a in obs)
+        acts = {a: env.action_spaces[a].sample() for a in wrapped.agents}
+        obs, _r, _t, _tr, infos = wrapped.step(acts)
+    closed = make_env({"max_step": 8, "num_of_agents": 2})
+    assert mispricing.label(closed) == {mispricing.LABEL: 0.0, mispricing.VALID: 0.0}
+
+
+def test_the_extension_is_found_by_gym_cda_and_refuses_bad_settings():
+    from gym_continuousDoubleAuction.train import extensions
+
+    ext = extensions.load(mispricing.NAME)
+    assert ext.learner_mixin is mispricing.MispricingLearner
+    assert ext.module_mixin is mispricing.MispricingModule
+
+    class Cfg:
+        encoder_type = "mlp"
+
+    mispricing.validate(dict(mispricing.DEFAULTS), Cfg())
+    with pytest.raises(ValueError):
+        mispricing.validate(dict(mispricing.DEFAULTS, cost=-1), Cfg())
+    Cfg.encoder_type = "lstm"
+    with pytest.raises(ValueError, match="stateless"):
+        mispricing.validate(dict(mispricing.DEFAULTS), Cfg())
+
+
+def test_command_line_lists_and_prepares(tmp_path, capsys):
+    assert cli.main(["arms"]) == 0
+    assert "X1" in capsys.readouterr().out
+    assert cli.main(["prepare", "--arm", "A2", "--out", str(tmp_path), "--steps", "2048"]) == 0
+    meta = json.load(open(tmp_path / "A2" / config.META_FILE))
+    assert meta["iters"] == 1 and meta["parts"][-1] == "panel_bots"
+
+
+# --------------------------------------------------------------------------- real runs
+
+
+def _short(meta):
+    return dict(meta, max_step=32, iters=1)
+
+
+@pytest.mark.skipif(not TRAIN, reason="set CDA_RSI_TRAIN=1 to train")
+def test_x1_trains_with_the_auxiliary_loss(tmp_path):
+    from gym_continuousDoubleAuction.train.train import train
+
+    meta = _short(config.prepare("X1", str(tmp_path)))
+    algo, res = train(_cfg(meta, tmp_path))
+    try:
+        stats = res["learners"]["policy_0"]
+        assert np.isfinite(stats[mispricing.LOSS_KEY]) and stats[mispricing.LOSS_KEY] > 0
+        assert "rsi_mispricing_r2" in stats
+    finally:
+        algo.stop()
+
+
+@pytest.mark.skipif(not TRAIN, reason="set CDA_RSI_TRAIN=1 to train")
+def test_w1_starts_every_trainable_module_from_the_clone(tmp_path):
+    import torch
+    from gym_continuousDoubleAuction.train.build import build_algo
+    from ray.rllib.core.rl_module.rl_module import RLModule
+
+    out = str(tmp_path)
+    assert (
+        cli.main(
+            ["warmstart", "--arm", "W1", "--out", out, "--params", '{"contracts": 3}']
+            + ["--episodes", "2", "--episode-steps", "32", "--epochs", "2"]
+        )
+        == 0
+    )
+    clone = json.load(open(tmp_path / "W1" / "clone" / "clone.json"))
+    meta = _short(config.prepare("W1", out, warm_module=clone["module"]))
+    algo, _ = build_algo(_cfg(meta, tmp_path))
+    try:
+        want = RLModule.from_checkpoint(clone["module"]).state_dict()
+        for pid in ("policy_0", "policy_1"):
+            got = algo.learner_group._learner.module[pid].unwrapped().state_dict()
+            assert all(torch.equal(got[k], want[k]) for k in want)
+    finally:
+        algo.stop()
