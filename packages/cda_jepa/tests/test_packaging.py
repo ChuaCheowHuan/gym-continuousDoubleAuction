@@ -15,14 +15,18 @@ Three claims:
 
 import importlib
 import os
+import re
 import subprocess
 import sys
 import tomllib
+from importlib import metadata
 from importlib.metadata import entry_points
+from pathlib import Path
 
 import pytest
 
 import cda_jepa
+from cda_jepa import _gym_cda
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -153,3 +157,46 @@ def test_the_encoder_belongs_to_the_extension():
     if GYM_CDA_HAS_JEPA:
         pytest.skip("this gym-CDA still ships its own jepa")
     assert encoder_extension("jepa") == "jepa"
+
+
+class TestGymCdaIsNotFetchedByName:
+    """gym-CDA #400: nobody holds gym-CDA's name on PyPI, so a plain requirement would let pip
+    install whatever is uploaded under it. The `gymcda` extra points at the repository, and an
+    import-time check keeps the version range the plain requirement gave."""
+
+    def test_no_requirement_names_gym_cda_for_pypi(self):
+        project = tomllib.loads(
+            (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+        )["project"]
+        named = re.compile(r"gym[-_.]?continuousdoubleauction\s*(?:[<>=!~;\[]|$)", re.I)
+        everything = project["dependencies"] + sum(project["optional-dependencies"].values(), [])
+        assert [r for r in everything if named.match(r)] == []
+        (extra,) = project["optional-dependencies"]["gymcda"]
+        assert re.fullmatch(
+            r"gym_continuousDoubleAuction @ git\+https://github\.com/ChuaCheowHuan/"
+            r"gym-continuousDoubleAuction@[0-9a-f]{40}",
+            extra,
+        )
+
+    def test_the_installed_gym_cda_passes(self):
+        assert _gym_cda.check() == metadata.version("gym_continuousDoubleAuction")
+
+    @pytest.mark.parametrize("installed", ["MIN", "2.99.0", "2.99.0.dev1+g1234"])
+    def test_a_version_in_range_passes(self, installed):
+        installed = installed.replace("MIN", "{}.{}.0".format(*_gym_cda.MINIMUM))
+        assert _gym_cda.check(installed) == installed
+
+    @pytest.mark.parametrize("installed", ["BELOW_MIN", "3.0.0", "garbage"])
+    def test_a_version_out_of_range_is_refused(self, installed):
+        major, minor = _gym_cda.MINIMUM
+        installed = installed.replace("BELOW_MIN", f"{major}.{minor - 1}.9")
+        with pytest.raises(ImportError, match="needs gym-CDA"):
+            _gym_cda.check(installed)
+
+    def test_a_missing_gym_cda_says_how_to_install_it(self, monkeypatch):
+        def missing(name):
+            raise metadata.PackageNotFoundError(name)
+
+        monkeypatch.setattr(_gym_cda, "version", missing)
+        with pytest.raises(ImportError, match=r"\[gymcda\]"):
+            _gym_cda.check()

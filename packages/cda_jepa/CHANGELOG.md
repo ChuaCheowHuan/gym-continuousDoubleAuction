@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **gym-CDA is no longer required by name (#41, gym-CDA #400).** Nobody holds
+  `gym_continuousDoubleAuction` on PyPI, so installing this package without gym-CDA would have
+  fetched whatever someone uploaded under it. The new `gymcda` extra points at gym-CDA's
+  repository (2.7.0, pinned by commit), and `cda_jepa/_gym_cda.py` checks on import that
+  gym-CDA `>=2.2,<3` is installed, naming the install command when it is not.
 - **The `lejepa` extra is checked against the submodule pin (#36).** `test_packaging.py` reads the
   commit from `git ls-tree HEAD third_party/lejepa` and requires the extra's URL to end with it, in
   place of a literal third copy; moving the pin without the extra now fails.
