@@ -16,6 +16,11 @@ never rewritten (CLAUDE.md rule 6).
   with another seat in a cell valued at liquidation (the no-harm cells); `sanity_gate calibrate`
   still says CALIBRATED (mm_tight edge +0.024%, p 3e-6; its own no-harm −0.039%, was −0.023%).
   Earlier records cite the old digest and are not compared with new ones.
+- **A5 + 20-lot cap passes seed-plan look 2** (2026-12-05). Results only: seeds 3 and 4 were added,
+  all 5 seeds pass the gate with the pinned overlay's 20-lot cap, and t p is 0.019 against α
+  0.025, on the validation split. Seed 4 `policy_0` also passes uncapped at two checkpoints.
+  [docs/l0.md](docs/l0.md).
+
 - **gym-CDA is no longer required by name (#33, gym-CDA #400).** Nobody holds
   `gym_continuousDoubleAuction` on PyPI, so installing cda_rsi without gym-CDA would have fetched
   whatever someone uploaded under it. `dependencies` drops it; the new `gymcda` extra points at
