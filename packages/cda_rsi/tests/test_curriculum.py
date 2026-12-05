@@ -224,6 +224,28 @@ def test_regimes_are_drawn_by_weight(tmp_path):
     assert wrapped.traders is wrapped.env.traders
 
 
+def test_a_panel_regime_plays_its_own_env_keys_even_without_a_fundamental(tmp_path):
+    """cda_rsi.l0's `regime_mix` (A3, A4): a regime that carries `env` builds exactly that
+    market over the run's config, so the no-information markets train without the exogenous
+    traders and at liquidation value, as the evaluator scores them."""
+    from cda_rsi.l0 import arms
+
+    mix = {r["name"]: r for r in arms.regime_mix()}
+    assert R.env_overrides(mix["base"]) == {
+        "exogenous": {"enabled": False},
+        "terminal_valuation": "liquidation",
+    }
+    st = S.initial("regime_mix")
+    st["regimes"] = [dict(mix["base"], weight=1.0)]
+    wrapped, _ = _wrapper(tmp_path, st)
+    _play(wrapped, seed=4, steps=4)
+    assert wrapped.regime_name == "base"
+    assert wrapped.env.config["exogenous"]["enabled"] is False
+    assert wrapped.env.config["terminal_valuation"] == "liquidation"
+    assert len(wrapped.env.traders) == len(wrapped.possible_agents)  # no background traders
+    assert wrapped.observation_spaces == make_env().observation_spaces
+
+
 def test_a_new_state_is_picked_up_at_the_next_reset(tmp_path):
     wrapped, path = _wrapper(tmp_path, S.initial("curriculum"))
     wrapped.reset(seed=1)

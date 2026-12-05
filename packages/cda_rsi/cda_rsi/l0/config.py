@@ -3,8 +3,9 @@
 `prepare` writes `<out>/<arm>/train_overrides.json` (a gym-CDA `--config` file holding only
 overrides, as `noise_floor` writes) and, for the parts that need them:
 
-- `panel_bots`: `<out>/<arm>/curriculum_state.json`, the `rsi_curriculum` state with the
-  panel's validation opponents as scripted members;
+- `panel_bots` and `regime_mix`: `<out>/<arm>/curriculum_state.json`, the `rsi_curriculum`
+  state with the panel's validation opponents as scripted members, the panel's validation
+  markets as its regimes, or both;
 - `warm_start`: `init_weights_from` pointing every trainable module at a cloned module
   directory (`warmstart.clone` writes it; `prepare` refuses a missing one);
 - `mispricing_aux` and `cbp_metrics`: the extension enabled with its settings.
@@ -32,20 +33,32 @@ STATE_FILE = "curriculum_state.json"
 META_FILE = "arm.json"
 
 
-def bots_state(path: str) -> Dict[str, Any]:
-    """The curriculum state that seats the panel's validation opponents (and the league)."""
+def curriculum_state(path: str, bots: bool = True, mix: bool = False) -> Dict[str, Any]:
+    """The `rsi_curriculum` state: with `bots`, the panel's validation opponents in the
+    opponent seats (and the league); with `mix`, the panel's validation markets as the
+    episode's regimes (`arms.regime_mix`). Neither: the league in the arm's own market."""
     from cda_rsi.curriculum import state as state_mod
     from cda_rsi.evaluator import panel as panel_mod
 
-    st = state_mod.initial("panel_bots")
-    opps = panel_mod.opponent_specs(panel_mod.load_panel(), "validation")
-    st["population"] = [state_mod.scripted_member(o) for o in opps if o["kind"] != "module"]
-    share = (1.0 - arms.BOTS_LEAGUE_WEIGHT) / max(1, len(st["population"]))
-    st["opponent_mix"] = [{"member": state_mod.LEAGUE, "weight": arms.BOTS_LEAGUE_WEIGHT}] + [
-        {"member": m["name"], "weight": share} for m in st["population"]
-    ]
+    st = state_mod.initial(
+        "+".join(n for n, on in (("panel_bots", bots), ("regime_mix", mix)) if on)
+    )
+    if bots:
+        opps = panel_mod.opponent_specs(panel_mod.load_panel(), "validation")
+        st["population"] = [state_mod.scripted_member(o) for o in opps if o["kind"] != "module"]
+        share = (1.0 - arms.BOTS_LEAGUE_WEIGHT) / max(1, len(st["population"]))
+        st["opponent_mix"] = [{"member": state_mod.LEAGUE, "weight": arms.BOTS_LEAGUE_WEIGHT}] + [
+            {"member": m["name"], "weight": share} for m in st["population"]
+        ]
+    if mix:
+        st["regimes"] = arms.regime_mix()
     state_mod.write(st, path)
     return st
+
+
+def bots_state(path: str) -> Dict[str, Any]:
+    """The curriculum state that seats the panel's validation opponents (and the league)."""
+    return curriculum_state(path, bots=True)
 
 
 def _enable(over: Dict[str, Any], name: str, settings: Dict[str, Any]) -> None:
@@ -66,9 +79,9 @@ def build_overrides(
 ) -> Dict[str, Any]:
     over = arms.overrides(arm_name, extra_parts)
     names = arms.parts(arm_name, extra_parts)
-    if "panel_bots" in names:
+    if "panel_bots" in names or "regime_mix" in names:
         state_path = os.path.abspath(os.path.join(run_dir, STATE_FILE))
-        bots_state(state_path)
+        curriculum_state(state_path, bots="panel_bots" in names, mix="regime_mix" in names)
         _enable(over, "rsi_curriculum", {"state_file": state_path, "trained_seats": int(trained)})
     if "warm_start" in names:
         if not warm_module or not os.path.isdir(warm_module):
