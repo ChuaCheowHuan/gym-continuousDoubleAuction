@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The `lejepa` extra is checked against the submodule pin (#36).** `test_packaging.py` reads the
+  commit from `git ls-tree HEAD third_party/lejepa` and requires the extra's URL to end with it, in
+  place of a literal third copy; moving the pin without the extra now fails.
 - **`pretrain()` takes its defaults from `PRETRAIN_DEFAULTS` (#35).** The function restated them,
   and its `steps` (200) and `log_every` (20) had drifted from the command line's (300, 50), so a
   notebook call trained a different run from `python -m cda_jepa.pretrain`. A test pins the two.
