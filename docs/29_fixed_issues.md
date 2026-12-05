@@ -3311,3 +3311,14 @@ and a checkpoint written on one minor cannot load on another (#353; the stamp th
 `python_requires=">=3.12,<3.13"` until 3.13 is tested. `test_ci_configuration.py`
 (`TestPythonVersionIsPinnedToWhatCiTests`) checks the pin and that CI tests only 3.12
 ([17](17_changelog.md) §131).
+
+#### Liquidation valuation credited every holder on one side with the same book (#392, #394, #395)
+
+Under `terminal_valuation: "liquidation"`, `terminal_nav` valued each trader's open position
+against the whole final book on its own, so two longs of 10 facing one 10-lot bid at 99 were
+both valued as if they sold all 10 there. Huan chose (#394, 2026-12-05) to share the book pro
+rata: `terminal_value.terminal_navs` splits each resting order between the holders on that side
+still closing, in proportion to what each has left, its owner left out; in #392's case each
+closes 5 at 99 and 5 at 99 x 0.5. The key `liquidation_sharing` (`"pro_rata"` default,
+`"independent"` the old valuation) covers both `terminal_valuation` and `step_valuation`.
+`test_liquidation_sharing.py` ([17](17_changelog.md) §132).

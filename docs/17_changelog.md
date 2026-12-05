@@ -5027,3 +5027,19 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Docs.** `docs/00` and `requirements.txt` state the pin; the open item leaves 15.
 - **Tests**: `test_ci_configuration.py` 8 to 9. Unit total 2,200, integration 140, suite 2,340
   ([29](29_fixed_issues.md)).
+
+## 132. Holders share the book pro rata: `liquidation_sharing` (2026-12-05, v2.8.0)
+
+- **Env.** Huan chose pro rata on #394. `terminal_value.terminal_navs` values every agent's
+  position against the book together: the longs close into the bids and the shorts into the
+  asks, each resting order split between the holders still closing in proportion to what each
+  has left, its owner left out. The exchange calls it once per valued step, for the last step
+  under `terminal_valuation: "liquidation"` and every step under `step_valuation: "liquidation"`.
+  `terminal_nav` is one trader alone, as before.
+- **Config.** New key `liquidation_sharing`, `"pro_rata"` (default) or `"independent"` (the
+  valuation before, each holder against the whole book), in `env_defaults.json` and
+  `train_config.json`. The default changes what a run under `"liquidation"` optimises when
+  several agents end on one side; a lone holder is valued exactly as before.
+- **Version** 2.8.0 (setup.py, CITATION.cff, README), so cda_rsi's evaluator can require it.
+- **Tests**: `test_liquidation_sharing.py`, 12. Unit total 2,212, suite 2,352. #392 moves from
+  15 to [29](29_fixed_issues.md).
