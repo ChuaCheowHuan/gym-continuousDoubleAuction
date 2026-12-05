@@ -6,6 +6,10 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Sandbox environment allowlist and evaluator digest pin** (#25). A candidate's training run
+  inherits only allowlisted variables (`sandbox.child_env`), so a `GH_TOKEN` or cloud key in the
+  parent never reaches it. `phase4 init` records the evaluator digest in the loop state, and the
+  loop refuses to record a score once `freeze.verify()` returns a different one.
 - **Guard closes the #23 bypasses** (#24). `check_source` refuses `from`-imports of forbidden
   submodules for every package, attribute chains through re-exported modules (`torch.os`,
   `numpy.sys`: `FORBIDDEN_MODULE_ATTRS`), numpy's and torch's file readers and writers

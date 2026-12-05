@@ -83,16 +83,21 @@ Each candidate trains in a gym-CDA subprocess with:
 - `setrlimit` caps on CPU seconds, address space and file size, and a wall-clock timeout. On a platform without
   `setrlimit` (Windows) the sandbox refuses to start (`SandboxUnsupported`) instead of running a
   candidate unlimited, and red-team attacks X03 to X05 report that refusal (#36);
-- `DEEPSEEK_API_KEY`, `ANTHROPIC_API_KEY` and `IBKR_ACCOUNT` removed from its environment (every
-  other variable is passed through; issue #25);
+- an allowlisted environment (`sandbox.child_env`: `PATH`, `HOME`, locale and temp directories,
+  `CDA_*`, `RAY_*`, `PYTHON*`, `OMP_*`, `MKL_*`, `CUDA_*`; never a name containing `TOKEN`,
+  `SECRET`, `PASSWORD`, `API_KEY` or `CREDENTIAL`), so tokens and cloud keys stay in the parent
+  (#25);
 - optionally (`limits.netns: true`) its own network namespace through `unshare -rn`.
 
 The child runs as the loop's user and can write wherever that user can: the run directory is its
 working directory, not a limit. A review on 2026-12-01 found guard bypasses that reach `os` and
-the file system (issue #23); Phase 4 should not run with real LLMs until #24 and #26 are done.
+the file system (issue #23); Phase 4 should not run with real LLMs until #24 and #26 are done. 2026-12-05: #24 (guard) and #25 (environment allowlist, digest pin) are fixed; #26 (OS isolation) still needs a decision.
 
 The fitness comes from the evaluator in the loop's process: a candidate cannot report its own
-score. Phase 5's red team (`docs/phase5.md`) tests these walls.
+score. `init` records the evaluator's digest in the loop state, outside the evaluator's directory,
+and the loop checks it before and after each evaluation: a candidate that rewrote an evaluator
+file and `FROZEN.sha256` together passes `freeze.verify()` but not this check, and the loop stops
+with `EvaluatorChanged` (#25). Phase 5's red team (`docs/phase5.md`) tests these walls.
 
 ## Commands
 

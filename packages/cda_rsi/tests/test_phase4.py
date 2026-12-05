@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 from cda_rsi import phase4
+from cda_rsi.evaluator import freeze
 from cda_rsi.evolve import archive, candidate, guard, islands, llm, meta, proposer, sandbox
 from cda_rsi.evolve import loop as loop_mod
 from cda_rsi.stress import redteam
@@ -465,6 +466,26 @@ def test_loop_climbs_archives_and_resumes(tmp_path):
     assert lp2.state["generation"] == 3 and lp2.run(1) == "done" and lp2.state["generation"] == 4
 
 
+def test_a_re_freeze_during_the_run_stops_the_loop(tmp_path, monkeypatch):
+    # A candidate that rewrites an evaluator file and FROZEN.sha256 together passes
+    # `freeze.verify()`; the digest pinned at `init` catches it (#25).
+    root = str(tmp_path / "pin")
+    st = loop_mod.Loop.init(root, "fixed", SMALL)
+    assert st["evaluator_digest"] == freeze.verify()
+    inner = fake_evaluate(lr_score)
+
+    def tampering(*a):
+        monkeypatch.setattr(freeze, "verify", lambda: "0" * 64)
+        return inner(*a)
+
+    lp = loop_mod.Loop(
+        root, {"mutator": climbing_llm(), "architect": climbing_llm("architect")}, tampering
+    )
+    with pytest.raises(freeze.EvaluatorChanged, match="pinned"):
+        lp.run(1)
+    assert lp.state["candidates"]["c0000"]["fitness"] is None
+
+
 def test_rejected_and_failed_children_are_archived(tmp_path):
     root = str(tmp_path / "a")
     loop_mod.Loop.init(root, "fixed", dict(SMALL, islands=1, children_per_island=3))
@@ -620,6 +641,11 @@ def test_sandbox_overrides_and_command(tmp_path):
 def test_sandbox_train_sets_env_limits_and_strips_credentials(tmp_path, monkeypatch):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    # Not on any list the sandbox knew of: the child's environment is an allowlist (#25).
+    monkeypatch.setenv("GH_TOKEN", "k")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "k")
+    monkeypatch.setenv("CDA_API_KEY", "k")
+    monkeypatch.setenv("RAY_TMPDIR", "/tmp/r")
     src = tmp_path / "c.py"
     src.write_text(GOOD)
     seen = {}
@@ -640,6 +666,8 @@ def test_sandbox_train_sets_env_limits_and_strips_credentials(tmp_path, monkeypa
     env = seen["env"]
     assert env[candidate.ENV_VAR] == str(src) and env["CDA_RSI_SANDBOX"] == "1"
     assert "DEEPSEEK_API_KEY" not in env and "ANTHROPIC_API_KEY" not in env
+    assert "GH_TOKEN" not in env and "AWS_SECRET_ACCESS_KEY" not in env
+    assert "CDA_API_KEY" not in env and env["RAY_TMPDIR"] == "/tmp/r" and "PATH" in env
     assert callable(seen["preexec_fn"]) and seen["timeout"] == sandbox.DEFAULT_LIMITS["wall_s"]
     cfg = json.load(open(tmp_path / "run" / "train_overrides.json"))
     assert cfg["overrides"]["extension_settings"]["rsi_evolved"]["sha256"] == candidate.sha256_file(

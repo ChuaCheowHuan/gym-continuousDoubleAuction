@@ -37,6 +37,7 @@ import numpy as np
 from cda_rsi.evolve import guard, islands, llm, meta
 from cda_rsi.evolve import proposer as proposer_mod
 from cda_rsi.evolve.archive import Archive
+from cda_rsi.evaluator import freeze
 from cda_rsi.learner import common
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -148,6 +149,10 @@ class Loop:
             "events": [],
             "spend": [],
             "self_edits": [],
+            # The evaluator's digest when the loop began. `verify()` compares the files with
+            # FROZEN.sha256 beside them, so a candidate that rewrote both would still pass it;
+            # this copy lives in the archive, outside the evaluator's directory (#25).
+            "evaluator_digest": freeze.verify(),
         }
         seed = {
             "id": "c0000",
@@ -286,15 +291,33 @@ class Loop:
 
     # -- evaluating ----------------------------------------------------------------------
 
+    def check_evaluator(self) -> str:
+        """Raise `freeze.EvaluatorChanged` unless the evaluator still has the digest pinned
+        when the loop began. A state from before the pin is pinned now."""
+        now = freeze.verify()
+        pinned = self.state.get("evaluator_digest")
+        if pinned is None:
+            self.state["evaluator_digest"] = now
+        elif now != pinned:
+            raise freeze.EvaluatorChanged(
+                f"the evaluator digest is {now[:8]}, not the {pinned[:8]} pinned when this "
+                "loop began: something re-froze it during the run. The loop stops; a person "
+                "reviews the change."
+            )
+        return now
+
     def _evaluate(self, cid: str, tier_key: str) -> None:
         tier = self.cfg[f"{tier_key}_tier"]
         seeds = self.cfg[f"{tier_key}_seeds"]
+        self.check_evaluator()
         res = self.evaluate_fn(
             self.archive.source_path(cid),
             os.path.join(self.archive.root, "runs", cid),
             list(seeds),
             tier,
         )
+        # Checked again before the score is recorded: the run may have changed the files.
+        self.check_evaluator()
         rec = self.state["candidates"][cid]
         field = "fitness" if tier_key == "screen" else "fitness_standard"
         rec[field] = res.get("fitness")
