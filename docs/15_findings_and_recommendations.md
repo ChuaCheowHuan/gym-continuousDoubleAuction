@@ -97,11 +97,10 @@ The rest of the review found nothing: see [17](17_changelog.md) §118.
 ### Open from the 2026-12-01 review
 
 Five findings, each reproduced on `321104d` ([17](17_changelog.md) §125). None corrupts the
-ledger; #400 is the only one above `S4-minor`. #390 and #391 are fixed ([29](29_fixed_issues.md)).
+ledger; #400 is the only one above `S4-minor`. #390, #391 and #392 are fixed ([29](29_fixed_issues.md)).
 
 | Issue | Finding | Who |
 |---|---|---|
-| [#392](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/392) | `terminal_valuation: "liquidation"` values every holder against the whole final book, so holders on one side are all credited the same bids. How to share the book is a decision (#394), then a change (#395) | `req_human`, `agent` |
 | [#393](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/393) | CI and the install docs fetch torch with `--extra-index-url`, the dependency-confusion surface #377 found in the ML image. The docs are fixed (#396, [29](29_fixed_issues.md)); the workflow needs the `workflow` scope (#397) | `req_human` |
 | [#400](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/400) | The distribution name `gym_continuousDoubleAuction` is not registered on PyPI, and every extension depends on it by that name, so whoever registers it first gets code installed by a `pip install` of an extension (found by the cda_disco_rl review). `S3-moderate`. Registering it needs the owner's PyPI account | `req_human` |
 

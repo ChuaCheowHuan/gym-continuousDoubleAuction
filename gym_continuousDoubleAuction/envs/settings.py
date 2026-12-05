@@ -38,6 +38,7 @@ class EnvSettings:
     terminal_valuation: str
     terminal_haircut: Any
     step_valuation: str
+    liquidation_sharing: str
     tape_display_length: int
     max_step: int
     episode_length_mode: str

@@ -154,6 +154,7 @@ class TrainConfig:
     terminal_valuation: str = _default("terminal_valuation")
     terminal_haircut: float = _default("terminal_haircut")
     step_valuation: str = _default("step_valuation")
+    liquidation_sharing: str = _default("liquidation_sharing")
     tape_display_length: int = _default("tape_display_length")
     max_step: int = _default("max_step")
     # "fixed" truncates every episode at max_step; "random" draws the horizon

@@ -180,9 +180,14 @@ pay for it, best price first, the trader's own orders skipped, the taker fee pai
 contracts the book cannot take at the deepest price reached moved `terminal_haircut` against the
 holder ([`terminal_value.py`](../gym_continuousDoubleAuction/envs/exchg/terminal_value.py),
 [18](18_configuration.md) §3.0.5). Nothing is traded and no account changes; the other five terms
-and every earlier step are as before. Each holder is valued against the whole final book, on its
-own: two longs are both credited the same bids. How to share the book between holders is open
-([#392](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/392)).
+and every earlier step are as before. Holders on one side share the book (`liquidation_sharing`,
+default `"pro_rata"`): the longs close into the bids together and the shorts into the asks
+together, each resting order split between the holders still closing in proportion to what each
+has left, the order's owner left out, as one closing auction sells every position into the same
+book (`terminal_value.terminal_navs`). `"independent"` values each holder against the whole book,
+so two longs are both credited the same bids, the behaviour before
+[#392](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/392) was fixed
+([29](29_fixed_issues.md)).
 
 Under `terminal_valuation: "settlement"`, which needs the `exogenous` key, the last step measures
 the change to `terminal_value.settlement_nav`: the position paid at the hidden fundamental, with

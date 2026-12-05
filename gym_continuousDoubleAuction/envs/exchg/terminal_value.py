@@ -15,6 +15,13 @@ moved `haircut` against the holder: a long's rest at `(1 - haircut)` of that pri
 at `(1 + haircut)`. The haircut stands for a fire sale with no visible buyer; it is a
 convention, not a measured impact, hence a config key.
 
+`liquidation_sharing` says how holders on one side share the book. "pro_rata" (the default,
+Huan's choice on #394): every resting order is split between the holders still closing, in
+proportion to what each has left, the way one closing auction sells every position into the
+same book. "independent": each holder against the whole book, so two longs are both credited
+the same bids (#392). Only the agents' positions share the book; background traders are not
+closed.
+
 `settlement_nav` is the NAV with the position paid at a settlement value instead: the hidden
 fundamental of the `exogenous` key (exogenous.py), the way a cash-settled future expires. No
 book is consulted and no fee is charged, so it needs no haircut.
@@ -54,48 +61,110 @@ def validate_step(step_valuation: Any) -> None:
         )
 
 
-def terminal_nav(LOB: Any, trader: Any, haircut: Any, taker_fee_bps: Any) -> Decimal:
-    """The trader's NAV with its open position valued against `LOB` instead of at the mark.
+#: Accepted values of the `liquidation_sharing` config key.
+SHARINGS = ("pro_rata", "independent")
 
-    Read only: nothing is traded and no account changes. Exact in `Decimal`, from the
-    account's own fields, so it agrees with the mark-to-market NAV to the last digit when the
-    book would take the whole position at the mark.
-    """
-    acc = trader.acc
-    q = int(acc.net_position)
-    if q == 0:
-        return Decimal(acc.nav)
-    size = abs(q)
-    # The value the account marked the position at, from its own fields (mark_to_mkt): a
-    # long's position_val is |q| x mark, a short's 2 x cost_basis - |q| x mark.
-    marked = (
-        Decimal(acc.position_val)
-        if q > 0
-        else 2 * Decimal(acc.cost_basis) - Decimal(acc.position_val)
-    )
-    tree = LOB.bids if q > 0 else LOB.asks
-    prices = list(reversed(tree.prices)) if q > 0 else list(tree.prices)
-    left, notional, deepest = size, Decimal(0), None
-    for price in prices:
-        for order in tree.get_price_list(price):
-            if left == 0:
-                break
-            if order.trade_id == trader.ID:
-                continue
-            take = min(left, int(order.quantity))
-            notional += take * Decimal(price)
-            left -= take
-            deepest = Decimal(price)
-        if left == 0:
-            break
-    if left:
-        ref = deepest if deepest is not None else marked / size
-        moved = (1 - Decimal(str(haircut))) if q > 0 else (1 + Decimal(str(haircut)))
-        notional += left * ref * moved
-    fee = notional * Decimal(str(taker_fee_bps)) / Decimal(10_000)
+
+def validate_sharing(liquidation_sharing: Any) -> None:
+    if liquidation_sharing not in SHARINGS:
+        raise ValueError(
+            f"liquidation_sharing must be one of {SHARINGS}; got {liquidation_sharing!r}."
+        )
+
+
+def _marked(acc: Any, q: int) -> Decimal:
+    """The value the account marked the position at, from its own fields (mark_to_mkt): a
+    long's position_val is |q| x mark, a short's 2 x cost_basis - |q| x mark."""
     if q > 0:
-        return Decimal(acc.nav) - marked + notional - fee
-    return Decimal(acc.nav) + marked - notional - fee
+        return Decimal(acc.position_val)
+    return 2 * Decimal(acc.cost_basis) - Decimal(acc.position_val)
+
+
+def _close(LOB: Any, holders: dict, long: bool) -> tuple:
+    """Walk one side of the book for `holders` ({trader ID: contracts to close}), sharing it.
+
+    Every resting order is split between the holders that still have contracts to close, in
+    proportion to what each has left, leaving out the order's owner: with one holder that is
+    the plain walk, best price first, skipping its own orders. While no owner is left out,
+    shares in proportion to what is left are shares in proportion to position size. Returns
+    each holder's notional, the contracts the book could not take, and the deepest price it
+    reached (None if none).
+    """
+    tree = LOB.bids if long else LOB.asks
+    prices = list(reversed(tree.prices)) if long else list(tree.prices)
+    left = {i: Decimal(size) for i, size in holders.items()}
+    notional = {i: Decimal(0) for i in holders}
+    deepest = dict.fromkeys(holders)
+    for price in prices:
+        p = Decimal(price)
+        for order in tree.get_price_list(price):
+            takers = {i: rest for i, rest in left.items() if rest and i != order.trade_id}
+            wanted = sum(takers.values())
+            if not wanted:
+                continue
+            qty = Decimal(int(order.quantity))
+            for i, rest in takers.items():
+                take = rest if qty >= wanted else qty * rest / wanted
+                notional[i] += take * p
+                left[i] -= take
+                deepest[i] = p
+        if not any(left.values()):
+            break
+    return notional, left, deepest
+
+
+def terminal_navs(LOB: Any, traders: Any, haircut: Any, taker_fee_bps: Any, sharing: Any) -> dict:
+    """Each trader's NAV with its open position valued against `LOB` instead of at the mark.
+
+    `sharing` is the `liquidation_sharing` key. "pro_rata": the longs close into the bids
+    together and the shorts into the asks together, each order shared in proportion to what
+    each holder has left (`_close`), as one closing auction would sell every position into the
+    same book. "independent": each trader alone against the whole book, so holders on one side
+    are all credited the same orders (#392). Read only: nothing is traded and no account
+    changes. Exact in `Decimal`, from the accounts' own fields, so a trader alone on its side
+    agrees with the mark-to-market NAV to the last digit when the book takes its whole
+    position at the mark.
+    """
+    validate_sharing(sharing)
+    navs, groups = {}, []
+    for trader in traders:
+        q = int(trader.acc.net_position)
+        if q == 0:
+            navs[trader.ID] = Decimal(trader.acc.nav)
+        elif sharing == "independent":
+            groups.append([trader])
+    if sharing == "pro_rata":
+        for long in (True, False):
+            side = [t for t in traders if (int(t.acc.net_position) > 0) == long]
+            groups.append([t for t in side if int(t.acc.net_position) != 0])
+    rate = Decimal(str(taker_fee_bps)) / Decimal(10_000)
+    for group in groups:
+        if not group:
+            continue
+        long = int(group[0].acc.net_position) > 0
+        sizes = {t.ID: abs(int(t.acc.net_position)) for t in group}
+        notional, left, deepest = _close(LOB, sizes, long)
+        for trader in group:
+            acc, i = trader.acc, trader.ID
+            q = int(acc.net_position)
+            marked = _marked(acc, q)
+            value = notional[i]
+            if left[i]:
+                ref = deepest[i] if deepest[i] is not None else marked / abs(q)
+                moved = (1 - Decimal(str(haircut))) if long else (1 + Decimal(str(haircut)))
+                value += left[i] * ref * moved
+            fee = value * rate
+            if long:
+                navs[i] = Decimal(acc.nav) - marked + value - fee
+            else:
+                navs[i] = Decimal(acc.nav) + marked - value - fee
+    return navs
+
+
+def terminal_nav(LOB: Any, trader: Any, haircut: Any, taker_fee_bps: Any) -> Decimal:
+    """One trader's NAV with its open position valued alone against `LOB` (`terminal_navs`
+    under "independent"). Read only; exact in `Decimal`."""
+    return terminal_navs(LOB, [trader], haircut, taker_fee_bps, "independent")[trader.ID]
 
 
 def settlement_nav(trader: Any, value: Any) -> Decimal:
@@ -108,11 +177,7 @@ def settlement_nav(trader: Any, value: Any) -> Decimal:
     q = int(acc.net_position)
     if q == 0:
         return Decimal(acc.nav)
-    marked = (
-        Decimal(acc.position_val)
-        if q > 0
-        else 2 * Decimal(acc.cost_basis) - Decimal(acc.position_val)
-    )
+    marked = _marked(acc, q)
     paid = abs(q) * Decimal(repr(float(value)))
     if q > 0:
         return Decimal(acc.nav) - marked + paid
