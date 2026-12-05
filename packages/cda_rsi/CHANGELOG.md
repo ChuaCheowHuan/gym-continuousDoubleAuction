@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **L0 arms A3 and A4 under panel v4** (2026-12-05). Results only: both fail the seed plan's
+  first look (0 of 18 checkpoints each). Both find an edge on the edge cells (A4: 11 of 18 rows
+  beat passive at p < 0.05) and lose 0.02-1.1% on the no-harm cells. Files under
+  `docs/results/l0_arms_v4_20261205/`; [docs/l0.md](docs/l0.md).
+
 - **Architect prompt on stdin** (#29). `ClaudeCodeArchitect` sends the prompt on stdin instead
   of as one argument (capped at 128 KiB on Linux), and an `OSError` starting the process is an
   `LLMError`, so the loop records a failed child instead of stopping.
