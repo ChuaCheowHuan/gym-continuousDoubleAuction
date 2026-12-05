@@ -37,6 +37,7 @@ class EnvSettings:
     mark_price_source: str
     terminal_valuation: str
     terminal_haircut: Any
+    step_valuation: str
     tape_display_length: int
     max_step: int
     episode_length_mode: str

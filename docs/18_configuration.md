@@ -287,13 +287,14 @@ equals the starting cash ([04](04_accounting.md) §9). Both ship at 0, so a fres
 turning them on changes the game, so compare with `train.compare --set taker_fee_bps=2`. They do not
 change the observation or action layout, so a checkpoint restores across them.
 
-### 3.0.5 End-of-episode valuation: `terminal_valuation`, `terminal_haircut`
+### 3.0.5 End-of-episode valuation: `terminal_valuation`, `terminal_haircut`, `step_valuation`
 
 | Key | Default | Meaning |
 |---|---|---|
 | `terminal_valuation` | `"liquidation"` in training (`train_config.json`), `"mark"` for a bare env (`env_defaults.json`) | How the episode's last step values a position that is still open. `"mark"`: at the mark, like every other step (the behaviour before S2-16). `"liquidation"`: at what the final book would pay for it, with no trade made: a long sells into the bids and a short buys from the asks, best price first, the trader's own orders skipped, the taker fee paid |
 | `terminal_valuation` `"settlement"` | needs `exogenous.enabled` | The position is paid at the hidden fundamental of the `exogenous` key (§3.6), as a cash-settled future expires: no book is read, no fee charged, no haircut |
 | `terminal_haircut` | `0.5` | `"liquidation"` only, in `[0, 1]`: the contracts the visible book cannot take are valued at the deepest price it reached (the account's mark if that side is empty) times `1 - h` for a long and `1 + h` for a short. 0 is the most generous, 1 values a long's remainder at nothing |
+| `step_valuation` | `"mark"` | How the steps before the last value an open position for the reward. `"mark"`: at the mark, so the whole liquidation charge arrives on the last step. `"liquidation"`: every step's `nav_term` is the change in NAV with the position valued against the book (same rule and `terminal_haircut`), and the last step still ends at `terminal_valuation`'s value. The changes sum to the same episode total; a position the book cannot absorb is charged while it is held |
 
 Only the last step's `nav_term` changes ([07](07_reward_function.md) §2.2); no account moves, so
 NAV conservation and every metric built on the ledger are unchanged. Why it exists: under `"mark"`

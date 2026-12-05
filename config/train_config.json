@@ -12,6 +12,8 @@
     "_note_terminal_valuation": "See env_defaults.json. Training uses 'liquidation' (a bare env keeps 'mark'): the final step's open position is valued at what the final book would pay for it, without trading, so a position the book cannot absorb stops paying (docs/29 S2-16); 'mark' is the old behaviour. terminal_haircut prices what the book cannot take.",
     "terminal_valuation": "liquidation",
     "terminal_haircut": 0.5,
+    "_note_step_valuation": "See env_defaults.json. 'mark' (default) keeps the behaviour so far; 'liquidation' values the position against the book on every step, so a position the book cannot absorb is charged while it is held rather than only on the last step. The episode total is the same.",
+    "step_valuation": "mark",
     "tape_display_length": 10,
     "max_step": 4096,
     "_note_episode_length": "See env_defaults.json. In 'random' mode train_batch_size is the mean horizon times num_episodes_per_iter.",

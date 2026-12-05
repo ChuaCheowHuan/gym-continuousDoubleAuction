@@ -5005,3 +5005,16 @@ trading, and the observation carried order flow only as per-frame sums.
   `--extra-index-url` (#396).
 - **Tests**: `test_checkpointing.py` 56 to 58. Unit total 2,195, integration 140, suite 2,335
   ([29](29_fixed_issues.md)).
+
+## 130. `step_valuation`: the liquidation charge felt while a position is held (version 2.7.0, 2026-12-05)
+
+- **envs.** New env key `step_valuation` (default `"mark"`, the behaviour so far). `"liquidation"`
+  values the position against the book on every step for the reward (`terminal_value.terminal_nav`),
+  so each step's `nav_term` is the change in that value; the last step still ends at
+  `terminal_valuation`'s value, and the episode total is unchanged. The exchange keeps each trader's
+  previous step value and clears it with the accounts. No account moves, so NAV conservation is
+  untouched ([07](07_reward_function.md) §2.3, [18](18_configuration.md) §3.0.5).
+- **Why.** cda_rsi's L0 arms A3 and A4, trained with liquidation at the end, still finished
+  no-information episodes holding 85 to 360 lots and lost 0.2 to 1.4% at liquidation value while
+  about breaking even at the mark: one charge on the last of 512 steps was not learned.
+- **Tests**: `test_terminal_valuation.py` 11 to 15. Unit total 2,199, integration 140, suite 2,339; code size 56,722 lines ([14](14_perspective_ai_engineer.md)).
