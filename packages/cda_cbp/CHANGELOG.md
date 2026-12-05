@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **pyflakes pinned to 4.1.0 in the `dev` extra (#40)**, like ruff and mypy. The workflow's lint
+  step needs the same pin, applied by hand (it needs the `workflow` scope).
 - **Fixed: `metrics_only` with several learners keeps the ranks in step (#38).** `_cbp_run` fell
   back to zero statistics for a layer this learner did not see only when the run replaced units,
   but `synchronise_stats` all-reduces under `metrics_only` too, so one learner entered the

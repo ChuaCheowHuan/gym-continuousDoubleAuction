@@ -99,7 +99,9 @@ cda-jepa to a commit for the same reason. A weekly scheduled run overrides both 
 pin: run the test suite against the new commit, then replace the SHA in the workflow (or in
 `pyproject.toml` for cda-jepa) and note the new one here. The lint/type gate is a separate CI job
 (`ruff format --check .`, `python -m pyflakes cda_cbp tests`) plus `mypy cda_cbp/cbp.py` in the
-test job; `.[dev]` installs all three locally.
+test job; `.[dev]` installs all three locally. The linters are pinned (`ruff==0.17.4`,
+`pyflakes==4.1.0`, `mypy==2.4.1`) in both the `dev` extra and the workflow, so a new release cannot
+turn `main` red with no commit here; move one the same way, in both places at once (#40).
 
 ## Agent skills
 
