@@ -74,8 +74,10 @@ cd gym-continuousDoubleAuction
 python3.12 -m venv .venv && source .venv/bin/activate
 python -m pip install --upgrade pip setuptools wheel
 
-# CPU-only machine: take the CPU torch wheel first so the CUDA build is not pulled in
-pip install torch==2.13.0 --extra-index-url https://download.pytorch.org/whl/cpu
+# CPU-only machine: take the CPU torch wheel first so the CUDA build is not pulled in.
+# --index-url (not --extra-index-url) makes the PyTorch index the only source for torch,
+# so a same-named package on PyPI can never be picked instead.
+pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 
 pip install -r requirements.txt
 pip install -e ".[dev]"

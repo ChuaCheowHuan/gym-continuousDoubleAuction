@@ -208,6 +208,23 @@ class TestRetention:
         with open(os.path.join(path, "rllib_checkpoint.json")) as fh:
             assert json.load(fh)["marker"] == "99"
 
+    def test_a_failed_resave_keeps_the_old_checkpoint(self, cfg):
+        """The old `iter_<n>` used to be deleted before the new save was written,
+        so a save that failed (disk full, the process killed) lost it (#390)."""
+        save_checkpoint(FakeAlgo(start_iteration=6), cfg, 6)
+
+        class Failing(FakeAlgo):
+            def save(self, path):
+                os.makedirs(path)
+                raise OSError("disk full")
+
+        with pytest.raises(OSError, match="disk full"):
+            save_checkpoint(Failing(), cfg, 6)
+
+        path = os.path.join(cfg.checkpoint_dir, f"{CHECKPOINT_PREFIX}00006")
+        with open(os.path.join(path, "rllib_checkpoint.json")) as fh:
+            assert json.load(fh)["marker"] == "6"
+
 
 class TestLeagueSidecar:
     def test_written_beside_every_checkpoint(self, cfg):
@@ -685,6 +702,31 @@ class TestRestoreSelection:
 
         with pytest.raises(RuntimeError, match="truncated checkpoint"):
             train_mod.build_algo(dataclasses_replace(cfg, is_restore=True, restore_path=pinned))
+
+    def test_weights_that_do_not_fit_stop_the_fresh_algorithm(
+        self, restorable, monkeypatch, tmp_path
+    ):
+        """`build_algo()` has started the run's actors before `init_weights_from`
+        is loaded; a module that does not fit used to leave them running (#391)."""
+        restorable.configure()
+        made = []
+
+        def build():
+            made.append(FakeAlgo(callback=restorable.fresh))
+            return made[-1]
+
+        config = SimpleNamespace(env_config={}, policies=["policy_0"], build_algo=build)
+        monkeypatch.setattr(build_mod, "build_config", lambda _cfg: (config, restorable.fresh))
+
+        def refuse(algo, sources):
+            raise RuntimeError("does not fit")
+
+        monkeypatch.setattr(build_mod.algorithms, "load_initial_weights", refuse)
+
+        cfg = dataclasses_replace(restorable.cfg, init_weights_from={"policy_0": str(tmp_path)})
+        with pytest.raises(RuntimeError, match="does not fit"):
+            train_mod.build_algo(cfg)
+        assert made and made[-1].stopped
 
     def test_no_checkpoint_starts_from_scratch(self, restorable, caplog):
         restorable.configure()

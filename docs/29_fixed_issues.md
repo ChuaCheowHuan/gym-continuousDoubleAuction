@@ -3276,3 +3276,29 @@ one iteration's sample. A non-finite count now reads as 0. A real violation is n
 driver-side sum drops an idle runner's empty window, so one runner's 1 beside an idle runner still
 arrives as 1. `test_nav_callback.py` (`TestDriverCheck`) pins both cases against a real
 `MetricsLogger` ([17](17_changelog.md) §128).
+
+### From the 2026-12-01 review (fixed 2026-12-05)
+
+#### A failed re-save deleted the checkpoint it was replacing (#390)
+
+`save_checkpoint` removed an existing `iter_<n>` before writing the new save. A run resumed from an
+older checkpoint (`restore_path` pinned to `iter_00005` while `iter_00006` exists) reaches an
+iteration it already saved, and if `algo.save` then failed (disk full, the process killed) only
+`iter_<n>.tmp` was left. Only the stale staging directory is removed up front now; the old
+`iter_<n>` goes just before the rename, once the new save is complete (a POSIX rename cannot
+replace a non-empty directory). `test_checkpointing.py` (`TestRetention`) pins it with a save that
+raises ([17](17_changelog.md) §129).
+
+#### `init_weights_from` that did not fit left the run's actors running (#391)
+
+`build_algo` built the algorithm, then called `algorithms.load_initial_weights`, which raises when
+a saved module does not fit. The built algorithm was never stopped, so its env-runner and learner
+actors kept their CPUs for the rest of the Ray session (`train.compare`, notebooks, cda_rsi's
+loops). It is now stopped before the error is re-raised, as the restore path already did.
+`test_checkpointing.py` (`TestRestoreSelection`) pins it ([17](17_changelog.md) §129).
+
+#### The install docs fetched torch with `--extra-index-url` (#396)
+
+`docs/00_getting_started.md` and the header of `requirements-lock.txt` now use `--index-url`, so
+torch comes from the PyTorch index only and PyPI cannot serve a same-named package in its place.
+The CI workflow still needs the same edit, which needs a token with the `workflow` scope (#397).
