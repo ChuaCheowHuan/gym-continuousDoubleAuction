@@ -24,6 +24,12 @@ changes is readable from its name:
 - `warm_start`: both trainable modules start from a behaviour-cloned public rule
   (`warmstart.py`, gym-CDA `init_weights_from`): a Priority 1 rule, or since 2026-12-05 the
   panel's market maker, the public rule panel version 4 is calibrated on.
+- `step_charge`: with `regime_mix`, the markets without a fundamental value the position
+  against the book on every step (gym-CDA 2.7 `step_valuation: "liquidation"`), so each step's
+  reward is the change in what the position would sell for. The episode total is unchanged;
+  the charge for a position the book cannot absorb is felt while it is held. Added 2026-12-05:
+  A3 and A4 ended those episodes 85-360 lots long or short and lost 0.2-1.4% selling them,
+  while about breaking even at the mark (docs/l0.md).
 - `mispricing_aux`: the `rsi_mispricing` extension's auxiliary loss (Priority 5).
 - `cbp_metrics`: Continual Backprop's `metrics_only` mode, if cda-cbp is installed: no change
   to training, a record of dead units.
@@ -51,9 +57,10 @@ PARTS: Dict[str, Dict[str, Any]] = {
     "small_orders": {k: PROTOCOL_ENV[k] for k in ("mkt_max_size", "limit_size_multiple")},
     "trade_tape": {"trade_history": PROTOCOL_ENV["trade_history"]},
     "long_explore": {"entropy_coeff_final": 0.003, "entropy_decay_iters": 400},
-    # The next five need files or extensions; `config.py` fills them in.
+    # The next six need files or extensions; `config.py` fills them in.
     "panel_bots": {},
     "regime_mix": {},
+    "step_charge": {},
     "warm_start": {},
     "mispricing_aux": {},
     "cbp_metrics": {},
@@ -92,6 +99,14 @@ ARMS: Dict[str, Dict[str, Any]] = {
         "parts": _A1 + ["regime_mix", "warm_start"],
         "note": "A3 started from the cloned panel market maker",
     },
+    "A5": {
+        "parts": _A1 + ["regime_mix", "step_charge", "warm_start"],
+        "note": "A4 with the position charged against the book every step where nothing settles",
+    },
+    "A5n": {
+        "parts": _A1 + ["regime_mix", "step_charge"],
+        "note": "A5 without the warm start (A3 + the per-step charge)",
+    },
 }
 
 #: Panel regimes `regime_mix` leaves out of training: a 60-step replay of one 64-row file, with
@@ -100,11 +115,16 @@ MIX_SKIP = ("exo_replay_btc",)
 #: How a market without a fundamental values the final position in training: gym-CDA's
 #: liquidation value, the evaluator's score there.
 NO_FUNDAMENTAL = {"exogenous": {"enabled": False}, "terminal_valuation": "liquidation"}
+#: What `step_charge` adds to those markets: every step valued against the book (gym-CDA 2.7).
+STEP_CHARGE = {"step_valuation": "liquidation"}
 
 
-def regime_mix(panel: Mapping[str, Any] | None = None) -> List[Dict[str, Any]]:
+def regime_mix(
+    panel: Mapping[str, Any] | None = None, step_charge: bool = False
+) -> List[Dict[str, Any]]:
     """`regime_mix`'s curriculum regimes: every validation regime but `MIX_SKIP`, equally
-    weighted, each with the env keys that build its market over the arm's own env."""
+    weighted, each with the env keys that build its market over the arm's own env. With
+    `step_charge`, the markets without a fundamental take `STEP_CHARGE` too."""
     panel = panel if panel is not None else _panel.load_panel()
     out = []
     for reg in _panel.regimes(dict(panel), "validation"):
@@ -113,6 +133,8 @@ def regime_mix(panel: Mapping[str, Any] | None = None) -> List[Dict[str, Any]]:
         env = copy.deepcopy(reg.get("env", {}))
         if not (env.get("exogenous") or {}).get("enabled"):
             env = merge(env, NO_FUNDAMENTAL)
+            if step_charge:
+                env = merge(env, STEP_CHARGE)
         out.append({"name": reg["name"], "env": env, "weight": 1.0})
     return out
 

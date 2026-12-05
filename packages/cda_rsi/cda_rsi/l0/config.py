@@ -33,10 +33,13 @@ STATE_FILE = "curriculum_state.json"
 META_FILE = "arm.json"
 
 
-def curriculum_state(path: str, bots: bool = True, mix: bool = False) -> Dict[str, Any]:
+def curriculum_state(
+    path: str, bots: bool = True, mix: bool = False, step_charge: bool = False
+) -> Dict[str, Any]:
     """The `rsi_curriculum` state: with `bots`, the panel's validation opponents in the
     opponent seats (and the league); with `mix`, the panel's validation markets as the
-    episode's regimes (`arms.regime_mix`). Neither: the league in the arm's own market."""
+    episode's regimes (`arms.regime_mix`, with `step_charge` passed on). Neither: the league in
+    the arm's own market."""
     from cda_rsi.curriculum import state as state_mod
     from cda_rsi.evaluator import panel as panel_mod
 
@@ -51,7 +54,7 @@ def curriculum_state(path: str, bots: bool = True, mix: bool = False) -> Dict[st
             {"member": m["name"], "weight": share} for m in st["population"]
         ]
     if mix:
-        st["regimes"] = arms.regime_mix()
+        st["regimes"] = arms.regime_mix(step_charge=step_charge)
     state_mod.write(st, path)
     return st
 
@@ -79,9 +82,18 @@ def build_overrides(
 ) -> Dict[str, Any]:
     over = arms.overrides(arm_name, extra_parts)
     names = arms.parts(arm_name, extra_parts)
+    if "step_charge" in names and "regime_mix" not in names:
+        raise ValueError(
+            f"arm {arm_name!r}: step_charge charges the markets regime_mix adds; add regime_mix"
+        )
     if "panel_bots" in names or "regime_mix" in names:
         state_path = os.path.abspath(os.path.join(run_dir, STATE_FILE))
-        curriculum_state(state_path, bots="panel_bots" in names, mix="regime_mix" in names)
+        curriculum_state(
+            state_path,
+            bots="panel_bots" in names,
+            mix="regime_mix" in names,
+            step_charge="step_charge" in names,
+        )
         _enable(over, "rsi_curriculum", {"state_file": state_path, "trained_seats": int(trained)})
     if "warm_start" in names:
         if not warm_module or not os.path.isdir(warm_module):
