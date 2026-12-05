@@ -44,7 +44,7 @@ def test_arms_are_the_plan_s_overrides_in_the_scored_market():
 
 
 @pytest.mark.parametrize(
-    "name", ["A0", "small_orders", "long_explore", "trade_tape", "A1", "A2", "X1", "A3"]
+    "name", ["A0", "small_orders", "long_explore", "trade_tape", "A1", "A2", "X1", "A3", "A5n"]
 )
 def test_every_arm_is_a_config_gym_cda_accepts(name, tmp_path):
     meta = config.prepare(name, str(tmp_path), steps=4096)
@@ -74,16 +74,33 @@ def test_every_arm_is_a_config_gym_cda_accepts(name, tmp_path):
         assert {r["weight"] for r in state["regimes"]} == {1.0}
         assert state["opponent_mix"] == [{"member": "league", "weight": 1.0}]
         assert state["population"] == []
+        for r in state["regimes"]:
+            assert "step_valuation" not in r["env"]
+    if name == "A5n":
+        # A3's markets, and in the ones without a fundamental the position is valued against
+        # the book on every step; gym-CDA must take the key in every regime.
+        state = json.load(open(tmp_path / "A5n" / config.STATE_FILE))
+        for r in state["regimes"]:
+            exo = (r["env"].get("exogenous") or {}).get("enabled")
+            assert r["env"].get("step_valuation") == (None if exo else "liquidation"), r["name"]
+            from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
+                continuousDoubleAuctionEnv,
+            )
+
+            env = continuousDoubleAuctionEnv(arms.merge(cfg.env_config, r["env"]))
+            assert env.step_valuation == r["env"].get("step_valuation", "mark")
 
 
 def test_the_warm_arm_refuses_a_missing_module_and_extra_parts_stack(tmp_path):
-    for warm in ("W1", "A4"):
+    for warm in ("W1", "A4", "A5"):
         with pytest.raises(ValueError, match="warmstart"):
             config.prepare(warm, str(tmp_path))
     meta = config.prepare("A1", str(tmp_path), extra_parts=["mispricing_aux"])
     assert meta["parts"] == ["small_orders", "long_explore", "trade_tape", "mispricing_aux"]
     cmd = config.train_command(meta, 3, "logs")
     assert cmd[cmd.index("--seed") + 1] == "3" and "--no-episode-data" in cmd
+    with pytest.raises(ValueError, match="regime_mix"):
+        config.prepare("A1", str(tmp_path), extra_parts=["step_charge"])
 
 
 def test_the_speed_preset_parallelises_sampling_and_fits_the_timeout(tmp_path):
@@ -290,10 +307,11 @@ def test_w1_starts_every_trainable_module_from_the_clone(tmp_path):
 
 
 @pytest.mark.skipif(not TRAIN, reason="set CDA_RSI_TRAIN=1 to train")
-def test_a3_trains_through_markets_with_and_without_a_fundamental(tmp_path):
+@pytest.mark.parametrize("name", ["A3", "A5n"])
+def test_a3_trains_through_markets_with_and_without_a_fundamental(name, tmp_path):
     from gym_continuousDoubleAuction.train.train import train
 
-    meta = _short(config.prepare("A3", str(tmp_path)))
+    meta = _short(config.prepare(name, str(tmp_path)))
     algo, res = train(_cfg(meta, tmp_path))
     try:
         assert np.isfinite(res["learners"]["policy_0"]["total_loss"])
