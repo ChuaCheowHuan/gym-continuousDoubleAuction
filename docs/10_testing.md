@@ -86,7 +86,7 @@ Counts re-measured with `--collect-only`.
 | `test_visualize_reward_terms.py` | 3 | Every reward term is drawn in the charts, each in its own colour, so the plotted terms still sum to the total |
 | `test_env_lifecycle.py` | 10 | The bare env is tradable (S1-4) and truncation lands exactly on `max_step` (S3-19) |
 | `test_seeding.py` | 11 | `reset(seed=...)` really seeds the episode: anchor, sizes, queueing order; the global NumPy stream is not the source; `sklearn` is not imported (S3-5, S3-6) |
-| `test_nav_callback.py` | 25 | Episode-end NAV conservation, in both halves: the hook counts a violation without raising, the driver stops the run from the count, tolerance, exactness at a scale `float` cannot resolve, a missing metric reading as "nothing seen" |
+| `test_nav_callback.py` | 26 | Episode-end NAV conservation, in both halves: the hook counts a violation without raising, the driver stops the run from the count, tolerance, exactness at a scale `float` cannot resolve, a missing metric, or an empty window that RLlib reduces to NaN, reading as "nothing seen" |
 | `test_logging_setup.py` | 60 | Level resolution and export, handler setup, no `print` in `envs/` or `train/`, the rotating run log, per-worker files, the `iter=` tag, dated stamps, concurrent configuration, two-process isolation, unhandled exceptions, warning capture, propagation control and `ray.LoggingConfig` |
 | `test_probabilistic_mapping.py` | 1 | League matchmaking distribution |
 | `test_config_loading.py` | 17 | `train_config.json` → `TrainConfig` → env |
@@ -168,7 +168,7 @@ Counts re-measured with `--collect-only`.
 | `test_exogenous.py` | 37 | The `exogenous` key: off by default and drawing nothing, the merge and every refused value, background accounts after the agents with the spaces unchanged, NAV conservation on every step under both clearing modes with fees, seeded repeats, the fundamental independent of the agents, the book tracking it and the informed trader profiting, settlement hand-worked for a long and a short, the replay book, its scaling, start and refusals ([31](31_exogenous_market.md)) |
 | `test_algorithms.py` | 36 | The `algorithm` menu ([32](32_algorithms.md)): PPO builds what it did, APPO and IMPALA their own config, Learner and module, APPO's target network masked like the live one, settings reaching the algorithm and nulls keeping RLlib's default, every refused key, the algorithm unrestorable and read from the config class, extensions PPO-only unless they list another, and `init_weights_from` checked |
 | `test_sac.py` | 11 | Hybrid-action SAC ([32](32_algorithms.md) §6) on the env's spaces: heads in the Dict's order and the "auto" entropy target, no masked category ever sampled, the actor's one-hot sample carrying gradients, replayed actions encoded, `_forward_train` giving RLlib's continuous loss its keys with the critic frozen for the actor, target networks, the menu entry, settings split between `.training()` and `.env_runners()` with SAC's learning rates, and the refusals (a non-`mlp` encoder, a key SAC does not take, a single-agent replay buffer) |
-| **unit total** | **2,190** | |
+| **unit total** | **2,191** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -195,7 +195,7 @@ Counts re-measured with `--collect-only`.
 
 ```mermaid
 mindmap
-  root((2,330 tests))
+  root((2,331 tests))
     Simulator
       orderbook 88
         the demo scripts as tests, a shadow model
@@ -272,7 +272,7 @@ mindmap
         speed regression against a calibration loop
         lint enforced, comparison driver
         evaluate a checkpoint, export its weights
-      observability 227
+      observability 228
         logging, progress log, info dict
         activity metrics, episode record
         NAV conservation, book rendering

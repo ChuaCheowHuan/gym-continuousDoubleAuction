@@ -3257,3 +3257,20 @@ rank is dropped from the outputs. Without `memory` a stateful module is refused 
 naming it; a stateless module ignores `memory` and runs exactly as before. `roll_episode` keeps one
 `memory` per agent. `test_evaluate.py` (`TestAStatefulModule`) pins all four
 ([17](17_changelog.md) §126).
+
+### From the cda_rsi L0 speed bench (2026-12-04)
+
+Found when cda_rsi's speed bench ran one training run with 9 env runners x 4 envs on Huan's PC;
+reproduced on Linux with a unit test before the fix.
+
+#### A NaN NAV-violation count stopped a healthy run
+
+Register: none.
+
+RLlib reduces a metric whose window holds no value to NaN. With 36 envs each stepping about 57
+steps an iteration, no 512-step episode ends in the first iterations, so the episode-end
+`nav_violations` metric arrives as NaN. `nav_violations` returned it as is; NaN is truthy, so the
+strict driver check raised "NAV conservation was violated in nan episode(s)" although no episode
+had been checked (no worker log reported a violation). It now returns 0 for a non-finite count:
+no episode checked is no violation. `test_nav_callback.py`
+(`test_a_nan_metric_reads_as_no_violations`) pins it ([17](17_changelog.md) §128).

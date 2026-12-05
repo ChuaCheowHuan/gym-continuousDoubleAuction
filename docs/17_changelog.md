@@ -4984,3 +4984,11 @@ trading, and the observation carried order flow only as per-frame sums.
   the end of the vector; `ObsLayout` takes `tape_dim`; the probe corpus passes it. `TrainConfig`
   refuses a non-`mlp` encoder with the block on.
 - **Tests**: `test_trade_history.py` (16). Unit total 2,190, integration 140, suite 2,330.
+
+## 128. An empty NAV metric window is no violation (2026-12-05)
+
+- **train.progress.** `nav_violations` reads a NaN count (RLlib's reduction of a metric window with
+  no value, when no episode ended in the iteration) as 0, so the strict NAV check no longer stops a
+  healthy run with many env runners ([29](29_fixed_issues.md)). Found by cda_rsi's speed bench at
+  9 runners x 4 envs.
+- **Tests**: 1 new in `test_nav_callback.py` (26). Unit total 2,191, integration 140, suite 2,331.
