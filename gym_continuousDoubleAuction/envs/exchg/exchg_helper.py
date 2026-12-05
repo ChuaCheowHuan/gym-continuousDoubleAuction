@@ -69,6 +69,7 @@ class Exchg_Helper(State_Helper, Action_Helper):
         terminal_valuation=UNSET,
         terminal_haircut=UNSET,
         step_valuation=UNSET,
+        liquidation_sharing=UNSET,
         matching_rule=UNSET,
         step_clearing=UNSET,
         reward_model=None,
@@ -96,6 +97,8 @@ class Exchg_Helper(State_Helper, Action_Helper):
             terminal_haircut = env_default("terminal_haircut")
         if step_valuation is UNSET:
             step_valuation = env_default("step_valuation")
+        if liquidation_sharing is UNSET:
+            liquidation_sharing = env_default("liquidation_sharing")
         if matching_rule is UNSET:
             matching_rule = env_default("matching_rule")
         if step_clearing is UNSET:
@@ -155,6 +158,9 @@ class Exchg_Helper(State_Helper, Action_Helper):
         # (terminal_value.py): "mark", or "liquidation" against the book each step.
         terminal_value.validate_step(step_valuation)
         self.step_valuation = step_valuation
+        # How holders on one side share the book when it values them (terminal_value.py).
+        terminal_value.validate_sharing(liquidation_sharing)
+        self.liquidation_sharing = liquidation_sharing
         # Each trader's NAV as `step_valuation` valued it on the previous step; cleared
         # with the accounts, so an episode starts from the starting cash.
         self._step_nav = {}
@@ -387,6 +393,17 @@ class Exchg_Helper(State_Helper, Action_Helper):
         value_at_book = self.terminal_valuation == "liquidation" and last_step
         settle = self.terminal_valuation == "settlement" and last_step
         step_at_book = self.step_valuation == "liquidation"
+        # Every agent's position against the book, valued together so that holders on one
+        # side share it (`liquidation_sharing`).
+        book_navs = None
+        if value_at_book or (step_at_book and not last_step):
+            book_navs = terminal_value.terminal_navs(
+                self.LOB,
+                self.agent_traders,
+                self.terminal_haircut,
+                self.taker_fee_bps,
+                self.liquidation_sharing,
+            )
         for trader in self.agent_traders:
             # A trader terminated on an earlier step is not scored again. It
             # still holds an account (the NAV-conservation check sums every
@@ -400,9 +417,7 @@ class Exchg_Helper(State_Helper, Action_Helper):
             )  # dict of tuple of tuples
             nav = None
             if value_at_book:
-                nav = terminal_value.terminal_nav(
-                    self.LOB, trader, self.terminal_haircut, self.taker_fee_bps
-                )
+                nav = book_navs[trader.ID]
             elif settle:
                 nav = terminal_value.settlement_nav(trader, self.exogenous.value)
             prev = None
@@ -412,9 +427,7 @@ class Exchg_Helper(State_Helper, Action_Helper):
                 # telescope to the same episode total, so only the timing of the charge for
                 # a position the book cannot absorb moves: it is felt while it is held.
                 if nav is None and not last_step:
-                    nav = terminal_value.terminal_nav(
-                        self.LOB, trader, self.terminal_haircut, self.taker_fee_bps
-                    )
+                    nav = book_navs[trader.ID]
                 prev = self._step_nav.get(trader.ID, trader.acc.prev_nav)
                 self._step_nav[trader.ID] = trader.acc.nav if nav is None else nav
             rewards = self.set_reward(rewards, trader, nav, prev)

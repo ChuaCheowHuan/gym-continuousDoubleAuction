@@ -14,6 +14,8 @@
     "terminal_haircut": 0.5,
     "_note_step_valuation": "See env_defaults.json. 'mark' (default) keeps the behaviour so far; 'liquidation' values the position against the book on every step, so a position the book cannot absorb is charged while it is held rather than only on the last step. The episode total is the same.",
     "step_valuation": "mark",
+    "_note_liquidation_sharing": "See env_defaults.json. 'pro_rata' (default): holders on one side share the final book in proportion to what each has left to close; 'independent' values each against the whole book (#392).",
+    "liquidation_sharing": "pro_rata",
     "tape_display_length": 10,
     "max_step": 4096,
     "_note_episode_length": "See env_defaults.json. In 'random' mode train_batch_size is the mean horizon times num_episodes_per_iter.",
