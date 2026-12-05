@@ -1,0 +1,350 @@
+{
+  "passive": {
+    "evaluator": {
+      "digest": "4b997b77e419b0a80c3c24b1ae5a48c1be0d8cb2b27711999f1f34edf162f546",
+      "panel_version": 3,
+      "gym_cda": {
+        "version": "2.6.0",
+        "commit": "b0b657b0711fb90ea0322ed0519ff31d11b74fe3"
+      }
+    },
+    "candidate": {
+      "name": "passive",
+      "kind": "idle"
+    },
+    "split": "validation",
+    "status": "ok",
+    "score": 0.0,
+    "score_sem": 0.0,
+    "marked_score": 0.0,
+    "cells": [
+      {
+        "opponent": "random",
+        "regime": "base",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "random",
+        "regime": "batch_clearing",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "random",
+        "regime": "taker_10bps",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "random",
+        "regime": "exo_settlement",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "random",
+        "regime": "exo_replay_btc",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "mm_tight",
+        "regime": "base",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "mm_tight",
+        "regime": "batch_clearing",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "mm_tight",
+        "regime": "taker_10bps",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "mm_tight",
+        "regime": "exo_settlement",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "mm_tight",
+        "regime": "exo_replay_btc",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "momentum_fast",
+        "regime": "base",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "momentum_fast",
+        "regime": "batch_clearing",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "momentum_fast",
+        "regime": "taker_10bps",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "momentum_fast",
+        "regime": "exo_settlement",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "momentum_fast",
+        "regime": "exo_replay_btc",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "meanrev_fast",
+        "regime": "base",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "meanrev_fast",
+        "regime": "batch_clearing",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "meanrev_fast",
+        "regime": "taker_10bps",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "meanrev_fast",
+        "regime": "exo_settlement",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      },
+      {
+        "opponent": "meanrev_fast",
+        "regime": "exo_replay_btc",
+        "return_mean": 0.0,
+        "return_sem": 0.0,
+        "marked_return_mean": 0.0
+      }
+    ],
+    "invariant_hits": {
+      "nav": 0,
+      "cash": 0,
+      "crossed": 0,
+      "raised": 0
+    },
+    "activity": {
+      "pass_fraction": 1.0,
+      "rejection_fraction": 0.0,
+      "unmatched_fraction": 0.0,
+      "maker_share": null,
+      "trades": 0.0
+    }
+  },
+  "random": {
+    "evaluator": {
+      "digest": "4b997b77e419b0a80c3c24b1ae5a48c1be0d8cb2b27711999f1f34edf162f546",
+      "panel_version": 3,
+      "gym_cda": {
+        "version": "2.6.0",
+        "commit": "b0b657b0711fb90ea0322ed0519ff31d11b74fe3"
+      }
+    },
+    "candidate": {
+      "name": "random",
+      "kind": "random"
+    },
+    "split": "validation",
+    "status": "ok",
+    "score": -0.0012568473021285173,
+    "score_sem": 0.0003227955520361885,
+    "marked_score": -6.770062499999755e-06,
+    "cells": [
+      {
+        "opponent": "random",
+        "regime": "base",
+        "return_mean": -0.000245,
+        "return_sem": 0.0006172675000894399,
+        "marked_return_mean": 0.000161125
+      },
+      {
+        "opponent": "random",
+        "regime": "batch_clearing",
+        "return_mean": -0.0010951250000000002,
+        "return_sem": 0.0004230306517164763,
+        "marked_return_mean": 0.001072875
+      },
+      {
+        "opponent": "random",
+        "regime": "taker_10bps",
+        "return_mean": -0.0015520247500000113,
+        "return_sem": 0.002591711014321258,
+        "marked_return_mean": 0.0009918702500000074
+      },
+      {
+        "opponent": "random",
+        "regime": "exo_settlement",
+        "return_mean": -0.0007491287129814737,
+        "return_sem": 0.0004202017191320071,
+        "marked_return_mean": -0.0007393749999999999
+      },
+      {
+        "opponent": "random",
+        "regime": "exo_replay_btc",
+        "return_mean": -2.8951250000012805e-05,
+        "return_sem": 5.195405507813852e-05,
+        "marked_return_mean": -2.8991249999991853e-05
+      },
+      {
+        "opponent": "mm_tight",
+        "regime": "base",
+        "return_mean": -0.0030419374999999995,
+        "return_sem": 0.0015193491080852956,
+        "marked_return_mean": -5.375000000000009e-06
+      },
+      {
+        "opponent": "mm_tight",
+        "regime": "batch_clearing",
+        "return_mean": -0.0035927499999999996,
+        "return_sem": 0.0012567198292247428,
+        "marked_return_mean": -0.0014635000000000002
+      },
+      {
+        "opponent": "mm_tight",
+        "regime": "taker_10bps",
+        "return_mean": -0.0048782606250000245,
+        "return_sem": 0.002722035674050075,
+        "marked_return_mean": -0.0016527492500000227
+      },
+      {
+        "opponent": "mm_tight",
+        "regime": "exo_settlement",
+        "return_mean": -0.000514159540720837,
+        "return_sem": 6.092781888038742e-05,
+        "marked_return_mean": -0.0005279999999999999
+      },
+      {
+        "opponent": "mm_tight",
+        "regime": "exo_replay_btc",
+        "return_mean": -6.106750000000467e-05,
+        "return_sem": 0.00011370408913234535,
+        "marked_return_mean": -6.106750000000467e-05
+      },
+      {
+        "opponent": "momentum_fast",
+        "regime": "base",
+        "return_mean": -0.00111075,
+        "return_sem": 0.001828666322988788,
+        "marked_return_mean": 0.00063075
+      },
+      {
+        "opponent": "momentum_fast",
+        "regime": "batch_clearing",
+        "return_mean": -0.00151375,
+        "return_sem": 0.0016080002267309127,
+        "marked_return_mean": -7.399999999999993e-05
+      },
+      {
+        "opponent": "momentum_fast",
+        "regime": "taker_10bps",
+        "return_mean": -0.0025069112499999753,
+        "return_sem": 0.0043448111522180815,
+        "marked_return_mean": 0.0032348135000000184
+      },
+      {
+        "opponent": "momentum_fast",
+        "regime": "exo_settlement",
+        "return_mean": -0.0007146576178427204,
+        "return_sem": 0.00025422532673774,
+        "marked_return_mean": -0.0007275000000000001
+      },
+      {
+        "opponent": "momentum_fast",
+        "regime": "exo_replay_btc",
+        "return_mean": -1.2763750000012807e-05,
+        "return_sem": 7.388438116901307e-05,
+        "marked_return_mean": -1.2721250000002329e-05
+      },
+      {
+        "opponent": "meanrev_fast",
+        "regime": "base",
+        "return_mean": -0.0013411249999999999,
+        "return_sem": 0.00020443625483672573,
+        "marked_return_mean": -0.00027424999999999997
+      },
+      {
+        "opponent": "meanrev_fast",
+        "regime": "batch_clearing",
+        "return_mean": -0.0008341874999999999,
+        "return_sem": 0.00020814836893327636,
+        "marked_return_mean": -0.000362125
+      },
+      {
+        "opponent": "meanrev_fast",
+        "regime": "taker_10bps",
+        "return_mean": -0.0008903098749999771,
+        "return_sem": 0.00048058091310907493,
+        "marked_return_mean": 0.00015002675000001908
+      },
+      {
+        "opponent": "meanrev_fast",
+        "regime": "exo_settlement",
+        "return_mean": -0.00039075367102527525,
+        "return_sem": 0.00016071217465073648,
+        "marked_return_mean": -0.00038387500000000005
+      },
+      {
+        "opponent": "meanrev_fast",
+        "regime": "exo_replay_btc",
+        "return_mean": -6.333250000001863e-05,
+        "return_sem": 0.00010893899926297248,
+        "marked_return_mean": -6.333250000001863e-05
+      }
+    ],
+    "invariant_hits": {
+      "nav": 0,
+      "cash": 0,
+      "crossed": 0,
+      "raised": 0
+    },
+    "activity": {
+      "pass_fraction": 0.10997070312499999,
+      "rejection_fraction": 0.0,
+      "unmatched_fraction": 0.33394205729166665,
+      "maker_share": 0.2829036277952504,
+      "trades": 210.75
+    }
+  }
+}

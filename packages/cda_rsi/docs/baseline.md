@@ -84,4 +84,33 @@ passes, the predictor only refines it.
 
 ## Results
 
-None yet.
+### 2026-12-04/05, Huan's PC: scored under `eb53188c`, re-scored official under `4b997b77`
+
+gym-CDA 2.6.0 (with the `claude/nav-check-nan` fix, which touches training only). First scored
+unofficially on 2026-12-04 under `eb53188c` (cda_rsi `15de630`), then re-scored on 2026-12-05
+under the official digest `4b997b77` (cda_rsi `b04cdc8`, Approval 1): **every number is
+identical**; the only change is that the oracle's records now say `reads_hidden_state` and are
+never a pass. Dataset, fit and tune (seeds 7,000,000+, 64 episodes) were not re-run: they do not
+depend on the digest. Files: [results/p1_20261205/](results/p1_20261205/), the panel's 20
+validation cells.
+
+| Seat | Score (20 cells) | vs passive (p) | Gate | `exo_settlement` | `exo_replay_btc` | Other regimes |
+|---|---|---|---|---|---|---|
+| oracle, threshold 1 tick | +0.0061% | 0.077 | fails | +0.0308% | −0.0002% | 0 (no trades) |
+| oracle, threshold 2 ticks | +0.0018% | 0.039 | passed under `eb53188c`; never a pass under `4b997b77` (reads hidden state) | +0.0094% | −0.0005% | 0 |
+| large_print (5 contracts, trigger 25, window 4; tuned) | +0.0029% | 0.091 | fails | +0.0142% | +0.0002% | 0 |
+| predictor (ridge, 5 contracts, threshold 1; tuned) | −0.1631% | 0.990 | fails | +0.0064% | +0.1070% | −0.20% to −0.41% |
+| random (cached baseline) | −0.1257% | | | −0.0592% | −0.0042% | −0.14% to −0.25% |
+
+- The oracle's sizes 6, 20 and 50 score identically: the panel's `mkt_max_size` is 10 since
+  Approval 2, so every size above 10 is capped.
+- Mispricing ridge (λ 1000): validation R² 0.458, **held-out R² 0.426** (Phase 1's probe on the
+  raw observation: −0.56).
+- Every seat beats random (p ≤ 0.0002) except the predictor.
+
+**Reading (the table above).** R² > 0.1 and the gate fails: "the signal exists, costs eat it".
+Public data predicts the mispricing well, and the large-print rule earns about half of the
+oracle's edge in the trained market (+0.014% vs +0.031%), but the whole market pays only
+thousandths of a percent: the oracle's best is +0.006% over 20 cells, far below the seed plan's
+resolution (sd 1.41 pt). The predictor trades its exogenous-market model in the regimes that have
+no fundamental and loses there. The L0 arms ran next ([l0.md](l0.md)).
