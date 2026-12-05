@@ -5015,6 +5015,6 @@ trading, and the observation carried order flow only as per-frame sums.
   previous step value and clears it with the accounts. No account moves, so NAV conservation is
   untouched ([07](07_reward_function.md) §2.3, [18](18_configuration.md) §3.0.5).
 - **Why.** cda_rsi's L0 arms A3 and A4, trained with liquidation at the end, still finished
-  no-information episodes holding 120 to 310 lots and lost 0.2 to 1.4% at liquidation value while
+  no-information episodes holding 85 to 360 lots and lost 0.2 to 1.4% at liquidation value while
   about breaking even at the mark: one charge on the last of 512 steps was not learned.
 - **Tests**: `test_terminal_valuation.py` 11 to 15. Unit total 2,199, integration 140, suite 2,339; code size 56,722 lines ([14](14_perspective_ai_engineer.md)).

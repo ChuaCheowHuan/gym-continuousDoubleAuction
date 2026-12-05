@@ -197,7 +197,7 @@ position valued against that step's book, and the last step still ends at `termi
 value. The changes telescope, so an episode's total `nav_term` is the same as under `"mark"`; what
 moves is when the charge for a position the book cannot absorb is felt, which is while it is held
 rather than all on the last step. It exists because cda_rsi's L0 agents, trained under
-`terminal_valuation: "liquidation"`, still ended 512-step episodes in thin books holding 120 to 310
+`terminal_valuation: "liquidation"`, still ended 512-step episodes in thin books holding 85 to 360
 lots and lost 0.2 to 1.4% at liquidation value while about breaking even at the mark. The other
 five terms, the accounts and NAV conservation are unchanged ([18](18_configuration.md) §3.0.5).
 
