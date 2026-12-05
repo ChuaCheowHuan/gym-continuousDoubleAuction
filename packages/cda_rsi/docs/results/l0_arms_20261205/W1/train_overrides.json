@@ -1,0 +1,22 @@
+{
+  "_note": "cda_rsi.l0 arm W1",
+  "overrides": {
+    "exogenous": {
+      "enabled": true
+    },
+    "terminal_valuation": "settlement",
+    "mkt_max_size": 10,
+    "limit_size_multiple": 2,
+    "entropy_coeff_final": 0.003,
+    "entropy_decay_iters": 400,
+    "trade_history": 16,
+    "init_weights_from": {
+      "policy_0": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\rsi_runs\\out\\p_20261204\\l0\\W1\\clone\\module",
+      "policy_1": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\rsi_runs\\out\\p_20261204\\l0\\W1\\clone\\module"
+    },
+    "num_env_runners": 2,
+    "num_envs_per_env_runner": 4,
+    "sample_timeout_s": 600.0,
+    "chkpt_freq": 49
+  }
+}

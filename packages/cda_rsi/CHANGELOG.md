@@ -6,6 +6,10 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **PC measurements: speed, P1 baselines, L0 arms** (2026-12-05). Results only, no code: the
+  speed bench (`docs/l0.md`), the three baselines scored official under `4b997b77`
+  (`docs/baseline.md`), and the five L0 arms (A1, trade_tape, A2, X1, W1; 3 seeds, 1M steps),
+  all failing the seed plan's first look. Files under `docs/results/`.
 - **Long runs survive hangs, crashes and restarts** (2026-12-04). `cda_rsi.supervise` kills a
   command whose log and watched files stop changing, or whose output matches a failure pattern,
   with its whole process tree. `train_to_budget` runs each chunk under it and restarts a hung or
