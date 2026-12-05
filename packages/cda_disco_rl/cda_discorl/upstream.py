@@ -127,3 +127,20 @@ def ema_update_(target: torch.nn.Module, online: torch.nn.Module, coeff: float) 
                     "the target copy no longer matches the module."
                 )
             t.mul_(coeff).add_(p.detach(), alpha=1.0 - coeff)
+
+
+def resync_copies(copies: Dict[str, torch.nn.Module], modules, state) -> None:
+    """Load each module's online weights into its EMA copy, for every module whose
+    weights `state` sets (a Learner `set_state` carrying `rl_module`, as gym-CDA's
+    `init_weights_from` sends). The copies are `deepcopy`s made at build time, so
+    without this they keep the random initialisation under loaded weights (#39).
+    A checkpoint restore does not come here: it carries the package's own state.
+    """
+    from ray.rllib.core import COMPONENT_RL_MODULE
+
+    loaded = state.get(COMPONENT_RL_MODULE) if isinstance(state, dict) else None
+    if not loaded:
+        return
+    for mid in loaded:
+        if mid in copies:
+            copies[mid].load_state_dict(modules[mid].unwrapped().state_dict())

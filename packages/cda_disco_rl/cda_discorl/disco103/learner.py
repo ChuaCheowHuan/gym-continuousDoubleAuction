@@ -64,7 +64,7 @@ from cda_discorl.policy_prediction import (
     component_slices,
     per_head_kl,
 )
-from cda_discorl.upstream import ema_update_
+from cda_discorl.upstream import ema_update_, resync_copies
 
 NAME = "discorl"
 
@@ -411,3 +411,7 @@ class Disco103Learner:
                 if mid in self._d103_targets:
                     self._d103_targets[mid].load_state_dict(weights)
             self._d103_streams = state_from_numpy(saved["streams"])
+        elif self._d103 is not None:
+            # `init_weights_from` loads module weights without this package's state; the
+            # rule's target copies follow them instead of their random start (#39).
+            resync_copies(self._d103_targets, self.module, state)

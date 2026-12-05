@@ -27,7 +27,7 @@ from ray.rllib.core.columns import Columns
 
 from gym_continuousDoubleAuction.train.extensions import settings_for
 
-from cda_discorl.upstream import ema_update_
+from cda_discorl.upstream import ema_update_, resync_copies
 
 NAME = "discorl"
 
@@ -103,3 +103,8 @@ class TargetPolicyLearner:
             for mid, weights in saved.items():
                 if mid in self._targets:
                     self._targets[mid].load_state_dict(weights)
+        elif self._targets:
+            # Module weights set without this package's state: gym-CDA's
+            # `init_weights_from` loading a saved module into a fresh run. The copy
+            # follows the loaded weights, not the random ones it was built from (#39).
+            resync_copies(self._targets, self.module, state)

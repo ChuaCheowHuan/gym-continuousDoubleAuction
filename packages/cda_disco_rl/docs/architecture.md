@@ -85,9 +85,11 @@ The Learner-side state (`discorl_target_policy`, `discorl_adv_ema`, `discorl_dis
 version beside each checkpoint. It refuses to restore one that used `discorl` where the package
 is not installed, and refuses a resume whose settings differ from the checkpoint's.
 
-gym-CDA's `init_weights_from` loads module weights after the Learner is built, so today the
-`target_policy` and `disco103` copies keep their initial weights in such a run until the EMA
-catches up (#39).
+gym-CDA's `init_weights_from` loads module weights after the Learner is built, through a Learner
+`set_state` that carries `rl_module` but not this package's state. When `set_state` sees that,
+the `target_policy` and `disco103` copies of each loaded module are reset to its loaded online
+weights (`upstream.resync_copies`), so a warm-started run does not train against a random anchor
+(#39). A checkpoint restore carries the package's state and keeps the saved copies.
 
 The four stateful components refuse `num_learners > 1`. With several Learners, each would keep
 its own copy of the state, fitted to its own shard of the batch.

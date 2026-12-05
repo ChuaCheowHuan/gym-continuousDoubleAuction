@@ -24,7 +24,7 @@ six tests skip and the rest of the suite runs unchanged.
 OMP_NUM_THREADS=1 python -m pytest -q
 ```
 
-The suite has 108 tests and takes under two minutes on a CPU (`OMP_NUM_THREADS=1`). Its files are:
+The suite has 110 tests and takes under two minutes on a CPU (`OMP_NUM_THREADS=1`). Its files are:
 
 | File | What it checks |
 |---|---|
@@ -33,10 +33,10 @@ The suite has 108 tests and takes under two minutes on a CPU (`OMP_NUM_THREADS=1
 | `test_adv_ema.py` | The debiased moments against DiscoRL's formula, and the connector on selected modules and padding |
 | `test_value_norm.py` | The module buffers, the cached `(mean, std)`, de-normalised `compute_values`, the loss on normalised targets, and the connector |
 | `test_policy_prediction.py` | The discrete slices of the Dict action, the per-component KL with masked actions, and the connector that writes the next-step logits once per batch |
-| `test_disco103.py` | The bridge's targets and carried state, the torch value loss against `disco_rl`'s own, the time-major packing, the jitted unroll against the eager one, PPO's KL term over the components Disco103 leaves to PPO, the rebuilt per-component distributions, and two real runs (local with two epochs; a remote env runner with `adv_ema`, which also checks the connector order) |
+| `test_disco103.py` | The bridge's targets and carried state, the torch value loss against `disco_rl`'s own, the time-major packing, the jitted unroll against the eager one, PPO's KL term over the components Disco103 leaves to PPO, the rebuilt per-component distributions, and two real runs (local with two epochs, where `init_weights_from` resets the rule's target copy; a remote env runner with `adv_ema`, which also checks the connector order) |
 | `test_cbp_targets.py` | What a Continual Backprop reset costs a target copy: the online-copy gap and the target-policy KL over the next 20 optimiser steps, for `target_policy` and for `disco103`. Skipped without cda-cbp |
 | `test_packaging.py` | The installed `disco_rl` is the submodule unchanged, every subpackage of it is shipped, and the Disco103 weights are installed |
-| `test_real_run.py` | Real gym-CDA runs: the extension enabled with every component off, every component but `disco103` together on `policy_0` with a remote env runner, the same components on a remote Learner, and an `lstm` encoder with the components it allows |
+| `test_real_run.py` | Real gym-CDA runs: the extension enabled with every component off, every component but `disco103` together on `policy_0` with a remote env runner (and `init_weights_from` resetting the target copy), the same components on a remote Learner, and an `lstm` encoder with the components it allows |
 
 The component files test their pieces on stand-ins; the real runs show a change in gym-CDA's
 Learner stack here rather than in a training run. `tests/conftest.py` holds the tiny run config,

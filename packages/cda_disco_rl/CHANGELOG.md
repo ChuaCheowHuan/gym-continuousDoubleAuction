@@ -2,6 +2,10 @@
 
 ## 0.2.0 (unreleased)
 
+- **Fixed:** `init_weights_from` resets the `target_policy` and `disco103` EMA copies to the loaded
+  weights (#39). gym-CDA loads a saved module with a Learner `set_state` that carries `rl_module`
+  but not this package's state; the copies, `deepcopy`s made at build, used to keep their random
+  start, so the first ~20 steps of a warm-started child trained against a random anchor.
 - **Removed `config.BUILT` (#43):** every component has landed, so the "not built yet" check could
   never fire; it, its test and the docstring sentence are gone. No reachable config behaves
   differently.

@@ -262,6 +262,10 @@ class TestInARealRun(RealRun):
                 np.asarray(have["lstm"]["meta_rnn_state"].hidden),
             )
 
+    def test_init_weights_from_resyncs_the_rules_target_copy(self):
+        # Last in the class: it loads new weights into this run (#39).
+        self.warm_start_resyncs("_d103_targets")
+
 
 class TestWithARemoteRunnerAndAdvEma(RealRun):
     """Disco103 with a remote env runner and the advantage EMA (#16, #19).
