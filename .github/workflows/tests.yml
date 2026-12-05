@@ -40,7 +40,7 @@ jobs:
           python -m pip install --upgrade pip
           # CPU wheel index keeps CI installs small; the GPU build differs only
           # in the nvidia-* runtime packages.
-          pip install torch==2.13.0 --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu          
           pip install -r requirements.txt
           pip install -e ".[dev]"
 
