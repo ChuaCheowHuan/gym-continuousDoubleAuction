@@ -77,7 +77,7 @@ four layers of §2.2.
 
 | Layer | Choice | Version | Notes |
 |---|---|---|---|
-| Language | Python | `python_requires=">=3.12"`; 3.12 is the only version CI tests | [`setup.py`](../setup.py), [`.github/workflows/tests.yml`](../.github/workflows/tests.yml) |
+| Language | Python | `python_requires=">=3.12,<3.13"`; 3.12 is the only version CI tests | [`setup.py`](../setup.py), [`.github/workflows/tests.yml`](../.github/workflows/tests.yml) |
 | RL framework | Ray RLlib **new API stack** | 2.56.1 | `RLModule` / `Learner` / `EnvRunner`, not `Policy` / `Trainer` |
 | Env API | Gymnasium `MultiAgentEnv` | 1.2.2 (hard-pinned by Ray) | [`requirements.txt`](../requirements.txt) documents the pin rationale |
 | DL backend | PyTorch | ≥2.13, <3 | `framework("torch")` |

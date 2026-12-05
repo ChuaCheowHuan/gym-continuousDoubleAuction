@@ -25,7 +25,7 @@ time sampling on the CPU: stepping the order book in Python and running the poli
 | | Minimum | Recommended |
 |---|---|---|
 | **OS** | 64-bit Linux | Linux (CI uses GitHub's `ubuntu-latest`), or Windows with WSL2 and the repository on the Linux filesystem ([19](19_docker.md) §19.4). macOS is not tested |
-| **Python** | 3.12 | 3.12, the only version CI tests (`setup.py` says `>=3.12`) |
+| **Python** | 3.12 | 3.12, the only version CI tests (`setup.py` says `>=3.12,<3.13`) |
 | **CPU** | 1 core: the `cpu` profile samples in-process | 2 or more cores: the `gpu` profile runs 2 env runners in parallel, and sampling is the bottleneck |
 | **RAM** | 4 GB (peaks measured below: 2.2 GB training, 3.3 GB integration tests) | 8 GB, for parallel env runners and headroom |
 | **GPU** | None | Optional. An NVIDIA GPU through the Docker image (CUDA 12.8) speeds up only the PPO update, about 8% of an iteration at the default model size |
@@ -65,7 +65,8 @@ default run ([11](11_logging_and_observability.md) §1.1). Pass `--no-episode-da
 
 ## 0.3 Install
 
-Python **3.12** is the only version CI tests: `setup.py` says `>=3.12`, and scipy's pin has no
+Python **3.12** is the only version CI tests: `setup.py` says `>=3.12,<3.13`, so pip refuses
+3.13 until it is tested (a checkpoint does not cross minor versions, #353), and scipy's pin has no
 3.11 wheels ([10](10_testing.md) §7).
 
 ```bash

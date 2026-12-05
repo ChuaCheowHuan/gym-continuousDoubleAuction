@@ -3302,3 +3302,12 @@ loops). It is now stopped before the error is re-raised, as the restore path alr
 `docs/00_getting_started.md` and the header of `requirements-lock.txt` now use `--index-url`, so
 torch comes from the PyTorch index only and PyPI cannot serve a same-named package in its place.
 The CI workflow still needs the same edit, which needs a token with the `workflow` scope (#397).
+
+#### pip installed on Python 3.13, which nothing tested (#353, #369, #398)
+
+`setup.py` said `python_requires=">=3.12"`, so pip installed on 3.13 although CI runs only 3.12
+and a checkpoint written on one minor cannot load on another (#353; the stamp that refuses it is
+#367). Huan chose to pin rather than add a 3.13 CI job (#369, 2026-12-05):
+`python_requires=">=3.12,<3.13"` until 3.13 is tested. `test_ci_configuration.py`
+(`TestPythonVersionIsPinnedToWhatCiTests`) checks the pin and that CI tests only 3.12
+([17](17_changelog.md) §131).

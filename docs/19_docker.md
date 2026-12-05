@@ -218,7 +218,7 @@ WSL2.
 |---|---|---|
 | `ModuleNotFoundError: No module named 'gym_continuousDoubleAuction'` | The image predates the baked-in editable install, or the mount landed somewhere other than `/workspace/code`. | Rebuild. Check `ls /workspace/code/setup.py` inside the container. |
 | `does not appear to be a Python project: neither 'setup.py' nor 'pyproject.toml' found` | Mounted the repo's parent instead of the repo root. | Run `docker run` from the repository root. |
-| `requires a different Python: 3.10.12 not in '>=3.12'` | Building on an Ubuntu 22.04 base, which ships Python 3.10. `setup.py` requires >=3.12. | Use the 24.04 base in the current Dockerfile. Do not force with `--ignore-requires-python`: `pandas>=3.0` and `numpy>=2.5` have no 3.10 wheels. |
+| `requires a different Python: 3.10.12 not in '>=3.12'` | Building on an Ubuntu 22.04 base, which ships Python 3.10. `setup.py` requires `>=3.12,<3.13`. | Use the 24.04 base in the current Dockerfile. Do not force with `--ignore-requires-python`: `pandas>=3.0` and `numpy>=2.5` have no 3.10 wheels. |
 | `Cannot uninstall pip 24.0, RECORD file not found` | PEP 668 system Python. | Already handled by the venv — rebuild with the current Dockerfile. |
 | Ray warns about `/dev/shm` and degraded performance | Docker's 64MB shm default. | `--shm-size=2g`. |
 | `torch.cuda.is_available()` is `False` | `--gpus all` omitted, or the toolkit is not installed. | Run the §19.4 check. |
