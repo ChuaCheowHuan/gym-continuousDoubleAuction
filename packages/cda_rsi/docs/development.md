@@ -14,7 +14,10 @@ pip install -e 'cda_rsi[dev]'      # [calibrate] alone adds only `cma`, for Phas
 
 The evaluator needs gym-CDA 2.6 or later (the `trade_history` key its protocol sets, gym-CDA
 PR #403), so everything that scores does. The L0 arms A5 and A5n need 2.7 (`step_valuation`,
-gym-CDA PR #408), which the package pin now requires.
+gym-CDA PR #408). pip does not check either: gym-CDA is not a requirement by name, because nobody
+holds the name on PyPI and pip would fetch whatever is uploaded under it (#33, gym-CDA #400).
+Without a checkout, `pip install "cda_rsi[gymcda] @ git+https://github.com/ChuaCheowHuan/cda_rsi"`
+installs gym-CDA 2.7.0 from its repository; with one, leave the extra out so pip keeps it.
 
 ## Test
 
@@ -29,6 +32,7 @@ fails. `CDA_RSI_CHECKPOINT=<iter_n dir>` turns on the one test that scores a tra
 
 | File | What it checks |
 |---|---|
+| `tests/test_packaging.py` | gym-CDA is never required by name (the name is unclaimed on PyPI), and the `gymcda` extra is its repository at a commit (#33) |
 | `tests/test_evaluator.py` | The freeze (refuses a changed file, re-freeze), panel splits and seeds, the sealed test split and its log, every scripted policy acting validly and repeating under a seed, idle scoring exactly 0, parallel equal to serial, invariant hits rejecting a candidate, liquidation value against a known book, Nash averaging on rock-paper-scissors and on a dominated policy; the protocol's training sizes and 16-print tape, and an older module fed the width it was trained on; each cell's role and the edge and no-harm means in a record (panel version 4) |
 | `tests/test_evaluator_stateful.py` | The `Module` seat with an lstm module: a whole episode played, the state carried between steps and dropped at `reset`, and a stateless module acting exactly as gym-CDA's `act` does (gym-CDA #401) |
 | `tests/test_evaluator_exogenous.py` | The evaluator in the exogenous market: the ledger with background traders, settlement valued at the fundamental and differing from the mark, exogenous regimes in both splits, the replay regime playing the bundled book and refusing a changed file, idle scoring 0 in every validation cell |
