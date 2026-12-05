@@ -6,6 +6,10 @@ Installing this package registers it with gym-CDA through the
 `config.py` for the settings.
 """
 
+from cda_discorl._gym_cda import check as _check_gym_cda
+
+_check_gym_cda()  # before gym-CDA's import, so a missing one says how to install it
+
 from gym_continuousDoubleAuction.train.extensions import Extension
 
 from cda_discorl import components, config
