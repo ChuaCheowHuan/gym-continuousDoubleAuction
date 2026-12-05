@@ -2,6 +2,8 @@
 
 ## 0.2.0 (unreleased)
 
+- **CI supply chain (#36):** `.github/dependabot.yml` for `github-actions`, and `tests/test_ci.py`
+  (read-only token, Dependabot; SHA pins and job timeout `xfail` until the workflow patch, #37).
 - **Fixed:** `init_weights_from` resets the `target_policy` and `disco103` EMA copies to the loaded
   weights (#39). gym-CDA loads a saved module with a Learner `set_state` that carries `rl_module`
   but not this package's state; the copies, `deepcopy`s made at build, used to keep their random
