@@ -6,6 +6,13 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **L0 arms A5 and A5n: the position charged every step** (2026-12-05). New part `step_charge`:
+  in `regime_mix`'s markets without a fundamental, gym-CDA 2.7's `step_valuation:
+  "liquidation"`, so a position the book cannot absorb is charged while it is held. A5 is A4 with
+  it, A5n A3 with it. Needs gym-CDA 2.7 (gym-CDA PR #408); the pin is now `>=2.7,<3`. The
+  diagnostic that motivated it (end positions, and a position cap's effect) is in
+  [docs/l0.md](docs/l0.md).
+
 - **L0 arms A3 and A4 under panel v4** (2026-12-05). Results only: both fail the seed plan's
   first look (0 of 18 checkpoints each). Both find an edge on the edge cells (A4: 11 of 18 rows
   beat passive at p < 0.05) and lose 0.02-1.1% on the no-harm cells. Files under
