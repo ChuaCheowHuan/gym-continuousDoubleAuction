@@ -6,8 +6,10 @@
 #
 # NOTE ON torch: pinned here without a local version suffix. Pick the build that
 # matches your machine:
-#     CPU:  pip install torch==2.13.0 --extra-index-url https://download.pytorch.org/whl/cpu
-#     CUDA: pip install torch==2.13.0 --extra-index-url https://download.pytorch.org/whl/cu<VER>
+#     CPU:  pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
+#     CUDA: pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu<VER>
+# --index-url, not --extra-index-url: torch then comes only from the PyTorch index,
+# so PyPI cannot serve a same-named package in its place (#396).
 # This set was verified on the CPU build; the GPU build differs only in the
 # nvidia-* CUDA runtime packages it pulls in.
 #

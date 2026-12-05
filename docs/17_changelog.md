@@ -4993,3 +4993,15 @@ trading, and the observation carried order flow only as per-frame sums.
   with "NAV conservation was violated in nan episode(s)". A runner with a real violation still
   counts beside an idle one. `test_nav_callback.py` 25 to 28. Unit total 2,193, integration 140,
   suite 2,333 ([29](29_fixed_issues.md)).
+
+## 129. A failed re-save keeps the checkpoint; weights that do not fit stop the run (2026-12-05)
+
+- **train/checkpoint.** `save_checkpoint` removes an existing `iter_<n>` only after the new save
+  is written and stamped, just before the rename, so a save that fails after a resume from an
+  older checkpoint no longer loses the good one (#390).
+- **train/build.** A fresh run whose `init_weights_from` does not fit stops the built algorithm
+  before re-raising, as the restore path does, so its actors free their CPUs (#391).
+- **Docs.** The install guide and `requirements-lock.txt` fetch torch with `--index-url`, not
+  `--extra-index-url` (#396).
+- **Tests**: `test_checkpointing.py` 56 to 58. Unit total 2,195, integration 140, suite 2,335
+  ([29](29_fixed_issues.md)).
