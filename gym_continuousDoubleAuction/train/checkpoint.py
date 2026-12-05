@@ -100,14 +100,18 @@ def save_checkpoint(algo, cfg: TrainConfig, iteration: int) -> str:
     final = os.path.join(root, f"{CHECKPOINT_PREFIX}{iteration:05d}")
     staging = final + CHECKPOINT_TMP_SUFFIX
 
-    for stale in (staging, final):
-        # `final` exists when a restored run reaches an iteration it already
-        # saved; `staging` when a previous save was interrupted.
-        if os.path.exists(stale):
-            shutil.rmtree(stale, ignore_errors=True)
+    # `staging` exists when a previous save was interrupted.
+    if os.path.exists(staging):
+        shutil.rmtree(staging, ignore_errors=True)
 
     algo.save(staging)
     _write_league_state(staging, algo, iteration)
+    # `final` exists when a restored run reaches an iteration it already saved.
+    # It is removed only now, once the new save is complete: removing it first
+    # lost the good checkpoint whenever the save failed (#390). A POSIX rename
+    # cannot replace a non-empty directory, so it has to go before the rename.
+    if os.path.exists(final):
+        shutil.rmtree(final, ignore_errors=True)
     os.rename(staging, final)
 
     _prune_checkpoints(root, cfg.chkpt_keep)
