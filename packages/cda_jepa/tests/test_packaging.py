@@ -101,10 +101,33 @@ def test_lejepa_and_scipy_are_optional():
     assert "lejepa" not in document["tool"]["setuptools"]["packages"]
     extra = project["optional-dependencies"]["lejepa"]
     assert "scipy" in extra
-    assert any(
-        dependency.startswith("lejepa @ git+https://github.com/ChuaCheowHuan/lejepa@8f1a7bc")
-        for dependency in extra
-    )
+    assert any(d.startswith("lejepa @ git+https://github.com/ChuaCheowHuan/lejepa@") for d in extra)
+
+
+def _submodule_commit(path):
+    """The commit `path` is pinned to in this checkout, or None outside a git checkout."""
+    try:
+        out = subprocess.run(
+            ["git", "ls-tree", "HEAD", path],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return out[2] if len(out) >= 3 and out[1] == "commit" else None
+
+
+def test_the_lejepa_extra_installs_the_submodules_commit():
+    """Moving the submodule pin without the extra would install the old fork (#36)."""
+    commit = _submodule_commit("third_party/lejepa")
+    if commit is None:
+        pytest.skip("not a git checkout: no submodule pin to compare")
+    with open(os.path.join(ROOT, "pyproject.toml"), "rb") as handle:
+        extra = tomllib.load(handle)["project"]["optional-dependencies"]["lejepa"]
+    (url,) = [d for d in extra if d.startswith("lejepa @ ")]
+    assert url.split("@")[-1].strip() == commit, (url, commit)
 
 
 def test_the_extension_entry_point_is_this_packages():

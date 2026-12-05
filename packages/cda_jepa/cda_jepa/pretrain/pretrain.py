@@ -60,6 +60,8 @@ from gym_continuousDoubleAuction.train.probe import features as features_module
 from gym_continuousDoubleAuction.train.probe import probe as probe_module
 from gym_continuousDoubleAuction.train.probe.corpus import ProbeCorpus
 
+from cda_jepa.config import PRETRAIN_DEFAULTS
+
 logger = get_logger(__name__)
 
 #: The encoder this trains. Nothing else defines a JEPA objective, and
@@ -252,11 +254,11 @@ def pretrain(
     act_space,
     encoder_type: str = "jepa",
     encoder_spec: Optional[Dict[str, Any]] = None,
-    steps: int = 200,
-    batch_size: int = 128,
-    lr: float = 3e-4,
-    seed: int = 0,
-    log_every: int = 20,
+    steps: int = PRETRAIN_DEFAULTS["steps"],
+    batch_size: int = PRETRAIN_DEFAULTS["batch_size"],
+    lr: float = PRETRAIN_DEFAULTS["lr"],
+    seed: int = PRETRAIN_DEFAULTS["seed"],
+    log_every: int = PRETRAIN_DEFAULTS["log_every"],
 ):
     """Train a JEPA encoder on `corpus`, returning the module and a report.
 
@@ -268,7 +270,9 @@ def pretrain(
         encoder_spec: Its `encoder_specs` block; None reads the config
             file's, which is what makes the pretrained architecture the
             one a training run will build.
-        steps: Optimiser steps.
+        steps: Optimiser steps. This and the other numeric defaults are
+            `config.PRETRAIN_DEFAULTS`, the command line's, so a call and
+            `python -m cda_jepa.pretrain` train the same run (#35).
         batch_size: Rows per step.
         lr: Adam learning rate.
         seed: Seeds the shuffle and torch, so a run is reproducible.
