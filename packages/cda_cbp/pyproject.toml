@@ -23,7 +23,7 @@ test = [
     "pytest",
     "cda-jepa @ git+https://github.com/ChuaCheowHuan/cda_jepa@dab4583c50b11df08ec84632c705afaec6b338fc",
 ]
-dev = ["pytest", "ruff==0.17.4", "pyflakes", "mypy==2.4.1"]
+dev = ["pytest", "ruff==0.17.4", "pyflakes==4.1.0", "mypy==2.4.1"]
 
 [project.entry-points."gym_cda.extensions"]
 cbp = "cda_cbp:EXTENSION"

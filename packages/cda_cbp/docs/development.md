@@ -50,7 +50,7 @@ third_party/loss-of-plasticity checkout <sha>`, commit the submodule, and let CI
 
 | File | Covers |
 |---|---|
-| `test_cbp.py` | The algorithm with no Ray and no `Algorithm`: discovery (matching the layers recorded on gym-CDA at f7c1353), utility, replacement, accumulator, determinism, state (including the RNG and update counter), settings types and ranges, metrics (including per-call rank samples, loss masking, and NaN rank below two rows where gym-CDA's probe gives 0), device placement, DDP unwrapping, mean compensation, statistics synchronisation for several learners |
+| `test_cbp.py` | The algorithm with no Ray and no `Algorithm`: discovery (matching the layers recorded on gym-CDA at f7c1353), utility, replacement, accumulator, determinism, state (including the RNG and update counter), settings types and ranges, metrics (including per-call rank samples, loss masking, and NaN rank below two rows where gym-CDA's probe gives 0), device placement, DDP unwrapping, mean compensation, statistics synchronisation for several learners, and two gloo ranks staying in step when a layer is missing on one, replacing or `metrics_only` (#38) |
 | `test_cbp_recurrent.py` | CBP on an LSTM core under `scope: "recurrent"` |
 | `test_wiring.py` | A real gym-CDA `Algorithm`: composition over the encoder's Learner and outermost, real updates, metrics-only, checkpoint state (including the RNG and update counter), a real save and restore, and the resume guards |
 | `test_lop_reference.py` | Step by step against the authors' `lop.algos.gnt.GnT` on the same network, data and `AdamGnT`: the same units replaced, ages, utility ranking, network and Adam state (timestep included) |
@@ -99,7 +99,9 @@ cda-jepa to a commit for the same reason. A weekly scheduled run overrides both 
 pin: run the test suite against the new commit, then replace the SHA in the workflow (or in
 `pyproject.toml` for cda-jepa) and note the new one here. The lint/type gate is a separate CI job
 (`ruff format --check .`, `python -m pyflakes cda_cbp tests`) plus `mypy cda_cbp/cbp.py` in the
-test job; `.[dev]` installs all three locally.
+test job; `.[dev]` installs all three locally. The linters are pinned (`ruff==0.17.4`,
+`pyflakes==4.1.0`, `mypy==2.4.1`) in both the `dev` extra and the workflow, so a new release cannot
+turn `main` red with no commit here; move one the same way, in both places at once (#40).
 
 ## Agent skills
 
