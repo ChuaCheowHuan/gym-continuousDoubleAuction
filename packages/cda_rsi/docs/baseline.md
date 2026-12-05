@@ -114,3 +114,19 @@ oracle's edge in the trained market (+0.014% vs +0.031%), but the whole market p
 thousandths of a percent: the oracle's best is +0.006% over 20 cells, far below the seed plan's
 resolution (sd 1.41 pt). The predictor trades its exogenous-market model in the regimes that have
 no fundamental and loses there. The L0 arms ran next ([l0.md](l0.md)).
+
+### 2026-12-05, cloud: re-scored under panel version 4 (`c5caa23d`)
+
+Panel version 4 tests the 16 edge cells (four exogenous markets) and checks the 16 no-harm cells
+against a 0.01% margin ([sanity_gate.md](sanity_gate.md)). Same tuned settings as above; files in
+[results/panel_v4_20261205/](results/panel_v4_20261205/).
+
+| Seat | Score (32 cells) | Edge cells | Edge vs passive (p) | No-harm vs passive | Gate |
+|---|---|---|---|---|---|
+| oracle, threshold 1 tick | +0.0077% | +0.0154% | 0.0044 | −0.0000% (holds) | never a pass (reads hidden state); would pass otherwise |
+| large_print (5 contracts, trigger 25, window 4) | +0.0029% | +0.0058% | 0.150 | +0.0000% (holds) | fails |
+| mm_tight (panel opponent, for calibration) | +0.0009% | +0.0244% | 3.0e-6 | −0.0226% (fails) | fails on harm only |
+
+The oracle now separates from passive, so the panel can see an information edge; large_print's
+edge is real but too small to separate. The public market maker earns more on the edge cells
+than the oracle and is the warm-start rule for L0 arm A4 ([l0.md](l0.md)).

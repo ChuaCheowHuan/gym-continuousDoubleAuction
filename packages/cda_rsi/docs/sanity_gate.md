@@ -18,6 +18,7 @@ doing nothing, and measures its gains against the wrong floor.
 python -m cda_rsi.sanity_gate baselines --workers 4          # passive and random, once per digest
 python -m cda_rsi.sanity_gate check --checkpoint RUN/chkpt/iter_01000 --module policy_0 --workers 4
 python -m cda_rsi.sanity_gate status
+python -m cda_rsi.sanity_gate calibrate --workers 4      # once per panel, before it is frozen
 ```
 
 `check` scores the candidate, the evaluator's `idle` seat (passive) and its `random` seat on the
@@ -26,9 +27,17 @@ by cell. The candidate passes when:
 
 1. its record is `ok` (no invariant hits) and does not read hidden state (the oracle baseline's
    record says `reads_hidden_state`: a ceiling, never a pass), and
-2. against each baseline, the mean of its cell-by-cell differences is positive and a one-sided
-   paired t-test over the cells is significant after Holm's correction for the two baselines
-   (alpha 0.05).
+2. against each baseline, the mean of its cell-by-cell differences over the panel's **edge**
+   cells is positive and a one-sided paired t-test over those cells is significant after Holm's
+   correction for the two baselines (alpha 0.05), and
+3. **do no harm**: over the **no-harm** cells, its mean minus passive's is at least
+   `-no_harm_margin` (0.01% of the starting cash, from the record).
+
+Edge and no-harm cells come from panel version 4 ([evaluator.md](evaluator.md)): edge markets
+carry a fundamental to find, no-harm markets carry nothing anyone can earn. A record from an older
+panel has no roles: every cell is an edge cell and there is nothing to check for harm, which is
+the rule as it was. The seed plan's per-seed score is now the edge score (the record's
+`edge_score`, the curve's `edge_score`).
 
 The score is the evaluator's own: liquidation value in the closed-market regimes and settlement at
 the fundamental in the exogenous ones, never the mark (CLAUDE.md rule 2). The result also carries
@@ -36,6 +45,43 @@ the score on the exogenous regimes alone, for comparison with the review's -1.2%
 
 A pass is written to the gate file, `CDA_RSI_SANITY_GATE` (default `~/.cda_rsi/sanity_gate.json`),
 with the evaluator digest, the module's hash and the gym-CDA commit. A failed check writes nothing.
+
+## Calibrating the panel
+
+A gate that no seat can pass says nothing about an agent. Under panel version 3 even the oracle,
+which reads the hidden fundamental, failed it. `calibrate` scores the panel's validation market
+maker (`mm_tight`, public information only) as a candidate and checks three things:
+
+| Check | Meaning |
+|---|---|
+| `rule_separates` | The rule beats both baselines on the edge cells, with p against passive below 0.01 |
+| `gate_reachable` | The rule sitting out the no-harm cells (its edge cells, passive's no-harm cells) passes the whole gate |
+| `random_fails` | Random neither beats passive on the edge cells nor holds the do-no-harm check |
+
+The rule's own do-no-harm result is reported but not required: a scripted market maker quotes in
+every market, and knowing where not to is what the gate asks of a learned policy.
+
+### Result, panel version 4 (`c5caa23d`), 2026-12-05, cloud
+
+**Calibrated.** `calibrate --workers 4`, 32 cells x 8 episodes, files in
+[results/panel_v4_20261205/](results/panel_v4_20261205/).
+
+| Seat | Score (32 cells) | Edge cells (16) | No-harm vs passive (16) | Edge vs passive (p) |
+|---|---|---|---|---|
+| passive | 0 | 0 | 0 | |
+| random | −0.092% | −0.039% | −0.145% (fails the margin) | p 1.0 |
+| mm_tight | +0.001% | **+0.024%** (15 of 16 cells won) | −0.023% (fails the margin) | **3.0e-6** (vs random 5.6e-10) |
+| mm_tight sitting out the no-harm cells | | +0.024% | 0 | 3.0e-6: **passes** |
+
+So the panel can say yes, and an agent that earns like the market maker where there is a
+fundamental and stays out where there is none passes. The market maker itself does not: it
+quotes in every market. That is the behaviour the next L0 arms (A3, A4 in [l0.md](l0.md)) have to
+learn.
+
+Before freezing, the same 16 edge cells were tried on an unfrozen prototype
+(`prototype_exo_panel.py` in the same folder): at 4 episodes a cell the market maker reached p
+0.002 and the oracle 0.026; at 8 episodes, the market maker p 1e-4 and 5e-6 and the oracle 0.0009
+and 0.008, on base seeds 20261130 and 777.
 
 ## What it closes
 

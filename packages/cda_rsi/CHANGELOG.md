@@ -6,6 +6,22 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Panel version 4: edge and no-harm markets** (2026-12-05, approved by Huan). The 2026-12-05
+  review found the sanity gate unpassable even by the oracle: its edge sat in 3 of 20 cells.
+  Validation regimes now carry a `role`: four exogenous edge markets (`exo_settlement`,
+  `exo_batch`, `exo_taker_10bps`, `exo_high_price`) and four no-harm markets (`base`,
+  `batch_clearing`, `taker_10bps`, `exo_replay_btc`); 8 episodes a cell; `no_harm_margin`
+  0.01%. Records carry each cell's role, `edge_score`, `no_harm_score` and the margin. The gate
+  tests the edge cells and checks that the no-harm mean is within the margin of passive;
+  `sanity_gate calibrate` checks the panel can pass a public rule. Calibrated: the market maker
+  beats passive on the edge cells at p 3e-6. Re-frozen (digest `c5caa23d`).
+  [docs/evaluator.md](docs/evaluator.md), [docs/sanity_gate.md](docs/sanity_gate.md).
+- **L0 arms A3 and A4** (2026-12-05). `regime_mix` trains across every validation market type
+  through the `rsi_curriculum` wrapper, which now builds a regime from its own `env` keys; A4
+  starts from the cloned panel market maker (`warmstart --rule market_maker`). Cloning fits the
+  limit-price heads on limit-order steps and runs on the module's device (it failed with CUDA
+  visible). [docs/l0.md](docs/l0.md).
+
 - **PC measurements: speed, P1 baselines, L0 arms** (2026-12-05). Results only, no code: the
   speed bench (`docs/l0.md`), the three baselines scored official under `4b997b77`
   (`docs/baseline.md`), and the five L0 arms (A1, trade_tape, A2, X1, W1; 3 seeds, 1M steps),

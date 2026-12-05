@@ -52,8 +52,29 @@ league snapshots, each in a split.
 
 | Split | Opponents | Regimes |
 |---|---|---|
-| **validation** (the loop sees these scores) | `random`, `mm_tight` (market maker, 1 tick), `momentum_fast` (8 steps, 2 ticks), `meanrev_fast` (16-step mean, 2 ticks) | `base` (FIFO, sequential, no fees), `batch_clearing`, `taker_10bps`, `exo_settlement`, `exo_replay_btc` |
+| **validation** (the loop sees these scores) | `random`, `mm_tight` (market maker, 1 tick), `momentum_fast` (8 steps, 2 ticks), `meanrev_fast` (16-step mean, 2 ticks) | edge: `exo_settlement`, `exo_batch`, `exo_taker_10bps`, `exo_high_price`; no-harm: `base` (FIFO, sequential, no fees), `batch_clearing`, `taker_10bps`, `exo_replay_btc` |
 | **test** (sealed) | `mm_wide`, `momentum_slow`, `meanrev_slow` | `pro_rata`, `pro_rata_batch_fees`, `exo_jumpy_lagged` |
+
+**Edge and no-harm regimes** (panel version 4, approved by Huan 2026-12-05). Each validation
+regime has a `role`. The four **edge** regimes are exogenous markets (below): a hidden
+fundamental, informed and noise traders, settlement at the fundamental, so a skilled seat can
+earn there. They vary the rules inside that market: `exo_batch` clears in batches,
+`exo_taker_10bps` charges takers 10 bps, `exo_high_price` starts prices between 40 and 100. The
+four **no-harm** regimes carry no information anyone can use: the three closed markets have no
+fundamental, and `exo_replay_btc` (60 steps, no informed traders) paid every seat about 0.
+Passive is close to optimal there. The record carries each cell's `role`, the mean over each
+role (`edge_score`, `no_harm_score`) and the protocol's `no_harm_margin` (0.0001, i.e. 0.01% of
+the starting cash); `score` is still the mean over every cell. The sanity gate tests the edge
+cells and only checks the no-harm cells ([sanity_gate.md](sanity_gate.md)). Test regimes have no
+role.
+
+Why: under version 3 the five regimes counted alike and even the oracle, which reads the
+fundamental, could not pass the gate (p 0.077; re-drawn with 16 or 32 episodes a cell, median p
+about 0.08). Its edge sat in 3 of the 20 cells, because 12 had no fundamental and the replay paid
+nothing. On a prototype with information in every cell the panel's public market maker passed
+(the review of 2026-12-05). `episodes_per_cell` went from 4 to 8 at the same time: at 4 each seat
+plays once, and the market maker separated from passive at p 0.002; at 8 at p 1e-4 and below on
+two seed sets.
 
 **Exogenous regimes** (panel version 2). The `exo_` regimes turn on gym-CDA's exogenous market
 (gym-CDA docs/31, [phase1.md](phase1.md)): a hidden fundamental, background noise and informed
@@ -131,7 +152,8 @@ Each re-freeze was a reviewed change, merged with its new `FROZEN.sha256`. The d
 | 2026-12-01 | `7aae8b36` | 2 | The Phase 5c overlay seat, its file pinned by hash (approved by Huan) | #21 |
 | 2026-12-03 | `88bf31f6` | 2 | The `Module` seat carries an lstm module's recurrent state (gym-CDA #401); stateless modules play exactly as before | #41 |
 | 2026-12-04 | `eb53188c` | 3 | Every seat at the training order sizes (`mkt_max_size` 10, `limit_size_multiple` 2) and a 16-print trade tape in the observation, older modules fed the width they know (gym-CDA 2.6; approved by Huan) | #44 |
-| 2026-12-04 | `4b997b77` | 3 | The baseline seats (`oracle`, `large_print`, `predictor`) moved into the evaluator, `score --baseline`, `reads_hidden_state` in the record (Approval 1, given by Huan). Panel and episodes unchanged: existing candidates score the same, but records cite the new digest | this PR |
+| 2026-12-04 | `4b997b77` | 3 | The baseline seats (`oracle`, `large_print`, `predictor`) moved into the evaluator, `score --baseline`, `reads_hidden_state` in the record (Approval 1, given by Huan). Panel and episodes unchanged: existing candidates score the same, but records cite the new digest | #45 |
+| 2026-12-05 | `c5caa23d` | 4 | Edge and no-harm regimes: four exogenous edge markets (`exo_settlement`, `exo_batch`, `exo_taker_10bps`, `exo_high_price`), the three closed markets and `exo_replay_btc` as no-harm; `role`, `edge_score`, `no_harm_score` and `no_harm_margin` (0.01%) in the record; 8 episodes a cell (approved by Huan). Scores are not comparable with version 3 | this PR |
 
 Scores made under one digest are not compared with scores made under another; after a re-freeze,
 earlier candidates are rescored (`phase5b rescore` for the Phase 4 archive).
