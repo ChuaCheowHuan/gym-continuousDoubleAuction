@@ -62,14 +62,6 @@ COMPONENTS = (
     "disco103",
 )
 
-#: Components whose code has landed. A switch is listed in `COMPONENTS` when its
-#: setting is added and added to `BUILT` when its code lands, so `validate`
-#: refuses a switch for a component that is not built yet rather than accepting
-#: it and ignoring it, which would read as "it made no difference". Every
-#: component today is built, so the check fires only for one added ahead of its
-#: code, or for a test that removes an entry (tests/test_extension.py).
-BUILT: frozenset = frozenset(COMPONENTS)
-
 #: Components Disco103 supplies itself (its targets include a policy target and
 #: a policy prediction), or that would change the critic it keeps for `size`.
 DISCO103_EXCLUDES = ("target_policy", "policy_prediction", "value_norm")
@@ -135,9 +127,6 @@ def validate(settings: Dict[str, Any], cfg) -> None:
     for name in COMPONENTS:
         if not isinstance(settings[name], bool):
             _fail(f"{name} must be true or false, got {settings[name]!r}.")
-    unbuilt = sorted(n for n in COMPONENTS if settings[n] and n not in BUILT)
-    if unbuilt:
-        _fail(f"{unbuilt} are not built yet in this version of cda-discorl.")
 
     if settings["disco103"]:
         overlap = [n for n in DISCO103_EXCLUDES if settings[n]]

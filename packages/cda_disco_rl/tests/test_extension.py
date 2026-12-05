@@ -52,11 +52,6 @@ class TestValidation:
         with pytest.raises(ValueError, match="unknown keys"):
             _cfg({key: True})
 
-    def test_a_component_not_built_yet_is_refused(self, monkeypatch):
-        monkeypatch.setattr(config, "BUILT", frozenset(config.COMPONENTS) - {"disco103"})
-        with pytest.raises(ValueError, match="not built yet"):
-            _cfg({"disco103": True})
-
     def test_modules_must_be_trainable(self):
         with pytest.raises(ValueError, match="not trainable"):
             _cfg({"modules": ["policy_3"]})

@@ -119,6 +119,38 @@ class RealRun:
         finally:
             restored.stop()
 
+    def warm_start_resyncs(self, copies_attr: str) -> None:
+        """gym-CDA's `init_weights_from` loads a saved module into this run; the EMA copies
+        on the Learner (`copies_attr`) must then equal the loaded online weights (#39).
+
+        Runs gym-CDA's own `load_initial_weights` on this class's run, so call it from the
+        class's last test: it changes the copies the earlier tests read.
+        """
+        import torch
+
+        from gym_continuousDoubleAuction.train.algorithms import load_initial_weights
+
+        online = self.learner.module["policy_0"].unwrapped()
+        copy = getattr(self.learner, copies_attr)["policy_0"]
+        gap = lambda: max(  # noqa: E731
+            (a - b).abs().max().item()
+            for a, b in zip(copy.state_dict().values(), online.state_dict().values())
+        )
+        assert gap() > 0  # the copy lags the online module after training
+        path = tempfile.mkdtemp()
+        try:
+            with torch.no_grad():
+                for p in online.parameters():
+                    p.add_(0.5)  # the source differs from both copy and online
+            online.save_to_path(path)
+            with torch.no_grad():
+                for p in online.parameters():
+                    p.sub_(0.5)
+            load_initial_weights(self.algo, {"policy_0": path})
+            assert gap() == 0.0
+        finally:
+            shutil.rmtree(path, ignore_errors=True)
+
 
 def assert_declared_on_the_pi_trunk(module, head) -> None:
     """`head` reads the actor embedding, so it must be an extra head of the trunk `pi` reads.

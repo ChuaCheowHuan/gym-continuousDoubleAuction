@@ -2,6 +2,15 @@
 
 ## 0.2.0 (unreleased)
 
+- **CI supply chain (#36):** `.github/dependabot.yml` for `github-actions`, and `tests/test_ci.py`
+  (read-only token, Dependabot; SHA pins and job timeout `xfail` until the workflow patch, #37).
+- **Fixed:** `init_weights_from` resets the `target_policy` and `disco103` EMA copies to the loaded
+  weights (#39). gym-CDA loads a saved module with a Learner `set_state` that carries `rl_module`
+  but not this package's state; the copies, `deepcopy`s made at build, used to keep their random
+  start, so the first ~20 steps of a warm-started child trained against a random anchor.
+- **Removed `config.BUILT` (#43):** every component has landed, so the "not built yet" check could
+  never fire; it, its test and the docstring sentence are gone. No reachable config behaves
+  differently.
 - **Tests trimmed (#44):** checks that restated another test, or tested gym-CDA or `disco_rl`
   rather than this package, are gone; the Disco103 `adv_ema` run is merged into the remote-runner
   run and `TestBridge` compiles its unroll once. 109 tests, about 100 s on a CPU.

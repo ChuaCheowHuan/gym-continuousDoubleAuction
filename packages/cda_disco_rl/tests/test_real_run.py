@@ -232,3 +232,7 @@ class TestEveryComponentButDisco103(RealRun):
             assert torch.equal(
                 module.aux_pi.weight.detach().cpu(), self.module.aux_pi.weight.detach().cpu()
             )
+
+    def test_init_weights_from_resyncs_the_target_copy(self):
+        # Last in the class: it loads new weights into this run (#39).
+        self.warm_start_resyncs("_targets")
