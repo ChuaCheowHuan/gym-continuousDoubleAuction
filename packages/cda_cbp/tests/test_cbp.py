@@ -1217,3 +1217,73 @@ class TestDiscoveryMatchesTheRecordedLayers:
                         for layer in find_replaceable_layers(module, scope)
                     ]
         assert got == recorded
+
+
+def _two_rank_cbp_run(rank, init_file, metrics_only, out):
+    """One rank of `test_a_layer_missing_on_one_learner_keeps_the_collectives_in_step`."""
+    import datetime
+
+    import torch.distributed as dist
+
+    dist.init_process_group(
+        "gloo",
+        init_method=f"file://{init_file}",
+        rank=rank,
+        world_size=2,
+        timeout=datetime.timedelta(seconds=20),
+    )
+    try:
+        units = 4
+        mixin = CBPLearnerMixin.__new__(CBPLearnerMixin)
+        mixin._cbp_config = CBPConfig(enabled=True, metrics_only=metrics_only)
+        mixin._cbp_state = {"m": {"t": CBPLayerState.zeros(units)}}
+        mixin._cbp_stats, mixin._cbp_activations, mixin._cbp_updates = {}, {}, 1
+        mixin._cbp_collecting = True
+        mixin._cbp_loss_masks = {}
+        mixin._cbp_generator = torch.Generator().manual_seed(0)
+        mixin._cbp_optimizer = lambda module_id: None
+        mixin._cbp_log = lambda module_id, per_layer: None
+        mixin._cbp_wants_rank_sample = lambda: False
+        torch.manual_seed(0)
+        first, act = nn.Linear(3, units), nn.Tanh()
+        layer = ReplaceableLayer("t", first, [nn.Linear(units, 2)], act)
+        mixin._cbp_layers = {"m": [layer]}
+        if rank == 0:  # only this learner's shard held the module
+            act.register_forward_hook(mixin._cbp_hook("m", layer))
+            act(first(torch.randn(16, 3)))
+        mixin._cbp_run()
+        # Still in step: this all-reduce must pair with the other rank's, not with a CBP one.
+        probe = torch.tensor([float(rank + 1)])
+        dist.all_reduce(probe)
+        out.put((rank, float(probe)))
+    except Exception as exc:  # noqa: BLE001 - reported to the parent
+        out.put((rank, repr(exc)))
+    finally:
+        dist.destroy_process_group()
+
+
+@pytest.mark.skipif(
+    not torch.distributed.is_available() or os.name == "nt",
+    reason="needs torch.distributed's gloo backend",
+)
+@pytest.mark.parametrize("metrics_only", [False, True])
+def test_a_layer_missing_on_one_learner_keeps_the_collectives_in_step(tmp_path, metrics_only):
+    """Under `metrics_only` a learner that did not see a layer skipped the statistics
+    all-reduce the other learner entered, so the ranks fell out of step (#38)."""
+    import multiprocessing as mp
+
+    ctx = mp.get_context("spawn")
+    out = ctx.Queue()
+    init_file = str(tmp_path / "pg")
+    procs = [
+        ctx.Process(target=_two_rank_cbp_run, args=(r, init_file, metrics_only, out))
+        for r in range(2)
+    ]
+    for p in procs:
+        p.start()
+    for p in procs:
+        p.join(60)
+        if p.is_alive():
+            p.kill()
+    results = dict(out.get(timeout=5) for _ in range(2))
+    assert results == {0: 3.0, 1: 3.0}

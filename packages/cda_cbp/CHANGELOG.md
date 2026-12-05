@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Fixed: `metrics_only` with several learners keeps the ranks in step (#38).** `_cbp_run` fell
+  back to zero statistics for a layer this learner did not see only when the run replaced units,
+  but `synchronise_stats` all-reduces under `metrics_only` too, so one learner entered the
+  collective and the other skipped it. The fallback now follows the world size
+  (`_cbp_synchronises`). A two-process gloo test covers both modes.
 - **Tests of gym-CDA's code removed.** Two effective-rank tests in `test_cbp.py`, and
   `test_they_agree` and `test_a_tensor_that_requires_grad` in `test_moved_checks.py`, tested
   gym-CDA's `probe.rank.effective_rank`, which `cbp.effective_rank` only calls. The two

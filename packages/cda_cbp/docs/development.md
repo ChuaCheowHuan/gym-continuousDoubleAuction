@@ -50,7 +50,7 @@ third_party/loss-of-plasticity checkout <sha>`, commit the submodule, and let CI
 
 | File | Covers |
 |---|---|
-| `test_cbp.py` | The algorithm with no Ray and no `Algorithm`: discovery (matching the layers recorded on gym-CDA at f7c1353), utility, replacement, accumulator, determinism, state (including the RNG and update counter), settings types and ranges, metrics (including per-call rank samples, loss masking, and NaN rank below two rows where gym-CDA's probe gives 0), device placement, DDP unwrapping, mean compensation, statistics synchronisation for several learners |
+| `test_cbp.py` | The algorithm with no Ray and no `Algorithm`: discovery (matching the layers recorded on gym-CDA at f7c1353), utility, replacement, accumulator, determinism, state (including the RNG and update counter), settings types and ranges, metrics (including per-call rank samples, loss masking, and NaN rank below two rows where gym-CDA's probe gives 0), device placement, DDP unwrapping, mean compensation, statistics synchronisation for several learners, and two gloo ranks staying in step when a layer is missing on one, replacing or `metrics_only` (#38) |
 | `test_cbp_recurrent.py` | CBP on an LSTM core under `scope: "recurrent"` |
 | `test_wiring.py` | A real gym-CDA `Algorithm`: composition over the encoder's Learner and outermost, real updates, metrics-only, checkpoint state (including the RNG and update counter), a real save and restore, and the resume guards |
 | `test_lop_reference.py` | Step by step against the authors' `lop.algos.gnt.GnT` on the same network, data and `AdamGnT`: the same units replaced, ages, utility ranking, network and Adam state (timestep included) |

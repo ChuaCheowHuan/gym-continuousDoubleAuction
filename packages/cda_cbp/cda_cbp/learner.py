@@ -401,7 +401,7 @@ class CBPLearnerMixin:
             for layer in layers:
                 stats = self._cbp_stats.pop((module_id, layer.name), None)
                 if stats is None:
-                    if not self._cbp_distributed_replacement():
+                    if not self._cbp_synchronises():
                         # No forward pass observed this layer - an inference-only
                         # branch, or a module not in this minibatch.
                         continue
@@ -445,6 +445,16 @@ class CBPLearnerMixin:
         # cannot accumulate one entry per such layer for the life of the run.
         self._cbp_activations.clear()
         self._cbp_updates += 1
+
+    def _cbp_synchronises(self) -> bool:
+        """Whether `synchronise_stats` all-reduces: any run with several learners,
+        replacing or `metrics_only`. Every learner must then enter the same
+        collectives, so a layer one learner did not see still contributes (#38)."""
+        return (
+            torch.distributed.is_available()
+            and torch.distributed.is_initialized()
+            and torch.distributed.get_world_size() > 1
+        )
 
     def _cbp_distributed_replacement(self) -> bool:
         """Whether this run must synchronise replacement choices across learners."""
