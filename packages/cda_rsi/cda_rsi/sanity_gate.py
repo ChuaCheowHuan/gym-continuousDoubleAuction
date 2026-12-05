@@ -4,6 +4,7 @@ random under the frozen evaluator.
     python -m cda_rsi.sanity_gate baselines --workers 4
     python -m cda_rsi.sanity_gate check  --checkpoint CK --module policy_0 --workers 4
     python -m cda_rsi.sanity_gate status
+    python -m cda_rsi.sanity_gate calibrate --workers 4
     python -m cda_rsi.sanity_gate curve  --run RUN_DIR --out OUT --workers 4 [--watch]
 
 Why: a design review found the base L0 agent losing about 1.2% at settlement, no better than a
@@ -14,10 +15,15 @@ its gains would be measured against the wrong floor.
 The rule (`decide`). The candidate, the passive seat (the evaluator's `idle`) and the random
 trader (`random`) are scored on the validation split of the frozen evaluator, so all three play
 the same cells with the same seeds. The candidate passes when its record is `ok` (no invariant
-hits) and, against each baseline, its cell means are higher on average and a one-sided paired
-t-test over the cells separates them after Holm's correction for the two baselines. The score is
-the evaluator's: liquidation value in the closed regimes, settlement at the fundamental in the
-exogenous ones, never the mark.
+hits) and, against each baseline, its cell means over the panel's `edge` cells are higher on
+average and a one-sided paired t-test over those cells separates them after Holm's correction for
+the two baselines; and over the `no_harm` cells its mean is at most the panel's `no_harm_margin`
+below passive (panel version 4; an older record has no roles and every cell is an edge cell).
+The score is the evaluator's: liquidation value in the closed regimes, settlement at the
+fundamental in the exogenous ones, never the mark.
+
+`calibrate` checks the panel itself: a known public rule (the validation market maker) must pass
+clearly and the random trader must not, or no agent could pass it either (docs/sanity_gate.md).
 
 A pass is stored in the gate file (`CDA_RSI_SANITY_GATE`, default `~/.cda_rsi/sanity_gate.json`)
 with the evaluator digest it was measured under. `require` is called by every loop above L0
@@ -58,8 +64,9 @@ BASELINES = {
 }
 ALPHA = 0.05
 SPLIT = "validation"
-#: The exogenous regimes, reported beside the full score (the design review's -1.2% is theirs).
-EXO_REGIMES = ("exo_settlement", "exo_replay_btc")
+#: The do-no-harm margin for records that do not carry one (panel version 3 and earlier have no
+#: `no_harm` cells, so it is never used for them).
+NO_HARM_MARGIN = 1e-4
 
 
 class SanityGateClosed(RuntimeError):
@@ -83,15 +90,28 @@ def _utc() -> str:
 # --- the rule -------------------------------------------------------------------------------
 
 
-def _cell_means(record: Dict[str, Any]) -> Dict[tuple, float]:
-    return {(c["opponent"], c["regime"]): float(c["return_mean"]) for c in record["cells"]}
+def role(cell: Dict[str, Any]) -> str:
+    """A cell's role: `edge` (carries information) or `no_harm`. Records from panel version 3
+    and earlier have no roles, and every cell counts as `edge`, as the gate always did."""
+    return cell.get("role", "edge")
 
 
-def paired_test(candidate: Dict[str, Any], baseline: Dict[str, Any]) -> Dict[str, Any]:
-    """Candidate minus baseline over the cells both played: mean, wins and a one-sided p."""
+def _cell_means(record: Dict[str, Any], which: Optional[str] = None) -> Dict[tuple, float]:
+    return {
+        (c["opponent"], c["regime"]): float(c["return_mean"])
+        for c in record["cells"]
+        if which is None or role(c) == which
+    }
+
+
+def paired_test(
+    candidate: Dict[str, Any], baseline: Dict[str, Any], which: Optional[str] = "edge"
+) -> Dict[str, Any]:
+    """Candidate minus baseline over the cells both played (by default the `edge` cells):
+    mean, wins and a one-sided p."""
     from scipy import stats as st
 
-    a, b = _cell_means(candidate), _cell_means(baseline)
+    a, b = _cell_means(candidate, which), _cell_means(baseline, which)
     keys = sorted(set(a) & set(b))
     if set(a) != set(b):
         raise ValueError("candidate and baseline were scored on different cells")
@@ -112,10 +132,25 @@ def paired_test(candidate: Dict[str, Any], baseline: Dict[str, Any]) -> Dict[str
     }
 
 
+def no_harm(candidate: Dict[str, Any], passive: Dict[str, Any]) -> Dict[str, Any]:
+    """The do-no-harm check (panel version 4): over the `no_harm` cells, the candidate's mean
+    minus passive's is at least `-no_harm_margin`. No such cells: nothing to check, it holds."""
+    a, b = _cell_means(candidate, "no_harm"), _cell_means(passive, "no_harm")
+    if set(a) != set(b):
+        raise ValueError("candidate and passive were scored on different no-harm cells")
+    margin = candidate.get("no_harm_margin")
+    margin = NO_HARM_MARGIN if margin is None else float(margin)
+    if not a:
+        return {"cells": 0, "diff": None, "margin": margin, "held": True}
+    diff = float(np.mean([a[k] - b[k] for k in a]))
+    return {"cells": len(a), "diff": diff, "margin": margin, "held": bool(diff >= -margin)}
+
+
 def decide(
     candidate: Dict[str, Any], baselines: Dict[str, Dict[str, Any]], alpha: float = ALPHA
 ) -> Dict[str, Any]:
-    """Whether `candidate` beats every baseline record; all records from one evaluator."""
+    """Whether `candidate` beats every baseline record on the edge cells and does no harm on
+    the no-harm cells; all records from one evaluator."""
     from cda_rsi.evaluator import stats
 
     digests = {r["evaluator"]["digest"] for r in [candidate, *baselines.values()]}
@@ -127,17 +162,22 @@ def decide(
     for n, sep in zip(names, separated):
         tests[n]["separated"] = bool(sep)
         tests[n]["beaten"] = bool(sep and (tests[n]["diff"] or 0.0) > 0)
+    harm = no_harm(candidate, baselines["passive"]) if "passive" in baselines else None
     ok = candidate["status"] == "ok"
     # A seat that reads the hidden fundamental (the oracle) is a ceiling, not a candidate.
     hidden = bool(candidate.get("reads_hidden_state"))
+    beaten = all(t["beaten"] for t in tests.values())
     return {
-        "passed": bool(ok and not hidden and all(t["beaten"] for t in tests.values())),
+        "passed": bool(ok and not hidden and beaten and (harm is None or harm["held"])),
         "candidate_ok": ok,
         "reads_hidden_state": hidden,
         "alpha": alpha,
         "tests": tests,
+        "no_harm": harm,
         "score": candidate["score"],
         "baseline_scores": {n: baselines[n]["score"] for n in names},
+        "edge_score": role_score(candidate, "edge"),
+        "baseline_edge_scores": {n: role_score(baselines[n], "edge") for n in names},
         "exo_score": exo_score(candidate),
         "baseline_exo_scores": {n: exo_score(baselines[n]) for n in names},
         "digest": candidate["evaluator"]["digest"],
@@ -145,7 +185,13 @@ def decide(
 
 
 def exo_score(record: Dict[str, Any]) -> Optional[float]:
-    vals = [c["return_mean"] for c in record["cells"] if c["regime"] in EXO_REGIMES]
+    """The mean over the exogenous-market cells (regimes named `exo_*`)."""
+    vals = [c["return_mean"] for c in record["cells"] if c["regime"].startswith("exo_")]
+    return float(np.mean(vals)) if vals else None
+
+
+def role_score(record: Dict[str, Any], which: str) -> Optional[float]:
+    vals = [c["return_mean"] for c in record["cells"] if role(c) == which]
     return float(np.mean(vals)) if vals else None
 
 
@@ -155,8 +201,22 @@ def exo_score(record: Dict[str, Any]) -> Optional[float]:
 def _slim(record: Dict[str, Any]) -> Dict[str, Any]:
     keep = ("evaluator", "candidate", "split", "status", "score", "score_sem", "marked_score")
     out = {k: record[k] for k in keep}
+    for k in ("edge_score", "no_harm_score", "no_harm_margin", "reads_hidden_state"):
+        if k in record:
+            out[k] = record[k]
     out["cells"] = [
-        {k: c[k] for k in ("opponent", "regime", "return_mean", "return_sem", "marked_return_mean")}
+        {
+            k: c[k]
+            for k in (
+                "opponent",
+                "regime",
+                "role",
+                "return_mean",
+                "return_sem",
+                "marked_return_mean",
+            )
+            if k in c
+        }
         for c in record["cells"]
     ]
     out["invariant_hits"] = record["invariants"]["hits"]
@@ -221,6 +281,84 @@ def check(
         with open(path, "w") as fh:
             json.dump(result, fh, indent=2, default=str)
     return result
+
+
+# --- calibration ----------------------------------------------------------------------------
+
+#: The public rule the panel must let pass (panel version 4): the validation market maker.
+CALIBRATION_RULE = "mm_tight"
+#: How clearly it must pass: its edge-cell p against passive.
+CALIBRATION_P = 0.01
+
+
+def calibration(
+    rule: Dict[str, Any], base: Dict[str, Dict[str, Any]], p_max: float = CALIBRATION_P
+) -> Dict[str, Any]:
+    """Whether the panel can say yes and no. Run before a panel is frozen; a panel that fails
+    cannot pass any agent.
+
+    - `rule_separates`: a known public rule (`rule`, a slim record) beats both baselines on
+      the edge cells, with its p against passive below `p_max`;
+    - `gate_reachable`: the same rule sitting out the no-harm cells (its edge cells, passive's
+      no-harm cells) passes the whole gate, so a policy that tells the markets apart can pass;
+    - `random_fails`: the random trader neither beats passive on the edge cells nor holds the
+      do-no-harm check.
+
+    The rule's own no-harm result is reported, not required: a scripted market maker quotes in
+    every market, and knowing where not to is what the gate asks of a learned policy."""
+    res = decide(rule, base)
+    reach_rec = dict(
+        rule,
+        cells=[
+            c if role(c) == "edge" else dict(c, return_mean=float(p["return_mean"]))
+            for c, p in zip(
+                sorted(rule["cells"], key=lambda c: (c["opponent"], c["regime"])),
+                sorted(base["passive"]["cells"], key=lambda c: (c["opponent"], c["regime"])),
+            )
+        ],
+    )
+    reach = decide(reach_rec, base)
+    rand = paired_test(base["random"], base["passive"])
+    rand_harm = no_harm(base["random"], base["passive"])
+    checks = {
+        "rule_separates": bool(
+            all(t["beaten"] for t in res["tests"].values())
+            and (res["tests"]["passive"]["p"] if res["tests"]["passive"]["p"] is not None else 1.0)
+            < p_max
+        ),
+        "gate_reachable": bool(reach["passed"]),
+        "random_fails": not bool((rand["diff"] or 0.0) > 0 and (rand["p"] or 1.0) < ALPHA)
+        and not (rand_harm["cells"] and rand_harm["held"]),
+    }
+    return {
+        "calibrated": all(checks.values()),
+        "checks": checks,
+        "p_max": p_max,
+        "rule": rule["candidate"],
+        "rule_result": res,
+        "rule_sitting_out_no_harm": reach,
+        "random_vs_passive": rand,
+        "random_no_harm": rand_harm,
+        "digest": rule["evaluator"]["digest"],
+    }
+
+
+def calibrate(
+    workers: int,
+    rule_name: str = CALIBRATION_RULE,
+    baselines_cache: Optional[str] = None,
+    p_max: float = CALIBRATION_P,
+) -> Dict[str, Any]:
+    """Score the panel's validation opponent `rule_name` as a candidate and run `calibration`."""
+    from cda_rsi.evaluator import panel as panel_mod
+    from cda_rsi.evaluator.score import score
+
+    specs = {o["name"]: o for o in panel_mod.opponent_specs(panel_mod.load_panel(), SPLIT)}
+    if rule_name not in specs:
+        raise ValueError(f"no validation opponent {rule_name!r}; known: {sorted(specs)}")
+    spec = {k: v for k, v in specs[rule_name].items() if k != "split"}
+    base = score_baselines(workers, baselines_cache)
+    return dict(calibration(_slim(score(spec, SPLIT, workers)), base, p_max), utc=_utc())
 
 
 # --- the gate -------------------------------------------------------------------------------
@@ -353,19 +491,23 @@ def curve(
                 "score_sem": rec["score_sem"],
                 "marked_score": rec["marked_score"],
                 "exo_score": res["exo_score"],
+                "edge_score": res["edge_score"],
                 "passed": res["passed"],
                 "tests": res["tests"],
+                "no_harm": res["no_harm"],
                 "baseline_scores": res["baseline_scores"],
                 "baseline_exo_scores": res["baseline_exo_scores"],
+                "baseline_edge_scores": res["baseline_edge_scores"],
                 "digest": res["digest"],
                 "score_wall_s": time.time() - started,
             }
             with open(rows_path, "a") as fh:
                 fh.write(json.dumps(row, default=str) + "\n")
             rows.append(row)
+            harm = res["no_harm"] or {}
             print(
                 f"iter {it} ({row['env_steps']} steps) {module}: {rec['score']:+.3%} "
-                f"exo {res['exo_score']:+.3%} vs passive {res['tests']['passive']['diff']:+.3%} "
+                f"edge {_pct(res['edge_score'])} no-harm {_pct(harm.get('diff'))} vs passive {res['tests']['passive']['diff']:+.3%} "
                 f"(p {_p(res['tests']['passive']['p'])}), random "
                 f"{res['tests']['random']['diff']:+.3%} (p {_p(res['tests']['random']['p'])}) "
                 f"-> {'PASS' if res['passed'] else 'fail'}",
@@ -376,6 +518,10 @@ def curve(
 
 def _p(p: Optional[float]) -> str:
     return "-" if p is None else f"{p:.3g}"
+
+
+def _pct(v: Optional[float]) -> str:
+    return "-" if v is None else f"{v:+.3%}"
 
 
 def _read_rows(path: str) -> List[Dict[str, Any]]:
@@ -390,18 +536,21 @@ def render_curve(rows: Sequence[Dict[str, Any]], base: Dict[str, Dict[str, Any]]
         return "-" if v is None else f"{v:+.3%}"
 
     lines = [
-        f"Passive: {pct(base['passive']['score'])} (exo {pct(exo_score(base['passive']))}); "
-        f"random: {pct(base['random']['score'])} (exo {pct(exo_score(base['random']))}).",
+        f"Passive: {pct(base['passive']['score'])} (edge "
+        f"{pct(role_score(base['passive'], 'edge'))}); random: {pct(base['random']['score'])} "
+        f"(edge {pct(role_score(base['random'], 'edge'))}).",
         "",
-        "| run | iteration | env steps | module | score | sem | exo regimes | vs passive (p) "
-        "| vs random (p) | gate |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| run | iteration | env steps | module | score | sem | edge cells | no-harm vs passive "
+        "| vs passive (p) | vs random (p) | gate |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in sorted(rows, key=lambda r: (r.get("run", ""), r["iteration"], r["module"])):
         t = r["tests"]
+        harm = r.get("no_harm") or {}
         lines.append(
             f"| {r.get('run', '')} | {r['iteration']} | {r['env_steps'] or '-'} | {r['module']} | "
-            f"{pct(r['score'])} | {r['score_sem']:.3%} | {pct(r['exo_score'])} | "
+            f"{pct(r['score'])} | {r['score_sem']:.3%} | {pct(r.get('edge_score'))} | "
+            f"{pct(harm.get('diff'))} | "
             f"{pct(t['passive']['diff'])} ({_p(t['passive']['p'])}) | "
             f"{pct(t['random']['diff'])} ({_p(t['random']['p'])}) | "
             f"{'pass' if r['passed'] else 'fail'} |"
@@ -418,19 +567,19 @@ def plot_curve(rows: Sequence[Dict[str, Any]], base: Dict[str, Dict[str, Any]], 
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), sharex=True)
     for ax, key, title in (
         (axes[0], "score", "Validation score (all regimes)"),
-        (axes[1], "exo_score", "Exogenous regimes (settlement)"),
+        (axes[1], "edge_score", "Edge cells (the gate's tests)"),
     ):
         series: Dict[str, List[tuple]] = {}
         for r in rows:
             x = r["env_steps"] if r["env_steps"] is not None else r["iteration"]
             series.setdefault(f"{r.get('run', '')} {r['module']}".strip(), []).append(
-                (x, 100 * r[key])
+                (x, 100 * (r.get(key) or 0.0))
             )
         for label, pts in sorted(series.items()):
             pts.sort()
             ax.plot([p[0] for p in pts], [p[1] for p in pts], marker="o", ms=3, label=label)
         for name, style in (("passive", "--"), ("random", ":")):
-            v = base[name]["score"] if key == "score" else exo_score(base[name])
+            v = base[name]["score"] if key == "score" else role_score(base[name], "edge")
             ax.axhline(100 * v, color="k", ls=style, lw=1, label=f"{name} {v:+.2%}")
         ax.set_title(title)
         ax.set_xlabel("env steps")
@@ -460,6 +609,11 @@ def main(argv=None) -> int:
     c.add_argument("--baselines", default=None, help="cache for the baseline records")
     c.add_argument("--out", default=None, help="also write the result here")
     sub.add_parser("status", help="is the gate open under the current evaluator?")
+    ca = sub.add_parser("calibrate", help="can the panel pass a known public rule?")
+    ca.add_argument("--rule", default=CALIBRATION_RULE, help="a validation opponent's name")
+    ca.add_argument("--workers", type=int, default=1)
+    ca.add_argument("--baselines", default=None, help="cache for the baseline records")
+    ca.add_argument("--out", default=None, help="also write the result here")
     cu = sub.add_parser("curve", help="score a run's checkpoints against both baselines")
     cu.add_argument("--run", nargs="+", required=True, help="gym-CDA run directories")
     cu.add_argument("--out", required=True)
@@ -476,12 +630,29 @@ def main(argv=None) -> int:
     if args.cmd == "baselines":
         base = score_baselines(args.workers, args.cache)
         for n, r in base.items():
-            print(f"{n}: {r['score']:+.4%} (exo {exo_score(r):+.4%}) [{r['status']}]")
+            print(
+                f"{n}: {r['score']:+.4%} (edge {_pct(role_score(r, 'edge'))}, no-harm "
+                f"{_pct(role_score(r, 'no_harm'))}) [{r['status']}]"
+            )
         return 0
     if args.cmd == "status":
         st = status()
         print(("OPEN: " if st["open"] else "CLOSED: ") + st["reason"])
         return 0 if st["open"] else 3
+    if args.cmd == "calibrate":
+        res = calibrate(args.workers, args.rule, args.baselines)
+        text = json.dumps(res, indent=2, default=str)
+        if args.out:
+            with open(args.out, "w") as fh:
+                fh.write(text + "\n")
+        r, harm = res["rule_result"], res["rule_result"]["no_harm"] or {}
+        print(
+            f"{args.rule}: edge {_pct(r['edge_score'])}, vs passive "
+            f"{_pct(r['tests']['passive']['diff'])} (p {_p(r['tests']['passive']['p'])}), vs "
+            f"random (p {_p(r['tests']['random']['p'])}), no-harm {_pct(harm.get('diff'))}; "
+            f"checks {res['checks']} -> {'CALIBRATED' if res['calibrated'] else 'NOT calibrated'}"
+        )
+        return 0 if res["calibrated"] else 1
     if args.cmd == "check":
         res = check(args.checkpoint, args.module, args.workers, args.baselines)
         text = json.dumps(res, indent=2, default=str)

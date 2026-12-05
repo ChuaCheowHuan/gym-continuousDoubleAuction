@@ -120,12 +120,15 @@ def score(
             if len(examples) < 10:
                 examples.append(dict(ex, **lab))
 
+    roles = {r["name"]: r.get("role", "edge") for r in panel_mod.regimes(panel, split)}
     cell_rows = []
     for (opp, reg), rows in cells.items():
         returns = [r["nav_return"] for r in rows]
         cell = {
             "opponent": opp,
             "regime": reg,
+            # Panel version 4: `edge` cells carry information, `no_harm` cells do not.
+            "role": roles.get(reg, "edge"),
             **{f"return_{k}": v for k, v in summary(returns).items()},
             "marked_return_mean": float(np.mean([r["marked_return"] for r in rows])),
             "final_position_mean_abs": float(np.mean([abs(r["final_position"]) for r in rows])),
@@ -136,6 +139,10 @@ def score(
         cell_rows.append(cell)
 
     cell_means = [c["return_mean"] for c in cell_rows]
+    by_role = {
+        role: [c["return_mean"] for c in cell_rows if c["role"] == role]
+        for role in ("edge", "no_harm")
+    }
     all_returns = [r["nav_return"] for rows in cells.values() for r in rows]
     activity = {}
     for k in ACTIVITY:
@@ -156,6 +163,11 @@ def score(
         "status": "ok" if ok else "rejected",
         "score": float(np.mean(cell_means)) if cell_means else None,
         "score_sem": summary(all_returns)["sem"],
+        # The mean over the cells of each role (panel version 4); the sanity gate tests the
+        # edge cells and checks the no-harm mean against `no_harm_margin`.
+        "edge_score": float(np.mean(by_role["edge"])) if by_role["edge"] else None,
+        "no_harm_score": float(np.mean(by_role["no_harm"])) if by_role["no_harm"] else None,
+        "no_harm_margin": panel["protocol"].get("no_harm_margin"),
         # gym-CDA's marked NAV, for comparison only: the gap to `score` is profit that exists
         # only at the mark (play.play_episode).
         "marked_score": float(np.mean([c["marked_return_mean"] for c in cell_rows]))
