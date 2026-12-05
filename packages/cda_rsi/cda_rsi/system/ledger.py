@@ -65,7 +65,10 @@ class Ledger(ShadowBroker):
             self.last_mid = mid
         new: List[Fill] = []
         for f in broker.fills_since(self._since):
-            key = (str(f.order), f.t, f.qty, f.price, f.side)
+            # The execution id when the broker gives one: fields alone cannot tell two equal
+            # partial fills in one second apart (#28).
+            exec_id = getattr(f, "exec_id", "")
+            key = ("exec", exec_id) if exec_id else (str(f.order), f.t, f.qty, f.price, f.side)
             if key in self._seen:
                 continue
             self._seen.add(key)

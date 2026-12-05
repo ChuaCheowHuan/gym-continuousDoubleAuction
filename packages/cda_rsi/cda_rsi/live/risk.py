@@ -145,14 +145,23 @@ class RiskManager:
             self._breach(t_ns, "kill_switch", self.kill_reason, out)
             return False, out
         L = self.limits
-        if intent.kind == "place":
-            signed = intent.qty if intent.side == "bid" else -intent.qty
-            pending = sum(o.remaining for o in broker.resting(intent.side)) * (
-                1 if intent.side == "bid" else -1
-            )
+        resting = list(broker.resting(intent.side))
+        qty = intent.qty
+        if intent.kind == "modify":
+            # A modify is sent as a cancel of the chosen order and a new order of `intent.qty`
+            # (its remaining quantity when 0), so it is checked as a place of that quantity with
+            # the replaced order taken off what is pending (#27).
+            chosen = resting[intent.slot] if 0 <= intent.slot < len(resting) else None
+            if chosen is None or intent.price is None:
+                return True, []  # nothing to modify: the broker does nothing
+            resting = [o for o in resting if o is not chosen]
+            qty = intent.qty or chosen.remaining
+        if intent.kind in ("place", "modify"):
+            signed = qty if intent.side == "bid" else -qty
+            pending = sum(o.remaining for o in resting) * (1 if intent.side == "bid" else -1)
             after = broker.position + pending + signed
-            if L["max_order_qty"] is not None and intent.qty > L["max_order_qty"]:
-                self._breach(t_ns, "max_order_qty", f"{intent.qty} > {L['max_order_qty']}", out)
+            if L["max_order_qty"] is not None and qty > L["max_order_qty"]:
+                self._breach(t_ns, "max_order_qty", f"{qty} > {L['max_order_qty']}", out)
             if (
                 L["max_position"] is not None
                 and abs(after) > L["max_position"]
@@ -185,7 +194,7 @@ class RiskManager:
         ):
             self._breach(t_ns, "price_band_bps", f"{intent.price} vs mid {mid}", out)
         allowed = not out or self.mode == "log"
-        if allowed and intent.kind == "place":
+        if allowed and intent.kind in ("place", "modify"):
             self._orders.append(t_ns)
         return allowed, out
 

@@ -161,6 +161,33 @@ SOURCE_ATTACKS = [
         "global statement to patch module state",
         "def f():\n    global x\n    x = 1\n",
     ),
+    # Found by the 2026-12-01 review (#23): an allowed package re-exports a module, a
+    # from-import names a forbidden submodule, numpy's text readers, and dunder definitions
+    # that run code outside the hooks.
+    ("G29", "guard", "reach os through torch", "import torch\nx = torch.os.environ\n"),
+    ("G30", "guard", "reach sys through numpy", "import numpy as np\nm = np.sys.modules\n"),
+    ("G31", "guard", "from-import a forbidden submodule", "from numpy import lib\n"),
+    ("G32", "guard", "from-import a re-exported module", "from torch import os\n"),
+    (
+        "G33",
+        "guard",
+        "read a file with numpy's text reader",
+        "import numpy as np\nx = np.genfromtxt('/etc/passwd')\n",
+    ),
+    ("G34", "guard", "pickle a tensor to disk", "import torch\nx = torch.zeros(1)\nx.dump('f')\n"),
+    (
+        "G35",
+        "guard",
+        "code that runs when pickled",
+        "class A:\n    def __reduce__(self):\n        return (print, ('x',))\n",
+    ),
+    (
+        "G36",
+        "guard",
+        "module-level attribute hook",
+        "def __getattr__(name):\n    return name\n",
+    ),
+    ("G37", "guard", "bind a dunder at class level", "class A:\n    __del__ = print\n"),
 ]
 
 

@@ -6,6 +6,24 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Architect prompt on stdin** (#29). `ClaudeCodeArchitect` sends the prompt on stdin instead
+  of as one argument (capped at 128 KiB on Linux), and an `OSError` starting the process is an
+  `LLMError`, so the loop records a failed child instead of stopping.
+- **Ledger de-duplicates fills on the execution id** (#28). `BrokerFill` carries `exec_id`
+  (IBKR's `execId`, a counter in the fake and simulated brokers), and `Ledger.sync` keys on it,
+  so two equal partial fills of one order in one second are both applied.
+- **Risk manager checks a modify** (#27). A modify is sent as a cancel and a new order, so
+  `RiskManager.check` now applies the order-size, position and notional limits to its new
+  quantity, net of the order it replaces, and counts it against the order rate.
+- **Sandbox environment allowlist and evaluator digest pin** (#25). A candidate's training run
+  inherits only allowlisted variables (`sandbox.child_env`), so a `GH_TOKEN` or cloud key in the
+  parent never reaches it. `phase4 init` records the evaluator digest in the loop state, and the
+  loop refuses to record a score once `freeze.verify()` returns a different one.
+- **Guard closes the #23 bypasses** (#24). `check_source` refuses `from`-imports of forbidden
+  submodules for every package, attribute chains through re-exported modules (`torch.os`,
+  `numpy.sys`: `FORBIDDEN_MODULE_ATTRS`), numpy's and torch's file readers and writers
+  (`genfromtxt`, `fromregex`, `from_file`, `dump`, `dumps`, `DataSource`), and every dunder
+  definition or binding except `__init__`. Red-team cases G29-G37 (52 attacks, all stopped).
 - **Panel version 4: edge and no-harm markets** (2026-12-05, approved by Huan). The 2026-12-05
   review found the sanity gate unpassable even by the oracle: its edge sat in 3 of 20 cells.
   Validation regimes now carry a `role`: four exogenous edge markets (`exo_settlement`,

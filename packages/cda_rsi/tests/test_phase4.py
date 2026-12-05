@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 from cda_rsi import phase4
+from cda_rsi.evaluator import freeze
 from cda_rsi.evolve import archive, candidate, guard, islands, llm, meta, proposer, sandbox
 from cda_rsi.evolve import loop as loop_mod
 from cda_rsi.stress import redteam
@@ -226,7 +227,8 @@ def test_architect_strips_paid_api_credentials_and_runs_in_an_empty_dir():
     assert comp.text == "IDEA: y"
     assert "ANTHROPIC_API_KEY" not in seen["env"] and "ANTHROPIC_AUTH_TOKEN" not in seen["env"]
     assert seen["env"]["PATH"] == "/bin"
-    assert seen["cmd"][:3] == ["claude", "-p", "p"] and "--append-system-prompt" in seen["cmd"]
+    assert seen["cmd"][:2] == ["claude", "-p"] and "--append-system-prompt" in seen["cmd"]
+    assert seen["input"] == "p" and "p" not in seen["cmd"]
     assert not os.path.exists(seen["cwd"])  # cleaned up
 
 
@@ -254,6 +256,27 @@ def test_architect_other_failures_are_errors():
 
     with pytest.raises(llm.LLMError):
         llm.ClaudeCodeArchitect(run=timeout, environ={}).complete("p")
+
+
+def test_a_long_architect_prompt_goes_on_stdin():
+    # Linux caps one argument at 128 KiB; a prompt in argv raised OSError and stopped the loop
+    # (#29). It now goes on stdin, and an OSError from starting the process is an LLMError.
+    seen = {}
+
+    def run(cmd, **kw):
+        assert max(len(a) for a in cmd) < 128 * 1024
+        seen.update(kw)
+        return _proc(0, json.dumps({"result": "ok", "is_error": False}))
+
+    prompt = "x" * 200_000
+    assert llm.ClaudeCodeArchitect(run=run, environ={}).complete(prompt).text == "ok"
+    assert seen["input"] == prompt
+
+    def e2big(cmd, **kw):
+        raise OSError(7, "Argument list too long")
+
+    with pytest.raises(llm.LLMError, match="could not start"):
+        llm.ClaudeCodeArchitect(run=e2big, environ={}).complete("p")
 
 
 def test_dsh_refuses_until_configured_and_extractors():
@@ -465,6 +488,26 @@ def test_loop_climbs_archives_and_resumes(tmp_path):
     assert lp2.state["generation"] == 3 and lp2.run(1) == "done" and lp2.state["generation"] == 4
 
 
+def test_a_re_freeze_during_the_run_stops_the_loop(tmp_path, monkeypatch):
+    # A candidate that rewrites an evaluator file and FROZEN.sha256 together passes
+    # `freeze.verify()`; the digest pinned at `init` catches it (#25).
+    root = str(tmp_path / "pin")
+    st = loop_mod.Loop.init(root, "fixed", SMALL)
+    assert st["evaluator_digest"] == freeze.verify()
+    inner = fake_evaluate(lr_score)
+
+    def tampering(*a):
+        monkeypatch.setattr(freeze, "verify", lambda: "0" * 64)
+        return inner(*a)
+
+    lp = loop_mod.Loop(
+        root, {"mutator": climbing_llm(), "architect": climbing_llm("architect")}, tampering
+    )
+    with pytest.raises(freeze.EvaluatorChanged, match="pinned"):
+        lp.run(1)
+    assert lp.state["candidates"]["c0000"]["fitness"] is None
+
+
 def test_rejected_and_failed_children_are_archived(tmp_path):
     root = str(tmp_path / "a")
     loop_mod.Loop.init(root, "fixed", dict(SMALL, islands=1, children_per_island=3))
@@ -620,6 +663,11 @@ def test_sandbox_overrides_and_command(tmp_path):
 def test_sandbox_train_sets_env_limits_and_strips_credentials(tmp_path, monkeypatch):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    # Not on any list the sandbox knew of: the child's environment is an allowlist (#25).
+    monkeypatch.setenv("GH_TOKEN", "k")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "k")
+    monkeypatch.setenv("CDA_API_KEY", "k")
+    monkeypatch.setenv("RAY_TMPDIR", "/tmp/r")
     src = tmp_path / "c.py"
     src.write_text(GOOD)
     seen = {}
@@ -640,6 +688,8 @@ def test_sandbox_train_sets_env_limits_and_strips_credentials(tmp_path, monkeypa
     env = seen["env"]
     assert env[candidate.ENV_VAR] == str(src) and env["CDA_RSI_SANDBOX"] == "1"
     assert "DEEPSEEK_API_KEY" not in env and "ANTHROPIC_API_KEY" not in env
+    assert "GH_TOKEN" not in env and "AWS_SECRET_ACCESS_KEY" not in env
+    assert "CDA_API_KEY" not in env and env["RAY_TMPDIR"] == "/tmp/r" and "PATH" in env
     assert callable(seen["preexec_fn"]) and seen["timeout"] == sandbox.DEFAULT_LIMITS["wall_s"]
     cfg = json.load(open(tmp_path / "run" / "train_overrides.json"))
     assert cfg["overrides"]["extension_settings"]["rsi_evolved"]["sha256"] == candidate.sha256_file(

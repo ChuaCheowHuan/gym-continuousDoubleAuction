@@ -46,6 +46,9 @@ class BrokerFill:
     qty: float
     price: float
     fee: float = 0.0
+    #: The broker's id for this execution (IBKR's `execId`). Two partial fills of one order at
+    #: one price in one second differ only here (#28).
+    exec_id: str = ""
 
 
 class Broker:
@@ -194,7 +197,11 @@ class FakeBroker(Broker):
         fee = q * price * self.taker_fee
         self.pos += signed
         self.cash -= signed * price + fee
-        self.fills.append(BrokerFill(self.clock(), order_id, o.side, q, price, fee))
+        self.fills.append(
+            BrokerFill(
+                self.clock(), order_id, o.side, q, price, fee, exec_id=f"F{len(self.fills) + 1}"
+            )
+        )
         if o.filled >= o.qty - 1e-12:
             o.status = "filled"
 

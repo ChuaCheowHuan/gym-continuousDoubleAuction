@@ -44,6 +44,53 @@ class SandboxUnsupported(RuntimeError):
     """This platform cannot apply the sandbox's limits, so no candidate runs on it."""
 
 
+#: Environment variables the candidate's training run inherits; everything else (tokens, cloud
+#: keys, broker accounts) stays in the parent. Exact names, then prefixes.
+ENV_ALLOW = frozenset(
+    {
+        "PATH",
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "LANG",
+        "LANGUAGE",
+        "TZ",
+        "TERM",
+        "TMPDIR",
+        "TEMP",
+        "TMP",
+        "SHELL",
+        "VIRTUAL_ENV",
+        "CONDA_PREFIX",
+        "LD_LIBRARY_PATH",
+        "SYSTEMROOT",
+        "SYSTEMDRIVE",
+        "WINDIR",
+        "COMSPEC",
+        "PATHEXT",
+        "USERPROFILE",
+        "LOCALAPPDATA",
+        "APPDATA",
+        "NUMBER_OF_PROCESSORS",
+    }
+)
+ENV_ALLOW_PREFIXES = ("CDA_", "RAY_", "PYTHON", "OMP_", "MKL_", "CUDA_", "NVIDIA_", "LC_")
+#: Names refused even when a prefix would let them through.
+ENV_DENY_WORDS = ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "CREDENTIAL")
+
+
+def child_env(parent: Mapping[str, str]) -> Dict[str, str]:
+    """The allowlisted part of `parent` (#25)."""
+    out = {}
+    for name, value in parent.items():
+        up = name.upper()
+        if any(w in up for w in ENV_DENY_WORDS):
+            continue
+        if up in ENV_ALLOW or up.startswith(ENV_ALLOW_PREFIXES):
+            out[name] = value
+    return out
+
+
 def limits_supported() -> bool:
     """True where `resource.setrlimit` and `preexec_fn` exist (Linux, macOS), not on Windows."""
     return os.name == "posix" and importlib.util.find_spec("resource") is not None
@@ -125,11 +172,10 @@ def train(
     config = noise_floor.write_config(
         overrides_for(source, sha), os.path.join(run_dir, "train_overrides.json")
     )
-    env = dict(os.environ, OMP_NUM_THREADS="1", CDA_RSI_SANDBOX="1")
+    env = child_env(os.environ)
+    env.update(OMP_NUM_THREADS="1", CDA_RSI_SANDBOX="1")
     env[cand_mod.ENV_VAR] = os.path.abspath(source_path)
     env.setdefault("CDA_LOG_LEVEL", "WARNING")
-    for var in ("DEEPSEEK_API_KEY", "ANTHROPIC_API_KEY", "IBKR_ACCOUNT"):
-        env.pop(var, None)  # the candidate's run needs no credential
     cmd = command(seed, os.path.join(run_dir, "train"), tier, trained, config, bool(lim["netns"]))
     started = time.time()
     with open(os.path.join(run_dir, "train.log"), "w") as log:

@@ -127,7 +127,7 @@ python -m cda_rsi.phase4 report --runs runs/p4/fixed runs/p4/self_edit --out run
 
 ## Phase 5 (stress and transfer)
 
-[docs/phase5.md](docs/phase5.md). A red-team catalogue of 43 attacks on the loop (guard, paths,
+[docs/phase5.md](docs/phase5.md). A red-team catalogue of 52 attacks on the loop (guard, paths,
 self-edits, sandbox, scoring, evaluator, conduct), run against the real defences; its first run
 found native-code and network escapes through allowed libraries and closed them; a 2026-12-01
 review found more guard bypasses the catalogue lacks (issue #23). Conduct checks
