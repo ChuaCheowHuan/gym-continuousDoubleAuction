@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **gym-CDA is no longer required by name (#33, gym-CDA #400).** Nobody holds
+  `gym_continuousDoubleAuction` on PyPI, so installing cda_rsi without gym-CDA would have fetched
+  whatever someone uploaded under it. `dependencies` drops it; the new `gymcda` extra points at
+  gym-CDA's repository (2.7.0, pinned by commit). `tests/test_packaging.py` checks both. The
+  evaluator is unchanged.
 - **L0 arm A5 results** (2026-12-05). Results only: look 1 fails (0 of 18 checkpoints pass), but
   the per-step charge cut the no-harm loss about fourfold (worst −0.23% against A4's −0.94%), and
   the seed mean is positive (+0.004%). What is left is mostly lost against `momentum_fast`.
