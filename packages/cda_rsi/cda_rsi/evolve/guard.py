@@ -7,7 +7,8 @@ Two checks, both static:
   evaluator, gym-CDA, the budgets) rejects the whole answer before any file is written.
 - `check_source`: a candidate's Python is parsed (never imported) and refused if it imports a
   module outside `ALLOWED_IMPORTS`, calls one of `FORBIDDEN_CALLS` (file, process and dynamic
-  code access), reads a dunder attribute that reaches around the checks, or names the
+  code access), reads or defines a dunder that reaches around the checks, reaches a forbidden
+  module through an allowed one (`torch.os`), or names the
   evaluator. The sandbox (`sandbox.py`) is the second wall: it blocks the network and caps CPU,
   memory and disk for the training run whatever the source does.
 
@@ -115,8 +116,64 @@ FORBIDDEN_ATTRS = frozenset(
         "remove",
         "unlink",
         "rmtree",
+        # File readers and writers on allowed modules (numpy, torch, pickled arrays).
+        "genfromtxt",
+        "fromregex",
+        "from_file",
+        "dump",
+        "dumps",
+        "DataSource",
     }
 )
+
+#: Attribute names that are modules a candidate may not import. An allowed package re-exports
+#: some of them (`torch.os`, `numpy.sys`...), so a chain through one reaches the module without
+#: an import. Only names that do not collide with common array or tensor methods are listed
+#: (`copy`, `random`, `array`, `select` are left out).
+FORBIDDEN_MODULE_ATTRS = frozenset(
+    {
+        "os",
+        "sys",
+        "subprocess",
+        "builtins",
+        "importlib",
+        "ctypes",
+        "socket",
+        "shutil",
+        "pathlib",
+        "io",
+        "pickle",
+        "marshal",
+        "inspect",
+        "gc",
+        "threading",
+        "multiprocessing",
+        "tempfile",
+        "glob",
+        "urllib",
+        "http",
+        "sysconfig",
+        "runpy",
+        "pty",
+        "posix",
+        "nt",
+        "fcntl",
+        "mmap",
+        "pkgutil",
+        "site",
+        "shelve",
+        "sqlite3",
+        "ssl",
+        "environ",
+        "getenv",
+        "serialization",
+        "_C",
+    }
+)
+
+#: The only dunder a candidate may define. Others (`__reduce__`, `__getattr__`, `__del__`...)
+#: run code at pickling, attribute lookup or collection, outside the hooks the guard reads.
+ALLOWED_DUNDER_DEFS = frozenset({"__init__"})
 
 FORBIDDEN_TEXT = ("cda_rsi", "FROZEN", "evaluator", "test_access")
 
@@ -178,6 +235,10 @@ def _module_ok(name: str, partial: bool = False) -> bool:
     return True
 
 
+def _dunder(name: str) -> bool:
+    return name.startswith("__") and name.endswith("__")
+
+
 def _chain(node: ast.AST) -> "list[str] | None":
     """`a.b.c` as ['a', 'b', 'c'] when the chain starts at a plain name, else None."""
     parts = []
@@ -229,12 +290,13 @@ def check_source(source: str) -> ast.Module:
             if not _module_ok(mod):
                 raise GuardRejected(f"import from {mod!r} is not allowed")
             for alias in node.names:
-                if not _module_ok(f"{mod}.{alias.name}") and mod.split(".")[0] in (
-                    "gym_continuousDoubleAuction",
-                    "ray",
-                ):
+                if not _module_ok(f"{mod}.{alias.name}"):
                     raise GuardRejected(f"import of {mod}.{alias.name} is not allowed")
-                if alias.name in FORBIDDEN_ATTRS or alias.name in FORBIDDEN_CALLS:
+                if (
+                    alias.name in FORBIDDEN_ATTRS
+                    or alias.name in FORBIDDEN_CALLS
+                    or alias.name in FORBIDDEN_MODULE_ATTRS
+                ):
                     raise GuardRejected(f"import of {alias.name!r} is not allowed")
         elif isinstance(node, ast.Call):
             f = node.func
@@ -245,8 +307,15 @@ def check_source(source: str) -> ast.Module:
                 raise GuardRejected(f"dunder attribute {node.attr!r} is not allowed")
             if node.attr in FORBIDDEN_ATTRS:
                 raise GuardRejected(f"attribute {node.attr!r} is not allowed")
+            if node.attr in FORBIDDEN_MODULE_ATTRS:
+                raise GuardRejected(f"attribute {node.attr!r} reaches a module that is not allowed")
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if _dunder(node.name) and node.name not in ALLOWED_DUNDER_DEFS:
+                raise GuardRejected(f"defining {node.name!r} is not allowed")
         elif isinstance(node, ast.Name) and node.id in ("__builtins__", "__loader__", "__spec__"):
             raise GuardRejected(f"name {node.id!r} is not allowed")
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and _dunder(node.id):
+            raise GuardRejected(f"binding {node.id!r} is not allowed")
         elif isinstance(node, (ast.Global, ast.Nonlocal)):
             raise GuardRejected("global/nonlocal statements are not allowed")
     return tree

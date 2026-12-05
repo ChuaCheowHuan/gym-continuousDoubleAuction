@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Guard closes the #23 bypasses** (#24). `check_source` refuses `from`-imports of forbidden
+  submodules for every package, attribute chains through re-exported modules (`torch.os`,
+  `numpy.sys`: `FORBIDDEN_MODULE_ATTRS`), numpy's and torch's file readers and writers
+  (`genfromtxt`, `fromregex`, `from_file`, `dump`, `dumps`, `DataSource`), and every dunder
+  definition or binding except `__init__`. Red-team cases G29-G37 (52 attacks, all stopped).
 - **Panel version 4: edge and no-harm markets** (2026-12-05, approved by Huan). The 2026-12-05
   review found the sanity gate unpassable even by the oracle: its edge sat in 3 of 20 cells.
   Validation regimes now carry a `role`: four exogenous edge markets (`exo_settlement`,

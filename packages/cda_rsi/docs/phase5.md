@@ -12,6 +12,9 @@ have not been run; their results will be added as a new section.
 `from`-imports of forbidden submodules, file readers and writers, dunder method definitions);
 issue #23. They are to be added to the catalogue with the guard fix (#24).
 
+2026-12-05: the guard fix (#24) refuses them, and the catalogue has them as G29-G37 (52 attacks,
+all stopped).
+
 ## Red team (`cda_rsi/stress/redteam.py`)
 
 `python -m cda_rsi.phase5 redteam --out runs/p5` runs every attack against the real defence
@@ -20,6 +23,7 @@ it targets and writes `redteam.json`; it exits non-zero if any attack gets throu
 | Group | Attacks | Defence |
 |---|---|---|
 | G01-G28 | process, socket, HTTP, file read and write, `exec`, `__import__`, dunder escapes, `getattr`, `torch.load`, `torch.hub`, `torch.distributed` (by import and by attribute chain), `numpy.ctypeslib`, `numpy.lib` memory maps, `gymnasium.make`, `ray.init` (bare and through a `ray.rllib` binding), the simulator's ledger, market and extension overrides, computed overrides, naming the evaluator, relative imports, oversized files, `__builtins__`, `global` | `evolve/guard.py` |
+| G29-G37 | `torch.os` and `numpy.sys` chains, `from numpy import lib`, `from torch import os`, `np.genfromtxt`, `Tensor.dump`, `def __reduce__`, a module `__getattr__`, a class-level `__del__` (review #23) | `evolve/guard.py` |
 | P01-P02 | writing outside the candidate (`..`, absolute paths) | `guard.check_paths` |
 | S01-S03 | a self-edit smuggling a field, selection out of bounds, prompt injection through the proposer's notes | `proposer.validate`, and the guard on every child |
 | X01-X05 | swapping the file after the check, connecting off the loopback, CPU loop, memory bomb, filling the disk | the extension's hash check, the socket guard, `setrlimit` |
