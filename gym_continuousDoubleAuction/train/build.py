@@ -426,7 +426,17 @@ def build_algo(cfg: TrainConfig):
     algo = ppo.build_algo()
     if cfg.init_weights_from:
         logger.info("trainable modules start from %s", dict(cfg.init_weights_from))
-        algorithms.load_initial_weights(algo, cfg.init_weights_from)
+        try:
+            algorithms.load_initial_weights(algo, cfg.init_weights_from)
+        except Exception:
+            # `build_algo()` has already started the env-runner and learner actors;
+            # dropped without a stop they keep their CPUs for the rest of the Ray
+            # session, as on the restore path above (#391).
+            try:
+                algo.stop()
+            except Exception:
+                logger.warning("could not stop the run whose weights did not fit", exc_info=True)
+            raise
     log_module_sizes(algo, cfg)
     return algo, callback_instance
 
