@@ -2,8 +2,9 @@
 
 ## 1. Setup
 
-gym-CDA is not on PyPI, so install it first, then this package in editable mode with its test
-extra:
+gym-CDA is not on PyPI and is not a requirement by name (gym-CDA #400), so install it first,
+then this package in editable mode with its test extra, without `gymcda` (that extra would replace
+the checkout with its pinned commit):
 
 ```bash
 pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@<ref>"
@@ -24,11 +25,11 @@ six tests skip and the rest of the suite runs unchanged.
 OMP_NUM_THREADS=1 python -m pytest -q
 ```
 
-The suite has 114 tests and takes under two minutes on a CPU (`OMP_NUM_THREADS=1`). Its files are:
+The suite has 123 tests and takes under two minutes on a CPU (`OMP_NUM_THREADS=1`). Its files are:
 
 | File | What it checks |
 |---|---|
-| `test_extension.py` | Registration through the real entry point, the defaults, every `validate` rule, and that a run not enabling `discorl` imports neither it nor JAX |
+| `test_extension.py` | Registration through the real entry point, the defaults, every `validate` rule, and that a run not enabling `discorl` imports neither it nor JAX; gym-CDA is never required by name, and the import check refuses a missing or out-of-range gym-CDA (#42) |
 | `test_target_policy.py` | The EMA update of the target copy after each optimiser step, and that a copy that stopped matching the module fails loudly |
 | `test_adv_ema.py` | The debiased moments against DiscoRL's formula, and the connector on selected modules and padding |
 | `test_value_norm.py` | The module buffers, the cached `(mean, std)`, de-normalised `compute_values`, the loss on normalised targets, and the connector |
@@ -65,7 +66,8 @@ checks the token is read-only, every action is pinned to a commit SHA, every job
 
 ## 4. Compatibility with gym-CDA
 
-The package depends on `gym_continuousDoubleAuction>=2.1,<3`. Version 2.1.0 is the first that
+The package needs gym-CDA `>=2.1,<3`, checked on import by `cda_discorl/_gym_cda.py` rather than
+by a requirement on the name, which nobody holds on PyPI (#42). Version 2.1.0 is the first that
 lists extensions without importing them, so a run that does not enable `discorl` never imports this
 package or JAX, and the first that reads `extra_trunk_heads`.
 
