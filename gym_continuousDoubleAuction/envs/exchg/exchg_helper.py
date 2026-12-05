@@ -68,6 +68,7 @@ class Exchg_Helper(State_Helper, Action_Helper):
         mark_price_source=UNSET,
         terminal_valuation=UNSET,
         terminal_haircut=UNSET,
+        step_valuation=UNSET,
         matching_rule=UNSET,
         step_clearing=UNSET,
         reward_model=None,
@@ -93,6 +94,8 @@ class Exchg_Helper(State_Helper, Action_Helper):
             terminal_valuation = env_default("terminal_valuation")
         if terminal_haircut is UNSET:
             terminal_haircut = env_default("terminal_haircut")
+        if step_valuation is UNSET:
+            step_valuation = env_default("step_valuation")
         if matching_rule is UNSET:
             matching_rule = env_default("matching_rule")
         if step_clearing is UNSET:
@@ -148,6 +151,13 @@ class Exchg_Helper(State_Helper, Action_Helper):
         terminal_value.validate(terminal_valuation, terminal_haircut)
         self.terminal_valuation = terminal_valuation
         self.terminal_haircut = terminal_haircut
+        # How the steps before the last value an open position for the reward
+        # (terminal_value.py): "mark", or "liquidation" against the book each step.
+        terminal_value.validate_step(step_valuation)
+        self.step_valuation = step_valuation
+        # Each trader's NAV as `step_valuation` valued it on the previous step; cleared
+        # with the accounts, so an episode starts from the starting cash.
+        self._step_nav = {}
 
         self.model_actions = None
         self.LOB_actions = None
@@ -248,6 +258,7 @@ class Exchg_Helper(State_Helper, Action_Helper):
 
         for trader in self.traders:
             trader.acc.reset_acc(trader.ID, self.start_cash.get(trader.ID, self.init_cash))
+        self._step_nav = {}
 
     def mark_price(self):
         """The price every account is marked at this step, or None.
@@ -375,6 +386,7 @@ class Exchg_Helper(State_Helper, Action_Helper):
         last_step = self.t_step + 1 >= self.episode_horizon
         value_at_book = self.terminal_valuation == "liquidation" and last_step
         settle = self.terminal_valuation == "settlement" and last_step
+        step_at_book = self.step_valuation == "liquidation"
         for trader in self.agent_traders:
             # A trader terminated on an earlier step is not scored again. It
             # still holds an account (the NAV-conservation check sums every
@@ -393,7 +405,19 @@ class Exchg_Helper(State_Helper, Action_Helper):
                 )
             elif settle:
                 nav = terminal_value.settlement_nav(trader, self.exogenous.value)
-            rewards = self.set_reward(rewards, trader, nav)
+            prev = None
+            if step_at_book:
+                # Every step's nav_term is the change in the position's value against the
+                # book; the last step still ends at the terminal value. The changes
+                # telescope to the same episode total, so only the timing of the charge for
+                # a position the book cannot absorb moves: it is felt while it is held.
+                if nav is None and not last_step:
+                    nav = terminal_value.terminal_nav(
+                        self.LOB, trader, self.terminal_haircut, self.taker_fee_bps
+                    )
+                prev = self._step_nav.get(trader.ID, trader.acc.prev_nav)
+                self._step_nav[trader.ID] = trader.acc.nav if nav is None else nav
+            rewards = self.set_reward(rewards, trader, nav, prev)
             # After the reward, so the step on which an agent goes bankrupt
             # still carries the observation and reward of its terminal
             # transition, which is what a learner needs to bootstrap it.
@@ -409,9 +433,9 @@ class Exchg_Helper(State_Helper, Action_Helper):
 
     # ---- the components' entry points: what the env and its tests call by name ----
 
-    def set_reward(self, rewards, trader, nav=None):
+    def set_reward(self, rewards, trader, nav=None, prev=None):
         """Score the trader's step into `rewards` (see `RewardModel.set_reward`)."""
-        return self.reward_model.set_reward(rewards, trader, nav)
+        return self.reward_model.set_reward(rewards, trader, nav, prev)
 
     def set_done(self, terminateds, trader):
         """Terminate the trader if it is broke (see `EpisodeStatus.set_done`)."""

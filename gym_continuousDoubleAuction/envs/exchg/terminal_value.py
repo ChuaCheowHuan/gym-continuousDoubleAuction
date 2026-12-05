@@ -18,6 +18,11 @@ convention, not a measured impact, hence a config key.
 `settlement_nav` is the NAV with the position paid at a settlement value instead: the hidden
 fundamental of the `exogenous` key (exogenous.py), the way a cash-settled future expires. No
 book is consulted and no fee is charged, so it needs no haircut.
+
+`step_valuation: "liquidation"` uses `terminal_nav` on every step before the last as well, so
+each step's reward is the change in the position's value against the book. The changes sum to
+the same episode total; the charge for a position the book cannot absorb is felt while it is
+held instead of all at once on the last step.
 """
 
 from __future__ import annotations
@@ -36,6 +41,17 @@ def validate(terminal_valuation: Any, terminal_haircut: Any) -> None:
         )
     if isinstance(terminal_haircut, bool) or not 0 <= float(terminal_haircut) <= 1:
         raise ValueError(f"terminal_haircut must be in [0, 1]; got {terminal_haircut!r}.")
+
+
+#: Accepted values of the `step_valuation` config key.
+STEP_VALUATIONS = ("mark", "liquidation")
+
+
+def validate_step(step_valuation: Any) -> None:
+    if step_valuation not in STEP_VALUATIONS:
+        raise ValueError(
+            f"step_valuation must be one of {STEP_VALUATIONS}; got {step_valuation!r}."
+        )
 
 
 def terminal_nav(LOB: Any, trader: Any, haircut: Any, taker_fee_bps: Any) -> Decimal:
