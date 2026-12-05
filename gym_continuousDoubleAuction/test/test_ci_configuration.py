@@ -112,3 +112,14 @@ class TestThe20261108ReviewHardening:
         for relative in ("docs/18_configuration.md", "docs/26_runbook.md"):
             text = Path(relative).read_text(encoding="utf-8")
             assert "weights_only=True" in text, relative
+
+
+class TestPythonVersionIsPinnedToWhatCiTests:
+    """#369/#398: `python_requires` said `>=3.12`, so pip installed on 3.13, which CI does not
+    test and where a 3.12 checkpoint cannot load (#353). Pinned to the minor CI runs."""
+
+    def test_python_requires_admits_only_the_tested_minor(self):
+        setup = Path("setup.py").read_text(encoding="utf-8")
+        assert 'python_requires=">=3.12,<3.13"' in setup
+        workflow = Path(".github/workflows/tests.yml").read_text(encoding="utf-8")
+        assert set(re.findall(r'python-version:\s*"([\d.]+)"', workflow)) == {"3.12"}

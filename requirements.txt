@@ -9,7 +9,7 @@
 #
 # Python 3.12 (the only version CI tests; developed on 3.12). Ray 2.56
 # supports a wider 3.10-3.14 range in principle, but this repo does not
-# verify it - see setup.py's python_requires.
+# verify it: setup.py's python_requires is ">=3.12,<3.13" (#369).
 
 # --- RL stack -----------------------------------------------------------------
 # Ray 2.56.x hard-pins gymnasium==1.2.2. Do NOT bump gymnasium independently:

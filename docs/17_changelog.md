@@ -5018,3 +5018,12 @@ trading, and the observation carried order flow only as per-frame sums.
   no-information episodes holding 85 to 360 lots and lost 0.2 to 1.4% at liquidation value while
   about breaking even at the mark: one charge on the last of 512 steps was not learned.
 - **Tests**: `test_terminal_valuation.py` 11 to 15. Unit total 2,199, integration 140, suite 2,339; code size 56,722 lines ([14](14_perspective_ai_engineer.md)).
+
+## 131. `python_requires` pinned to 3.12 (2026-12-05)
+
+- **setup.py.** `python_requires=">=3.12,<3.13"` until 3.13 is tested: pip installed on 3.13,
+  which CI does not run and where a 3.12 checkpoint cannot load (#353). Huan chose the pin over a
+  3.13 CI job (#369); the change is #398. The interpreter stamp on every checkpoint (#367) stays.
+- **Docs.** `docs/00` and `requirements.txt` state the pin; the open item leaves 15.
+- **Tests**: `test_ci_configuration.py` 8 to 9. Unit total 2,200, integration 140, suite 2,340
+  ([29](29_fixed_issues.md)).

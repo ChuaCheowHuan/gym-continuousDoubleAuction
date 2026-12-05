@@ -91,8 +91,9 @@ setup(
     cmdclass={"build_py": _BuildPyWithConfig},
     # Only 3.12 is CI-tested (see .github/workflows/tests.yml). >=3.10 is not
     # claimed: numpy stopped shipping 3.10/3.11 wheels partway through its 2.x
-    # series, which is exactly what broke the old 3.11 CI job.
-    python_requires=">=3.12",
+    # series, which is exactly what broke the old 3.11 CI job. <3.13 until 3.13
+    # is tested: a checkpoint does not cross minor versions (#353, #369).
+    python_requires=">=3.12,<3.13",
     install_requires=[
         # What `import gym_continuousDoubleAuction.envs` actually needs. This
         # list used to be "deliberately narrow" on the stated reasoning that

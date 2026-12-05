@@ -84,16 +84,6 @@ whose own validation refuses that combination, and synchronising the choice acro
 work for that package ([#182](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/182))
 ([30](30_extensions.md) §8, [17](17_changelog.md) §100).
 
-### Open from the 2026-11-08 review
-
-**The Python-version decision is still open.** A checkpoint written by
-Python 3.12 can fail - or segfault the test process - under 3.13 (#353). The code and test halves
-are fixed and in [29](29_fixed_issues.md#from-the-2026-11-08-review): every save now stamps its
-interpreter and a mismatch is refused before unpickling (#367), and the one 3.12-pickled fixture
-test skips on another minor (#368). What remains is the choice in #369: pin `python_requires` to
-3.12, or support 3.13 and its CI job. That needs a decision, so it is `req_human`; the change
-that follows it is #398 (`agent`).
-
 ### Open from the 2026-11-09 review
 
 **The Docker images are not hardened** (#377). `docker/ml/dockerfile_ray_torch` and
