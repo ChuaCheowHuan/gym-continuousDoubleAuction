@@ -21,8 +21,10 @@ same markets, and two candidates' scores are paired.
 The **score** is the mean over cells of the candidate's NAV return per episode, with its final
 position valued at **liquidation value**: what it fetches against the final book (bids for a
 long, asks for a short, own orders skipped, taker fee paid), and whatever the visible book
-cannot absorb valued at the deepest visible price moved `liquidation_haircut` (0.5) against
-the holder. gym-CDA's own NAV, marked at the mid, is reported beside it as `marked_score`.
+cannot absorb valued at the deepest price reached moved `liquidation_haircut` (0.5) against
+the holder. Seats on one side share the book pro rata (`play.liquidation_values`, gym-CDA
+#394): each resting order is split between the seats still closing, in proportion to what each
+has left, its owner left out, as gym-CDA's `liquidation_sharing: "pro_rata"` does in training. gym-CDA's own NAV, marked at the mid, is reported beside it as `marked_score`.
 
 Why not the marked NAV: the first trained league scored **+36% at the mark and −16% at
 liquidation value** on the same episodes (16 modules, 8 seeds). It ends episodes long thousands of contracts in a
@@ -153,7 +155,8 @@ Each re-freeze was a reviewed change, merged with its new `FROZEN.sha256`. The d
 | 2026-12-03 | `88bf31f6` | 2 | The `Module` seat carries an lstm module's recurrent state (gym-CDA #401); stateless modules play exactly as before | #41 |
 | 2026-12-04 | `eb53188c` | 3 | Every seat at the training order sizes (`mkt_max_size` 10, `limit_size_multiple` 2) and a 16-print trade tape in the observation, older modules fed the width they know (gym-CDA 2.6; approved by Huan) | #44 |
 | 2026-12-04 | `4b997b77` | 3 | The baseline seats (`oracle`, `large_print`, `predictor`) moved into the evaluator, `score --baseline`, `reads_hidden_state` in the record (Approval 1, given by Huan). Panel and episodes unchanged: existing candidates score the same, but records cite the new digest | #45 |
-| 2026-12-05 | `c5caa23d` | 4 | Edge and no-harm regimes: four exogenous edge markets (`exo_settlement`, `exo_batch`, `exo_taker_10bps`, `exo_high_price`), the three closed markets and `exo_replay_btc` as no-harm; `role`, `edge_score`, `no_harm_score` and `no_harm_margin` (0.01%) in the record; 8 episodes a cell (approved by Huan). Scores are not comparable with version 3 | this PR |
+| 2026-12-05 | `c5caa23d` | 4 | Edge and no-harm regimes: four exogenous edge markets (`exo_settlement`, `exo_batch`, `exo_taker_10bps`, `exo_high_price`), the three closed markets and `exo_replay_btc` as no-harm; `role`, `edge_score`, `no_harm_score` and `no_harm_margin` (0.01%) in the record; 8 episodes a cell (approved by Huan). Scores are not comparable with version 3 | #48 |
+| 2026-12-05 | `91dbb076` | 4 | Seats on one side share the final book pro rata, matching gym-CDA 2.8's `liquidation_sharing` (gym-CDA #394, approved by Huan). Panel and episodes unchanged; only seats that end on the same side as another seat, in cells valued at liquidation, score differently. Re-calibrated ([sanity_gate.md](sanity_gate.md)) | this PR |
 
 Scores made under one digest are not compared with scores made under another; after a re-freeze,
 earlier candidates are rescored (`phase5b rescore` for the Phase 4 archive).

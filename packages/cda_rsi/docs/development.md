@@ -14,7 +14,8 @@ pip install -e 'cda_rsi[dev]'      # [calibrate] alone adds only `cma`, for Phas
 
 The evaluator needs gym-CDA 2.6 or later (the `trade_history` key its protocol sets, gym-CDA
 PR #403), so everything that scores does. The L0 arms A5 and A5n need 2.7 (`step_valuation`,
-gym-CDA PR #408), which the package pin now requires.
+gym-CDA PR #408). The evaluator's shared-book valuation is checked against gym-CDA 2.8's
+`terminal_navs` (`liquidation_sharing`, gym-CDA #394), which the package pin now requires.
 
 ## Test
 
@@ -29,7 +30,7 @@ fails. `CDA_RSI_CHECKPOINT=<iter_n dir>` turns on the one test that scores a tra
 
 | File | What it checks |
 |---|---|
-| `tests/test_evaluator.py` | The freeze (refuses a changed file, re-freeze), panel splits and seeds, the sealed test split and its log, every scripted policy acting validly and repeating under a seed, idle scoring exactly 0, parallel equal to serial, invariant hits rejecting a candidate, liquidation value against a known book, Nash averaging on rock-paper-scissors and on a dominated policy; the protocol's training sizes and 16-print tape, and an older module fed the width it was trained on; each cell's role and the edge and no-harm means in a record (panel version 4) |
+| `tests/test_evaluator.py` | The freeze (refuses a changed file, re-freeze), panel splits and seeds, the sealed test split and its log, every scripted policy acting validly and repeating under a seed, idle scoring exactly 0, parallel equal to serial, invariant hits rejecting a candidate, liquidation value against a known book, seats on one side sharing it pro rata and agreeing with gym-CDA's `terminal_navs`, Nash averaging on rock-paper-scissors and on a dominated policy; the protocol's training sizes and 16-print tape, and an older module fed the width it was trained on; each cell's role and the edge and no-harm means in a record (panel version 4) |
 | `tests/test_evaluator_stateful.py` | The `Module` seat with an lstm module: a whole episode played, the state carried between steps and dropped at `reset`, and a stateless module acting exactly as gym-CDA's `act` does (gym-CDA #401) |
 | `tests/test_evaluator_exogenous.py` | The evaluator in the exogenous market: the ledger with background traders, settlement valued at the fundamental and differing from the mark, exogenous regimes in both splits, the replay regime playing the bundled book and refusing a changed file, idle scoring 0 in every validation cell |
 | `tests/test_sanity_gate.py` | The sanity gate: a clear winner passing, an agent level with random but below passive failing, a noisy edge and a rejected candidate failing, records from two evaluators refused; the gate file (closed without a pass, open under this evaluator, closed by a failed record or an older digest), the override logged, every gated command exiting 3 while closed and ungated ones running; checkpoints and env steps found in a run; panel version 4: the tests over the edge cells only, a loss beyond the no-harm margin failing and one inside it passing, a version 3 record judged as before, calibration (a clear edge and a failing random, a market maker that quotes everywhere still calibrating the panel), every shipped validation regime having a role |

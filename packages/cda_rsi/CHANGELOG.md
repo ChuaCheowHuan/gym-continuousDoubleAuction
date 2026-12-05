@@ -6,6 +6,16 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Seats share the final book pro rata (gym-CDA #394).** `play.liquidation_values` closes every
+  seat's position against the final book together: the longs into the bids and the shorts into
+  the asks, each resting order split between the seats still closing in proportion to what each
+  has left, its owner left out. Before, each seat was valued against the whole book, so two longs
+  were both credited the same bids. It matches gym-CDA 2.8's `liquidation_sharing: "pro_rata"`
+  (a test checks the two agree); the pin is now `>=2.8,<3`. Huan approved the change and the
+  re-freeze: digest `c5caa23d` -> `91dbb076`. Scores move only for seats that end on one side
+  with another seat in a cell valued at liquidation (the no-harm cells); `sanity_gate calibrate`
+  still says CALIBRATED (mm_tight edge +0.024%, p 3e-6; its own no-harm −0.039%, was −0.023%).
+  Earlier records cite the old digest and are not compared with new ones.
 - **L0 arm A5 results** (2026-12-05). Results only: look 1 fails (0 of 18 checkpoints pass), but
   the per-step charge cut the no-harm loss about fourfold (worst −0.23% against A4's −0.94%), and
   the seed mean is positive (+0.004%). What is left is mostly lost against `momentum_fast`.
