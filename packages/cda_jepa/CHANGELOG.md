@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **`pretrain()` takes its defaults from `PRETRAIN_DEFAULTS` (#35).** The function restated them,
+  and its `steps` (200) and `log_every` (20) had drifted from the command line's (300, 50), so a
+  notebook call trained a different run from `python -m cda_jepa.pretrain`. A test pins the two.
 - **Tests pruned (142 to 130, about a quarter faster).** Removed tests that another test already
   implies or that exercise only gym-CDA: the separate "inference forward works" check (the
   rollout-determinism test runs the same path), "unknown spec key" (gym-CDA's

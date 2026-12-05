@@ -438,3 +438,14 @@ class TestAnUnusableRunIsNotSaved:
         assert code == 0
         assert (out / pretrain_pkg.WEIGHTS_FILE).exists()
         assert (out / pretrain_pkg.FINGERPRINT_FILE).exists()
+
+
+def test_the_functions_defaults_are_the_command_lines():
+    # They were restated, and `steps` and `log_every` had drifted apart (#35).
+    import inspect
+
+    from cda_jepa.config import PRETRAIN_DEFAULTS
+
+    params = inspect.signature(pretrain_pkg.pretrain).parameters
+    for key in ("steps", "batch_size", "lr", "seed", "log_every"):
+        assert params[key].default == PRETRAIN_DEFAULTS[key], key
