@@ -6,16 +6,19 @@
    records the 233-float observation seat 0 acted on and the rule's action.
 2. **The module.** gym-CDA builds the arm's algorithm exactly as its trainer would (same config
    file and command-line arguments), and the first trainable module is taken from the Learner.
-3. **Cloning.** Cross-entropy on the `category` head for every step, and the Gaussian
-   log-likelihood of the `size` head on market-order steps (the only ones where the size is
-   used). The other heads are left as initialised: a market order ignores them, and training
-   them to one value would only cut the policy's entropy. The size target is mapped into the
-   module's normalised range, since gym-CDA trains with RLlib's `normalize_actions`.
+3. **Cloning.** Cross-entropy on the `category` head for every step; on limit-order steps,
+   cross-entropy on the `price` and `price_offset` heads too (where a quote sits); and the
+   Gaussian log-likelihood of the `size` head on market- and limit-order steps (the ones where
+   the size is used). Heads a step ignores are left alone there: training them to one value
+   would only cut the policy's entropy. The size target is mapped into the module's normalised
+   range, since gym-CDA trains with RLlib's `normalize_actions`. The batch is moved to the
+   module's device, so a module built on the GPU clones there.
 4. **Saved** as an RLModule directory that gym-CDA's `init_weights_from` loads into every
    trainable module (`config.build_overrides`).
 
 The demonstrations come from a rule that may read only public data (`large_print`,
-`predictor`), so the cloned policy learns nothing PPO could not see. The oracle is refused.
+`predictor`, or the panel's `market_maker`, which quotes around the book from its own
+position), so the cloned policy learns nothing PPO could not see. The oracle is refused.
 """
 
 from __future__ import annotations
@@ -33,6 +36,9 @@ from cda_rsi.evaluator.opponents import Policy
 
 #: Demonstration seeds start here, away from the panel's and the P1 dataset's.
 SEED_BASE = 8_000_000
+#: Rules a module may be cloned from: P1's public rules and the panel's market maker, which
+#: reads only the book and its own position (panel version 4 is calibrated on it).
+WARM_RULES = tuple(rules.PUBLIC) + ("market_maker",)
 
 
 class Demonstrator(Policy):
@@ -75,9 +81,9 @@ def demonstrations(
     seed_base: int = SEED_BASE,
 ) -> Dict[str, np.ndarray]:
     """`{"obs", "category", "size"}` from `n_episodes` of the rule in seat 0."""
-    if rule_spec["kind"] not in rules.PUBLIC:
+    if rule_spec["kind"] not in WARM_RULES:
         raise ValueError(
-            f"clone only a public-information rule ({rules.PUBLIC}); {rule_spec['kind']!r} "
+            f"clone only a public-information rule ({WARM_RULES}); {rule_spec['kind']!r} "
             "reads what the policy cannot see"
         )
     from cda_rsi.evaluator.play import play_episode
@@ -86,7 +92,7 @@ def demonstrations(
     if steps is not None:
         env["max_step"] = int(steps)
     opps = ep_mod.validation_opponents()
-    obs, cat, size = [], [], []
+    obs, cat, size, price, offset = [], [], [], [], []
     for i in range(int(n_episodes)):
         demo = Demonstrator(rules.build(rule_spec))
         others = ep_mod.panel_seats({"kind": "idle"}, opps[i % len(opps)])[1:]
@@ -94,10 +100,14 @@ def demonstrations(
         obs.extend(demo.obs)
         cat.extend(int(a["category"]) for a in demo.actions)
         size.extend(float(np.asarray(a["size"]).reshape(-1)[0]) for a in demo.actions)
+        price.extend(int(a.get("price", 0)) for a in demo.actions)
+        offset.extend(int(a.get("price_offset", 0)) for a in demo.actions)
     return {
         "obs": np.asarray(obs, dtype=np.float32),
         "category": np.asarray(cat, dtype=np.int64),
         "size": np.asarray(size, dtype=np.float32),
+        "price": np.asarray(price, dtype=np.int64),
+        "price_offset": np.asarray(offset, dtype=np.int64),
     }
 
 
@@ -117,6 +127,7 @@ def _slices(action_space) -> Dict[str, slice]:
 
 
 MARKET = (1, 5)  # buy / sell market (gym-CDA docs/06)
+LIMIT = (2, 6)  # buy / sell limit
 
 
 def clone_into(
@@ -144,22 +155,38 @@ def clone_into(
     sl = _slices(module.action_space)
     box = module.action_space["size"]
     low, high = float(box.low.reshape(-1)[0]), float(box.high.reshape(-1)[0])
-    obs = torch.as_tensor(demos["obs"])
-    cat = torch.as_tensor(demos["category"])
-    # RLlib's normalize_actions: the module's Gaussian lives in [-1, 1], unsquashed to [low, high].
-    size = torch.as_tensor((demos["size"] - low) / (high - low) * 2.0 - 1.0)
-    market = torch.as_tensor(np.isin(demos["category"], MARKET))
     params = [p for p in module.parameters() if p.requires_grad]
+    # The batch goes where the module is: gym-CDA builds the Learner's module on the GPU when
+    # one is visible (num_gpus_per_learner), and a CPU batch then fails in the first forward.
+    device = params[0].device if params else torch.device("cpu")
+    obs = torch.as_tensor(demos["obs"]).to(device)
+    cat = torch.as_tensor(demos["category"]).to(device)
+    # RLlib's normalize_actions: the module's Gaussian lives in [-1, 1], unsquashed to [low, high].
+    size = torch.as_tensor((demos["size"] - low) / (high - low) * 2.0 - 1.0).to(device)
+    market = torch.as_tensor(np.isin(demos["category"], MARKET)).to(device)
+    limit = torch.as_tensor(np.isin(demos["category"], LIMIT)).to(device)
+    sized = market | limit
+    zeros = np.zeros(n, dtype=np.int64)
+    price = torch.as_tensor(demos.get("price", zeros)).to(device)
+    offset = torch.as_tensor(demos.get("price_offset", zeros)).to(device)
     opt = torch.optim.Adam(params, lr=lr)
 
     def losses(idx):
+        idx = idx.to(device)
         out = module.forward_train({Columns.OBS: obs[idx]})
         logits = out[Columns.ACTION_DIST_INPUTS]
         ce = torch.nn.functional.cross_entropy(logits[:, sl["category"]], cat[idx])
+        lim = limit[idx]
+        if bool(lim.any()):
+            # Where a limit order sits: its price level and offset heads, on limit steps only.
+            for head, target in (("price", price), ("price_offset", offset)):
+                ce = ce + torch.nn.functional.cross_entropy(
+                    logits[lim][:, sl[head]], target[idx][lim]
+                )
         mean, log_std = logits[:, sl["size"]].chunk(2, dim=-1)
         nll = 0.5 * ((size[idx, None] - mean) / log_std.exp()) ** 2 + log_std
-        m = market[idx]
-        size_nll = nll[m].mean() if bool(m.any()) else torch.zeros(())
+        m = sized[idx]
+        size_nll = nll[m].mean() if bool(m.any()) else torch.zeros((), device=device)
         acc = (logits[:, sl["category"]].argmax(-1) == cat[idx]).float().mean()
         return ce, size_nll, acc
 

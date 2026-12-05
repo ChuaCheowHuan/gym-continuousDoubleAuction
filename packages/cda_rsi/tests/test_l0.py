@@ -44,7 +44,7 @@ def test_arms_are_the_plan_s_overrides_in_the_scored_market():
 
 
 @pytest.mark.parametrize(
-    "name", ["A0", "small_orders", "long_explore", "trade_tape", "A1", "A2", "X1"]
+    "name", ["A0", "small_orders", "long_explore", "trade_tape", "A1", "A2", "X1", "A3"]
 )
 def test_every_arm_is_a_config_gym_cda_accepts(name, tmp_path):
     meta = config.prepare(name, str(tmp_path), steps=4096)
@@ -64,11 +64,22 @@ def test_every_arm_is_a_config_gym_cda_accepts(name, tmp_path):
         assert w["league"] == arms.BOTS_LEAGUE_WEIGHT and sum(w.values()) == pytest.approx(1.0)
     if name == "X1":
         assert cfg.extensions_enabled == [mispricing.NAME]
+    if name == "A3":
+        # Every validation market type but the 60-step replay, equally weighted, and the
+        # league alone in the opponent seats.
+        assert cfg.extensions_enabled == ["rsi_curriculum"]
+        state = json.load(open(tmp_path / "A3" / config.STATE_FILE))
+        val = [r["name"] for r in panel_mod.regimes(panel_mod.load_panel(), "validation")]
+        assert [r["name"] for r in state["regimes"]] == [n for n in val if n != "exo_replay_btc"]
+        assert {r["weight"] for r in state["regimes"]} == {1.0}
+        assert state["opponent_mix"] == [{"member": "league", "weight": 1.0}]
+        assert state["population"] == []
 
 
 def test_the_warm_arm_refuses_a_missing_module_and_extra_parts_stack(tmp_path):
-    with pytest.raises(ValueError, match="warmstart"):
-        config.prepare("W1", str(tmp_path))
+    for warm in ("W1", "A4"):
+        with pytest.raises(ValueError, match="warmstart"):
+            config.prepare(warm, str(tmp_path))
     meta = config.prepare("A1", str(tmp_path), extra_parts=["mispricing_aux"])
     assert meta["parts"] == ["small_orders", "long_explore", "trade_tape", "mispricing_aux"]
     cmd = config.train_command(meta, 3, "logs")
@@ -106,6 +117,17 @@ def test_demonstrations_come_from_public_rules_only_in_the_arm_s_env(tmp_path):
     assert np.allclose(traded, contracts_to_size(small, 3))
 
 
+def test_the_panel_market_maker_is_a_warm_start_rule_and_quotes_limit_orders(tmp_path):
+    meta = config.prepare("A1", str(tmp_path))
+    env = dict(_cfg(meta, tmp_path).env_config)
+    mm = cli._panel_market_maker({})
+    assert mm["kind"] == "market_maker" and mm["params"]["half_spread"] == 1
+    d = warmstart.demonstrations(mm, env, 1, 24)
+    lim = np.isin(d["category"], warmstart.LIMIT)
+    assert lim.any() and set(d["price"][lim]) <= {0, 1}
+    assert len(d["price"]) == len(d["price_offset"]) == len(d["category"])
+
+
 class _TinyModule:
     """Enough of an RLModule for `clone_into`: a linear map to the action-distribution inputs."""
 
@@ -134,6 +156,34 @@ class _TinyModule:
         from ray.rllib.core.columns import Columns
 
         return {Columns.ACTION_DIST_INPUTS: self.net(batch[Columns.OBS])}
+
+
+def test_cloning_learns_where_a_limit_order_sits():
+    # A quoting rule: buy limits one level from the reference, sell limits at it.
+    rng = np.random.default_rng(1)
+    obs = rng.normal(size=(2000, 6)).astype(np.float32)
+    buy = obs[:, 1] > 0
+    cat = np.where(buy, 2, 6)
+    price = np.where(buy, 1, 0)
+    demos = {
+        "obs": obs,
+        "category": cat,
+        "size": np.full(len(cat), 0.02, np.float32),
+        "price": price,
+        "price_offset": np.zeros(len(cat), np.int64),
+    }
+    mod = _TinyModule(6)
+    rep = warmstart.clone_into(mod, demos, epochs=30, lr=1e-2)
+    import torch
+    from ray.rllib.core.columns import Columns
+
+    sl = warmstart._slices(mod.action_space)
+    with torch.no_grad():
+        logits = mod.forward_train({Columns.OBS: torch.as_tensor(obs)})[Columns.ACTION_DIST_INPUTS]
+    got = logits[:, sl["price"]].argmax(-1).numpy()
+    assert (got == price).mean() > 0.9
+    # Size is fitted on limit steps too, which a market-only fit would have skipped.
+    assert rep["history"][-1]["size_nll"] < rep["history"][0]["size_nll"]
 
 
 def test_cloning_learns_a_rule_that_depends_on_the_observation():
@@ -235,5 +285,17 @@ def test_w1_starts_every_trainable_module_from_the_clone(tmp_path):
         for pid in ("policy_0", "policy_1"):
             got = algo.learner_group._learner.module[pid].unwrapped().state_dict()
             assert all(torch.equal(got[k], want[k]) for k in want)
+    finally:
+        algo.stop()
+
+
+@pytest.mark.skipif(not TRAIN, reason="set CDA_RSI_TRAIN=1 to train")
+def test_a3_trains_through_markets_with_and_without_a_fundamental(tmp_path):
+    from gym_continuousDoubleAuction.train.train import train
+
+    meta = _short(config.prepare("A3", str(tmp_path)))
+    algo, res = train(_cfg(meta, tmp_path))
+    try:
+        assert np.isfinite(res["learners"]["policy_0"]["total_loss"])
     finally:
         algo.stop()

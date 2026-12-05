@@ -15,8 +15,15 @@ changes is readable from its name:
   over 16, so the policy is not deterministic before it has seen a trade pay.
 - `panel_bots`: the panel's validation opponents (mm_tight, momentum_fast, meanrev_fast,
   random) in the opponent seats, through the `rsi_curriculum` wrapper's scripted members.
-- `warm_start`: both trainable modules start from a behaviour-cloned Priority 1 rule
-  (`warmstart.py`, gym-CDA `init_weights_from`).
+- `regime_mix`: each episode's market is drawn, equally weighted, from the panel's validation
+  regimes (panel version 4: the four edge markets and the three no-information ones;
+  `exo_replay_btc` is left out, a 60-step replay of one 64-row file), through the
+  `rsi_curriculum` wrapper. The no-information markets train at gym-CDA's liquidation value,
+  as the evaluator scores them. Added 2026-12-05: the arms trained only in the exogenous
+  market lost 0.2-1% in the markets they never saw.
+- `warm_start`: both trainable modules start from a behaviour-cloned public rule
+  (`warmstart.py`, gym-CDA `init_weights_from`): a Priority 1 rule, or since 2026-12-05 the
+  panel's market maker, the public rule panel version 4 is calibrated on.
 - `mispricing_aux`: the `rsi_mispricing` extension's auxiliary loss (Priority 5).
 - `cbp_metrics`: Continual Backprop's `metrics_only` mode, if cda-cbp is installed: no change
   to training, a record of dead units.
@@ -44,8 +51,9 @@ PARTS: Dict[str, Dict[str, Any]] = {
     "small_orders": {k: PROTOCOL_ENV[k] for k in ("mkt_max_size", "limit_size_multiple")},
     "trade_tape": {"trade_history": PROTOCOL_ENV["trade_history"]},
     "long_explore": {"entropy_coeff_final": 0.003, "entropy_decay_iters": 400},
-    # The next three need files or extensions; `config.py` fills them in.
+    # The next five need files or extensions; `config.py` fills them in.
     "panel_bots": {},
+    "regime_mix": {},
     "warm_start": {},
     "mispricing_aux": {},
     "cbp_metrics": {},
@@ -76,7 +84,38 @@ ARMS: Dict[str, Dict[str, Any]] = {
         "parts": _A1 + ["mispricing_aux"],
         "note": "A1 + the auxiliary mispricing head (Priority 5)",
     },
+    "A3": {
+        "parts": _A1 + ["regime_mix"],
+        "note": "A1 trained across every validation market type",
+    },
+    "A4": {
+        "parts": _A1 + ["regime_mix", "warm_start"],
+        "note": "A3 started from the cloned panel market maker",
+    },
 }
+
+#: Panel regimes `regime_mix` leaves out of training: a 60-step replay of one 64-row file, with
+#: its own tick and horizon, would teach the file rather than a market.
+MIX_SKIP = ("exo_replay_btc",)
+#: How a market without a fundamental values the final position in training: gym-CDA's
+#: liquidation value, the evaluator's score there.
+NO_FUNDAMENTAL = {"exogenous": {"enabled": False}, "terminal_valuation": "liquidation"}
+
+
+def regime_mix(panel: Mapping[str, Any] | None = None) -> List[Dict[str, Any]]:
+    """`regime_mix`'s curriculum regimes: every validation regime but `MIX_SKIP`, equally
+    weighted, each with the env keys that build its market over the arm's own env."""
+    panel = panel if panel is not None else _panel.load_panel()
+    out = []
+    for reg in _panel.regimes(dict(panel), "validation"):
+        if reg["name"] in MIX_SKIP:
+            continue
+        env = copy.deepcopy(reg.get("env", {}))
+        if not (env.get("exogenous") or {}).get("enabled"):
+            env = merge(env, NO_FUNDAMENTAL)
+        out.append({"name": reg["name"], "env": env, "weight": 1.0})
+    return out
+
 
 #: The opponent mix of `panel_bots`: the panel's validation opponents, equally weighted, beside
 #: gym-CDA's own pool. The league share keeps the run's champions in some seats.

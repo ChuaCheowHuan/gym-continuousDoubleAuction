@@ -10,8 +10,9 @@ tails (3 of 32 modules near −7.5% while the rest sat between −2.3% and −0.
 
 ## The stopping rule
 
-Each seed gives a score (the mean exo score of its final trainable modules, or its paired
-difference against another arm on the same seed) and whether any of its checkpoints passed
+Each seed gives a score (the mean edge score of its final trainable modules, since panel
+version 4; before it, the mean exo score; or its paired difference against another arm on the
+same seed) and whether any of its checkpoints passed
 `sanity_gate check`. Seeds are run in a fixed order and judged at three looks:
 
 | Look | Seeds | Can it pass? | Pass if | Stop as a fail if |
@@ -44,3 +45,10 @@ The oracle's +0.04% is far below what any affordable seed count resolves at this
 first real step is re-measuring the spread on the arm that passes (8 seeds of `noise_floor`):
 a policy that trades less should spread much less. If its sd is at most 0.5 pt, the 5-seed look
 resolves a 1 pt gap against passive.
+
+## The spread is smaller now (2026-12-05)
+
+The 1.41-point sd above was measured on agents that sent orders of hundreds of contracts. The
+2026-12-05 arms trade at most 10 contracts, and their final exo scores spread about 0.02 points
+across seeds (A1: +0.016%, +0.038%, +0.001%). The table above therefore overstates the seeds a
+small-order arm needs; the re-measure on an arm that passes (8 seeds) replaces it.

@@ -152,6 +152,17 @@ def test_idle_scores_exactly_zero():
     assert len(rec["cells"]) == cells
 
 
+def test_a_record_carries_each_cell_s_role_and_the_role_means():
+    # Panel version 4: edge cells carry information, no-harm cells do not.
+    rec = score_mod.score({"name": "random", "kind": "random"}, panel=small_panel())
+    roles = {c["regime"]: c["role"] for c in rec["cells"]}
+    assert roles["exo_settlement"] == "edge" and roles["base"] == "no_harm"
+    for role, key in (("edge", "edge_score"), ("no_harm", "no_harm_score")):
+        vals = [c["return_mean"] for c in rec["cells"] if c["role"] == role]
+        assert rec[key] == pytest.approx(float(np.mean(vals)))
+    assert rec["no_harm_margin"] == 1e-4
+
+
 def test_score_is_reproducible_and_parallel_equals_serial():
     spec = {"name": "random", "kind": "random"}
     p = small_panel()

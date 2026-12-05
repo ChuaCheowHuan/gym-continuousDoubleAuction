@@ -9,7 +9,8 @@
 
 `train` prepares the arm (unless `--no-prepare`), then trains one gym-CDA run per seed to
 `--steps` env steps (default 1M), with a checkpoint every 100k steps for `sanity_gate curve`.
-`W1` needs `warmstart` first; its module path is read from `<out>/W1/clone/clone.json`.
+`W1` and `A4` need `warmstart` first; the module path is read from `<out>/<arm>/clone/clone.json`.
+`A4` clones the panel's market maker: `warmstart --arm A4 --rule market_maker`.
 """
 
 from __future__ import annotations
@@ -82,8 +83,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     t.add_argument("--no-prepare", action="store_true")
 
     w = sub.add_parser("warmstart", parents=[common])
-    w.add_argument("--rule", choices=["large_print", "predictor"], default="large_print")
-    w.add_argument("--params", default="{}", help="the rule's settings, JSON (P1's tuned ones)")
+    w.add_argument(
+        "--rule", choices=["large_print", "predictor", "market_maker"], default="large_print"
+    )
+    w.add_argument(
+        "--params",
+        default="{}",
+        help="the rule's settings, JSON (P1's tuned ones; market_maker: the panel's mm_tight "
+        "settings, with these laid over them)",
+    )
     w.add_argument("--model", default=None, help="predictor: the P1 model.json")
     w.add_argument("--episodes", type=int, default=32)
     w.add_argument("--episode-steps", type=int, default=None)
@@ -125,9 +133,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 raise SystemExit("--model is required for the predictor rule")
             params["model"] = args.model
         meta = _prepare_for_clone(args)
+        if args.rule == "market_maker":
+            spec = _panel_market_maker(params)
+        else:
+            spec = rules.spec(args.rule, **params)
         rep = warmstart.clone(
             meta,
-            rules.spec(args.rule, **params),
+            spec,
             os.path.join(args.out, args.arm, "clone"),
             n_episodes=args.episodes,
             steps=args.episode_steps,
@@ -167,6 +179,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             json.dump({"speed": bool(args.speed), "runs": rows}, fh, indent=1)
         return 0
     return 2
+
+
+def _panel_market_maker(params):
+    """The panel's validation market maker (`mm_tight`) as a warm-start rule."""
+    from cda_rsi.evaluator import panel as panel_mod
+
+    for o in panel_mod.opponent_specs(panel_mod.load_panel(), "validation"):
+        if o["kind"] == "market_maker":
+            return {
+                "name": o["name"],
+                "kind": "market_maker",
+                "params": dict(o.get("params") or {}, **params),
+            }
+    raise ValueError("the panel has no validation market maker")
 
 
 def _prepare_for_clone(args):

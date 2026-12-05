@@ -85,7 +85,13 @@ def base() -> dict:
 
 
 def env_overrides(regime: Mapping[str, Any]) -> Dict[str, Any]:
-    """The env-config keys that build this regime's market."""
+    """The env-config keys that build this regime's market.
+
+    A regime with an `env` dict (an evaluator panel regime, as the L0 `regime_mix` part
+    writes) is those keys as they stand; otherwise it is the exogenous market with the
+    regime's `params` laid over gym-CDA's exogenous defaults."""
+    if "env" in regime:
+        return copy.deepcopy(dict(regime["env"]))
     exo: Dict[str, Any] = {"enabled": True}
     for key, value in regime.get("params", {}).items():
         group, name = key.split(".")

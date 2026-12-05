@@ -1,0 +1,125 @@
+{
+  "calibrated": true,
+  "checks": {
+    "rule_separates": true,
+    "gate_reachable": true,
+    "random_fails": true
+  },
+  "p_max": 0.01,
+  "rule": {
+    "name": "mm_tight",
+    "kind": "market_maker",
+    "params": {
+      "half_spread": 1,
+      "size": 0.02,
+      "max_inventory": 50,
+      "refresh_every": 8
+    }
+  },
+  "rule_result": {
+    "passed": false,
+    "candidate_ok": true,
+    "reads_hidden_state": false,
+    "alpha": 0.05,
+    "tests": {
+      "passive": {
+        "diff": 0.00024411240653099685,
+        "wins": 15,
+        "cells": 16,
+        "p": 3.011919008599175e-06,
+        "separated": true,
+        "beaten": true
+      },
+      "random": {
+        "diff": 0.0006344604321232718,
+        "wins": 16,
+        "cells": 16,
+        "p": 5.570140740322863e-10,
+        "separated": true,
+        "beaten": true
+      }
+    },
+    "no_harm": {
+      "cells": 16,
+      "diff": -0.00022605254492187487,
+      "margin": 0.0001,
+      "held": false
+    },
+    "score": 9.029930804561003e-06,
+    "baseline_scores": {
+      "passive": 0.0,
+      "random": -0.0009226455674836375
+    },
+    "edge_score": 0.00024411240653099682,
+    "baseline_edge_scores": {
+      "passive": 0.0,
+      "random": -0.00039034802559227504
+    },
+    "exo_score": 0.00020300176897479835,
+    "baseline_exo_scores": {
+      "passive": 0.0,
+      "random": -0.00031373110797381965
+    },
+    "digest": "c5caa23d478b9c811d4b1a51debd13af285330265b562e0f72fe98f2614bf7ad"
+  },
+  "rule_sitting_out_no_harm": {
+    "passed": true,
+    "candidate_ok": true,
+    "reads_hidden_state": false,
+    "alpha": 0.05,
+    "tests": {
+      "passive": {
+        "diff": 0.00024411240653099685,
+        "wins": 15,
+        "cells": 16,
+        "p": 3.011919008599175e-06,
+        "separated": true,
+        "beaten": true
+      },
+      "random": {
+        "diff": 0.0006344604321232718,
+        "wins": 16,
+        "cells": 16,
+        "p": 5.570140740322863e-10,
+        "separated": true,
+        "beaten": true
+      }
+    },
+    "no_harm": {
+      "cells": 16,
+      "diff": 0.0,
+      "margin": 0.0001,
+      "held": true
+    },
+    "score": 9.029930804561003e-06,
+    "baseline_scores": {
+      "passive": 0.0,
+      "random": -0.0009226455674836375
+    },
+    "edge_score": 0.00024411240653099685,
+    "baseline_edge_scores": {
+      "passive": 0.0,
+      "random": -0.00039034802559227504
+    },
+    "exo_score": 0.00019528992522479746,
+    "baseline_exo_scores": {
+      "passive": 0.0,
+      "random": -0.00031373110797381965
+    },
+    "digest": "c5caa23d478b9c811d4b1a51debd13af285330265b562e0f72fe98f2614bf7ad"
+  },
+  "random_vs_passive": {
+    "diff": -0.00039034802559227504,
+    "wins": 0,
+    "cells": 16,
+    "p": 0.999999128439453
+  },
+  "random_no_harm": {
+    "cells": 16,
+    "diff": -0.001454943109375,
+    "margin": 0.0001,
+    "held": false
+  },
+  "digest": "c5caa23d478b9c811d4b1a51debd13af285330265b562e0f72fe98f2614bf7ad",
+  "utc": "2026-12-05T05:09:59Z"
+}

@@ -143,7 +143,7 @@ def test_idle_earns_nothing_and_the_oracle_sits_out_a_market_without_a_fundament
     from cda_rsi.evaluator import panel as panel_mod
 
     panel = panel_mod.load_panel()
-    base = panel_mod.env_for(panel, panel["regimes"][0])
+    base = panel_mod.env_for(panel, next(r for r in panel["regimes"] if r["name"] == "base"))
     seats = [rules.Oracle(contracts=6)] + [rules.build({"kind": "random"}) for _ in range(5)]
     out = play_episode(dict(base, max_step=32), seats, 2)
     assert out["seats"][0]["trades"] == 0
