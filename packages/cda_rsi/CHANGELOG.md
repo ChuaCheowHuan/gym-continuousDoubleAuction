@@ -6,6 +6,9 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Architect prompt on stdin** (#29). `ClaudeCodeArchitect` sends the prompt on stdin instead
+  of as one argument (capped at 128 KiB on Linux), and an `OSError` starting the process is an
+  `LLMError`, so the loop records a failed child instead of stopping.
 - **Ledger de-duplicates fills on the execution id** (#28). `BrokerFill` carries `exec_id`
   (IBKR's `execId`, a counter in the fake and simulated brokers), and `Ledger.sync` keys on it,
   so two equal partial fills of one order in one second are both applied.

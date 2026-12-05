@@ -241,7 +241,9 @@ class ClaudeCodeArchitect(Backend):
     def complete(self, prompt: str, system: str = "") -> Completion:
         if self._run is subprocess.run and shutil.which(self.binary) is None:
             raise LLMError(f"{self.binary!r} is not on PATH (install Claude Code and log in)")
-        cmd = [self.binary, "-p", prompt, "--output-format", "json", *self.extra_args]
+        # The prompt goes on stdin, which `claude -p` reads: one argument is capped at 128 KiB on
+        # Linux, and a mutation prompt with six inspirations can be larger (#29).
+        cmd = [self.binary, "-p", "--output-format", "json", *self.extra_args]
         if system:
             cmd += ["--append-system-prompt", system]
         # An empty working directory: the architect answers in text, and the loop alone writes
@@ -250,6 +252,7 @@ class ClaudeCodeArchitect(Backend):
         try:
             proc = self._run(
                 cmd,
+                input=prompt,
                 capture_output=True,
                 text=True,
                 timeout=self.timeout_s,
@@ -258,6 +261,8 @@ class ClaudeCodeArchitect(Backend):
             )
         except subprocess.TimeoutExpired as exc:
             raise LLMError(f"architect timed out after {self.timeout_s}s") from exc
+        except OSError as exc:  # e.g. E2BIG from a long system prompt: the loop carries on
+            raise LLMError(f"architect could not start: {exc}") from exc
         finally:
             shutil.rmtree(workdir, ignore_errors=True)
         out = (proc.stdout or "") + (proc.stderr or "")

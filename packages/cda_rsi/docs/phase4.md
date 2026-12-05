@@ -61,7 +61,7 @@ weights and selection, and cannot reach the guard, the sandbox, the budgets or t
 | Role | Driver | Key | Limits |
 |---|---|---|---|
 | Mutator | DeepSeek API (`deepseek-chat`), called directly | `DEEPSEEK_API_KEY` | `mutator_cap_usd` per generation, checked before each call with the worst-case cost; HTTP 402 stops it too. Prices are settings (`mutator.api.price_in`, `price_out`, USD per million tokens): check them against DeepSeek's price list |
-| Architect | Claude Code headless (`claude -p --output-format json`) | the Claude Pro login | `ANTHROPIC_API_KEY` and the other paid-API variables are removed from its environment, so it can only use the subscription. A usage-limit answer raises `QuotaPaused` |
+| Architect | Claude Code headless (`claude -p --output-format json`) | the Claude Pro login | `ANTHROPIC_API_KEY` and the other paid-API variables are removed from its environment, so it can only use the subscription. The prompt goes on stdin (#29). A usage-limit answer raises `QuotaPaused` |
 
 `dsh` (DeepSeek Harness) has a slot (`mutator.driver: "dsh"`) that refuses to run until a
 scriptable command is confirmed and pinned (plan §5.1).

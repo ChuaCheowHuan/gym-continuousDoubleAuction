@@ -227,7 +227,8 @@ def test_architect_strips_paid_api_credentials_and_runs_in_an_empty_dir():
     assert comp.text == "IDEA: y"
     assert "ANTHROPIC_API_KEY" not in seen["env"] and "ANTHROPIC_AUTH_TOKEN" not in seen["env"]
     assert seen["env"]["PATH"] == "/bin"
-    assert seen["cmd"][:3] == ["claude", "-p", "p"] and "--append-system-prompt" in seen["cmd"]
+    assert seen["cmd"][:2] == ["claude", "-p"] and "--append-system-prompt" in seen["cmd"]
+    assert seen["input"] == "p" and "p" not in seen["cmd"]
     assert not os.path.exists(seen["cwd"])  # cleaned up
 
 
@@ -255,6 +256,27 @@ def test_architect_other_failures_are_errors():
 
     with pytest.raises(llm.LLMError):
         llm.ClaudeCodeArchitect(run=timeout, environ={}).complete("p")
+
+
+def test_a_long_architect_prompt_goes_on_stdin():
+    # Linux caps one argument at 128 KiB; a prompt in argv raised OSError and stopped the loop
+    # (#29). It now goes on stdin, and an OSError from starting the process is an LLMError.
+    seen = {}
+
+    def run(cmd, **kw):
+        assert max(len(a) for a in cmd) < 128 * 1024
+        seen.update(kw)
+        return _proc(0, json.dumps({"result": "ok", "is_error": False}))
+
+    prompt = "x" * 200_000
+    assert llm.ClaudeCodeArchitect(run=run, environ={}).complete(prompt).text == "ok"
+    assert seen["input"] == prompt
+
+    def e2big(cmd, **kw):
+        raise OSError(7, "Argument list too long")
+
+    with pytest.raises(llm.LLMError, match="could not start"):
+        llm.ClaudeCodeArchitect(run=e2big, environ={}).complete("p")
 
 
 def test_dsh_refuses_until_configured_and_extractors():
