@@ -72,7 +72,7 @@ class SimBroker(Broker):
 
     def fills_since(self, t: float) -> List[BrokerFill]:
         return [
-            BrokerFill(f.t_ns / 1e9, str(f.order), f.side, f.qty, f.price, f.fee)
-            for f in self.sb.fills
+            BrokerFill(f.t_ns / 1e9, str(f.order), f.side, f.qty, f.price, f.fee, exec_id=f"S{k}")
+            for k, f in enumerate(self.sb.fills)
             if f.t_ns / 1e9 >= t
         ]

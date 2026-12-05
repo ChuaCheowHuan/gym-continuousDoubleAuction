@@ -207,6 +207,7 @@ class IBKRBroker(Broker):
                     float(f.execution.shares),
                     float(f.execution.price),
                     fee,
+                    exec_id=str(getattr(f.execution, "execId", "") or ""),
                 )
             )
         return out

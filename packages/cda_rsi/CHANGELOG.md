@@ -6,6 +6,9 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Ledger de-duplicates fills on the execution id** (#28). `BrokerFill` carries `exec_id`
+  (IBKR's `execId`, a counter in the fake and simulated brokers), and `Ledger.sync` keys on it,
+  so two equal partial fills of one order in one second are both applied.
 - **Risk manager checks a modify** (#27). A modify is sent as a cancel and a new order, so
   `RiskManager.check` now applies the order-size, position and notional limits to its new
   quantity, net of the order it replaces, and counts it against the order rate.

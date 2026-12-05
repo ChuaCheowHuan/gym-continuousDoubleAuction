@@ -94,6 +94,22 @@ def test_ledger_rebuilds_the_account_from_the_broker():
     assert led.position == 5.0 and led.position_breaks == [{"ledger": 2.0, "broker": 5.0}]
 
 
+def test_two_equal_partial_fills_in_one_second_are_both_applied():
+    # IBKR stamps executions to the second: two 1-lot fills of one order at one price used to
+    # share a key, so the second was dropped and cash went wrong (#28).
+    b = FakeBroker(clock=lambda: 1.0)
+    b.connect()
+    led = Ledger(100_000)
+    i = Intent("place", "bid", "limit", 100, 5)
+    o = b.place(i)
+    led.placed(o, i)
+    b.fill(o, 1, 100)
+    b.fill(o, 1, 100)
+    assert len(led.sync(b, 100)) == 2 and led.sync(b, 100) == []
+    assert led.position == 2 and led.position_breaks == []
+    assert led.cash == pytest.approx(99_800)
+
+
 # --------------------------------------------------------------------------- service
 
 
