@@ -25,6 +25,7 @@ both halves and the seam between them.
 """
 
 import logging
+import math
 import sys
 import os
 from decimal import Decimal
@@ -568,6 +569,42 @@ class TestDriverCheck:
         a broken ledger, and must not stop a strict run."""
         assert nav_violations(self._result(float("nan"))) == 0.0
         _check_nav_conservation(3, self._result(float("nan")), self._cfg(strict_nav_check=True))
+
+    @staticmethod
+    def _runner_stats(this_iteration):
+        """One env runner's reduced metrics for its second iteration. The first
+        iteration ended a clean episode, so the key exists; `this_iteration`
+        holds the counts of episodes that ended in the second (maybe none)."""
+        from ray.rllib.utils.metrics.metrics_logger import MetricsLogger
+
+        runner = MetricsLogger()
+        runner.log_value(NAV_VIOLATIONS_METRIC, 0.0, reduce="sum")
+        runner.reduce()
+        for value in this_iteration:
+            runner.log_value(NAV_VIOLATIONS_METRIC, value, reduce="sum")
+        return runner.reduce()
+
+    def _driver_result(self, *runners):
+        """The driver's result as RLlib's own MetricsLogger reduces it, so the
+        NaN here is RLlib's and not a value this test chose."""
+        from ray.rllib.utils.metrics.metrics_logger import MetricsLogger
+
+        driver = MetricsLogger()
+        driver.aggregate(list(runners), key=ENV_RUNNER_RESULTS)
+        reduced = driver.reduce()[ENV_RUNNER_RESULTS]
+        return {ENV_RUNNER_RESULTS: {k: v.peek() for k, v in reduced.items()}}
+
+    def test_runners_that_ended_no_episode_do_not_stop_a_strict_run(self):
+        result = self._driver_result(self._runner_stats([]), self._runner_stats([]))
+        assert math.isnan(result[ENV_RUNNER_RESULTS][NAV_VIOLATIONS_METRIC])
+        _check_nav_conservation(3, result, self._cfg(strict_nav_check=True))
+
+    def test_a_violation_beside_an_idle_runner_still_stops_the_run(self):
+        """The NaN guard must not hide a real violation: an idle runner's empty
+        window is dropped by RLlib's sum, and the other runner's 1 survives."""
+        result = self._driver_result(self._runner_stats([]), self._runner_stats([0.0, 1.0]))
+        with pytest.raises(NavConservationError, match="1 episode"):
+            _check_nav_conservation(4, result, self._cfg(strict_nav_check=True))
 
 
 def test_episode_account_metrics_include_an_agent_terminated_midway():
