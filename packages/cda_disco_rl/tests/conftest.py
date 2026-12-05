@@ -128,7 +128,13 @@ class RealRun:
         """
         import torch
 
-        from gym_continuousDoubleAuction.train.algorithms import load_initial_weights
+        # `init_weights_from` arrived after gym-CDA v2.3.0, the CI gate; there is nothing to
+        # resync on a gym-CDA without it.
+        algorithms = pytest.importorskip(
+            "gym_continuousDoubleAuction.train.algorithms",
+            reason="this gym-CDA has no init_weights_from (load_initial_weights)",
+        )
+        load_initial_weights = algorithms.load_initial_weights
 
         online = self.learner.module["policy_0"].unwrapped()
         copy = getattr(self.learner, copies_attr)["policy_0"]

@@ -15,6 +15,8 @@
   weights (#39). gym-CDA loads a saved module with a Learner `set_state` that carries `rl_module`
   but not this package's state; the copies, `deepcopy`s made at build, used to keep their random
   start, so the first ~20 steps of a warm-started child trained against a random anchor.
+  The two tests for it skip on a gym-CDA without `init_weights_from` (the v2.3.0 CI gate),
+  where they failed CI on import.
 - **Removed `config.BUILT` (#43):** every component has landed, so the "not built yet" check could
   never fire; it, its test and the docstring sentence are gone. No reachable config behaves
   differently.
