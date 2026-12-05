@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **L0 arm A5 results** (2026-12-05). Results only: look 1 fails (0 of 18 checkpoints pass), but
+  the per-step charge cut the no-harm loss about fourfold (worst −0.23% against A4's −0.94%), and
+  the seed mean is positive (+0.004%). What is left is mostly lost against `momentum_fast`.
+  [docs/l0.md](docs/l0.md), `docs/results/l0_arms_v4_20261205/A5/`.
+
 - **L0 arms A5 and A5n: the position charged every step** (2026-12-05). New part `step_charge`:
   in `regime_mix`'s markets without a fundamental, gym-CDA 2.7's `step_valuation:
   "liquidation"`, so a position the book cannot absorb is charged while it is held. A5 is A4 with
