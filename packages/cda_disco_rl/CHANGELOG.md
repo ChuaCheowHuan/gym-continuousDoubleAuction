@@ -2,6 +2,11 @@
 
 ## 0.2.0 (unreleased)
 
+- **gym-CDA is no longer required by name (#42, gym-CDA #400).** Nobody holds
+  `gym_continuousDoubleAuction` on PyPI, so installing this package without gym-CDA would have
+  fetched whatever someone uploaded under it. The new `gymcda` extra points at gym-CDA's
+  repository (2.7.0, pinned by commit), and `cda_discorl/_gym_cda.py` checks on import that
+  gym-CDA `>=2.1,<3` is installed, naming the install command when it is not.
 - **CI pins checked (#37):** the workflow now pins both actions to commit SHAs and sets
   `timeout-minutes: 30`, so the two `xfail` marks in `tests/test_ci.py` are gone.
 - **CI supply chain (#36):** `.github/dependabot.yml` for `github-actions`, and `tests/test_ci.py`
@@ -10,6 +15,8 @@
   weights (#39). gym-CDA loads a saved module with a Learner `set_state` that carries `rl_module`
   but not this package's state; the copies, `deepcopy`s made at build, used to keep their random
   start, so the first ~20 steps of a warm-started child trained against a random anchor.
+  The two tests for it skip on a gym-CDA without `init_weights_from` (the v2.3.0 CI gate),
+  where they failed CI on import.
 - **Removed `config.BUILT` (#43):** every component has landed, so the "not built yet" check could
   never fire; it, its test and the docstring sentence are gone. No reachable config behaves
   differently.

@@ -26,14 +26,15 @@ other edit. Its extension contract is gym-CDA's `docs/30_extensions.md`.
 
 ## Install
 
-gym-CDA is not on PyPI, so install it first, then this package:
+gym-CDA is not on PyPI, so this package does not require it by name (pip would fetch whatever
+someone uploads under that name). The `gymcda` extra installs gym-CDA 2.7.0 from its repository:
 
 ```bash
-pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction"
-pip install "cda-discorl @ git+https://github.com/ChuaCheowHuan/cda_disco_rl"
+pip install "cda-discorl[gymcda] @ git+https://github.com/ChuaCheowHuan/cda_disco_rl"
 ```
 
-pip fetches the submodule, so the second line also installs `disco_rl` (as a top-level package,
+With gym-CDA already installed (an editable checkout, say), leave out `[gymcda]` so pip keeps it.
+pip fetches the submodule, so this also installs `disco_rl` (as a top-level package,
 with the Disco103 weights), JAX, Haiku and rlax. From a clone, fetch it yourself:
 
 ```bash
