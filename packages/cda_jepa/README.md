@@ -30,12 +30,14 @@ draws all three extension packages and their forks.
 
 ## Install
 
-gym-CDA is not on PyPI. Install it first, then this package:
+gym-CDA is not on PyPI, so this package does not require it by name (pip would fetch whatever
+someone uploads under that name). The `gymcda` extra installs gym-CDA 2.7.0 from its repository:
 
 ```bash
-pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction"
-pip install "git+https://github.com/ChuaCheowHuan/cda_jepa"
+pip install "cda-jepa[gymcda] @ git+https://github.com/ChuaCheowHuan/cda_jepa"
 ```
+
+With gym-CDA already installed (an editable checkout, say), leave out `[gymcda]` so pip keeps it.
 
 pip fetches I-JEPA's fork (a git submodule) itself. Installing changes no run. LeJEPA is not in
 the default wheel: nothing imports it yet, so `scipy` and the LeJEPA fork are installed only by
@@ -89,7 +91,8 @@ used, what is not, and why.
 
 ## Compatibility
 
-Needs gym-CDA 2.2 or later (`gym_continuousDoubleAuction>=2.2,<3`): 2.2.0 finds encoders through
+Needs gym-CDA 2.2 or later, below 3 (`cda_jepa/_gym_cda.py` checks this on import and says what
+to install): 2.2.0 finds encoders through
 the `gym_cda.encoders` entry point. [docs/development.md](docs/development.md) lists what this
 package uses from gym-CDA.
 
