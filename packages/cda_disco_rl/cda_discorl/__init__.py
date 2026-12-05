@@ -4,8 +4,6 @@ Installing this package registers it with gym-CDA through the
 `gym_cda.extensions` entry point; a run uses it only when `"discorl"` is in
 `extensions_enabled`. See gym-CDA's docs/30_extensions.md for the contract and
 `config.py` for the settings.
-
-A switch for a component that has not landed is refused (`config.BUILT`).
 """
 
 from gym_continuousDoubleAuction.train.extensions import Extension

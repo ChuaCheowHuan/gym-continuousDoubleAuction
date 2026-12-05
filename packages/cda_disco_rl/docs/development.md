@@ -24,7 +24,7 @@ six tests skip and the rest of the suite runs unchanged.
 OMP_NUM_THREADS=1 python -m pytest -q
 ```
 
-The suite has 109 tests and takes under two minutes on a CPU (`OMP_NUM_THREADS=1`). Its files are:
+The suite has 108 tests and takes under two minutes on a CPU (`OMP_NUM_THREADS=1`). Its files are:
 
 | File | What it checks |
 |---|---|
