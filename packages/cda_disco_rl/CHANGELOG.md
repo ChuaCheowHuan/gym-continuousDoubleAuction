@@ -2,6 +2,8 @@
 
 ## 0.2.0 (unreleased)
 
+- **CI pins checked (#37):** the workflow now pins both actions to commit SHAs and sets
+  `timeout-minutes: 30`, so the two `xfail` marks in `tests/test_ci.py` are gone.
 - **CI supply chain (#36):** `.github/dependabot.yml` for `github-actions`, and `tests/test_ci.py`
   (read-only token, Dependabot; SHA pins and job timeout `xfail` until the workflow patch, #37).
 - **Fixed:** `init_weights_from` resets the `target_policy` and `disco103` EMA copies to the loaded
