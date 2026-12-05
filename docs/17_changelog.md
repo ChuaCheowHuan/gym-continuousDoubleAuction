@@ -4984,3 +4984,12 @@ trading, and the observation carried order flow only as per-frame sums.
   the end of the vector; `ObsLayout` takes `tape_dim`; the probe corpus passes it. `TrainConfig`
   refuses a non-`mlp` encoder with the block on.
 - **Tests**: `test_trade_history.py` (16). Unit total 2,190, integration 140, suite 2,330.
+
+## 128. The NAV check reads an empty iteration as no violation (2026-12-05)
+
+- **train/progress.** `nav_violations` returns 0 for a non-finite count. RLlib 2.56 reduces a
+  `sum` metric whose window got no value to NaN, so an iteration in which no env runner ended an
+  episode (9 runners x 4 envs at 512-step episodes, in cda_rsi's L0 runs) stopped a strict run
+  with "NAV conservation was violated in nan episode(s)". A runner with a real violation still
+  counts beside an idle one. `test_nav_callback.py` 25 to 28. Unit total 2,193, integration 140,
+  suite 2,333 ([29](29_fixed_issues.md)).

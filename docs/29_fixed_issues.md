@@ -3257,3 +3257,22 @@ rank is dropped from the outputs. Without `memory` a stateful module is refused 
 naming it; a stateless module ignores `memory` and runs exactly as before. `roll_episode` keeps one
 `memory` per agent. `test_evaluate.py` (`TestAStatefulModule`) pins all four
 ([17](17_changelog.md) §126).
+
+### From the cda_rsi L0 runs (2026-12-05)
+
+Found when cda_rsi's L0 arms were trained with 9 env runners on Huan's PC and the driver stopped
+healthy runs; reproduced on Linux with RLlib's own `MetricsLogger` before the fix.
+
+#### A false "ledger broken" stop when no episode ended in an iteration
+
+Register: none (found in a run, fixed in the same PR).
+
+`nav_violations` read `nav_conservation_violations` with `float(x or 0.0)`. When no env runner ends
+an episode in an iteration, RLlib 2.56 reduces that `sum` metric's empty window to NaN. NaN is
+truthy, so `or 0.0` kept it, and `NaN <= 0` is False, so `_check_nav_conservation` went on to raise
+`NavConservationError` ("violated in nan episode(s)") on a ledger that was never checked, let alone
+broken. It needs runners x envs per runner large enough that no 512-step episode finishes within
+one iteration's sample. A non-finite count now reads as 0. A real violation is not hidden: RLlib's
+driver-side sum drops an idle runner's empty window, so one runner's 1 beside an idle runner still
+arrives as 1. `test_nav_callback.py` (`TestDriverCheck`) pins both cases against a real
+`MetricsLogger` ([17](17_changelog.md) §128).

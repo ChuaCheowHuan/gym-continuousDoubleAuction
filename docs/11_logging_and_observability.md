@@ -342,11 +342,12 @@ NumPy and will not take a `Decimal`. The comparison that decides the raise is th
   default the inclusive and exclusive forms differ only on an error of exactly `1e-6`. The float
   check this replaced could not resolve this tolerance above `init_cash ≈ 1e10` ([29](29_fixed_issues.md#11-15--a-float-check-that-could-not-resolve-its-tolerance)).
 
-Covered by `test_nav_callback.py` (25 tests) in two halves: the hook reports a violation without
+Covered by `test_nav_callback.py` (28 tests) in two halves: the hook reports a violation without
 raising, counts it, keeps the error exact at an account size `float` cannot resolve, and emits the
 counter on conserved episodes too; the driver raises under the default, warns and continues when
 non-strict, says which file holds the detail, and reads a missing or unparseable metric as "nothing
-seen" rather than as a failure. `test/integration/test_distributed_observability.py` then runs a
+seen" rather than as a failure. So does the NaN RLlib reports when no runner ended an episode that
+iteration ([29](29_fixed_issues.md)). `test/integration/test_distributed_observability.py` then runs a
 real `num_env_runners=1` iteration and asserts the counter actually arrives on the driver — which
 is the claim the in-process tests cannot make.
 
