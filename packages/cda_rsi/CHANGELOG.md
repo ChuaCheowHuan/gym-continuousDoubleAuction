@@ -6,6 +6,16 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Seats share the final book pro rata (gym-CDA #394).** `play.liquidation_values` closes every
+  seat's position against the final book together: the longs into the bids and the shorts into
+  the asks, each resting order split between the seats still closing in proportion to what each
+  has left, its owner left out. Before, each seat was valued against the whole book, so two longs
+  were both credited the same bids. It matches gym-CDA 2.8's `liquidation_sharing: "pro_rata"`
+  (a test checks the two agree); gym-CDA must be 2.8 or later, and the `gymcda` extra now points at the 2.8.0 commit. Huan approved the change and the
+  re-freeze: digest `c5caa23d` -> `91dbb076`. Scores move only for seats that end on one side
+  with another seat in a cell valued at liquidation (the no-harm cells); `sanity_gate calibrate`
+  still says CALIBRATED (mm_tight edge +0.024%, p 3e-6; its own no-harm −0.039%, was −0.023%).
+  Earlier records cite the old digest and are not compared with new ones.
 - **A5 + 20-lot cap passes seed-plan look 2** (2026-12-05). Results only: seeds 3 and 4 were added,
   all 5 seeds pass the gate with the pinned overlay's 20-lot cap, and t p is 0.019 against α
   0.025, on the validation split. Seed 4 `policy_0` also passes uncapped at two checkpoints.

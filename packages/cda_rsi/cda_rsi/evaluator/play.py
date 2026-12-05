@@ -19,40 +19,65 @@ from cda_rsi.evaluator.opponents import Policy
 _COUNTERS = ("num_rejected_step", "num_unmatched_step", "num_trades_step", "num_passive_fills_step")
 
 
-def liquidation_value(env, index: int, haircut: float) -> float:
-    """Signed cash the trader's final position fetches if closed against the final book.
+def liquidation_values(env, haircut: float) -> List[float]:
+    """Signed cash each seat's final position fetches if every seat closes against the final book.
 
-    A long sells into the bids, a short buys from the asks, best price first, skipping the
-    trader's own resting orders, paying the taker fee. What the visible book cannot absorb is
-    valued at the deepest visible price (the mark when that side is empty) moved against the
-    trader by `haircut`: a long's remainder at `(1 - haircut) x` that price, a short's at
-    `(1 + haircut) x`. Positive for a long (cash received), negative for a short (cash paid).
+    A long sells into the bids, a short buys from the asks, best price first, paying the taker
+    fee. Holders on one side share the book pro rata (gym-CDA #394, `liquidation_sharing:
+    "pro_rata"`): every resting order is split between the seats on that side still closing,
+    in proportion to what each has left, leaving out the order's owner, as one closing auction
+    sells every position into the same book. With one holder that is the plain walk, skipping
+    its own resting orders. What the visible book cannot absorb is valued at the deepest price
+    the seat reached (the mark when it reached none) moved against it by `haircut`: a long's
+    remainder at `(1 - haircut) x` that price, a short's at `(1 + haircut) x`. Positive for a
+    long (cash received), negative for a short (cash paid). Background traders are not closed.
     """
-    trader = env.traders[index]
-    q = int(trader.acc.net_position)
-    if q == 0:
-        return 0.0
-    tree = env.LOB.bids if q > 0 else env.LOB.asks
-    prices = list(reversed(tree.prices)) if q > 0 else list(tree.prices)
+    seats = list(getattr(env, "agent_traders", env.traders))
     fee = float(env.taker_fee_bps) / 1e4
-    left, cash, deepest = abs(q), 0.0, None
-    for price in prices:
-        for order in tree.get_price_list(price):
-            if left == 0:
+    out = [0.0] * len(seats)
+    for long in (True, False):
+        side = {
+            i: abs(int(t.acc.net_position))
+            for i, t in enumerate(seats)
+            if int(t.acc.net_position) != 0 and (int(t.acc.net_position) > 0) == long
+        }
+        if not side:
+            continue
+        owner = {i: seats[i].ID for i in side}
+        tree = env.LOB.bids if long else env.LOB.asks
+        prices = list(reversed(tree.prices)) if long else list(tree.prices)
+        left = {i: float(q) for i, q in side.items()}
+        cash = dict.fromkeys(side, 0.0)
+        deepest = dict.fromkeys(side)
+        for price in prices:
+            p = float(price)
+            for order in tree.get_price_list(price):
+                takers = {i: r for i, r in left.items() if r > 0 and owner[i] != order.trade_id}
+                wanted = sum(takers.values())
+                if wanted <= 0:
+                    continue
+                qty = float(int(order.quantity))
+                for i, r in takers.items():
+                    take = r if qty >= wanted else qty * r / wanted
+                    cash[i] += take * p
+                    left[i] = 0.0 if take == r else left[i] - take
+                    deepest[i] = p
+            if not any(r > 0 for r in left.values()):
                 break
-            if order.trade_id == trader.ID:
-                continue
-            take = min(left, int(order.quantity))
-            cash += take * float(price)
-            left -= take
-            deepest = float(price)
-        if left == 0:
-            break
-    if left:
-        ref = deepest if deepest is not None else float(_mark(env))
-        cash += left * ref * ((1.0 - haircut) if q > 0 else (1.0 + haircut))
-    # The fee is a cost on either side: it comes off a long's proceeds and onto a short's bill.
-    return cash * (1.0 - fee) if q > 0 else -cash * (1.0 + fee)
+        for i in side:
+            value = cash[i]
+            if left[i] > 0:
+                ref = deepest[i] if deepest[i] is not None else float(_mark(env))
+                value += left[i] * ref * ((1.0 - haircut) if long else (1.0 + haircut))
+            # The fee is a cost on either side: off a long's proceeds, onto a short's bill.
+            out[i] = value * (1.0 - fee) if long else -value * (1.0 + fee)
+    return out
+
+
+def liquidation_value(env, index: int, haircut: float) -> float:
+    """Seat `index`'s share of `liquidation_values`: what its final position fetches when every
+    seat closes against the final book together."""
+    return liquidation_values(env, haircut)[index]
 
 
 def final_nav(env, index: int, haircut: float) -> float:
@@ -60,8 +85,8 @@ def final_nav(env, index: int, haircut: float) -> float:
 
     Under gym-CDA's `terminal_valuation: "settlement"` the market is cash-settled: the position
     is paid at the hidden fundamental (`terminal_value.settlement_nav`), no book is consulted
-    and no haircut applies. Otherwise the position is closed against the final book
-    (`liquidation_value`).
+    and no haircut applies. Otherwise the position is closed against the final book, which the
+    seats on its side share (`liquidation_value`).
     """
     trader = env.traders[index]
     if getattr(env, "terminal_valuation", None) == "settlement":
@@ -97,7 +122,7 @@ def play_episode(
 
     Each seat gets two returns. `marked_return` is gym-CDA's NAV, the final position marked at
     the mark price. `nav_return` replaces that mark with what the position would fetch against
-    the final book (`liquidation_value`), or pays it at the fundamental in a settled market
+    the final book, shared with the other seats on its side (`liquidation_values`), or pays it at the fundamental in a settled market
     (`final_nav`). The second is the score: in a thin book a trader can pile up a position far
     larger than the book can absorb and push the mark its way, and the marked NAV then counts
     a profit no one could collect.

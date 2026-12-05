@@ -73,6 +73,18 @@ every market, and knowing where not to is what the gate asks of a learned policy
 | mm_tight | +0.001% | **+0.024%** (15 of 16 cells won) | −0.023% (fails the margin) | **3.0e-6** (vs random 5.6e-10) |
 | mm_tight sitting out the no-harm cells | | +0.024% | 0 | 3.0e-6: **passes** |
 
+### Result, panel version 4 shared book (`91dbb076`), 2026-12-05, cloud
+
+**Calibrated** again after seats began sharing the final book pro rata. `calibrate --workers 4`,
+files in [results/panel_v4_prorata_20261205/](results/panel_v4_prorata_20261205/). The edge
+cells settle at the fundamental, so their numbers are unchanged; only no-harm cells moved.
+
+| Seat | Edge cells (16) | No-harm vs passive (16) | Edge vs passive (p) |
+|---|---|---|---|
+| random | −0.039% | −0.154% (was −0.145%) | p 1.0 |
+| mm_tight | **+0.024%** (15 of 16) | −0.039% (was −0.023%) | **3.0e-6** (vs random 5.6e-10) |
+| mm_tight sitting out the no-harm cells | +0.024% | 0 | 3.0e-6: **passes** |
+
 So the panel can say yes, and an agent that earns like the market maker where there is a
 fundamental and stays out where there is none passes. The market maker itself does not: it
 quotes in every market. That is the behaviour the next L0 arms (A3, A4 in [l0.md](l0.md)) have to

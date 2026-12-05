@@ -278,6 +278,72 @@ def test_taker_fee_lowers_a_long_and_raises_a_short_close():
     assert liquidation_value(env, 2, haircut=0.5) == pytest.approx(-4 * mark * 1.5 * 1.01)
 
 
+def test_holders_on_one_side_share_the_book_pro_rata():
+    """gym-CDA #392/#394: two longs of 10 facing trader 1's bids of 10 @ 50 and 10 @ 49 each
+    close 5 at 50 and 5 at 49, not all 10 into the same bids."""
+    env = _book_env()
+    env.traders[0].acc.net_position = 10
+    env.traders[2].acc.net_position = 10
+    assert liquidation_value(env, 0, haircut=0.5) == pytest.approx(5 * 50 + 5 * 49)
+    assert liquidation_value(env, 2, haircut=0.5) == pytest.approx(5 * 50 + 5 * 49)
+
+
+def test_the_book_is_shared_by_position_size():
+    env = _book_env()
+    env.traders[0].acc.net_position = 30
+    env.traders[2].acc.net_position = 10
+    # 20 visible: 15 to the 30-lot long, 5 to the 10-lot long; the rest at 49 x 0.5.
+    assert liquidation_value(env, 0, haircut=0.5) == pytest.approx(7.5 * 50 + 7.5 * 49 + 15 * 24.5)
+    assert liquidation_value(env, 2, haircut=0.5) == pytest.approx(2.5 * 50 + 2.5 * 49 + 5 * 24.5)
+
+
+def test_a_holder_does_not_share_its_own_orders():
+    """Trader 1's bids are not liquidity for trader 1, so trader 0 takes them whole."""
+    env = _book_env()
+    env.traders[0].acc.net_position = 20
+    env.traders[1].acc.net_position = 5
+    mark = float(env.mark_price() or env.last_price)
+    assert liquidation_value(env, 0, haircut=0.5) == pytest.approx(500 + 490)
+    assert liquidation_value(env, 1, haircut=0.5) == pytest.approx(5 * mark * 0.5)
+
+
+def test_the_score_matches_gym_cdas_shared_valuation():
+    """The evaluator keeps its own float walk; it must agree with gym-CDA's `terminal_navs`
+    (`liquidation_sharing: "pro_rata"`), the valuation training uses."""
+    from decimal import Decimal
+
+    from gym_continuousDoubleAuction.envs.exchg.terminal_value import terminal_navs
+
+    env = _book_env()
+    env.LOB.process_order(
+        {
+            "type": "limit",
+            "side": "ask",
+            "quantity": Decimal(6),
+            "price": Decimal(52),
+            "trade_id": 0,
+        },
+        False,
+        False,
+    )
+    positions = (12, -9, 7)
+    mark = Decimal(str(float(env.mark_price() or env.last_price)))
+    for trader, q in zip(env.traders, positions):
+        trader.acc.net_position = q
+        trader.acc.position_val = abs(q) * mark
+        trader.acc.cost_basis = abs(q) * mark
+    navs = terminal_navs(env.LOB, env.traders[:3], 0.5, env.taker_fee_bps, "pro_rata")
+    for i, q in enumerate(positions):
+        acc = env.traders[i].acc
+        marked = (
+            float(acc.position_val)
+            if q > 0
+            else 2 * float(acc.cost_basis) - float(acc.position_val)
+        )
+        want = float(navs[i]) - float(acc.nav) + (marked if q > 0 else -marked)
+        assert liquidation_value(env, i, haircut=0.5) == pytest.approx(want, rel=1e-12)
+
+
 # --- cross-play and ratings --------------------------------------------------------------
 
 
