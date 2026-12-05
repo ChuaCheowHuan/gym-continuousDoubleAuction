@@ -15,9 +15,15 @@ license-files = ["LICENSE", "NOTICE", "third_party/ijepa/LICENSE", "third_party/
 # [tool.setuptools]); only torch and numpy are needed at runtime. LeJEPA is not
 # in the default wheel: nothing imports it yet (SIGReg is planned), so it is an
 # optional extra that installs the pinned fork and the scipy it imports.
-dependencies = ["gym_continuousDoubleAuction>=2.2,<3", "torch", "numpy"]
+# gym-CDA is not required by name: nobody holds it on PyPI, so pip would fetch whatever is
+# uploaded under it (gym-CDA #400). Install it from a checkout first, or take the `gymcda`
+# extra (the gym-CDA 2.7.0 commit); `cda_jepa/_gym_cda.py` checks >=2.2,<3 on import.
+dependencies = ["torch", "numpy"]
 
 [project.optional-dependencies]
+gymcda = [
+    "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@1e35ea0a1c2c04a2842f42a5ee9353ea35570489",
+]
 # The LeJEPA fork at the commit pinned by .gitmodules, plus its undeclared scipy.
 lejepa = [
     "scipy",

@@ -15,7 +15,11 @@ optional: `cda-jepa[lejepa]` installs its pinned fork, and the default wheel doe
 not carry it (docs/provenance.md). See docs/jepa.md for the method.
 """
 
-from gym_continuousDoubleAuction.train.extensions import Extension
+from cda_jepa._gym_cda import check as _check_gym_cda
+
+_check_gym_cda()  # before gym-CDA's import, so a missing one says how to install it
+
+from gym_continuousDoubleAuction.train.extensions import Extension  # noqa: E402
 
 __version__ = "0.1.0"
 
