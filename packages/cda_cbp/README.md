@@ -30,10 +30,16 @@ draws all three extension packages and their forks.
 
 ## Install
 
-gym-CDA is not on PyPI. Install it first, then this package:
+gym-CDA is not on PyPI, so this package does not require it by name (pip would fetch whatever
+someone uploads under that name). The `gymcda` extra installs gym-CDA 2.7.0 from its repository:
 
 ```bash
-pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction"
+pip install "cda-cbp[gymcda] @ git+https://github.com/ChuaCheowHuan/cda_cbp"
+```
+
+With gym-CDA already installed (an editable checkout, say), leave the extra out so pip keeps it:
+
+```bash
 pip install "git+https://github.com/ChuaCheowHuan/cda_cbp"
 ```
 
@@ -77,7 +83,8 @@ migration and development.
 
 ## Compatibility
 
-Needs gym-CDA 2.1 or later (`gym_continuousDoubleAuction>=2.1,<3`): 2.1.0 reads the heads other
+Needs gym-CDA 2.1 or later, below 3 (`cda_cbp/_gym_cda.py` checks this on import and says what
+to install): 2.1.0 reads the heads other
 extensions declare in `extra_trunk_heads`, and imports an installed extension only for a run that
 enables it. [docs/development.md](docs/development.md) lists what this package uses from gym-CDA.
 CI tests against the ref in [.github/workflows/cda_cbp.yml](.github/workflows/cda_cbp.yml).

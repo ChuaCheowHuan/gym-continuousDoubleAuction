@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **gym-CDA is no longer required by name (#44, gym-CDA #400).** Nobody holds
+  `gym_continuousDoubleAuction` on PyPI, so `pip install cda-cbp` without gym-CDA would have
+  fetched whatever someone uploaded under it. `dependencies` is empty; the new `gymcda` extra
+  points at gym-CDA's repository (2.7.0, pinned by commit), and `cda_cbp/_gym_cda.py` checks
+  on import that gym-CDA `>=2.1,<3` is installed, naming the install command when it is not.
 - **pyflakes pinned to 4.1.0 in the `dev` extra (#40)**, like ruff and mypy. The workflow's lint
   step needs the same pin, applied by hand (it needs the `workflow` scope).
 - **Fixed: `metrics_only` with several learners keeps the ranks in step (#38).** `_cbp_run` fell
