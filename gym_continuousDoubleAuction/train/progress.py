@@ -52,9 +52,15 @@ def nav_violations(result: dict) -> float:
 
     env_runners = result.get(ENV_RUNNER_RESULTS) or {}
     try:
-        return float(env_runners.get(NAV_VIOLATIONS_METRIC, 0.0) or 0.0)
+        count = float(env_runners.get(NAV_VIOLATIONS_METRIC, 0.0) or 0.0)
     except (TypeError, ValueError):
         return 0.0
+    # RLlib reduces a metric whose window holds no value to NaN. That happens
+    # when no episode has ended yet (many runners and envs, so each env steps
+    # fewer than an episode per iteration): no episode was checked, so none
+    # violated. NaN is truthy and compares False with `<= 0`, so without this
+    # the driver stopped a healthy run with "violated in nan episode(s)".
+    return count if math.isfinite(count) else 0.0
 
 
 def _check_nav_conservation(iteration: int, result: dict, cfg: TrainConfig) -> None:

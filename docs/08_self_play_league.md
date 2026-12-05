@@ -497,7 +497,7 @@ normalize correctly, and that selection is stable given the episode and agent ID
 | Determinism | Moderate | Verifies the distribution, not per-episode stability |
 | Edge cases | Moderate | Empty pools and zero weights are not tested |
 
-`test/test_nav_callback.py` (16 tests) covers **both halves** of the episode-end NAV conservation
+`test/test_nav_callback.py` (28 tests) covers **both halves** of the episode-end NAV conservation
 check. The hook half: a conserved episode logs a zero `nav_conservation_error` and a zero
 `nav_conservation_violations`; a violating one logs the error, counts the violation, and
 **returns** rather than raising. The driver half: `train._check_nav_conservation` raises
