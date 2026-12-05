@@ -6,6 +6,9 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Risk manager checks a modify** (#27). A modify is sent as a cancel and a new order, so
+  `RiskManager.check` now applies the order-size, position and notional limits to its new
+  quantity, net of the order it replaces, and counts it against the order rate.
 - **Sandbox environment allowlist and evaluator digest pin** (#25). A candidate's training run
   inherits only allowlisted variables (`sandbox.child_env`), so a `GH_TOKEN` or cloud key in the
   parent never reaches it. `phase4 init` records the evaluator digest in the loop state, and the

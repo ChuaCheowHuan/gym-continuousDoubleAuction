@@ -353,6 +353,22 @@ def test_order_rate_limit():
     assert r.check(i, 61 * S, br, 100)[0]
 
 
+def test_a_modify_is_checked_as_the_order_it_sends():
+    # A modify is a cancel and a new order of its quantity (#27): it meets the size and
+    # position limits net of the order it replaces, and counts against the order rate.
+    r = risk.RiskManager({"max_order_qty": 2, "max_position": 3}, "enforce")
+    br = ShadowBroker(1e6, FillModel())
+    assert r.check(Intent("modify", "bid", "limit", 100, 100), 0, br, 100) == (True, [])
+    br.submit(Intent("place", "bid", "limit", 99, 2), 0, L2Book())
+    ok, why = r.check(Intent("modify", "bid", "limit", 100, 100), 0, br, 100)
+    assert not ok and why == ["max_order_qty", "max_position"]
+    # Replacing the 2 resting with 2 leaves the position within 3: the old order comes off.
+    assert r.check(Intent("modify", "bid", "limit", 100, 2), 0, br, 100) == (True, [])
+    rate = risk.RiskManager({"max_orders_per_min": 1}, "enforce")
+    assert rate.check(Intent("modify", "bid", "limit", 100, 1), 0, br, 100)[0]
+    assert not rate.check(Intent("place", "bid", "limit", 100, 1), S, br, 100)[0]
+
+
 # --------------------------------------------------------------------------- metrics
 
 
