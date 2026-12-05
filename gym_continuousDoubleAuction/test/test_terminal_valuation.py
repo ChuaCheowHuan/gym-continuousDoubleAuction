@@ -151,3 +151,55 @@ def test_training_values_the_final_position_at_liquidation_by_default():
     assert cfg.env_config["terminal_valuation"] == "liquidation"
     env = continuousDoubleAuctionEnv(cfg.env_config)
     assert env.terminal_valuation == "liquidation"
+
+
+def _play_steps(episodes=1, **config):
+    """SCRIPT plus one step where both pass; every step's nav_term, per episode."""
+    env = continuousDoubleAuctionEnv(
+        {
+            "num_of_agents": 2,
+            "max_step": len(SCRIPT) + 1,
+            "init_cash": 10_000,
+            "initial_price_min": 50,
+            "initial_price_max": 50,
+            "terminal_valuation": "liquidation",
+            "terminal_haircut": 0.5,
+            **config,
+        }
+    )
+    runs = []
+    for _ in range(episodes):
+        env.reset(seed=0)
+        terms = []
+        for actions in SCRIPT + [{"agent_0": PASS, "agent_1": PASS}]:
+            _obs, _r, _t, trunc, infos = env.step(actions)
+            terms.append(infos["agent_0"]["reward_terms"]["nav_term"])
+        assert trunc["__all__"]
+        runs.append(terms)
+    return env, runs
+
+
+def test_step_valuation_liquidation_charges_the_position_while_it_is_held():
+    env, [terms] = _play_steps(step_valuation="liquidation")
+    assert env.step_valuation == "liquidation"
+    # Step 2: agent_0 buys 11 @ 50 and no one bids, so all 11 are worth 50 x 0.5:
+    # 10,000 - 550 + 275 = 9,725. Step 3: agent_1 bids 6 @ 48, so 6 x 48 + 5 x 24 = 408:
+    # 9,858. Step 4, the last: the same book, so no change.
+    assert terms == pytest.approx([0.0, -275 / 10_000, 133 / 10_000, 0.0])
+
+
+def test_step_valuation_moves_the_charge_without_changing_its_total():
+    _env, [marked] = _play_steps()
+    _env, [stepped] = _play_steps(step_valuation="liquidation")
+    assert marked == pytest.approx([0.0, 0.0, 0.0, -142 / 10_000])
+    assert sum(stepped) == pytest.approx(sum(marked))
+
+
+def test_step_valuation_starts_each_episode_from_the_starting_cash():
+    _env, runs = _play_steps(episodes=2, step_valuation="liquidation")
+    assert runs[1] == pytest.approx(runs[0])
+
+
+def test_bad_step_valuation_is_refused():
+    with pytest.raises(ValueError, match="step_valuation"):
+        continuousDoubleAuctionEnv({"num_of_agents": 2, "step_valuation": "settlement"})
