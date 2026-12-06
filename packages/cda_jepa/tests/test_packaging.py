@@ -152,10 +152,6 @@ def test_the_encoder_entry_point_names_the_encoder_module():
 def test_the_encoder_belongs_to_the_extension():
     from gym_continuousDoubleAuction.train.model.encoders import encoder_extension
 
-    from conftest import GYM_CDA_HAS_JEPA
-
-    if GYM_CDA_HAS_JEPA:
-        pytest.skip("this gym-CDA still ships its own jepa")
     assert encoder_extension("jepa") == "jepa"
 
 
@@ -177,6 +173,13 @@ class TestGymCdaIsNotFetchedByName:
             r"gym-continuousDoubleAuction@[0-9a-f]{40}",
             extra,
         )
+
+    def test_the_floor_is_the_version_the_gymcda_extra_installs(self):
+        """#23: 2.2, which still shipped gym-CDA's own `jepa`, is no longer supported; the
+        floor is 2.7, the gym-CDA commit the `gymcda` extra pins."""
+        assert _gym_cda.MINIMUM == (2, 7)
+        with pytest.raises(ImportError, match="needs gym-CDA >=2.7,<3"):
+            _gym_cda.check("2.2.0")
 
     def test_the_installed_gym_cda_passes(self):
         assert _gym_cda.check() == metadata.version("gym_continuousDoubleAuction")

@@ -1,9 +1,7 @@
 """Shared helpers: the env's spaces, built modules, and the name this package's encoder runs under.
 
-`JEPA` is the `encoder_type` the tests build. On a gym-CDA that no longer ships its own
-`jepa` it is `"jepa"`, served by this package. On gym-CDA 2.2, which still does, this
-package's encoder is registered beside it as the test fixture `_jepa_ext`, so every test
-here exercises the package's code and never gym-CDA's copy.
+`JEPA` is the `encoder_type` the tests build: `"jepa"`, served by this package. Every
+supported gym-CDA (2.7 and later, `_gym_cda.MINIMUM`) ships no `jepa` of its own.
 """
 
 import numpy as np
@@ -24,17 +22,13 @@ from gym_continuousDoubleAuction.train.model.model_handler import build_trainabl
 
 from cda_jepa import encoder as jepa_module
 
-#: The fixture name this package's encoder takes when gym-CDA still ships its own.
-FIXTURE = "_jepa_ext"
-
 ensure_registered("jepa")
-#: Whether the `jepa` gym-CDA resolves is gym-CDA's own (2.2) rather than this package's.
-GYM_CDA_HAS_JEPA = ENCODER_REGISTRY["jepa"].__module__ != jepa_module.__name__
-if GYM_CDA_HAS_JEPA and FIXTURE not in ENCODER_REGISTRY:
-    jepa_module.register_encoder(FIXTURE, extension=None)
+assert ENCODER_REGISTRY["jepa"].__module__ == jepa_module.__name__, (
+    "the `jepa` gym-CDA resolves is not this package's; gym-CDA 2.7 or later is required"
+)
 
 #: The `encoder_type` that builds this package's encoder.
-JEPA = FIXTURE if GYM_CDA_HAS_JEPA else "jepa"
+JEPA = "jepa"
 
 #: Time steps per sequence in a stateful forward batch.
 SEQ_LEN = 3
@@ -56,14 +50,14 @@ TEST_CFG = dict(
 
 
 def config_with_encoder(encoder_type, encoder_specs=None, **overrides):
-    """A TrainConfig for `encoder_type`, the fixture name included.
+    """A TrainConfig for `encoder_type`.
 
-    `TrainConfig.__post_init__` refuses a fixture, so it is assigned after
-    construction. `"jepa"` from this package needs its extension enabled.
+    Assigned after construction, as gym-CDA's own tests do. `"jepa"` needs its
+    extension enabled.
     """
     from gym_continuousDoubleAuction.train.train import TrainConfig
 
-    if encoder_type == "jepa" and not GYM_CDA_HAS_JEPA:
+    if encoder_type == "jepa":
         overrides.setdefault("extensions_enabled", ["jepa"])
     cfg = TrainConfig(**{**TEST_CFG, **overrides})
     cfg.encoder_type = encoder_type
