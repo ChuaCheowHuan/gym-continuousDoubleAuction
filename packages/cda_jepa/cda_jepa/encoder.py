@@ -168,8 +168,8 @@ BOX_ACTIONS = ("size",)
 #: pretraining steps raised the spread but never reduced the prediction loss.
 #: At 0.2 the hinge is fully on at initialisation and still slightly on at
 #: those trained readings, so it is a mild, constant pressure rather than a
-#: switch that only bites in a collapse. The target stays a research decision
-#: (cda_jepa #22); this is the value that keeps #4's statistic trainable.
+#: switch that only bites in a collapse. Chosen by the owner on 2026-12-06 (cda_jepa
+#: #22): it keeps #4's statistic trainable and earlier runs comparable.
 VARIANCE_TARGET = 0.2
 
 
