@@ -6,6 +6,7 @@
     python -m cda_rsi.l0 train     --arm A1 --out runs/l0 --seeds 0 1 2 --parallel 3
     python -m cda_rsi.l0 profile   --steps 512
     python -m cda_rsi.l0 bench     --arm A1 --out runs/bench --iters 20 [--speed]
+    python -m cda_rsi.l0 report    --arm D0=CURVE_DIR --arm D1=CURVE_DIR --out OUT [--control D0]
 
 `train` prepares the arm (unless `--no-prepare`), then trains one gym-CDA run per seed to
 `--steps` env steps (default 1M), with a checkpoint every 100k steps for `sanity_gate curve`.
@@ -106,7 +107,28 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     b.add_argument("--iters", type=int, default=20)
     b.add_argument("--repeats", type=int, default=3)
 
+    r = sub.add_parser("report", help="seed plan and sanity gate from `sanity_gate curve` output")
+    r.add_argument(
+        "--arm", action="append", required=True, metavar="NAME=CURVE_DIR", help="repeat per arm"
+    )
+    r.add_argument("--out", required=True)
+    r.add_argument("--predictor", default=None, help="`sanity_gate calibrate` result of the rule")
+    r.add_argument("--oracle", default=None, help="the oracle's scored record")
+    r.add_argument("--control", default=None, help="arm the others are paired against by seed")
+    r.add_argument("--iteration", type=int, default=None, help="default: each seed's last")
+    r.add_argument("--title", default="L0 arms")
+
     args = ap.parse_args(argv)
+
+    if args.cmd == "report":
+        from cda_rsi.l0 import report
+
+        named = dict(a.split("=", 1) for a in args.arm)
+        rep = report.build(named, args.predictor, args.oracle, args.control, args.iteration)
+        report.write(rep, args.out, args.title)
+        for a in rep["arms"]:
+            print(f"{a['name']}: {a['seedplan']['decision']}")
+        return 0
 
     if args.cmd == "arms":
         for name, a in arms.ARMS.items():
