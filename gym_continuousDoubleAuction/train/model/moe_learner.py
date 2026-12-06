@@ -87,6 +87,18 @@ def _collect(encoder) -> Dict[str, Any]:
     }
 
 
+def discard_moe_stats(encoder) -> None:
+    """Throw away the MoE stats an extra forward pass left on `encoder`'s sub-encoders.
+
+    Part of the extension contract (docs/30 section 4): a Learner that runs a forward
+    pass of its own (a target network, a second policy evaluation) calls this after it,
+    so that pass's routing stats are not added to the next MoE load-balancing term. A
+    no-op for every encoder that produces none. cda-discorl called the private
+    `_collect` for this (cda_disco_rl #26).
+    """
+    _collect(encoder)
+
+
 class CDAPPOTorchRLModule(DefaultPPOTorchRLModule):
     """The stock PPO module, plus the action mask and MoE stats.
 
