@@ -340,3 +340,78 @@ def test_the_dial_arms_train_in_the_panel_s_training_market(tmp_path):
     assert exo["fundamental"]["volatility_ticks"] == 2.0
     # D2 is A5's recipe: every validation market, the per-step charge, the warm start.
     assert set(arms.parts("D2")) >= {"regime_mix", "step_charge", "warm_start", "dial_market"}
+
+
+# --- the anchor (D3, 2026-12-06) ----------------------------------------------------------
+
+
+def test_d3_anchors_ppo_to_the_clone_it_starts_from(tmp_path):
+    from cda_rsi.l0 import anchor
+
+    warm = tmp_path / "clone" / "module"
+    warm.mkdir(parents=True)
+    for name, coeff in (("D3", arms.ANCHOR_COEFF), ("D3s", arms.ANCHOR_STRONG_COEFF)):
+        meta = config.prepare(name, str(tmp_path), steps=4096, warm_module=str(warm))
+        over = meta["overrides"]
+        assert anchor.NAME in over["extensions_enabled"]
+        assert over["extension_settings"][anchor.NAME] == {"module": str(warm), "coeff": coeff}
+        # The anchor and the warm start name the same module.
+        assert set(over["init_weights_from"].values()) == {str(warm)}
+        # `gentle` comes after `long_explore`, so its schedule wins.
+        assert (over["lr"], over["entropy_coeff"]) == (2e-5, 0.003)
+        assert (over["entropy_coeff_final"], over["entropy_decay_iters"]) == (0.001, 100)
+    with pytest.raises(ValueError, match="warmstart"):
+        config.prepare("D3", str(tmp_path))
+    with pytest.raises(ValueError, match="anchor"):
+        config.prepare("A1", str(tmp_path), extra_parts=["anchor"])
+    with pytest.raises(ValueError, match="only one"):
+        config.prepare("D3", str(tmp_path), warm_module=str(warm), extra_parts=["anchor_strong"])
+
+
+def test_the_anchor_validates_its_settings(tmp_path):
+    from types import SimpleNamespace
+
+    from cda_rsi.l0 import anchor
+
+    cfg = SimpleNamespace(encoder_type="mlp")
+    anchor.validate({"module": str(tmp_path), "coeff": 0.2}, cfg)
+    with pytest.raises(ValueError, match="directory"):
+        anchor.validate({"module": "", "coeff": 0.2}, cfg)
+    with pytest.raises(ValueError, match="coeff"):
+        anchor.validate({"module": str(tmp_path), "coeff": -1.0}, cfg)
+    with pytest.raises(ValueError, match="stateless"):
+        anchor.validate(
+            {"module": str(tmp_path), "coeff": 0.2}, SimpleNamespace(encoder_type="lstm")
+        )
+
+
+def test_the_anchor_kl_is_zero_at_the_clone_and_grows_away_from_it():
+    import torch
+    from ray.rllib.core.columns import Columns
+    from ray.rllib.core.distribution.torch.torch_distribution import TorchCategorical
+
+    from cda_rsi.l0 import anchor
+
+    logits = torch.tensor([[2.0, 0.0, -1.0], [0.0, 0.5, 0.0]])
+
+    class Mod:
+        def __init__(self, out):
+            self.out = out
+
+        def get_train_action_dist_cls(self):
+            return TorchCategorical
+
+        def forward_train(self, batch):
+            return {Columns.ACTION_DIST_INPUTS: self.out}
+
+    ref = Mod(logits)
+    same, _ = anchor.anchor_kl(ref, ref, {}, {Columns.ACTION_DIST_INPUTS: logits})
+    assert float(same) == pytest.approx(0.0, abs=1e-7)
+    moved = logits + torch.tensor([[-2.0, 0.0, 2.0], [0.0, 0.0, 0.0]])
+    kl, rows = anchor.anchor_kl(ref, ref, {}, {Columns.ACTION_DIST_INPUTS: moved})
+    assert float(kl) > 0.3 and float(rows[1]) == pytest.approx(0.0, abs=1e-7)
+    # Only the rows PPO trains on count.
+    masked, _ = anchor.anchor_kl(
+        ref, ref, {Columns.LOSS_MASK: torch.tensor([0.0, 1.0])}, {Columns.ACTION_DIST_INPUTS: moved}
+    )
+    assert float(masked) == pytest.approx(0.0, abs=1e-7)
