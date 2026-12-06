@@ -28,7 +28,7 @@ time sampling on the CPU: stepping the order book in Python and running the poli
 | **Python** | 3.12 | 3.12, the only version CI tests (`setup.py` says `>=3.12,<3.13`) |
 | **CPU** | 1 core: the `cpu` profile samples in-process | 2 or more cores: the `gpu` profile runs 2 env runners in parallel, and sampling is the bottleneck |
 | **RAM** | 4 GB (peaks measured below: 2.2 GB training, 3.3 GB integration tests) | 8 GB, for parallel env runners and headroom |
-| **GPU** | None | Optional. An NVIDIA GPU through the Docker image (CUDA 12.8) speeds up only the PPO update, about 8% of an iteration at the default model size |
+| **GPU** | None | Optional. An NVIDIA GPU through the Docker image (CUDA 12.9) speeds up only the PPO update, about 8% of an iteration at the default model size |
 | **Disk** | About 3 GB: roughly 2 GB for a CPU-only install (estimated), plus about 250 MB of output per default run | 10 GB: the CUDA install is 6.2 GB (measured), plus the Docker image if you use it, plus room for the per-step record (capped at 2 GiB per writer) |
 | **Shared memory** (Docker only) | Docker's 64 MB default works, with a Ray warning | `--shm-size=2g` ([19](19_docker.md) §19.2) |
 | **Network** | Install time only: PyPI, and `download.pytorch.org` for the CPU torch wheel | None at run time |

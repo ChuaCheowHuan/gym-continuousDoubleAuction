@@ -219,3 +219,45 @@ def report(episode_id, nav: NavTotal, fees, total_initial_cash) -> str:
         + ([f"  Exchange fees collected: {fees:,.2f}"] if fees else [])
         + [f"  Expected total initial cash: {total_initial_cash:,.2f}"]
     )
+
+
+#: The env settings that name the market an episode ran in, in report order.
+MARKET_SETTINGS = (
+    "matching_rule",
+    "step_clearing",
+    "maker_fee_bps",
+    "taker_fee_bps",
+    "terminal_valuation",
+    "liquidation_sharing",
+)
+
+
+def market(env, env_index) -> str:
+    """One line naming the market the episode ran in, for a violation report (#409).
+
+    A run that samples markets per episode (cda-rsi's curriculum wrapper, the env's own
+    randomised draws) otherwise logs a violation with nothing that says where it happened.
+    The wrapper's `regime_name` is read before unwrapping, the settings after it. Empty when
+    the env exposes none of them.
+    """
+    envs = getattr(env, "envs", None)
+    if envs is not None:
+        try:
+            env = envs[env_index]
+        except (IndexError, TypeError):
+            return ""
+    parts = []
+    regime = getattr(env, "regime_name", None)
+    if isinstance(regime, str):
+        parts.append(f"regime {regime}")
+    inner = getattr(env, "unwrapped", env)
+    for key in MARKET_SETTINGS:
+        value = getattr(inner, key, None)
+        if isinstance(value, (str, int, float, Decimal)):
+            parts.append(f"{key} {value}")
+    engine = getattr(inner, "liquidation_engine", None)
+    if isinstance(getattr(engine, "liquidation", None), str):
+        parts.append(f"liquidation {engine.liquidation}")
+    if hasattr(inner, "exogenous"):
+        parts.append(f"exogenous {'on' if inner.exogenous is not None else 'off'}")
+    return f"  Market: {', '.join(parts)}" if parts else ""

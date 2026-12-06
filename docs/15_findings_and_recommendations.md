@@ -86,12 +86,10 @@ work for that package ([#182](https://github.com/ChuaCheowHuan/gym-continuousDou
 
 ### Open from the 2026-11-09 review
 
-**The Docker images are not hardened** (#377). `docker/ml/dockerfile_ray_torch` and
-`docker/gemini/dockerfile` run as root, the ML image makes `/workspace` world-writable and starts
-Jupyter with `--allow-root`, and the base images, `torchvision`, `torchaudio`, `jupyterlab`,
-`notebook` and `@google/gemini-cli` are unpinned (the Gemini base, Debian 11, is past its LTS
-window). Nothing is exploitable by itself. The Dockerfile change and its text check are #378
-(`agent`); building and running the images needs Docker and a GPU, so it is #379 (`req_human`).
+**The hardened Docker images have not been built** (#377). The Dockerfile change is made (#378,
+[29](29_fixed_issues.md)): both images run as a non-root user from digest-pinned bases with
+versioned tools, and the ML image moved to CUDA 12.9 because `cu128` has no torch 2.13 wheel.
+What is open is building and running them, which needs Docker and a GPU: #379 (`req_human`).
 The rest of the review found nothing: see [17](17_changelog.md) §118.
 
 ### Open from the 2026-12-01 review

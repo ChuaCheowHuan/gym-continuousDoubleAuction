@@ -100,6 +100,25 @@ class TestThe20261108ReviewHardening:
         docs = Path("docs/19_docker.md").read_text(encoding="utf-8")
         assert "-p 127.0.0.1:8888:8888" in docs
 
+    def test_the_docker_images_run_unprivileged_from_pinned_bases(self):
+        # #377/#378: no root, no world-writable tree, bases by digest, tools by version.
+        for path in ("docker/ml/dockerfile_ray_torch", "docker/gemini/dockerfile"):
+            text = Path(path).read_text(encoding="utf-8")
+            users = re.findall(r"^USER\s+(\S+)", text, re.M)
+            assert users and users[-1] not in ("root", "0"), path
+            assert "--allow-root" not in text and "chmod -R 777" not in text, path
+            bases = re.findall(r"^FROM\s+(\S+)", text, re.M)
+            assert bases and all("@sha256:" in b for b in bases), path
+            assert "--extra-index-url" not in text, path
+        ml = Path("docker/ml/dockerfile_ray_torch").read_text(encoding="utf-8")
+        assert re.search(r"jupyterlab==\S+ notebook==\S", ml)
+        # The CUDA minor of the base names the wheel index (19_docker.md §19.3).
+        cuda = re.search(r"nvidia/cuda:(\d+)\.(\d+)\.\d+-cudnn-runtime", ml)
+        assert cuda and f"/whl/cu{cuda[1]}{cuda[2]}" in ml
+        gemini = Path("docker/gemini/dockerfile").read_text(encoding="utf-8")
+        assert re.search(r"@google/gemini-cli@\d", gemini)
+        assert "# node:22-bookworm" in gemini
+
     def test_every_checkpoint_loader_warns_that_it_unpickles_code(self):
         for relative in (
             "gym_continuousDoubleAuction/train/cli.py",

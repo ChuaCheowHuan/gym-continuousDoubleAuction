@@ -15,8 +15,10 @@
 # interface, so anyone who can reach this machine can reach the notebook; the
 # token is still required, but `-p 127.0.0.1:8888:8888` keeps it local. Jupyter
 # itself must bind 0.0.0.0 inside the container (see CMD) for the forwarding to
-# work. It runs as root with --allow-root and /workspace is chmod 777, so a
-# process that does get in has the whole mounted working tree.
+# work. Jupyter runs as the unprivileged `ubuntu` user (uid 1000), not root, and
+# only /workspace is writable by it. A bind mount keeps the host's ownership, so
+# on Linux the mounted tree must be writable by uid 1000 (it is if your own uid
+# is 1000, the usual first user); otherwise add `--user "$(id -u):$(id -g)"`.
 #
 # Either way the package is already importable - no `pip install -e .` needed.
 #
@@ -24,9 +26,15 @@
 # makes Ray fall back to /tmp and warn about degraded performance. Give it at
 # least 2g (Ray recommends >30% of available RAM).
 #
-# CUDA 12.8 runtime matches the cu128 torch wheels selected below. If you move
+# CUDA 12.9 runtime matches the cu129 torch wheels selected below. If you move
 # to a different CUDA minor, change BOTH the base image and the wheel index.
-FROM nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04
+# (cu128 carries no torch 2.13 wheel, so the old cu128 line silently fell back to
+# PyPI's torch through the extra index.)
+#
+# The base is pinned by digest so a rebuild gets the same image; the tag is the
+# readable name. To move it: docker pull the tag, then copy its RepoDigest here.
+# nvidia/cuda:12.9.1-cudnn-runtime-ubuntu24.04
+FROM nvidia/cuda@sha256:d02c4310b6d57ca0b16cd80298bdb33a74187baafe2eccd8a6a16180ddc90802
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
@@ -63,12 +71,14 @@ RUN python3 -m venv /opt/venv && \
     pip install --upgrade pip setuptools wheel
 
 # torch first, from the CUDA wheel index, so the CPU wheel is not pulled in as a
-# transitive dependency of ray[rllib] later.
+# transitive dependency of ray[rllib] later. --index-url, not an extra index:
+# with an extra index pip takes any name in this command from whichever index
+# offers the best version (dependency confusion), and here it also hid that
+# cu128 had no torch 2.13. torchvision and torchaudio are not installed: nothing
+# in the project imports them.
 RUN pip install \
         torch==2.13.0 \
-        torchvision \
-        torchaudio \
-        --extra-index-url https://download.pytorch.org/whl/cu128
+        --index-url https://download.pytorch.org/whl/cu129
 
 # The project's own dependency list, copied in on its own so this layer is
 # cached until requirements.txt changes rather than on every source edit. It
@@ -77,7 +87,7 @@ RUN pip install \
 # above, so `torch>=2.13.0,<3` in the file resolves to it and pulls no CPU
 # build. Ray 2.56.x hard-pins gymnasium==1.2.2 - do not bump it independently.
 COPY requirements.txt /tmp/requirements.txt
-RUN pip install -r /tmp/requirements.txt jupyterlab notebook
+RUN pip install -r /tmp/requirements.txt jupyterlab==4.6.7 notebook==7.6.6
 
 # The project itself, installed editable. Two things follow from that:
 #
@@ -94,11 +104,18 @@ RUN pip install -r /tmp/requirements.txt jupyterlab notebook
 # --no-deps because everything in setup.py's install_requires is already
 # installed above at versions chosen to match this CUDA build. Letting pip
 # re-resolve here risks quietly swapping one of them.
+#
+# The run user is Ubuntu 24.04's own `ubuntu` (uid 1000; created if a base ever
+# lacks it). It owns /workspace, which is where training writes (results/,
+# episode_data/); the venv stays root-owned, so a process in the container
+# cannot rewrite the installed packages.
 COPY . /workspace/code
 RUN pip install --no-deps -e /workspace/code && \
-    chmod -R 777 /workspace
+    (id -u ubuntu >/dev/null 2>&1 || useradd --create-home --uid 1000 ubuntu) && \
+    chown -R ubuntu:ubuntu /workspace
+USER ubuntu
 WORKDIR /workspace/code
 
 EXPOSE 8888
 
-CMD ["jupyter", "notebook", "--ip=0.0.0.0", "--port=8888", "--allow-root", "--no-browser"]
+CMD ["jupyter", "notebook", "--ip=0.0.0.0", "--port=8888", "--no-browser"]

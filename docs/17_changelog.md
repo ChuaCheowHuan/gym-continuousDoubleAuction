@@ -5043,3 +5043,23 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Version** 2.8.0 (setup.py, CITATION.cff, README), so cda_rsi's evaluator can require it.
 - **Tests**: `test_liquidation_sharing.py`, 12. Unit total 2,212, suite 2,352. #392 moves from
   15 to [29](29_fixed_issues.md).
+
+## 133. Docker images unprivileged and pinned; the NAV report's exact gap (2026-12-06)
+
+- **Docker (#378, part of #377).** The ML image runs Jupyter as `ubuntu` (uid 1000) without
+  `--allow-root`, with only `/workspace` owned by it instead of `chmod -R 777`; its base is
+  `nvidia/cuda:12.9.1-cudnn-runtime-ubuntu24.04` by digest, torch comes from the `cu129` index
+  alone (`cu128` has no torch 2.13 wheel, so the old extra index installed PyPI's), `torchvision`
+  and `torchaudio` are dropped (unused), and `jupyterlab` and `notebook` are pinned. The Gemini
+  image is `node:22-bookworm` by digest, `@google/gemini-cli@0.72.0`, `USER node`. Not built here:
+  #379. `docs/19`, `00`, `02` and `14` say CUDA 12.9; the item in 15 now covers only the build.
+- **NAV check (#409).** A violation's report prints the exact Decimal gap instead of rounding it
+  to cents (A5 seed 1's stop read "difference 0.00"), and a `Market:` line with the curriculum's
+  `regime_name` and the env's matching, clearing, fees, valuation, sharing, liquidation and
+  exogenous settings. The cause of #409 is still open: 300 s each of skewed play (market-heavy,
+  persistent long or short, sizes 0.5 to 1) in the exogenous taker-10bps market at the panel's
+  protocol, default and dial settings, checked exactly every step, found no gap in about 460
+  episodes per market. No liquidation fired at those sizes, so ADL was not exercised.
+- **Tests**: `test_ci_configuration.py` 9 to 10, `test_nav_callback.py` 28 to 30. Unit total
+  2,215, integration 140, suite 2,355 ([29](29_fixed_issues.md)).
+

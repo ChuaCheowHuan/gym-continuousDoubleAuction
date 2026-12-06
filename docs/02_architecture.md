@@ -88,7 +88,7 @@ four layers of §2.2.
 | Plotting | `matplotlib` | ≥3.11 | offline scripts in `visualize/` |
 | Packaging | setuptools | | `install_requires` + `[rllib]` / `[plot]` / `[dev]` extras |
 | CI | GitHub Actions | Python 3.12 | `test` job: unit tests → random smoke run → RLlib integration. `packaging` job: build the wheel, install it into a clean venv outside the checkout, step an env |
-| Containers | Docker | CUDA 12.8 + cu128 torch wheels | `docker/ml/dockerfile_ray_torch`; see [19_docker.md](19_docker.md) |
+| Containers | Docker | CUDA 12.9 + cu129 torch wheels | `docker/ml/dockerfile_ray_torch`; see [19_docker.md](19_docker.md) |
 
 ---
 
