@@ -10,14 +10,14 @@ readme = "README.md"
 requires-python = ">=3.12"
 # MIT for this package; the forks it installs are CC BY-NC 4.0 (NOTICE).
 license-files = ["LICENSE", "NOTICE", "third_party/ijepa/LICENSE", "third_party/lejepa/LICENSE"]
-# gym-CDA is not on PyPI: install it first (see README). 2.2 is the first with the
-# `gym_cda.encoders` entry point. ijepa is a git submodule shipped unchanged (see
+# gym-CDA is not on PyPI: install it first (see README). 2.7 is the oldest supported
+# (cda_jepa #23). ijepa is a git submodule shipped unchanged (see
 # [tool.setuptools]); only torch and numpy are needed at runtime. LeJEPA is not
 # in the default wheel: nothing imports it yet (SIGReg is planned), so it is an
 # optional extra that installs the pinned fork and the scipy it imports.
 # gym-CDA is not required by name: nobody holds it on PyPI, so pip would fetch whatever is
 # uploaded under it (gym-CDA #400). Install it from a checkout first, or take the `gymcda`
-# extra (the gym-CDA 2.7.0 commit); `cda_jepa/_gym_cda.py` checks >=2.2,<3 on import.
+# extra (the gym-CDA 2.7.0 commit); `cda_jepa/_gym_cda.py` checks >=2.7,<3 on import.
 dependencies = ["torch", "numpy"]
 
 [project.optional-dependencies]
