@@ -50,7 +50,8 @@ with the evaluator digest, the module's hash and the gym-CDA commit. A failed ch
 
 A gate that no seat can pass says nothing about an agent. Under panel version 3 even the oracle,
 which reads the hidden fundamental, failed it. `calibrate` scores the panel's validation market
-maker (`mm_tight`, public information only) as a candidate and checks three things:
+maker (`mm_tight`, public information only), or with `--baseline` a public baseline seat (panel
+version 5: the dial-market predictor), as a candidate and checks three things:
 
 | Check | Meaning |
 |---|---|
@@ -94,6 +95,27 @@ Before freezing, the same 16 edge cells were tried on an unfrozen prototype
 (`prototype_exo_panel.py` in the same folder): at 4 episodes a cell the market maker reached p
 0.002 and the oracle 0.026; at 8 episodes, the market maker p 1e-4 and 5e-6 and the oracle 0.0009
 and 0.008, on base seeds 20261130 and 777.
+
+### Result, panel version 5 (`25f2d3f7`), 2026-12-06, cloud
+
+**Calibrated**, on the dial-market predictor (`calibrate --baseline predictor --model
+docs/results/panel_v5_20261206/model.json --params '{"contracts": 5, "threshold": 2.0}'`), a public
+seat that reads only the book, the tape and the clock. The market maker calibrates the panel too.
+32 cells x 8 episodes; files in [results/panel_v5_20261206/](results/panel_v5_20261206/).
+
+| Seat | Edge cells (16) | No-harm vs passive (16) | Edge vs passive (p) |
+|---|---|---|---|
+| passive | 0 | 0 | |
+| random | −0.039% | −0.154% (fails the margin) | p 0.99 |
+| predictor (5 contracts, 2 ticks) | **+0.135%** (14 of 16 cells won) | −0.194% (fails the margin) | **5.3e-4** (vs random 3.7e-4) |
+| predictor sitting out the no-harm cells | +0.135% | 0 | 5.3e-4: **passes** |
+| mm_tight | +0.029% | −0.039% (fails the margin) | 1.5e-3 (vs random 1.3e-4) |
+| oracle (reads the fundamental; never a pass) | +0.347% | −0.000% | |
+
+The edge a public rule can reach is now about five times version 4's market maker's (+0.024%), and
+the oracle's ceiling about 23 times version 4's (+0.015%). The predictor trades its model in the
+markets without a fundamental and loses there, as the market maker quotes there: telling the
+markets apart is still the agent's job.
 
 ## What it closes
 
