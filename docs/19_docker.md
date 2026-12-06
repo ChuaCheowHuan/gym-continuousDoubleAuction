@@ -83,7 +83,7 @@ forever rather than failing.
 
 ```mermaid
 flowchart TD
-    B["docker build -f docker/ml/dockerfile_ray_torch -t cda-ray-torch .<br/>context MUST be the repo root"] --> IM["image: CUDA 12.8 base, venv at /opt/venv,<br/>project installed editable at /workspace/code"]
+    B["docker build -f docker/ml/dockerfile_ray_torch -t cda-ray-torch .<br/>context MUST be the repo root"] --> IM["image: CUDA 12.9 base, venv at /opt/venv,<br/>project installed editable at /workspace/code,<br/>runs as user ubuntu"]
     IM --> R{"how are you running it?"}
     R -->|"with -v mounting the repo at /workspace/code"| MNT["your working tree shadows the baked copy<br/>edits take effect immediately<br/>outputs land in the host tree"]
     R -->|"no mount"| BAKE["the source as it was at build time<br/>outputs die with the container"]
@@ -102,9 +102,15 @@ flowchart TD
 |---|---|
 | `--gpus all` | Exposes the GPU. Without it, `runtime.detect_hardware()` selects the `cpu` parameter set and `resolved_gpus_per_learner()` returns 0: training proceeds on one core. Both print a line saying so, but neither fails, so it is easy to miss — check `hardware profile` in the notebook's output. |
 | `--shm-size=2g` | Ray's object store lives on `/dev/shm`. Docker's 64MB default makes Ray fall back to `/tmp` and warn about degraded performance. Ray recommends >30% of available RAM. |
-| `-p 127.0.0.1:8888:8888` | Publishes Jupyter on the host's **loopback only**. `-p 8888:8888` binds every host interface, so anyone who can reach the machine can reach the notebook; the token is still required, but there is no reason to expose it. The `CMD` binds `--ip=0.0.0.0` inside the container, which is what makes the forwarding work. Jupyter runs as root with `--allow-root` and `/workspace` is `chmod 777`, so a process that does get in has the whole mounted tree. |
+| `-p 127.0.0.1:8888:8888` | Publishes Jupyter on the host's **loopback only**. `-p 8888:8888` binds every host interface, so anyone who can reach the machine can reach the notebook; the token is still required, but there is no reason to expose it. The `CMD` binds `--ip=0.0.0.0` inside the container, which is what makes the forwarding work. Jupyter runs as the unprivileged `ubuntu` user (uid 1000), which owns only `/workspace`; the venv stays root-owned (#378). |
 | `-it` | Keeps the Jupyter token visible and `Ctrl-C` working. |
 | `--rm` | Deletes the container on exit. Anything you want to keep must be on the mount — see §19.5. |
+
+**The mounted tree must be writable by uid 1000.** The image runs as `ubuntu` (uid 1000), and a
+bind mount keeps the host's ownership. On Linux that is already so when your own uid is 1000 (the
+usual first user); otherwise add `--user "$(id -u):$(id -g)"` to `docker run`, or training cannot
+write `results/` and `episode_data/` into the mount. Docker Desktop (Windows, macOS) maps
+ownership for you.
 
 ---
 
@@ -147,11 +153,18 @@ A venv sidesteps it and keeps the pinned scientific stack from colliding with di
 
 ### The CUDA minor and the wheel index are one decision
 
-The base image is `nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04` and torch comes from the `cu128`
-index. **Changing one without the other produces an image that builds and then fails at runtime.**
+The base image is `nvidia/cuda:12.9.1-cudnn-runtime-ubuntu24.04`, pinned by digest, and torch
+comes from the `cu129` index alone (`--index-url`). **Changing one without the other produces an
+image that builds and then fails at runtime.** It was CUDA 12.8 until 2026-12-06, but the `cu128`
+index carries no torch 2.13 wheel, so the old `--extra-index-url` line quietly installed PyPI's
+torch instead (#378). `test_ci_configuration.py` checks that the base's CUDA minor names the index.
+
+The base images are pinned by digest, with the tag beside them in a comment, and `jupyterlab`,
+`notebook` and the Gemini image's `@google/gemini-cli` by version, so a rebuild gets the same
+image. To move a base, `docker pull` its tag and copy the new `RepoDigest` into the `FROM` line.
 
 The host driver does not need to match. Driver-to-runtime compatibility is forward-looking, so a
-driver advertising a *newer* CUDA than 12.8 runs the cu128 wheels fine. `nvidia-smi` reporting
+driver advertising a *newer* CUDA than 12.9 runs the cu129 wheels fine; an older one does not. `nvidia-smi` reporting
 "CUDA Version: 13.1" is the driver's maximum supported version, not what is installed.
 
 ---
@@ -165,7 +178,7 @@ the CUDA build of torch and the image layers.
 Verify passthrough before building anything — it isolates driver problems from build problems:
 
 ```bash
-docker run --rm --gpus all nvidia/cuda:12.8.1-base-ubuntu24.04 nvidia-smi
+docker run --rm --gpus all nvidia/cuda:12.9.1-base-ubuntu24.04 nvidia-smi
 ```
 
 Your GPU in the output means `--gpus all` works and the rest will too.
@@ -220,6 +233,7 @@ WSL2.
 | `does not appear to be a Python project: neither 'setup.py' nor 'pyproject.toml' found` | Mounted the repo's parent instead of the repo root. | Run `docker run` from the repository root. |
 | `requires a different Python: 3.10.12 not in '>=3.12'` | Building on an Ubuntu 22.04 base, which ships Python 3.10. `setup.py` requires `>=3.12,<3.13`. | Use the 24.04 base in the current Dockerfile. Do not force with `--ignore-requires-python`: `pandas>=3.0` and `numpy>=2.5` have no 3.10 wheels. |
 | `Cannot uninstall pip 24.0, RECORD file not found` | PEP 668 system Python. | Already handled by the venv — rebuild with the current Dockerfile. |
+| `PermissionError` writing `results/` or `episode_data/` into the mount | The image runs as uid 1000 and the mounted tree belongs to another uid (Linux). | `docker run --user "$(id -u):$(id -g)" ...`, see §19.2. |
 | Ray warns about `/dev/shm` and degraded performance | Docker's 64MB shm default. | `--shm-size=2g`. |
 | `torch.cuda.is_available()` is `False` | `--gpus all` omitted, or the toolkit is not installed. | Run the §19.4 check. |
 | The notebook prints `hardware profile : cpu` on a GPU box | Same cause as the row above — the profile follows `torch.cuda.is_available()`. | Run the §19.4 check. `USE_GPU=True` will *not* override it; it falls back and says so rather than placing a learner on a device that is not there. |

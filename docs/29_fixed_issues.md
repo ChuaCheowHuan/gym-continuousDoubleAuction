@@ -3277,6 +3277,22 @@ driver-side sum drops an idle runner's empty window, so one runner's 1 beside an
 arrives as 1. `test_nav_callback.py` (`TestDriverCheck`) pins both cases against a real
 `MetricsLogger` ([17](17_changelog.md) §128).
 
+### From the 2026-11-09 review (fixed 2026-12-06)
+
+#### The Docker images ran as root from unpinned bases (#377, #378)
+
+`docker/ml/dockerfile_ray_torch` ran Jupyter as root with `--allow-root` over a `chmod -R 777`
+`/workspace`; `docker/gemini/dockerfile` ran as root on Debian 11, past its LTS window; neither
+base was pinned, nor were `torchvision`, `torchaudio`, `jupyterlab`, `notebook` or
+`@google/gemini-cli`. The ML image now runs as `ubuntu` (uid 1000), which owns only `/workspace`,
+the Gemini image as `node` on `node:22-bookworm`, both bases by digest, the tools by version.
+Making torch come from the CUDA index alone (`--index-url`) showed that `cu128` has no torch 2.13
+wheel, so the old extra index had been installing PyPI's torch: the base moved to CUDA 12.9 and
+the `cu129` index. `torchvision` and `torchaudio`, which nothing imports, are no longer installed.
+`test_ci_configuration.py` checks the user, the digests, the versions and that the CUDA minor
+names the index. The images have not been built here (no Docker, no GPU): #379
+([17](17_changelog.md) §133).
+
 ### From the 2026-12-01 review (fixed 2026-12-05)
 
 #### A failed re-save deleted the checkpoint it was replacing (#390)

@@ -17,7 +17,7 @@ average.
 
 | Signal | Measurement |
 |---|---|
-| Python code | 56,814 lines across 236 Python files |
+| Python code | 57,063 lines across 237 Python files |
 | Tests | Unit and integration suites, all passing; the per-file inventory and totals are in [10](10_testing.md) |
 | CI | GitHub Actions on Python 3.12: a `test` job (unit → random smoke run → RLlib integration) and a `packaging` job that installs the built wheel into a clean venv |
 | Logging | `logging_setup`: levelled, worker-attributed, a rotating run log; a test fails the build on a bare `print` in `envs/` or `train/` |
@@ -218,7 +218,7 @@ the observation as `signed_volume` ([13](13_perspective_financial_trader.md) §6
 
 ### What exists
 
-- **A GPU training image** — `docker/ml/dockerfile_ray_torch`, CUDA 12.8 runtime matched to cu128
+- **A GPU training image** — `docker/ml/dockerfile_ray_torch`, CUDA 12.9 runtime matched to cu129
   torch wheels, with a comment explaining the CUDA/wheel-index coupling and a `--shm-size=2g`
   note about Ray's object store using `/dev/shm`. Both are real operational lessons.
 - **Checkpointing** — `algo.save()` every `chkpt_freq` iterations plus a final save, with
