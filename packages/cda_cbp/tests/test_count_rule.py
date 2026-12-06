@@ -114,6 +114,31 @@ class TestTheLopRule:
         assert state.accumulator == pytest.approx(0.5)
 
 
+class TestTheNatureRule:
+    def test_the_counter_never_holds_more_than_one_pending_unit(self):
+        """#26: one unit a step at most, so at |eligible| * rho > 1 the counter grew
+        without bound: 5 units at 0.5 added 2.5 a step and spent 1."""
+        layer, state = _setup()
+        config = CBPConfig(
+            enabled=True, maturity_threshold=0, count_rule="nature", replacement_rate=0.5
+        )
+        for _ in range(20):
+            state.age = torch.full((5,), 10, dtype=torch.long)  # keep every unit mature
+            assert len(select_and_replace(state, layer, torch.arange(5.0), config)) == 1
+            assert state.accumulator <= 1.0
+
+    def test_below_the_cap_it_counts_as_before(self):
+        """|eligible| * rho = 0.5: nothing, then one unit once the counter passes 1."""
+        layer, state = _setup()
+        config = CBPConfig(
+            enabled=True, maturity_threshold=0, count_rule="nature", replacement_rate=0.1
+        )
+        assert select_and_replace(state, layer, torch.arange(5.0), config) == []
+        assert select_and_replace(state, layer, torch.arange(5.0), config) == []  # exactly 1.0
+        assert select_and_replace(state, layer, torch.arange(5.0), config) == [0]
+        assert state.accumulator == pytest.approx(0.5)
+
+
 class TestTheSetting:
     def test_a_block_without_it_means_nature(self):
         recorded = {k: v for k, v in cbp_settings.DEFAULTS.items() if k != "count_rule"}
