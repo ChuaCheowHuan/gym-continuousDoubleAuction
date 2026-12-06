@@ -21,6 +21,7 @@ from gym_continuousDoubleAuction.train.model.moe_learner import (
     MOE_AUX_LOSS,
     MOE_EXPERT_FRACTIONS,
     CDAPPOTorchLearner,
+    discard_moe_stats,
 )
 
 
@@ -107,3 +108,33 @@ class TestPolicyValueLossSeam:
             {"_policy_value_loss": _ReplacesPPO._policy_value_loss},
         )
         assert torch.equal(_loss(_learner(replaced), {}), torch.tensor(11.0))
+
+
+class _RoutingEncoder:
+    """A sub-encoder holding one block's MoE stats until they are taken."""
+
+    def __init__(self):
+        self.stats = [{"aux_loss": MOE_TERM, "expert_fractions": torch.tensor([0.5, 0.5])}]
+
+    def take_moe_stats(self):
+        taken, self.stats = self.stats, []
+        return taken
+
+
+class _Encoder:
+    def __init__(self):
+        self.actor_encoder = _RoutingEncoder()
+        self.critic_encoder = _RoutingEncoder()
+
+
+class TestDiscardMoeStats:
+    """cda_disco_rl #26: extensions threw away an extra pass's stats through the private
+    `_collect`; `discard_moe_stats` is the public call (docs/30 section 4)."""
+
+    def test_it_empties_every_sub_encoders_stats(self):
+        encoder = _Encoder()
+        assert discard_moe_stats(encoder) is None
+        assert encoder.actor_encoder.stats == [] and encoder.critic_encoder.stats == []
+
+    def test_an_encoder_without_stats_is_left_alone(self):
+        assert discard_moe_stats(object()) is None
