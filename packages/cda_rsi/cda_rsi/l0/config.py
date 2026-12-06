@@ -10,7 +10,7 @@ overrides, as `noise_floor` writes) and, for the parts that need them:
   directory (`warmstart.clone` writes it; `prepare` refuses a missing one);
 - `anchor` (and `anchor_strong`, `anchor_edge`): the `rsi_anchor` extension, its reference the
   same cloned module;
-- `mispricing_aux` and `cbp_metrics`: the extension enabled with its settings.
+- `flatten`, `mispricing_aux` and `cbp_metrics`: the extension enabled with its settings.
 
 `train` then runs gym-CDA's trainer once per seed, as `noise_floor train` does, with the iteration
 count that reaches the arm's env-step budget and a checkpoint every `CHECKPOINT_EVERY` steps,
@@ -131,6 +131,15 @@ def build_overrides(
                 "edge_only": anchored[0] == "anchor_edge",
             },
         )
+    if "flatten" in names:
+        if "regime_mix" not in names:
+            raise ValueError(
+                f"arm {arm_name!r}: flatten charges the no-information markets regime_mix adds; "
+                "add regime_mix"
+            )
+        from cda_rsi.l0 import flatten
+
+        _enable(over, flatten.NAME, dict(flatten.DEFAULTS))
     if "mispricing_aux" in names:
         from cda_rsi.l0 import mispricing
 

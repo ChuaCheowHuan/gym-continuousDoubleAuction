@@ -450,3 +450,92 @@ def test_d4_anchors_only_in_the_markets_with_information(tmp_path):
         config.prepare("D1", str(tmp_path), warm_module=str(warm), extra_parts=["anchor_edge"])
     with pytest.raises(ValueError, match="only one"):
         config.prepare("D4", str(tmp_path), warm_module=str(warm), extra_parts=["anchor"])
+
+
+# --- flattening before the end (D5, 2026-12-06) -------------------------------------------
+
+
+def test_d5_charges_inventory_near_the_end_of_the_no_information_markets(tmp_path):
+    from cda_rsi.l0 import flatten
+
+    warm = tmp_path / "clone" / "module"
+    warm.mkdir(parents=True)
+    over = config.prepare("D5", str(tmp_path), steps=4096, warm_module=str(warm))["overrides"]
+    assert over["extension_settings"][flatten.NAME] == flatten.DEFAULTS
+    assert over["extension_settings"]["rsi_anchor"]["edge_only"] is True
+    assert set(arms.parts("D5")) - set(arms.parts("D4")) == {"flatten"}
+    with pytest.raises(ValueError, match="regime_mix"):
+        config.prepare("D1", str(tmp_path), warm_module=str(warm), extra_parts=["flatten"])
+    flatten.validate(dict(flatten.DEFAULTS), None)
+    with pytest.raises(ValueError, match="coeff"):
+        flatten.validate(dict(flatten.DEFAULTS, coeff=-0.1), None)
+    with pytest.raises(ValueError, match="window"):
+        flatten.validate(dict(flatten.DEFAULTS, window=0), None)
+
+
+def _flatten_twins(exogenous: bool, window: int, coeff: float = 0.5, steps: int = 32):
+    """The same seeded episode with and without the wrapper; per step, reward difference and
+    the charge the wrapper reports."""
+    from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv,
+    )
+
+    from cda_rsi.evaluator.baselines import mid_of
+    from cda_rsi.l0 import flatten
+
+    cfg = {
+        "num_of_agents": 4,
+        "max_step": steps,
+        "episode_length_mode": "fixed",
+        "init_cash": 1000000,
+        "tick_size": 1,
+        "initial_price_min": 50,
+        "initial_price_max": 100,
+        "exogenous": {"enabled": exogenous},
+        "terminal_valuation": "settlement" if exogenous else "liquidation",
+        "is_render": False,
+    }
+    plain = continuousDoubleAuctionEnv(dict(cfg))
+    wrapped = flatten.wrap(
+        continuousDoubleAuctionEnv(dict(cfg)), {"coeff": coeff, "window": window}
+    )
+    plain.reset(seed=11)
+    wrapped.reset(seed=11)
+    space = plain.action_spaces["agent_0"]
+    space.seed(3)
+    rows = []
+    for t in range(1, steps + 1):
+        acts = {a: space.sample() for a in plain.agents}
+        # The charge is on the position after the step, before any end-of-episode liquidation.
+        _o, r0, term, _tr, _i = plain.step(acts)
+        _o, r1, _t1, _tr1, infos = wrapped.step(acts)
+        pos = [abs(float(tr.acc.net_position)) for tr in wrapped.env.traders]
+        expect = [
+            coeff * p * mid_of(wrapped.env) / float(tr.acc.init_nav)
+            for p, tr in zip(pos, wrapped.env.traders)
+        ]
+        rows.append((t, {a: r0[a] - r1[a] for a in r1}, infos, expect))
+        if term["__all__"]:
+            break
+    return rows
+
+
+def test_the_flatten_charge_is_the_inventory_on_the_last_steps_only():
+    from cda_rsi.l0 import flatten
+
+    rows = _flatten_twins(exogenous=False, window=8)
+    charged = 0
+    for t, diff, infos, expect in rows:
+        if t <= 32 - 8:
+            assert all(d == pytest.approx(0.0, abs=1e-12) for d in diff.values())
+            assert all(flatten.CHARGE not in (i or {}) for i in infos.values())
+        else:
+            for k, a in enumerate(sorted(diff)):
+                assert diff[a] == pytest.approx(infos[a][flatten.CHARGE], abs=1e-12)
+                if t < 32:  # coeff x |position| x mid / starting NAV
+                    assert infos[a][flatten.CHARGE] == pytest.approx(expect[k], rel=1e-9)
+            charged += sum(1 for d in diff.values() if d > 0)
+    assert charged > 0  # random play leaves inventory to charge
+    # A market with a hidden fundamental is never charged.
+    for _t, diff, _infos, _e in _flatten_twins(exogenous=True, window=32):
+        assert all(d == pytest.approx(0.0, abs=1e-12) for d in diff.values())

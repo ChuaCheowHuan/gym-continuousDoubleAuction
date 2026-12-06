@@ -39,6 +39,10 @@ changes is readable from its name:
   markets; `rsi_anchor`'s `edge_only`), so in the no-information markets PPO is free to learn
   to sit out. Needs `regime_mix`. Added 2026-12-06: D3 kept the clone's edge (+0.098%) and also
   its losses in the no-information markets (-0.07% to -0.10% on all 18 checkpoints).
+- `flatten`: the `rsi_flatten` extension charges, in training only, inventory held on an
+  episode's last 64 steps in the markets without a fundamental (`flatten.py`). Needs
+  `regime_mix`. Added 2026-12-06: D4 ended those episodes about 10 lots long or short and lost
+  about 0.04% selling them, three to seven times the no-harm margin.
 - `gentle`: a smaller learning rate (2e-5) and entropy bonus (0.003 falling to 0.001 over 100
   iterations), for fine-tuning a clone rather than learning from scratch. Applied after
   `long_explore`, so it replaces that schedule.
@@ -109,6 +113,7 @@ PARTS: Dict[str, Dict[str, Any]] = {
     "anchor": {},
     "anchor_strong": {},
     "anchor_edge": {},
+    "flatten": {},
     "panel_bots": {},
     "regime_mix": {},
     "step_charge": {},
@@ -184,6 +189,19 @@ ARMS: Dict[str, Dict[str, Any]] = {
         "parts": _A1
         + ["dial_market", "regime_mix", "step_charge", "warm_start", "anchor_edge", "gentle"],
         "note": "D3 anchored only in the markets with information, free to sit out elsewhere",
+    },
+    "D5": {
+        "parts": _A1
+        + [
+            "dial_market",
+            "regime_mix",
+            "step_charge",
+            "warm_start",
+            "anchor_edge",
+            "gentle",
+            "flatten",
+        ],
+        "note": "D4 charged for inventory held near the end of the no-information markets",
     },
 }
 
