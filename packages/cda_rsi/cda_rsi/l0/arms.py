@@ -30,6 +30,14 @@ changes is readable from its name:
   (`warmstart.py`, gym-CDA `init_weights_from`): a Priority 1 rule, or since 2026-12-05 the
   panel's market maker, the public rule panel version 4 is calibrated on, or since 2026-12-06
   the predictor fitted in the dial market, the rule panel version 5 is calibrated on.
+- `anchor`: with `warm_start`, the `rsi_anchor` extension adds `ANCHOR_COEFF` times the mean
+  KL from the cloned module to the policy to PPO's loss (`anchor.py`). Added 2026-12-06: the
+  clone earned +0.081% on the dial markets' edge cells before any update, and D1 and D2 kept
+  only +0.0045% and +0.024% of it after 1M steps.
+- `anchor_strong`: `anchor` at `ANCHOR_STRONG_COEFF` (1.0), five times the weight.
+- `gentle`: a smaller learning rate (2e-5) and entropy bonus (0.003 falling to 0.001 over 100
+  iterations), for fine-tuning a clone rather than learning from scratch. Applied after
+  `long_explore`, so it replaces that schedule.
 - `step_charge`: with `regime_mix`, the markets without a fundamental value the position
   against the book on every step (gym-CDA 2.7 `step_valuation: "liquidation"`), so each step's
   reward is the change in what the position would sell for. The episode total is unchanged;
@@ -71,12 +79,31 @@ def training_market(panel: Mapping[str, Any] | None = None) -> Dict[str, Any]:
     return copy.deepcopy(reg.get("env", {}))
 
 
+#: `gentle`: a smaller step and a smaller entropy bonus, for fine-tuning a cloned module rather
+#: than learning from scratch (gym-CDA's defaults: lr 5e-5; entropy 0.01 falling to 0.001, or
+#: with `long_explore` to 0.003). An entropy bonus pulls a cloned policy toward uniform, away from
+#: the rule it copied.
+GENTLE: Dict[str, Any] = {
+    "lr": 2e-5,
+    "entropy_coeff": 0.003,
+    "entropy_coeff_final": 0.001,
+    "entropy_decay_iters": 100,
+}
+#: `anchor`'s KL weight (the `rsi_anchor` extension, `l0/anchor.py`), and `anchor_strong`'s. 0.2
+#: is RLlib PPO's own starting `kl_coeff` (for the step-to-step KL); five times that holds the
+#: policy much closer, so D3 and D3s bracket the weight.
+ANCHOR_COEFF = 0.2
+ANCHOR_STRONG_COEFF = 1.0
+
 PARTS: Dict[str, Dict[str, Any]] = {
     "dial_market": training_market(),
     "small_orders": {k: PROTOCOL_ENV[k] for k in ("mkt_max_size", "limit_size_multiple")},
     "trade_tape": {"trade_history": PROTOCOL_ENV["trade_history"]},
     "long_explore": {"entropy_coeff_final": 0.003, "entropy_decay_iters": 400},
-    # The next six need files or extensions; `config.py` fills them in.
+    "gentle": dict(GENTLE),
+    # The next ones need files or extensions; `config.py` fills them in.
+    "anchor": {},
+    "anchor_strong": {},
     "panel_bots": {},
     "regime_mix": {},
     "step_charge": {},
@@ -137,6 +164,16 @@ ARMS: Dict[str, Dict[str, Any]] = {
     "D2": {
         "parts": _A1 + ["dial_market", "regime_mix", "step_charge", "warm_start"],
         "note": "D1 trained across every panel version 5 validation market, A5's recipe",
+    },
+    "D3": {
+        "parts": _A1
+        + ["dial_market", "regime_mix", "step_charge", "warm_start", "anchor", "gentle"],
+        "note": "D2 kept near the clone: a KL penalty to it, a smaller step and entropy bonus",
+    },
+    "D3s": {
+        "parts": _A1
+        + ["dial_market", "regime_mix", "step_charge", "warm_start", "anchor_strong", "gentle"],
+        "note": "D3 with five times the KL weight",
     },
 }
 

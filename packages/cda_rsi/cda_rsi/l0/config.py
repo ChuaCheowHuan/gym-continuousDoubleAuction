@@ -8,6 +8,7 @@ overrides, as `noise_floor` writes) and, for the parts that need them:
   markets as its regimes, or both;
 - `warm_start`: `init_weights_from` pointing every trainable module at a cloned module
   directory (`warmstart.clone` writes it; `prepare` refuses a missing one);
+- `anchor`: the `rsi_anchor` extension, its reference the same cloned module;
 - `mispricing_aux` and `cbp_metrics`: the extension enabled with its settings.
 
 `train` then runs gym-CDA's trainer once per seed, as `noise_floor train` does, with the iteration
@@ -105,6 +106,17 @@ def build_overrides(
 
         path = os.path.abspath(warm_module)
         over["init_weights_from"] = {pid: path for pid in trainable_policy_ids(int(trained))}
+    anchored = [n for n in ("anchor", "anchor_strong") if n in names]
+    if anchored:
+        if "warm_start" not in names or len(anchored) > 1:
+            raise ValueError(
+                f"arm {arm_name!r}: one of anchor / anchor_strong keeps the policy near the "
+                "clone warm_start loads; it needs warm_start, and only one of the two"
+            )
+        from cda_rsi.l0 import anchor
+
+        coeff = arms.ANCHOR_COEFF if anchored[0] == "anchor" else arms.ANCHOR_STRONG_COEFF
+        _enable(over, anchor.NAME, {"module": os.path.abspath(warm_module), "coeff": coeff})
     if "mispricing_aux" in names:
         from cda_rsi.l0 import mispricing
 
