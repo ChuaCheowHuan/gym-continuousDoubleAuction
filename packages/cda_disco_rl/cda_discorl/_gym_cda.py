@@ -31,3 +31,18 @@ def check(installed: str | None = None) -> str:
     if match is None or not MINIMUM <= (int(match[1]), int(match[2])) < BELOW:
         raise ImportError(f"cda-discorl needs gym-CDA {wanted}; {installed} is installed.")
     return installed
+
+
+def discard_moe_stats(encoder) -> None:
+    """Drop the MoE routing stats an extra forward pass left on `encoder` (#26).
+
+    gym-CDA's public `moe_learner.discard_moe_stats` where it exists (after 2.8.0, gym-CDA
+    #413), else the private `_collect` it wraps, so every gym-CDA in range still works.
+    """
+    from gym_continuousDoubleAuction.train.model import moe_learner
+
+    public = getattr(moe_learner, "discard_moe_stats", None)
+    if public is None:  # gym-CDA before discard_moe_stats
+        moe_learner._collect(encoder)
+    else:
+        public(encoder)

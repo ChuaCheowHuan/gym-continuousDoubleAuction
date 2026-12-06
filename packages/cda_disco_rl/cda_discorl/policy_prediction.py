@@ -194,9 +194,9 @@ class PolicyPredictionTargets(ConnectorV2):
                 ]
             # An MoE encoder leaves routing stats behind on every pass; drop
             # this one's so they are not counted with the next train pass.
-            from gym_continuousDoubleAuction.train.model.moe_learner import _collect
+            from cda_discorl._gym_cda import discard_moe_stats
 
-            _collect(module.encoder)
+            discard_moe_stats(module.encoder)
             mbatch[NEXT_LOGITS] = gather_discrete(logits, module._pp_slices).detach()
         return batch
 

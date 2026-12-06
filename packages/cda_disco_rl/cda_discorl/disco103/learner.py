@@ -193,7 +193,7 @@ class Disco103Learner:
     # -- targets, once per update batch --------------------------------------
 
     def _d103_write_targets(self, module, module_id, mbatch, lens, reward_scale) -> None:
-        from gym_continuousDoubleAuction.train.model.moe_learner import _collect
+        from cda_discorl._gym_cda import discard_moe_stats
 
         # `_to_time_major` slices the rows by `lens` without checking them, and
         # `_from_time_major` writes the targets back the same way: a row count
@@ -221,8 +221,8 @@ class Disco103Learner:
             online = module._forward_train(mbatch)
             target = self._d103_targets[module_id]._forward_train(mbatch)
         # An MoE encoder leaves routing stats behind on every pass; drop these.
-        _collect(module.encoder)
-        _collect(self._d103_targets[module_id].encoder)
+        discard_moe_stats(module.encoder)
+        discard_moe_stats(self._d103_targets[module_id].encoder)
         to_np = lambda t: t.detach().float().cpu().numpy()  # noqa: E731
         tm = lambda t: _to_time_major(to_np(t), lens)  # noqa: E731
 
