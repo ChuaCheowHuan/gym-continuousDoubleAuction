@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: L0 arms D0, D1 and D2 under panel version 5** (2026-12-06, Huan's PC). D0 fails look
+  1; D1 (+0.0045%, 5 of 18 rows) and D2 (+0.024%, 4 of 18 rows, a pass on every seed) continue to
+  5 seeds. All trail the dial-market predictor (+0.135%). The cloned predictor alone scores
+  +0.081% edge: fine-tuning loses most of it. Results only.
+  [docs/l0.md](docs/l0.md), [docs/results/l0_arms_v5_20261206/](docs/results/l0_arms_v5_20261206/).
+
 - **L0 results report** (2026-12-06). `python -m cda_rsi.l0 report` reads each arm's
   `sanity_gate curve` output, applies the seed plan unchanged and writes the results page
   (`README.md`, `report.json`, `seeds_<arm>.json`), with the arms compared against the public
