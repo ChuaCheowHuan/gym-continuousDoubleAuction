@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **L0 results report** (2026-12-06). `python -m cda_rsi.l0 report` reads each arm's
+  `sanity_gate curve` output, applies the seed plan unchanged and writes the results page
+  (`README.md`, `report.json`, `seeds_<arm>.json`), with the arms compared against the public
+  dial-market predictor, the oracle and a control arm (reported, not deciding). Written for D0, D1
+  and D2; no evaluator or panel change. [docs/l0.md](docs/l0.md).
 - **Panel version 5: the dial markets and a fresh test split** (2026-12-06, approved by Huan).
   The edge regimes are now `dial_settlement`, `dial_batch`, `dial_taker_10bps` and
   `dial_high_price`: the exogenous market with the fundamental moving four times as far and the
