@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: L0 arms D0, D1 and D2 under panel version 5** (2026-12-06, Huan's PC). D0 fails look
+  1; D1 (+0.0045%, 5 of 18 rows) and D2 (+0.024%, 4 of 18 rows, a pass on every seed) continue to
+  5 seeds. All trail the dial-market predictor (+0.135%). The cloned predictor alone scores
+  +0.081% edge: fine-tuning loses most of it. Results only.
+  [docs/l0.md](docs/l0.md), [docs/results/l0_arms_v5_20261206/](docs/results/l0_arms_v5_20261206/).
 - **The reports read σ from a noise-floor report** (2026-12-06, issues #30, #32). Phase 2, 3, 3b
   and 4 `report` take `--noise-floor <noise_floor.json>` and quote its `sigma_seed` and
   recommended seeds (`noise_floor.floor_from`). Without it they quote Phase 0's 2.1 points,
