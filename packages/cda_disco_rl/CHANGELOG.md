@@ -2,6 +2,13 @@
 
 ## 0.2.0 (unreleased)
 
+- **The MoE stats of an extra pass go through gym-CDA's public helper (#26).** `policy_prediction`
+  and `disco103` imported gym-CDA's private `moe_learner._collect`. They now call
+  `_gym_cda.discard_moe_stats`, which uses gym-CDA's `discard_moe_stats` (gym-CDA #413) and falls
+  back to `_collect` on an older gym-CDA.
+- **`target_policy` and `disco103` with Continual Backprop: the transient is accepted (#28, #17).**
+  A reset unit's target copy catches up at `1 - target_coeff` per step; the owner chose
+  (2026-12-06) to allow the combination and document it in `docs/components.md`.
 - **gym-CDA is no longer required by name (#42, gym-CDA #400).** Nobody holds
   `gym_continuousDoubleAuction` on PyPI, so installing this package without gym-CDA would have
   fetched whatever someone uploaded under it. The new `gymcda` extra points at gym-CDA's

@@ -18,6 +18,14 @@ PPO's clipping limits how far one update moves the policy. This limits how far a
 drifts from where the policy has recently been, which matters when the league keeps changing the
 opponents. The KL is logged as `discorl_target_kl`, and the copy is saved with the Learner's state.
 
+**With Continual Backprop.** cda-cbp resets a low-utility unit in the online network only. The
+target copy keeps the old unit and closes `1 - target_coeff` of the gap per optimiser step (10% at
+the default 0.9, so about 12% of it is left after 20 steps). Until then the KL term pulls the new
+unit back toward the function the reset discarded, and `disco103`'s targets come from the same
+stale copy. This transient is accepted and the combination is allowed (owner's decision on #28,
+2026-12-06): it is short, and neither extension is in the project's current runs.
+`test_cbp_targets.py` measures it when cda-cbp is installed.
+
 ## 2. Advantage EMA
 
 RLlib standardises each batch's advantages by that batch's own mean and standard deviation.

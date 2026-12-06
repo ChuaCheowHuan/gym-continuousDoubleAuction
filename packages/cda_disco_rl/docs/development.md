@@ -29,7 +29,7 @@ The suite has 123 tests and takes under two minutes on a CPU (`OMP_NUM_THREADS=1
 
 | File | What it checks |
 |---|---|
-| `test_extension.py` | Registration through the real entry point, the defaults, every `validate` rule, and that a run not enabling `discorl` imports neither it nor JAX; gym-CDA is never required by name, and the import check refuses a missing or out-of-range gym-CDA (#42) |
+| `test_extension.py` | Registration through the real entry point, the defaults, every `validate` rule, and that a run not enabling `discorl` imports neither it nor JAX; gym-CDA is never required by name, and the import check refuses a missing or out-of-range gym-CDA (#42); the MoE stats are dropped through gym-CDA's public helper, or `_collect` on an older gym-CDA, and no component imports `_collect` (#26) |
 | `test_target_policy.py` | The EMA update of the target copy after each optimiser step, and that a copy that stopped matching the module fails loudly |
 | `test_adv_ema.py` | The debiased moments against DiscoRL's formula, and the connector on selected modules and padding |
 | `test_value_norm.py` | The module buffers, the cached `(mean, std)`, de-normalised `compute_values`, the loss on normalised targets, and the connector |
@@ -76,8 +76,10 @@ What the package relies on in gym-CDA:
 - the `Extension` dataclass and `settings_for` in `train/extensions.py`
 - `CDAPPOTorchLearner._policy_value_loss`, the seam around PPO's loss
 - `POLICY_PREFIX` from `train/policy/policy_handler.py`
-- `_collect` from `train/model/moe_learner.py`, which `policy_prediction` and `disco103` use to
-  discard the MoE routing statistics of their extra forward passes. It is private (#26)
+- `discard_moe_stats` from `train/model/moe_learner.py` (gym-CDA #413), which `policy_prediction`
+  and `disco103` call through `_gym_cda.discard_moe_stats` to discard the MoE routing statistics of
+  their extra forward passes. On a gym-CDA without it the shim calls the private `_collect` it
+  wraps (#26)
 - `extra_trunk_heads`, read by `train/model/layout.py`, which declares `aux_pi` and `disco_heads`
   as heads of the trunk `pi` reads
 
