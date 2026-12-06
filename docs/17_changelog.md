@@ -5063,3 +5063,12 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Tests**: `test_ci_configuration.py` 9 to 10, `test_nav_callback.py` 28 to 30. Unit total
   2,215, integration 140, suite 2,355 ([29](29_fixed_issues.md)).
 
+## 134. `discard_moe_stats`: a public call for an extra forward pass (2026-12-06)
+
+- **Extension contract.** `train/model/moe_learner.discard_moe_stats(encoder)` throws away the
+  MoE routing stats a Learner's own extra forward pass left behind, documented in docs/30 §4.
+  cda-discorl's `policy_prediction` and `disco103` called the private `_collect` for this, which a
+  rename would have broken without the version range noticing; Huan chose a public helper on
+  cda_disco_rl #26.
+- **Tests**: `test_loss_seam.py` 5 to 7. Unit total 2,217, integration 140, suite 2,357.
+

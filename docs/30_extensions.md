@@ -196,6 +196,13 @@ sits behind one method, `_policy_value_loss`:
 [`test_loss_seam.py`](../gym_continuousDoubleAuction/test/test_loss_seam.py) pins both halves for
 the PPO Learner and for an encoder Learner that reaches it through `super()`.
 
+**A Learner that runs a forward pass of its own** (a target network, a second policy evaluation)
+calls `moe_learner.discard_moe_stats(module.encoder)` after it. A `moe_transformer` encoder keeps
+the routing stats of every pass until the Learner takes them, so without the call that pass's
+stats would join the next load-balancing term. It is a no-op for every other encoder. It is the
+public form of the private `_collect`, which cda-discorl imported for this (cda_disco_rl #26); the
+same test file pins it.
+
 ## 5. Checkpoints and resumes
 
 - `league_state.json` records `{"extensions": {name: version}}` beside a checkpoint whose run
