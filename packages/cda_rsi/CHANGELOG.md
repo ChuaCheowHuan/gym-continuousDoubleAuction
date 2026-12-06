@@ -6,6 +6,22 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Panel version 5: the dial markets and a fresh test split** (2026-12-06, approved by Huan).
+  The edge regimes are now `dial_settlement`, `dial_batch`, `dial_taker_10bps` and
+  `dial_high_price`: the exogenous market with the fundamental moving four times as far and the
+  informed traders 4 steps late, where the oracle's ceiling is about +0.22% (version 4: about
+  +0.01%) and a public ridge predictor earns about half of it. The no-harm regimes are unchanged.
+  The test split is new (regimes `dial_holdout`, `dial_lag8_vol3`, `dial_batch_rebate`,
+  `pro_rata_taker_5bps`, `pro_rata_batch_rebate`; opponents `mm_mid`, `momentum_mid`,
+  `meanrev_mid`) and its regimes carry roles, by Huan's choice: a test pass needs an edge on the
+  dial cells and no harm on the pro-rata cells. `sanity_gate calibrate --baseline predictor`
+  calibrates on a public baseline seat; version 5 is CALIBRATED on the dial-market predictor.
+  Baselines record, tune and clone in the panel's first validation edge regime
+  (`episodes.default_regime`). New L0 part `dial_market` and arms `D0`, `D1` (predictor warm
+  start) and `D2` (D1 + every validation market + the per-step charge). Re-freeze
+  `91dbb076` -> `25f2d3f7`; scores are not comparable with version 4.
+  [docs/evaluator.md](docs/evaluator.md), [docs/sanity_gate.md](docs/sanity_gate.md),
+  [docs/l0.md](docs/l0.md).
 - **A5 + 20-lot cap fails the sealed test split** (2026-12-06). Results only: one approved use
   of the test split, protocol fixed first; all 5 seeds negative (mean -0.0725%, t p 0.999), 0 of 30
   rows pass the gate, losses concentrated in non-exo pro-rata regimes vs `momentum_slow`.

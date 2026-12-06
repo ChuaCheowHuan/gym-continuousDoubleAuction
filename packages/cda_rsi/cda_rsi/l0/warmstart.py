@@ -37,7 +37,8 @@ from cda_rsi.evaluator.opponents import Policy
 #: Demonstration seeds start here, away from the panel's and the P1 dataset's.
 SEED_BASE = 8_000_000
 #: Rules a module may be cloned from: P1's public rules and the panel's market maker, which
-#: reads only the book and its own position (panel version 4 is calibrated on it).
+#: reads only the book and its own position (panel version 4 is calibrated on it; version 5 on
+#: the predictor).
 WARM_RULES = tuple(rules.PUBLIC) + ("market_maker",)
 
 

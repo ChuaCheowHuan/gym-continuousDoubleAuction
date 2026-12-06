@@ -44,7 +44,8 @@ def test_arms_are_the_plan_s_overrides_in_the_scored_market():
 
 
 @pytest.mark.parametrize(
-    "name", ["A0", "small_orders", "long_explore", "trade_tape", "A1", "A2", "X1", "A3", "A5n"]
+    "name",
+    ["A0", "small_orders", "long_explore", "trade_tape", "A1", "A2", "X1", "A3", "A5n", "D0"],
 )
 def test_every_arm_is_a_config_gym_cda_accepts(name, tmp_path):
     meta = config.prepare(name, str(tmp_path), steps=4096)
@@ -92,7 +93,7 @@ def test_every_arm_is_a_config_gym_cda_accepts(name, tmp_path):
 
 
 def test_the_warm_arm_refuses_a_missing_module_and_extra_parts_stack(tmp_path):
-    for warm in ("W1", "A4", "A5"):
+    for warm in ("W1", "A4", "A5", "D1", "D2"):
         with pytest.raises(ValueError, match="warmstart"):
             config.prepare(warm, str(tmp_path))
     meta = config.prepare("A1", str(tmp_path), extra_parts=["mispricing_aux"])
@@ -317,3 +318,25 @@ def test_a3_trains_through_markets_with_and_without_a_fundamental(name, tmp_path
         assert np.isfinite(res["learners"]["policy_0"]["total_loss"])
     finally:
         algo.stop()
+
+
+def test_the_dial_arms_train_in_the_panel_s_training_market(tmp_path):
+    # Panel version 5 (2026-12-06): the D arms' base market is the dial market, where public
+    # data predicts the mispricing well enough to trade.
+    market = arms.training_market()
+    first_edge = next(
+        r for r in panel_mod.regimes(panel_mod.load_panel(), "validation") if r["role"] == "edge"
+    )
+    assert market == first_edge["env"] and first_edge["name"] == "dial_settlement"
+    for name in ("D0", "D1", "D2"):
+        over = arms.overrides(name)
+        assert over["exogenous"] == market["exogenous"]
+        assert over["terminal_valuation"] == "settlement"
+    assert arms.overrides("A1")["exogenous"] == {"enabled": True}  # earlier arms unchanged
+    meta = config.prepare("D0", str(tmp_path), steps=4096)
+    cfg = _cfg(meta, tmp_path)
+    exo = cfg.env_config["exogenous"]
+    assert exo["informed_traders"]["lag_steps"] == 4
+    assert exo["fundamental"]["volatility_ticks"] == 2.0
+    # D2 is A5's recipe: every validation market, the per-step charge, the warm start.
+    assert set(arms.parts("D2")) >= {"regime_mix", "step_charge", "warm_start", "dial_market"}

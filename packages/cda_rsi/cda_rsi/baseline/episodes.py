@@ -81,11 +81,24 @@ def run_all(tasks: Sequence[Dict[str, Any]], workers: int = 1) -> List[Dict[str,
         return pool.map(run, list(tasks), chunksize=1)
 
 
-def exo_env(steps: Optional[int] = None, regime: str = "exo_settlement") -> Dict[str, Any]:
-    """The env of one of the panel's regimes (read, never changed), optionally shortened."""
+def default_regime(panel: Optional[Dict[str, Any]] = None) -> str:
+    """The market the baselines record, tune and clone in: the panel's first validation `edge`
+    regime (`dial_settlement` since panel version 5, `exo_settlement` before)."""
+    from cda_rsi.evaluator import panel as panel_mod
+
+    panel = panel if panel is not None else panel_mod.load_panel()
+    return next(
+        r["name"] for r in panel_mod.regimes(panel, "validation") if r.get("role", "edge") == "edge"
+    )
+
+
+def exo_env(steps: Optional[int] = None, regime: Optional[str] = None) -> Dict[str, Any]:
+    """The env of one of the panel's regimes (read, never changed), optionally shortened; by
+    default `default_regime`."""
     from cda_rsi.evaluator import panel as panel_mod
 
     panel = panel_mod.load_panel()
+    regime = regime or default_regime(panel)
     reg = next(r for r in panel["regimes"] if r["name"] == regime)
     env = panel_mod.env_for(panel, reg)
     if steps is not None:

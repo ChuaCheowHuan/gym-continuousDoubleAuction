@@ -31,7 +31,7 @@ mid's move since the first step; the share of the episode left.
 
 ## The dataset and model (`dataset.py`)
 
-Seed 0 is a passive recorder in the panel's `exo_settlement` market, against the panel's
+Seed 0 is a passive recorder in the panel's training market (its first validation edge regime, `episodes.default_regime`: `exo_settlement` until panel version 4, `dial_settlement` since version 5), against the panel's
 validation opponents in turn and the protocol's two random noise seats. Seeds start at
 7,000,000 (away from the panel's cell seeds) and split by episode, 1/2 train, 1/4 validation,
 1/4 held out (32 / 16 / 16 at 64 seeds). `fit` chooses the ridge penalty on validation R² and

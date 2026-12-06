@@ -54,8 +54,32 @@ league snapshots, each in a split.
 
 | Split | Opponents | Regimes |
 |---|---|---|
-| **validation** (the loop sees these scores) | `random`, `mm_tight` (market maker, 1 tick), `momentum_fast` (8 steps, 2 ticks), `meanrev_fast` (16-step mean, 2 ticks) | edge: `exo_settlement`, `exo_batch`, `exo_taker_10bps`, `exo_high_price`; no-harm: `base` (FIFO, sequential, no fees), `batch_clearing`, `taker_10bps`, `exo_replay_btc` |
-| **test** (sealed) | `mm_wide`, `momentum_slow`, `meanrev_slow` | `pro_rata`, `pro_rata_batch_fees`, `exo_jumpy_lagged` |
+| **validation** (the loop sees these scores) | `random`, `mm_tight` (market maker, 1 tick), `momentum_fast` (8 steps, 2 ticks), `meanrev_fast` (16-step mean, 2 ticks) | edge: `dial_settlement`, `dial_batch`, `dial_taker_10bps`, `dial_high_price`; no-harm: `base` (FIFO, sequential, no fees), `batch_clearing`, `taker_10bps`, `exo_replay_btc` |
+| **test** (sealed) | `mm_mid` (market maker, 2 ticks), `momentum_mid` (16 steps, 3 ticks), `meanrev_mid` (32-step mean, 3 ticks) | edge: `dial_holdout`, `dial_lag8_vol3`, `dial_batch_rebate`; no-harm: `pro_rata_taker_5bps`, `pro_rata_batch_rebate` |
+
+**The dial markets** (panel version 5, approved by Huan 2026-12-06). The edge regimes are
+gym-CDA's exogenous market with the edge turned up: the fundamental moves four times as far
+(`volatility_ticks` 2, `jump_ticks` 16) and the informed traders see it 4 steps late
+(`lag_steps` 4). Why: in version 4's exogenous market even the oracle earned only +0.006% to
++0.013%, because the informed traders, who see the fundamental at once, priced the mispricing to
+within about a tick while the spread is 2 ticks. A sweep of the informed traders' lag and noise
+and the fundamental's size (2026-12-06, 14 settings, scripted seats only) found the oracle's
+ceiling rising to about +0.22% at lag 4 and four times the movement, and to +0.5% at lag 16; at
+lag 4 a ridge model of the mispricing on public book and tape features (the `predictor` seat)
+predicts it with held-out R² 0.28 and earns about half the oracle's ceiling. Files:
+[results/panel_v5_20261206/](results/panel_v5_20261206/). The four edge regimes vary the rules
+inside the dial market as version 4 did (batch clearing, a 10 bps taker fee, prices from 40);
+the no-harm regimes are version 4's. The panel is calibrated on the dial-market predictor
+([sanity_gate.md](sanity_gate.md)).
+
+**A fresh test split with roles** (panel version 5). Version 4's test split was spent on A5
+(2026-12-06). Version 5's has new regime names, so new cell seeds, and new opponents (new
+parameter points of the same three rules). Its regimes now carry roles, by Huan's choice: a
+test pass needs an edge on the **edge** cells (`dial_holdout` is the training market on the new
+seeds, `dial_lag8_vol3` an untrained point of the dial, `dial_batch_rebate` an untrained fee
+schedule) and no loss beyond `no_harm_margin` on the **no-harm** cells, which use pro-rata
+matching, a rule no validation market uses. The record reports `edge_score` and `no_harm_score`
+for the test split as it does for validation.
 
 **Edge and no-harm regimes** (panel version 4, approved by Huan 2026-12-05). Each validation
 regime has a `role`. The four **edge** regimes are exogenous markets (below): a hidden
@@ -67,8 +91,8 @@ fundamental, and `exo_replay_btc` (60 steps, no informed traders) paid every sea
 Passive is close to optimal there. The record carries each cell's `role`, the mean over each
 role (`edge_score`, `no_harm_score`) and the protocol's `no_harm_margin` (0.0001, i.e. 0.01% of
 the starting cash); `score` is still the mean over every cell. The sanity gate tests the edge
-cells and only checks the no-harm cells ([sanity_gate.md](sanity_gate.md)). Test regimes have no
-role.
+cells and only checks the no-harm cells ([sanity_gate.md](sanity_gate.md)). Test regimes had no
+role until version 5.
 
 Why: under version 3 the five regimes counted alike and even the oracle, which reads the
 fundamental, could not pass the gate (p 0.077; re-drawn with 16 or 32 episodes a cell, median p
@@ -88,7 +112,8 @@ apply; elsewhere it is still the liquidation value.
 |---|---|
 | `exo_settlement` | gym-CDA's `exogenous` defaults (mean-reverting fundamental with jumps, 2 noise, 1 informed, 1 maker), 512 steps |
 | `exo_replay_btc` | Each step reposts a recorded Hyperliquid BTC book ([replay/](../cda_rsi/evaluator/replay/README.md), 64 five-minute rows) at 1/100 of its price on a 0.01 tick, with the noise traders; settles at the recorded mid. 60 steps, because the sample has 64 rows |
-| `exo_jumpy_lagged` (test) | Jumps three times as often and twice as large; informed traders see the fundamental 4 steps late |
+| `exo_jumpy_lagged` (test, versions 2 to 4) | Jumps three times as often and twice as large; informed traders see the fundamental 4 steps late |
+| `dial_*` (version 5) | `exo_settlement` with `volatility_ticks` 2, `jump_ticks` 16 and informed traders 4 steps late; `dial_lag8_vol3` (test): 1.5, 12 and 8 steps |
 
 The replay file is pinned by `replay_sha256` in the panel, and `panel.env_for` refuses a file
 that differs. A longer recording (the full seven-day file, or your own from the recorder)
@@ -156,7 +181,8 @@ Each re-freeze was a reviewed change, merged with its new `FROZEN.sha256`. The d
 | 2026-12-04 | `eb53188c` | 3 | Every seat at the training order sizes (`mkt_max_size` 10, `limit_size_multiple` 2) and a 16-print trade tape in the observation, older modules fed the width they know (gym-CDA 2.6; approved by Huan) | #44 |
 | 2026-12-04 | `4b997b77` | 3 | The baseline seats (`oracle`, `large_print`, `predictor`) moved into the evaluator, `score --baseline`, `reads_hidden_state` in the record (Approval 1, given by Huan). Panel and episodes unchanged: existing candidates score the same, but records cite the new digest | #45 |
 | 2026-12-05 | `c5caa23d` | 4 | Edge and no-harm regimes: four exogenous edge markets (`exo_settlement`, `exo_batch`, `exo_taker_10bps`, `exo_high_price`), the three closed markets and `exo_replay_btc` as no-harm; `role`, `edge_score`, `no_harm_score` and `no_harm_margin` (0.01%) in the record; 8 episodes a cell (approved by Huan). Scores are not comparable with version 3 | #48 |
-| 2026-12-05 | `91dbb076` | 4 | Seats on one side share the final book pro rata, matching gym-CDA 2.8's `liquidation_sharing` (gym-CDA #394, approved by Huan). Panel and episodes unchanged; only seats that end on the same side as another seat, in cells valued at liquidation, score differently. Re-calibrated ([sanity_gate.md](sanity_gate.md)) | this PR |
+| 2026-12-05 | `91dbb076` | 4 | Seats on one side share the final book pro rata, matching gym-CDA 2.8's `liquidation_sharing` (gym-CDA #394, approved by Huan). Panel and episodes unchanged; only seats that end on the same side as another seat, in cells valued at liquidation, score differently. Re-calibrated ([sanity_gate.md](sanity_gate.md)) | #54 |
+| 2026-12-06 | `25f2d3f7` | 5 | The dial markets as edge regimes; a fresh test split (new regimes, new opponents) whose regimes carry roles: edge on held-out dial markets, do-no-harm on pro-rata markets (approved by Huan). Calibrated on the dial-market predictor. Scores are not comparable with version 4 | this PR |
 
 Scores made under one digest are not compared with scores made under another; after a re-freeze,
 earlier candidates are rescored (`phase5b rescore` for the Phase 4 archive).
