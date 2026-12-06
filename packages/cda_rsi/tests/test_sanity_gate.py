@@ -157,6 +157,8 @@ def test_checkpoints_and_steps_are_found(tmp_path):
 
 V4_EDGE = ["exo_settlement", "exo_batch", "exo_taker_10bps", "exo_high_price"]
 V4_HARM = ["base", "batch_clearing", "taker_10bps", "exo_replay_btc"]
+#: Panel version 5 (2026-12-06): the edge markets are the dial markets; the no-harm ones stay.
+V5_EDGE = ["dial_settlement", "dial_batch", "dial_taker_10bps", "dial_high_price"]
 
 
 def v4_record(edge, harm, digest="d" * 64, margin=1e-4):
@@ -241,10 +243,45 @@ def test_the_shipped_panel_gives_every_validation_regime_a_role():
     p = panel_mod.load_panel()
     val = panel_mod.regimes(p, "validation")
     roles = {r["name"]: r["role"] for r in val}
-    assert sorted(n for n, ro in roles.items() if ro == "edge") == sorted(V4_EDGE)
+    assert sorted(n for n, ro in roles.items() if ro == "edge") == sorted(V5_EDGE)
     assert sorted(n for n, ro in roles.items() if ro == "no_harm") == sorted(V4_HARM)
     for r in val:
         exo = bool((r["env"].get("exogenous") or {}).get("enabled"))
         # An edge market has a fundamental to find and pays at it.
         assert exo == (r["role"] == "edge" or r["name"] == "exo_replay_btc")
     assert p["protocol"]["no_harm_margin"] == 1e-4 and p["protocol"]["episodes_per_cell"] == 8
+
+
+# --- panel version 5: calibration on a public baseline seat ----------------------------------
+
+
+def test_calibrate_takes_a_baseline_seat_and_refuses_one_that_reads_hidden_state(monkeypatch):
+    from cda_rsi.evaluator import score as score_mod
+
+    seen = {}
+
+    def fake_score(spec, split, workers):
+        seen["spec"] = spec
+        rec = v4_record(lambda i: 2e-4 + 1e-5 * (i % 4), lambda j: 0.0)
+        rec["cells"] = [dict(c, return_sem=0.0, final_position_mean_abs=0.0) for c in rec["cells"]]
+        return dict(
+            rec,
+            candidate=spec,
+            split="validation",
+            score_sem=0.0,
+            marked_score=0.0,
+            invariants={"ok": True, "hits": {}},
+        )
+
+    monkeypatch.setattr(score_mod, "score", fake_score)
+    monkeypatch.setattr(sanity_gate, "score_baselines", lambda w, c=None: V4_BASE)
+    spec = {"name": "predictor", "kind": "predictor", "params": {"model": {"w": [1.0]}}}
+    res = sanity_gate.calibrate(1, "predictor", rule_spec=spec)
+    assert seen["spec"] == spec and res["calibrated"]
+    with pytest.raises(ValueError, match="hidden state"):
+        sanity_gate.calibrate(1, "oracle", rule_spec={"name": "o", "kind": "oracle"})
+
+
+def test_calibrate_cli_needs_a_model_for_the_predictor():
+    with pytest.raises(SystemExit, match="--model"):
+        sanity_gate.main(["calibrate", "--baseline", "predictor"])

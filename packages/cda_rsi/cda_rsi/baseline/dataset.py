@@ -35,8 +35,9 @@ def split_seeds(n: int, base: int = SEED_BASE) -> Dict[str, List[int]]:
 
 
 def tasks(
-    seeds: Sequence[int], steps: Optional[int] = None, regime: str = "exo_settlement"
+    seeds: Sequence[int], steps: Optional[int] = None, regime: Optional[str] = None
 ) -> List[Dict[str, Any]]:
+    regime = regime or episodes.default_regime()
     env = episodes.exo_env(steps, regime)
     opps = episodes.validation_opponents()
     out = []

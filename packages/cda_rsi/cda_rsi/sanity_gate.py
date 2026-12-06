@@ -22,8 +22,9 @@ below passive (panel version 4; an older record has no roles and every cell is a
 The score is the evaluator's: liquidation value in the closed regimes, settlement at the
 fundamental in the exogenous ones, never the mark.
 
-`calibrate` checks the panel itself: a known public rule (the validation market maker) must pass
-clearly and the random trader must not, or no agent could pass it either (docs/sanity_gate.md).
+`calibrate` checks the panel itself: a known public rule (the validation market maker under panel
+version 4; the dial-market predictor, `--baseline predictor`, under version 5) must pass clearly
+and the random trader must not, or no agent could pass it either (docs/sanity_gate.md).
 
 A pass is stored in the gate file (`CDA_RSI_SANITY_GATE`, default `~/.cda_rsi/sanity_gate.json`)
 with the evaluator digest it was measured under. `require` is called by every loop above L0
@@ -348,15 +349,24 @@ def calibrate(
     rule_name: str = CALIBRATION_RULE,
     baselines_cache: Optional[str] = None,
     p_max: float = CALIBRATION_P,
+    rule_spec: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Score the panel's validation opponent `rule_name` as a candidate and run `calibration`."""
+    """Score the panel's validation opponent `rule_name`, or a public baseline seat given as
+    `rule_spec` (panel version 5 is calibrated on the dial-market predictor), as a candidate
+    and run `calibration`."""
+    from cda_rsi.evaluator import baselines as seats
     from cda_rsi.evaluator import panel as panel_mod
     from cda_rsi.evaluator.score import score
 
-    specs = {o["name"]: o for o in panel_mod.opponent_specs(panel_mod.load_panel(), SPLIT)}
-    if rule_name not in specs:
-        raise ValueError(f"no validation opponent {rule_name!r}; known: {sorted(specs)}")
-    spec = {k: v for k, v in specs[rule_name].items() if k != "split"}
+    if rule_spec is not None:
+        if rule_spec.get("kind") in seats.HIDDEN:
+            raise ValueError("a rule that reads the hidden state cannot calibrate the panel")
+        spec = dict(rule_spec)
+    else:
+        specs = {o["name"]: o for o in panel_mod.opponent_specs(panel_mod.load_panel(), SPLIT)}
+        if rule_name not in specs:
+            raise ValueError(f"no validation opponent {rule_name!r}; known: {sorted(specs)}")
+        spec = {k: v for k, v in specs[rule_name].items() if k != "split"}
     base = score_baselines(workers, baselines_cache)
     return dict(calibration(_slim(score(spec, SPLIT, workers)), base, p_max), utc=_utc())
 
@@ -611,6 +621,15 @@ def main(argv=None) -> int:
     sub.add_parser("status", help="is the gate open under the current evaluator?")
     ca = sub.add_parser("calibrate", help="can the panel pass a known public rule?")
     ca.add_argument("--rule", default=CALIBRATION_RULE, help="a validation opponent's name")
+    ca.add_argument(
+        "--baseline",
+        default=None,
+        choices=["large_print", "predictor"],
+        help="calibrate on a public baseline seat instead of an opponent (panel version 5: "
+        "predictor)",
+    )
+    ca.add_argument("--params", default=None, help="the baseline's settings, JSON")
+    ca.add_argument("--model", default=None, help="predictor: the fitted model.json")
     ca.add_argument("--workers", type=int, default=1)
     ca.add_argument("--baselines", default=None, help="cache for the baseline records")
     ca.add_argument("--out", default=None, help="also write the result here")
@@ -640,7 +659,17 @@ def main(argv=None) -> int:
         print(("OPEN: " if st["open"] else "CLOSED: ") + st["reason"])
         return 0 if st["open"] else 3
     if args.cmd == "calibrate":
-        res = calibrate(args.workers, args.rule, args.baselines)
+        rule_spec = None
+        if args.baseline:
+            params = json.loads(args.params) if args.params else {}
+            if args.baseline == "predictor":
+                if not args.model:
+                    raise SystemExit("--model is required for the predictor")
+                with open(args.model) as fh:
+                    params["model"] = json.load(fh)
+            rule_spec = {"name": args.baseline, "kind": args.baseline, "params": params}
+            args.rule = args.baseline
+        res = calibrate(args.workers, args.rule, args.baselines, rule_spec=rule_spec)
         text = json.dumps(res, indent=2, default=str)
         if args.out:
             with open(args.out, "w") as fh:

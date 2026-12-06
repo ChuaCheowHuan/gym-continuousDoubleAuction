@@ -308,3 +308,11 @@ def test_command_line_dataset_fit_tune_and_score(tmp_path, monkeypatch):
     assert cli.main(["score", "--kind", "predictor", "--out", out]) == 0
     assert played[0]["params"]["threshold"] == tuned["best"]["params"]["threshold"]
     assert "Official evaluator records" in open(tmp_path / "score_predictor.md").read()
+
+
+def test_the_baselines_record_and_tune_in_the_panel_s_training_market():
+    # Panel version 5: the first validation edge regime is the dial market.
+    assert episodes.default_regime() == "dial_settlement"
+    env = episodes.exo_env(8)
+    assert env["exogenous"]["informed_traders"]["lag_steps"] == 4 and env["max_step"] == 8
+    assert episodes.exo_env(8, "base").get("exogenous") is None
