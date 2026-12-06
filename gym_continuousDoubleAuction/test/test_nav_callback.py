@@ -166,6 +166,32 @@ class TestNAVCallback:
         assert "NAV conservation VIOLATED" in caplog.text
         assert any(r.levelno == logging.ERROR for r in caplog.records)
 
+    def test_a_sub_cent_violation_prints_the_exact_gap(self, caplog):
+        """#409: the report rounded the gap to cents, so a real sub-cent break read
+        "difference 0.00" and said neither how large it was nor its sign."""
+        callback = self._callback()
+
+        with caplog.at_level(logging.ERROR, logger=LOGGER):
+            self._end_episode(callback, "ep_sub_cent", Decimal(self.init_cash) - Decimal("0.001"))
+
+        assert "difference -0.004 exceeds" in caplog.text
+
+    def test_a_violation_names_the_market_it_happened_in(self, caplog):
+        """#409: a regime-sampling run draws each episode's market, and the report did not
+        say which one broke. The curriculum wrapper's `regime_name` and the env's market
+        settings go on the violation."""
+        self.mock_env.regime_name = "exo_taker_10bps"
+        self.mock_env.terminal_valuation = "settlement"
+        self.mock_env.step_clearing = "sequential"
+        callback = self._callback()
+
+        with caplog.at_level(logging.ERROR, logger=LOGGER):
+            self._end_episode(callback, "ep_market", self.init_cash - 1000)
+
+        assert "Market: regime exo_taker_10bps" in caplog.text
+        assert "terminal_valuation settlement" in caplog.text
+        assert "step_clearing sequential" in caplog.text
+
     def test_tolerance_admits_a_difference_below_it(self):
         """The tolerance is headroom for real cash leaving the system, not
         arithmetic slack: the check is Decimal end to end, so it is what
