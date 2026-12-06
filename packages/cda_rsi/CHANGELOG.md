@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **A5 + 20-lot cap fails the sealed test split** (2026-12-06). Results only: one approved use
+  of the test split, protocol fixed first; all 5 seeds negative (mean -0.0725%, t p 0.999), 0 of 30
+  rows pass the gate, losses concentrated in non-exo pro-rata regimes vs `momentum_slow`.
+  [docs/l0.md](docs/l0.md).
+
 - **Seats share the final book pro rata (gym-CDA #394).** `play.liquidation_values` closes every
   seat's position against the final book together: the longs into the bids and the shorts into
   the asks, each resting order split between the seats still closing in proportion to what each
