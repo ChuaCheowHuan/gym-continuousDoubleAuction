@@ -29,7 +29,7 @@ pretrainer (`cda_jepa/pretrain/`). gym-CDA finds it through the `gym_cda.encoder
 
 ## Facts worth not re-deriving
 
-- Build the encoder under `conftest.JEPA`, not `"jepa"`: on gym-CDA 2.2 the name is `_jepa_ext`.
+- gym-CDA 2.7 is the floor (#23); the default wheel ships no I-JEPA code (#24).
 - Mask sampling has its own generator; `torch.manual_seed` does not pin a mask once one is drawn.
   Set `encoder._mask_generator` instead.
 - Only the actor's sub-encoder runs the objective (`JEPARLModule.setup`); `compute_values` turns

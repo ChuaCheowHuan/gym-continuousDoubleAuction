@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **gym-CDA 2.7 is the floor (#23).** `_gym_cda.MINIMUM` was 2.2, which still shipped
+  gym-CDA's own `jepa` and which CI never tested. 2.7 is what the `gymcda` extra installs. The
+  2.2-only test fixture (`_jepa_ext`, `GYM_CDA_HAS_JEPA`) is gone; `conftest.JEPA` is `"jepa"`.
+- **The default wheel ships no I-JEPA code (#24).** I-JEPA's CC BY-NC `src` was installed as a
+  top-level package that nothing imports. It stays in the repository as a pinned submodule.
+- **ruff is pinned in the `test` extra (#18)**, at 0.17.4, so the CI ruff steps the owner adds by
+  hand cannot turn red on an unchanged tree.
+- **The variance hinge's target stays 0.2 (#22, #7).** The owner chose it (2026-12-06): a mild,
+  constant pressure against collapse rather than a switch that bites only in one.
 - **gym-CDA is no longer required by name (#41, gym-CDA #400).** Nobody holds
   `gym_continuousDoubleAuction` on PyPI, so installing this package without gym-CDA would have
   fetched whatever someone uploaded under it. The new `gymcda` extra points at gym-CDA's
