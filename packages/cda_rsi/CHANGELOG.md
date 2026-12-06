@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **D3 and D3s: fine-tuning anchored to the clone** (2026-12-06, Huan chose "D3 first"). New
+  gym-CDA extension `rsi_anchor` (`cda_rsi/l0/anchor.py`): PPO's loss plus `coeff` x mean
+  KL(clone || policy), the reference the frozen warm-start module, logged as `rsi_anchor_kl`.
+  New L0 parts `anchor` (0.2), `anchor_strong` (1.0) and `gentle` (lr 2e-5, entropy 0.003 to
+  0.001), and arms `D3` and `D3s` (D2 plus each). Why: the clone alone scored +0.081% on the edge
+  cells, every fine-tuned D1/D2 module less. No evaluator change. [docs/l0.md](docs/l0.md).
 - **Results: L0 arms D0, D1 and D2 under panel version 5** (2026-12-06, Huan's PC). D0 fails look
   1; D1 (+0.0045%, 5 of 18 rows) and D2 (+0.024%, 4 of 18 rows, a pass on every seed) continue to
   5 seeds. All trail the dial-market predictor (+0.135%). The cloned predictor alone scores
