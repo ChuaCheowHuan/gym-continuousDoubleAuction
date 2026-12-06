@@ -135,6 +135,12 @@ OPTIMIZERS = ("adam_gnt", "torch_adam")
 #:            `if c > 1` at most one unit per layer per step. What every run
 #:            did before this setting existed, so a settings block without it
 #:            means this.
+#:            The counter is capped at one pending unit after each step, since
+#:            no more can be spent (#26).
+#:
+#: Under `arxiv` and `lop` a counter above the eligible count is kept and spent
+#: in a burst as units mature, as both papers' counters do; the owner chose
+#: (2026-12-06, #26) to keep that and cap only `nature`.
 #:
 #: At this project's rate (1e-4 over 256 units, 0.026 per step once every unit
 #: is mature) the three differ only while units mature, when a step lands the
@@ -1081,6 +1087,10 @@ def select_and_replace(
 
     if config.count_rule == "nature":
         count = 1 if state.accumulator > 1.0 else 0
+        # At most one unit a step is spent, so whenever |eligible| * rho > 1 the
+        # counter grew without bound (#26). Capped so at most one unit is left
+        # pending after the step; at the shipped rate it never reaches the cap.
+        state.accumulator = min(state.accumulator, count + 1.0)
     else:
         count = min(int(state.accumulator), n_eligible)
     if count == 0:
