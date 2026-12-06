@@ -683,9 +683,13 @@ class SelfPlayCallback(RLlibCallback):
         # iteration: later than a raise here would have been at
         # `num_env_runners=0`, but it is the same answer at every runner count,
         # and it is the only one that works at more than zero.
+        # The exact Decimal gap, not rounded to cents: a real sub-cent break read
+        # "difference 0.00" and hid its size and sign (#409). The market line says
+        # which market the episode ran in, for a run that samples them.
+        where = nav_audit.market(env, env_index)
         message = (
-            f"{report}\n  NAV conservation VIOLATED: difference "
-            f"{error:,.2f} exceeds tolerance {self.nav_tolerance:g}"
+            f"{report}\n" + (f"{where}\n" if where else "") + "  NAV conservation VIOLATED: "
+            f"difference {error} exceeds tolerance {self.nav_tolerance:g}"
         )
         logger.error(message)
 
