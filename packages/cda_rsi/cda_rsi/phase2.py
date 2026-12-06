@@ -98,9 +98,9 @@ SCORES_FILE = "scores.json"
 REPORT_JSON = "phase2.json"
 REPORT_MD = "phase2.md"
 
-#: The Phase 0 noise floor, used until it is re-measured in the exogenous market (docs/phase2.md).
-PLACEHOLDER_SIGMA = 0.021
-PLACEHOLDER_SEEDS = 16
+#: The Phase 0 noise floor, quoted when `report --noise-floor` is not given (#32).
+PLACEHOLDER_SIGMA = noise_floor.PLACEHOLDER_SIGMA
+PLACEHOLDER_SEEDS = noise_floor.PLACEHOLDER_SEEDS
 
 
 def settings(overrides: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -580,7 +580,11 @@ def paired(a: Dict[int, float], b: Dict[int, float]) -> Dict[str, Any]:
     return {"seeds": seeds, "diff": summ, "t": t, "wins": int(sum(d > 0 for d in diffs))}
 
 
-def report(rows: Sequence[Dict[str, Any]], comparisons: int = 2) -> Dict[str, Any]:
+def report(
+    rows: Sequence[Dict[str, Any]],
+    comparisons: int = 2,
+    floor: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     final = run_scores(rows)
     arms = {arm: stats.summary(list(v.values())) for arm, v in final.items()}
     tests = {}
@@ -604,22 +608,20 @@ def report(rows: Sequence[Dict[str, Any]], comparisons: int = 2) -> Dict[str, An
         for arm in final
     }
     seeds_per_arm = min((len(v) for v in final.values()), default=0)
+    floor = floor or noise_floor.floor_from(None)
     return {
         "arms": arms,
         "tests": tests,
         "curve": curve,
         "by_regime": by_regime(rows),
         "noise_floor": {
-            "sigma": PLACEHOLDER_SIGMA,
-            "source": "Phase 0, closed market, liquidation training (placeholder)",
-            "seeds_recommended": PLACEHOLDER_SEEDS,
+            **floor,
             "seeds_per_arm": seeds_per_arm,
             "min_detectable": stats.min_detectable(
-                PLACEHOLDER_SIGMA, seeds_per_arm, comparisons=comparisons
+                floor["sigma"], seeds_per_arm, comparisons=comparisons
             )
             if seeds_per_arm >= 2
             else None,
-            "provisional": True,
         },
     }
 
@@ -645,11 +647,20 @@ def render(rep: Dict[str, Any]) -> str:
 
     lines = ["# Phase 2: fixed league vs PSRO vs open-ended curriculum", ""]
     nf = rep["noise_floor"]
+    if nf.get("provisional", True):
+        floor_line = (
+            "**Provisional.** The noise floor used here is Phase 0's "
+            f"(σ = {nf['sigma']:.1%}, closed market), not re-measured in the exogenous market; "
+            f"{nf['seeds_per_arm']} seeds per arm (Phase 0 recommends {nf['seeds_recommended']}). "
+            "No arm is accepted on this report alone."
+        )
+    else:
+        floor_line = (
+            f"Noise floor σ = {nf['sigma']:.2%} ({nf['source']}); {nf['seeds_per_arm']} seeds "
+            f"per arm (the measurement recommends {nf['seeds_recommended']})."
+        )
     lines += [
-        "**Provisional.** The noise floor used here is Phase 0's "
-        f"(σ = {nf['sigma']:.1%}, closed market), not re-measured in the exogenous market; "
-        f"{nf['seeds_per_arm']} seeds per arm (Phase 0 recommends {nf['seeds_recommended']}). "
-        "No arm is accepted on this report alone.",
+        floor_line,
         "",
         "| Arm | Seeds | Final score (mean) | SD across seeds | SEM |",
         "|---|---|---|---|---|",
@@ -712,6 +723,12 @@ def main(argv=None) -> int:
     rep = sub.add_parser("report", help="compare the arms")
     rep.add_argument("--out", required=True)
     rep.add_argument("--regimes", nargs="+", default=None, help="restrict to these panel regimes")
+    rep.add_argument(
+        "--noise-floor",
+        default=None,
+        metavar="REPORT_JSON",
+        help="a noise_floor.json whose sigma_seed the report uses (default: Phase 0's placeholder)",
+    )
     args = p.parse_args(argv)
     if args.cmd in ("run",):
         from cda_rsi import sanity_gate
@@ -732,7 +749,7 @@ def main(argv=None) -> int:
         if args.regimes:
             rows = noise_floor.restrict(rows, args.regimes)
             suffix = "_" + "+".join(args.regimes)
-        result = report(rows)
+        result = report(rows, floor=noise_floor.floor_from(args.noise_floor))
         if args.regimes:
             result["regimes"] = list(args.regimes)
         with open(os.path.join(args.out, f"phase2{suffix}.json"), "w") as fh:

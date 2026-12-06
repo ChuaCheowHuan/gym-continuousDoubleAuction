@@ -11,7 +11,11 @@ never rewritten (CLAUDE.md rule 6).
   5 seeds. All trail the dial-market predictor (+0.135%). The cloned predictor alone scores
   +0.081% edge: fine-tuning loses most of it. Results only.
   [docs/l0.md](docs/l0.md), [docs/results/l0_arms_v5_20261206/](docs/results/l0_arms_v5_20261206/).
-
+- **The reports read σ from a noise-floor report** (2026-12-06, issues #30, #32). Phase 2, 3, 3b
+  and 4 `report` take `--noise-floor <noise_floor.json>` and quote its `sigma_seed` and
+  recommended seeds (`noise_floor.floor_from`). Without it they quote Phase 0's 2.1 points,
+  labelled provisional, as before. Huan chose to re-measure σ under the current evaluator
+  (`25f2d3f7…`) after the D-arm runs before any report uses it. [docs/phase1.md](docs/phase1.md).
 - **L0 results report** (2026-12-06). `python -m cda_rsi.l0 report` reads each arm's
   `sanity_gate curve` output, applies the seed plan unchanged and writes the results page
   (`README.md`, `report.json`, `seeds_<arm>.json`), with the arms compared against the public

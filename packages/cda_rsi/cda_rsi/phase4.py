@@ -38,8 +38,8 @@ from cda_rsi.learner import common
 REPORT_JSON, REPORT_MD = "phase4.json", "phase4.md"
 EXIT_PAUSED = 75
 
-#: The Phase 0 noise floor, until it is re-measured in the exogenous market (as Phases 2, 3).
-PLACEHOLDER_SIGMA = 0.021
+#: The Phase 0 noise floor, quoted when `report --noise-floor` is not given (#32).
+PLACEHOLDER_SIGMA = noise_floor.PLACEHOLDER_SIGMA
 
 
 def slope(values: Sequence[Optional[float]]) -> Optional[float]:
@@ -82,7 +82,9 @@ def arm_report(state: Mapping[str, Any]) -> Dict[str, Any]:
     )
 
 
-def report(states: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+def report(
+    states: Sequence[Mapping[str, Any]], floor: Optional[Dict[str, Any]] = None
+) -> Dict[str, Any]:
     arms = {st["arm"]: arm_report(st) for st in states}
     compare = None
     if "fixed" in arms and "self_edit" in arms:
@@ -100,11 +102,7 @@ def report(states: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
     return {
         "arms": arms,
         "self_edit_vs_fixed": compare,
-        "noise_floor": {
-            "sigma": PLACEHOLDER_SIGMA,
-            "source": "Phase 0, closed market, liquidation training (placeholder)",
-            "provisional": True,
-        },
+        "noise_floor": floor or noise_floor.floor_from(None),
     }
 
 
@@ -141,8 +139,12 @@ def render(rep: Mapping[str, Any]) -> str:
     nf = rep["noise_floor"]
     lines += [
         "",
-        f"Noise floor: sigma {nf['sigma']:.3f} ({nf['source']}). Provisional until it is "
-        "re-measured in the exogenous market.",
+        f"Noise floor: sigma {nf['sigma']:.3f} ({nf['source']})."
+        + (
+            " Provisional until it is re-measured in the exogenous market."
+            if nf.get("provisional", True)
+            else ""
+        ),
     ]
     return "\n".join(lines) + "\n"
 
@@ -163,6 +165,12 @@ def main(argv=None) -> int:
     p = sub.add_parser("report")
     p.add_argument("--runs", nargs="+", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument(
+        "--noise-floor",
+        default=None,
+        metavar="REPORT_JSON",
+        help="a noise_floor.json whose sigma_seed the report uses (default: Phase 0's placeholder)",
+    )
     args = ap.parse_args(argv)
     if args.cmd in ("run",):
         from cda_rsi import sanity_gate
@@ -193,7 +201,7 @@ def main(argv=None) -> int:
             print(f"{run}: no state.json", file=sys.stderr)
             return 2
         states.append(st)
-    rep = report(states)
+    rep = report(states, floor=noise_floor.floor_from(args.noise_floor))
     os.makedirs(args.out, exist_ok=True)
     common.write_json(rep, os.path.join(args.out, REPORT_JSON))
     with open(os.path.join(args.out, REPORT_MD), "w") as fh:

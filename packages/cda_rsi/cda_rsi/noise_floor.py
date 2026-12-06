@@ -46,6 +46,49 @@ REPORT_JSON = "noise_floor.json"
 REPORT_MD = "noise_floor.md"
 
 
+#: Phase 0's closed-market sigma, which a report quotes when it is given no noise-floor report:
+#: a placeholder, and labelled one (#32).
+PLACEHOLDER_SIGMA = 0.021
+PLACEHOLDER_SEEDS = 16
+PLACEHOLDER_SOURCE = "Phase 0, closed market, liquidation training (placeholder)"
+
+
+def floor_from(path: Optional[str] = None) -> Dict[str, Any]:
+    """The noise floor a phase report divides by: `sigma`, `seeds_recommended`, `source` and
+    whether it is `provisional`.
+
+    From a noise-floor report (`noise_floor.json`, this module's `report` command): `sigma` is
+    its `sigma_seed`, the SD across seeds of the run score (Huan's choice on #31), and
+    `seeds_recommended` the seeds it needs for a one-sigma gap in one comparison. With no path,
+    the Phase 0 placeholder, marked provisional (#32).
+    """
+    if path is None:
+        return {
+            "sigma": PLACEHOLDER_SIGMA,
+            "seeds_recommended": PLACEHOLDER_SEEDS,
+            "source": PLACEHOLDER_SOURCE,
+            "provisional": True,
+        }
+    with open(path) as fh:
+        rep = json.load(fh)
+    sigma = float(rep["sigma_seed"])
+    seeds = next(
+        (
+            int(e["seeds"])
+            for e in rep.get("seeds_needed", [])
+            if e.get("comparisons") == 1 and abs(float(e.get("delta_in_sigma", 0)) - 1.0) < 1e-9
+        ),
+        None,
+    )
+    regimes = ", ".join(rep.get("regimes") or []) or "every validation regime"
+    return {
+        "sigma": sigma,
+        "seeds_recommended": seeds,
+        "source": f"{os.path.basename(path)}: {rep.get('runs')} seeds, {regimes}",
+        "provisional": False,
+    }
+
+
 def parse_sets(items: Sequence[str]) -> Dict[str, Any]:
     """`["KEY=JSON", ...]` to `{KEY: value}`; a value that is not JSON is kept as a string."""
     out: Dict[str, Any] = {}

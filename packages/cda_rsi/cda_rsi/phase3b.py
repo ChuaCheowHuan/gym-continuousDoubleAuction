@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import argparse
 import os
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from cda_rsi import noise_floor, phase3
 from cda_rsi.learner import arch as arch_mod
@@ -36,7 +36,7 @@ def _state(out: str) -> Dict[str, Any]:
     return state
 
 
-def report(out: str) -> Dict[str, Any]:
+def report(out: str, floor: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     rep: Dict[str, Any] = {}
     state = common.read_json(os.path.join(out, SEARCH_DIR, archsearch.STATE))
     if state:
@@ -52,11 +52,7 @@ def report(out: str) -> Dict[str, Any]:
             method=gmeta["method"],
             candidates={n: arch_mod.label(c["arch"]) for n, c in gmeta["candidates"].items()},
         )
-    rep["noise_floor"] = {
-        "sigma": phase3.PLACEHOLDER_SIGMA,
-        "source": "Phase 0, closed market (placeholder, as Phase 3)",
-        "provisional": True,
-    }
+    rep["noise_floor"] = dict(floor or noise_floor.floor_from(None))
     common.write_json(rep, os.path.join(out, REPORT_JSON))
     with open(os.path.join(out, REPORT_MD), "w") as fh:
         fh.write(render(rep))
@@ -195,6 +191,12 @@ def main(argv=None) -> int:
 
     rp = sub.add_parser("report")
     rp.add_argument("--out", required=True)
+    rp.add_argument(
+        "--noise-floor",
+        default=None,
+        metavar="REPORT_JSON",
+        help="a noise_floor.json whose sigma_seed the report uses (default: Phase 0's placeholder)",
+    )
 
     args = p.parse_args(argv)
     if args.cmd in ("search", "pbt", "gate"):
@@ -261,7 +263,7 @@ def main(argv=None) -> int:
         archsearch.gate_score(os.path.join(args.out, GATE_DIR), args.workers)
         return 0
     if args.cmd == "report":
-        print(render(report(args.out)))
+        print(render(report(args.out, floor=noise_floor.floor_from(args.noise_floor))))
         return 0
     return 1
 

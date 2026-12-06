@@ -14,7 +14,7 @@ import urllib.error
 import numpy as np
 import pytest
 
-from cda_rsi import phase4
+from cda_rsi import noise_floor, phase4
 from cda_rsi.evaluator import freeze
 from cda_rsi.evolve import archive, candidate, guard, islands, llm, meta, proposer, sandbox
 from cda_rsi.evolve import loop as loop_mod
@@ -838,3 +838,15 @@ def test_gym_cda_accepts_the_candidate_run_and_builds_its_wrapper(tmp_path, monk
     finally:
         candidate.unblock_network()
         monkeypatch.delattr(candidate, "EXTENSION", raising=False)
+
+
+def test_the_report_takes_its_sigma_from_a_noise_floor_report(tmp_path):
+    """#32: `report --noise-floor` quotes the measured sigma; without it, the labelled placeholder."""
+    path = tmp_path / "noise_floor.json"
+    path.write_text(json.dumps({"runs": 16, "sigma_seed": 0.0141, "regimes": ["exo_settlement"]}))
+    measured = phase4.report([], floor=noise_floor.floor_from(str(path)))["noise_floor"]
+    assert measured["sigma"] == 0.0141 and measured["provisional"] is False
+    assert "Provisional" not in phase4.render(phase4.report([], floor=measured))
+    placeholder = phase4.report([])["noise_floor"]
+    assert placeholder["sigma"] == phase4.PLACEHOLDER_SIGMA and placeholder["provisional"] is True
+    assert "Provisional" in phase4.render(phase4.report([]))
