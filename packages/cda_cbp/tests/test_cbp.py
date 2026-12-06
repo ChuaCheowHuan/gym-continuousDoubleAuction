@@ -432,7 +432,8 @@ class TestAccumulator:
         config = CBPConfig(enabled=True, replacement_rate=0.5, maturity_threshold=0)
         replaced = select_and_replace(self.state, self.layer, self.utility, config)
         assert len(replaced) == 1
-        assert self.state.accumulator == pytest.approx(2.5 - 1.0)
+        # 2.5 - 1.0 would leave 1.5 pending, more than one step can spend: capped (#26).
+        assert self.state.accumulator == pytest.approx(1.0)
 
     def test_immature_units_are_never_selected(self):
         """A just-replaced unit has zero utility and must still be protected."""
