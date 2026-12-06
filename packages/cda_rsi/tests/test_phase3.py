@@ -480,6 +480,26 @@ def test_the_report_compares_each_arm_with_ppo_at_each_budget(tmp_path):
     assert "Untrained at this budget" in (tmp_path / phase3.REPORT_MD).read_text()
 
 
+def test_the_report_takes_its_sigma_from_a_noise_floor_report(tmp_path):
+    rows = []
+    for s in range(4):
+        rows += [_row("ppo", s, 0.01 * s), _row("appo", s, 0.01 * s + 0.02)]
+    common.write_json(rows, str(tmp_path / phase3.SCORES))
+    nf_path = tmp_path / "noise_floor.json"
+    nf_path.write_text(
+        json.dumps(
+            {
+                "sigma_seed": 0.0141,
+                "seeds_needed": [{"delta_in_sigma": 1.0, "comparisons": 1, "seeds": 16}],
+            }
+        )
+    )
+    rep = phase3.report(str(tmp_path), floor=noise_floor.floor_from(str(nf_path)))
+    assert rep["noise_floor"]["sigma"] == 0.0141 and rep["noise_floor"]["provisional"] is False
+    text = (tmp_path / phase3.REPORT_MD).read_text()
+    assert "sigma 1.4%" in text and "provisional" not in text
+
+
 def test_the_menu_command_lists_every_arm(capsys):
     assert phase3.main(["menu"]) == 0
     out = capsys.readouterr().out

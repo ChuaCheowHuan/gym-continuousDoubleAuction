@@ -417,6 +417,19 @@ def test_the_report_renders_the_search_and_the_gate(tmp_path):
     text = open(out / phase3b.REPORT_MD).read()
     assert "## Trials" in text and "Gate (RQ8) under ppo" in text and "mlp(default)" in text
     assert rep["gate"]["pairs_tried"] == 9 and rep["search"]["done"]
+    assert rep["noise_floor"]["provisional"] is True
+    nf_path = tmp_path / "noise_floor.json"
+    nf_path.write_text(
+        json.dumps(
+            {
+                "sigma_seed": 0.0141,
+                "seeds_needed": [{"delta_in_sigma": 1.0, "comparisons": 1, "seeds": 16}],
+            }
+        )
+    )
+    rep = phase3b.report(str(out), floor=noise_floor.floor_from(str(nf_path)))
+    assert rep["noise_floor"]["sigma"] == 0.0141 and rep["noise_floor"]["provisional"] is False
+    assert "sigma 1.4%" in open(out / phase3b.REPORT_MD).read()
 
 
 def test_the_space_command_lists_every_type(capsys):
