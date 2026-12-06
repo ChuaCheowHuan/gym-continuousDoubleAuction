@@ -1,6 +1,7 @@
 """The CI workflow is part of the supply chain this package ships (#16, #20, #21)."""
 
 import re
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,3 +25,11 @@ def test_every_action_is_pinned_to_a_commit():
 def test_dependabot_keeps_the_pins_current():
     config = (ROOT / ".github" / "dependabot.yml").read_text()
     assert 'package-ecosystem: "github-actions"' in config
+
+
+def test_ruff_is_pinned_in_the_test_extra():
+    """#18: CI runs `ruff format --check`, so an unpinned ruff that reformats turns it red."""
+    with open(ROOT / "pyproject.toml", "rb") as handle:
+        extra = tomllib.load(handle)["project"]["optional-dependencies"]["test"]
+    (ruff,) = [r for r in extra if r.startswith("ruff")]
+    assert ruff.startswith("ruff=="), ruff
