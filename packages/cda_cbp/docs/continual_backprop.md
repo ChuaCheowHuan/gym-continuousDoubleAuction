@@ -92,9 +92,12 @@ Two details of that pseudocode carry real weight. **`c` is an accumulator, not a
 quantity**: at `ρ = 1e-4` over 256 units the per-step figure is 0.026, so anything that rounded it
 to an integer would replace nothing, ever. And under `nature` it is **`if`, not `while`** — one
 replacement per layer per step however high `ρ` goes, which bounds how far a single step can move
-the function. Under `arxiv` the bound is the rate itself: a step replaces only the whole units the
-counter holds, and at `ρ = 1e-4` over 256 units that is one unit about every 39 steps, so the two
-rules agree on almost every step (§3.1).
+the function. Since only one unit a step can be spent, this package caps the `nature` counter at
+one pending unit after each step (#26): uncapped, it grew without bound whenever
+`|eligible| · ρ > 1`. Under `arxiv` and `lop` the bound is the rate itself: a step replaces only
+the whole units the counter holds, never more than are eligible, and a surplus waits to be spent
+in a burst as units mature, as both papers' counters do. At `ρ = 1e-4` over 256 units that is one
+unit about every 39 steps, so the rules agree on almost every step (§3.1).
 
 **Which utility.** Nature's Algorithm 1 uses the *contribution* utility alone,
 `|h_i| · Σ_k |w_out|`. arXiv builds it up in two further steps: subtract the running mean

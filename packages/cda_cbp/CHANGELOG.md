@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **`count_rule: "nature"` caps its counter at one pending unit (#26, #18).** It spends at most
+  one unit per layer per step, so whenever `|eligible| · ρ > 1` the counter grew without bound.
+  Nothing changes at the shipped `1e-4`. `arxiv` and `lop` keep their surplus and spend it as
+  units mature, as both papers' counters do (the owner's choice, 2026-12-06).
 - **gym-CDA is no longer required by name (#44, gym-CDA #400).** Nobody holds
   `gym_continuousDoubleAuction` on PyPI, so `pip install cda-cbp` without gym-CDA would have
   fetched whatever someone uploaded under it. `dependencies` is empty; the new `gymcda` extra
