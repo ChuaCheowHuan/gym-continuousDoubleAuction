@@ -4,6 +4,11 @@ Every arm trains in the scored market (`exogenous` on, `terminal_valuation: "set
 An arm is a list of named parts, each a set of `train_config.json` overrides, so what an arm
 changes is readable from its name:
 
+- `dial_market`: the arm's base market is the panel's training market, its first validation
+  edge regime (`dial_settlement` since panel version 5, 2026-12-06): the exogenous market with
+  the fundamental moving four times as far and the informed traders 4 steps late, where public
+  data predicts the mispricing well enough to trade (docs/l0.md). Without it an arm trains in
+  gym-CDA's default exogenous market (`EXO`), version 4's `exo_settlement`.
 - `small_orders`: `mkt_max_size` 10, `limit_size_multiple` 2, read from the evaluator's
   protocol, which plays every seat at these sizes since Approval 2 (2026-12-04). The size
   action is a fraction of `mkt_max_size`, so gym-CDA's default 100 / 10 let an order reach
@@ -16,14 +21,15 @@ changes is readable from its name:
 - `panel_bots`: the panel's validation opponents (mm_tight, momentum_fast, meanrev_fast,
   random) in the opponent seats, through the `rsi_curriculum` wrapper's scripted members.
 - `regime_mix`: each episode's market is drawn, equally weighted, from the panel's validation
-  regimes (panel version 4: the four edge markets and the three no-information ones;
-  `exo_replay_btc` is left out, a 60-step replay of one 64-row file), through the
+  regimes (the four edge markets and the three no-information ones, in panel version 4 and
+  in version 5, whose edge markets are the dial markets; `exo_replay_btc` is left out, a 60-step replay of one 64-row file), through the
   `rsi_curriculum` wrapper. The no-information markets train at gym-CDA's liquidation value,
   as the evaluator scores them. Added 2026-12-05: the arms trained only in the exogenous
   market lost 0.2-1% in the markets they never saw.
 - `warm_start`: both trainable modules start from a behaviour-cloned public rule
   (`warmstart.py`, gym-CDA `init_weights_from`): a Priority 1 rule, or since 2026-12-05 the
-  panel's market maker, the public rule panel version 4 is calibrated on.
+  panel's market maker, the public rule panel version 4 is calibrated on, or since 2026-12-06
+  the predictor fitted in the dial market, the rule panel version 5 is calibrated on.
 - `step_charge`: with `regime_mix`, the markets without a fundamental value the position
   against the book on every step (gym-CDA 2.7 `step_valuation: "liquidation"`), so each step's
   reward is the change in what the position would sell for. The episode total is unchanged;
@@ -46,14 +52,27 @@ from typing import Any, Dict, List, Mapping, Sequence
 
 from cda_rsi.evaluator import panel as _panel
 
-#: The scored market: gym-CDA docs/31, the panel's `exo_settlement` regime.
+#: gym-CDA's default exogenous market (docs/31), panel version 4's `exo_settlement` regime;
+#: `dial_market` moves an arm to panel version 5's training market.
 EXO: Dict[str, Any] = {"exogenous": {"enabled": True}, "terminal_valuation": "settlement"}
 
 #: The evaluator's env: the order sizes and the trade tape an arm trains with are the ones it
 #: is scored with.
 PROTOCOL_ENV: Dict[str, Any] = _panel.load_panel()["protocol"]["env"]
 
+
+def training_market(panel: Mapping[str, Any] | None = None) -> Dict[str, Any]:
+    """`dial_market`'s env keys: the panel's first validation `edge` regime (`dial_settlement`
+    since panel version 5), as a regime writes them over the protocol."""
+    panel = panel if panel is not None else _panel.load_panel()
+    reg = next(
+        r for r in _panel.regimes(dict(panel), "validation") if r.get("role", "edge") == "edge"
+    )
+    return copy.deepcopy(reg.get("env", {}))
+
+
 PARTS: Dict[str, Dict[str, Any]] = {
+    "dial_market": training_market(),
     "small_orders": {k: PROTOCOL_ENV[k] for k in ("mkt_max_size", "limit_size_multiple")},
     "trade_tape": {"trade_history": PROTOCOL_ENV["trade_history"]},
     "long_explore": {"entropy_coeff_final": 0.003, "entropy_decay_iters": 400},
@@ -106,6 +125,18 @@ ARMS: Dict[str, Dict[str, Any]] = {
     "A5n": {
         "parts": _A1 + ["regime_mix", "step_charge"],
         "note": "A5 without the warm start (A3 + the per-step charge)",
+    },
+    "D0": {
+        "parts": _A1 + ["dial_market"],
+        "note": "A1 in the panel version 5 dial market (control for D1)",
+    },
+    "D1": {
+        "parts": _A1 + ["dial_market", "warm_start"],
+        "note": "D0 started from the cloned dial-market predictor",
+    },
+    "D2": {
+        "parts": _A1 + ["dial_market", "regime_mix", "step_charge", "warm_start"],
+        "note": "D1 trained across every panel version 5 validation market, A5's recipe",
     },
 }
 
