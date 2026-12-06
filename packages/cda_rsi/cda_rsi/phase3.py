@@ -57,9 +57,9 @@ REPORT_JSON, REPORT_MD = "phase3.json", "phase3.md"
 #: The standard tier's PPO run: 30 iterations of 4 episodes of 512 steps.
 DEFAULT_ENV_STEPS = 30 * 4 * 512
 
-#: The Phase 0 noise floor, until it is re-measured in the exogenous market (as Phase 2).
-PLACEHOLDER_SIGMA = 0.021
-PLACEHOLDER_SEEDS = 16
+#: The Phase 0 noise floor, quoted when `report --noise-floor` is not given (#32).
+PLACEHOLDER_SIGMA = noise_floor.PLACEHOLDER_SIGMA
+PLACEHOLDER_SEEDS = noise_floor.PLACEHOLDER_SEEDS
 
 
 def _extra(learned_weights: Optional[str]) -> Dict[str, Dict[str, Any]]:
@@ -214,7 +214,7 @@ def compare(final: Dict[str, Dict[int, float]], baseline: str = "ppo") -> Dict[s
     return tests
 
 
-def report(out: str) -> Dict[str, Any]:
+def report(out: str, floor: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     rows = common.read_json(os.path.join(out, SCORES), [])
     rep: Dict[str, Any] = {"budgets": {}}
     for kind in sorted({r["budget"] for r in rows}):
@@ -247,16 +247,14 @@ def report(out: str) -> Dict[str, Any]:
         }
     n_arms = max((len(b["arms"]) for b in rep["budgets"].values()), default=0)
     seeds = min((b["seeds_per_arm"] for b in rep["budgets"].values()), default=0)
+    floor = floor or noise_floor.floor_from(None)
     rep["noise_floor"] = {
-        "sigma": PLACEHOLDER_SIGMA,
-        "source": "Phase 0, closed market, liquidation training (placeholder)",
-        "seeds_recommended": PLACEHOLDER_SEEDS,
+        **floor,
         "min_detectable": stats.min_detectable(
-            PLACEHOLDER_SIGMA, seeds, comparisons=max(1, n_arms - 1)
+            floor["sigma"], seeds, comparisons=max(1, n_arms - 1)
         )
         if seeds >= 2
         else None,
-        "provisional": True,
     }
     tuned = common.read_json(os.path.join(out, TUNE_DIR, tune.RESULTS))
     if tuned:
@@ -303,8 +301,13 @@ def render(rep: Dict[str, Any]) -> str:
     lines = ["# Phase 3 report", ""]
     nf = rep["noise_floor"]
     lines += [
-        f"Noise floor: sigma {nf['sigma']:.1%} ({nf['source']}); provisional until re-measured in "
-        f"the exogenous market. Smallest gap these seeds detect: {pct(nf['min_detectable'])}.",
+        f"Noise floor: sigma {nf['sigma']:.1%} ({nf['source']})"
+        + (
+            "; provisional until re-measured in the exogenous market"
+            if nf.get("provisional", True)
+            else ""
+        )
+        + f". Smallest gap these seeds detect: {pct(nf['min_detectable'])}.",
         "",
     ]
     for kind, b in rep["budgets"].items():
@@ -442,6 +445,12 @@ def main(argv=None) -> int:
 
     rp = sub.add_parser("report")
     rp.add_argument("--out", required=True)
+    rp.add_argument(
+        "--noise-floor",
+        default=None,
+        metavar="REPORT_JSON",
+        help="a noise_floor.json whose sigma_seed the report uses (default: Phase 0's placeholder)",
+    )
 
     args = p.parse_args(argv)
     if getattr(args, "arms", False) is None:
@@ -539,7 +548,7 @@ def main(argv=None) -> int:
             )
         return 0
     if args.cmd == "report":
-        print(render(report(args.out)))
+        print(render(report(args.out, floor=noise_floor.floor_from(args.noise_floor))))
         return 0
     return 1
 

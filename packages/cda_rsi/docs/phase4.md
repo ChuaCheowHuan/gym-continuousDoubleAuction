@@ -128,8 +128,9 @@ the improvement and whether `stats.accept` separates the best from the seed (alp
 for the number of candidates scored at the standard tier), the best-so-far curve and its slope
 per generation, improvement per LLM call and per dollar. Between arms: the difference in
 improvement, rate and area over the seed. One run per arm is one observation; repeat the pair to
-test the difference. The noise floor is Phase 0's placeholder until the exogenous-market
-re-measure (σ = 1.41 points, [phase1.md](phase1.md)) is wired in (issue #31).
+test the difference. The noise floor is read from `report --noise-floor <noise_floor.json>`;
+without it the report quotes Phase 0's placeholder, labelled provisional, until the re-measure
+under the current evaluator lands ([phase1.md](phase1.md), issue #30).
 
 ## Cost
 

@@ -116,10 +116,10 @@ if they exist. The report pairs every arm with PPO by seed at each budget and ap
 
 ## What the report can and cannot say yet
 
-- **The noise floor is a placeholder**, as in Phase 2: Phase 0's σ = 2.1 points per seed,
-  measured in the closed market. The exogenous-market re-measure (σ = 1.41 points,
-  [phase1.md](phase1.md)) replaces it once issue #31 is decided; until then no arm is accepted on
-  this report.
+- **The noise floor comes from a report file**, as in Phase 2 (`report --noise-floor`, also in
+  Phase 3b). Without it the report quotes Phase 0's σ = 2.1 points per seed, labelled
+  provisional. The re-measure under the current evaluator is pending ([phase1.md](phase1.md),
+  issue #30); until then no arm is accepted on this report.
 - **Nothing is chosen on training return.** Tuning, PBT and the ES fitness all use the frozen
   evaluator's validation score; the test split stays sealed until the gate.
 - **The learned rule's lifetimes are short.** A rule that helps in 20k-step lifetimes may not

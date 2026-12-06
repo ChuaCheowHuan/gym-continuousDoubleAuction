@@ -199,3 +199,11 @@ measurement settles it, a claim should use the larger figure (1.41 points). Two 
 and seed 12, `policy_0`) show the Phase 0 pattern again: +10% to +14% at the mark, −6% at
 liquidation or settlement. Trading agents in this market still lose on average to the
 fundamental, at about 1.2 points over an episode.
+
+**Decision (2026-12-06): re-measure before switching (issues #30, #32).** Both records above were
+scored under evaluators since re-frozen (the current digest is `25f2d3f7…`, panel version 5), so
+neither is the floor of today's evaluator. Huan chose to measure σ again under `25f2d3f7…` on the
+PC once the D-arm runs finish, and only then quote it. The Phase 2, 3, 3b and 4 reports now take
+the floor from a file: `report --noise-floor <noise_floor.json>` reads its `sigma_seed` and the
+seeds it recommends for a one-sigma gap. Without the option they still quote Phase 0's 2.1 points,
+labelled provisional.

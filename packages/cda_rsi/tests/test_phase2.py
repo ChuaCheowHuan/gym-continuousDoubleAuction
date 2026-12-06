@@ -9,7 +9,7 @@ import os
 import numpy as np
 import pytest
 
-from cda_rsi import phase2
+from cda_rsi import noise_floor, phase2
 from cda_rsi.curriculum import regimes as R
 from cda_rsi.curriculum import state as S
 
@@ -183,6 +183,45 @@ def test_report_corrects_the_detectable_gap_for_the_comparisons():
     expected = stats.min_detectable(phase2.PLACEHOLDER_SIGMA, 6, comparisons=2)
     assert rep["noise_floor"]["min_detectable"] == pytest.approx(expected)
     assert rep["noise_floor"]["min_detectable"] > stats.min_detectable(phase2.PLACEHOLDER_SIGMA, 6)
+
+
+def _floor_file(tmp_path, sigma=0.0141, seeds=16):
+    path = tmp_path / "noise_floor.json"
+    path.write_text(
+        json.dumps(
+            {
+                "runs": 16,
+                "sigma_seed": sigma,
+                "regimes": ["exo_settlement", "exo_replay_btc"],
+                "seeds_needed": [
+                    {"delta": 0.01, "delta_in_sigma": 0.71, "comparisons": 1, "seeds": 32},
+                    {"delta": sigma, "delta_in_sigma": 1.0, "comparisons": 1, "seeds": seeds},
+                    {"delta": sigma, "delta_in_sigma": 1.0, "comparisons": 10, "seeds": 27},
+                ],
+            }
+        )
+    )
+    return str(path)
+
+
+def test_report_quotes_the_sigma_of_a_given_noise_floor_report(tmp_path):
+    """#32: the detectable gap comes from a measured noise floor, not Phase 0's constant."""
+    from cda_rsi.evaluator import stats
+
+    floor = noise_floor.floor_from(_floor_file(tmp_path))
+    rep = phase2.report(_rows(), comparisons=2, floor=floor)
+    nf = rep["noise_floor"]
+    assert nf["sigma"] == 0.0141 and nf["seeds_recommended"] == 16
+    assert nf["provisional"] is False and "noise_floor.json" in nf["source"]
+    assert nf["min_detectable"] == pytest.approx(stats.min_detectable(0.0141, 6, comparisons=2))
+    text = phase2.render(rep)
+    assert "Provisional" not in text and "σ = 1.41%" in text
+
+
+def test_without_a_noise_floor_report_the_placeholder_is_labelled():
+    nf = phase2.report(_rows())["noise_floor"]
+    assert nf["sigma"] == phase2.PLACEHOLDER_SIGMA and nf["provisional"] is True
+    assert "placeholder" in nf["source"]
 
 
 def test_rejected_scores_are_left_out():

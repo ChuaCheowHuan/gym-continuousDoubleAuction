@@ -95,10 +95,11 @@ score by generation.
 
 ## What the report can and cannot say yet
 
-- **The noise floor is a placeholder.** The report uses Phase 0's (σ = 2.1 points per seed,
-  closed market, liquidation training), and says so at the top. The re-measure in the exogenous
-  market has since run (σ = 1.41 points, [phase1.md](phase1.md)); the report switches to it
-  once Huan decides when (issue #31). Until then, no arm is accepted on this report alone.
+- **The noise floor comes from a report file.** `report --noise-floor <noise_floor.json>` quotes
+  that report's σ and recommended seeds. Without it the report uses Phase 0's (σ = 2.1 points per
+  seed, closed market, liquidation training) and labels it provisional at the top. The floor is
+  being re-measured under the current evaluator before it is used ([phase1.md](phase1.md),
+  issue #30); until then, no arm is accepted on this report alone.
 - **Held-out markets.** Every arm trains in the base exogenous market, which is the
   `exo_settlement` validation regime. `exo_replay_btc` (a replayed BTC book) and the closed-market
   regimes are markets no arm trains in; `exo_jumpy_lagged` is in the sealed test split and is
