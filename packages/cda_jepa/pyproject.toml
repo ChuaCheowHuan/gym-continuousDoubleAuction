@@ -30,7 +30,9 @@ lejepa = [
     "scipy",
     "lejepa @ git+https://github.com/ChuaCheowHuan/lejepa@8f1a7bced2fdbc14c4a309b4d8cfbdf190aaa617",
 ]
-test = ["pytest", "ruff"]
+# ruff pinned: a release that changes formatting must not turn CI red on an unchanged
+# tree (#18). Move it on purpose, with `ruff format .` in the same commit.
+test = ["pytest", "ruff==0.17.4"]
 
 [project.entry-points."gym_cda.extensions"]
 jepa = "cda_jepa:EXTENSION"
