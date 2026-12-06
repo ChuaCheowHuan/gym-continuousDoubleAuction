@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **D5: flatten before the end** (2026-12-06, Huan chose "Build D5"). New gym-CDA extension
+  `rsi_flatten` (`cda_rsi/l0/flatten.py`, env wrapper): in training only, on an episode's last
+  `window` (64) steps in markets without a fundamental, each reward loses `coeff` (0.02) x
+  |position| x mid / starting NAV. New L0 part `flatten` (needs `regime_mix`) and arm `D5` (D4 plus
+  it). Why: D4 halved D3's no-harm losses but ended those episodes about 10 lots open and lost
+  about 0.04% selling them (0 of 18 gate passes). No evaluator change. [docs/l0.md](docs/l0.md).
 - **D4: the anchor only where the predictor has an edge** (2026-12-06, Huan chose "cap check +
   build D4"). `rsi_anchor` 0.2.0 gains `edge_only`: the KL counts only on rows from markets with a
   hidden fundamental, logged share `rsi_anchor_rows`. `rsi_curriculum` 0.1.1 writes
