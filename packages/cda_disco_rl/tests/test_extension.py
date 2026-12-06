@@ -190,6 +190,38 @@ class TestInstalledButNotEnabled:
         assert out.stdout.strip().splitlines()[-1] == "[]"
 
 
+class TestDiscardMoeStats:
+    """#26: the extra forward passes dropped their MoE stats through gym-CDA's private
+    `moe_learner._collect`; the public `discard_moe_stats` is used where gym-CDA has it."""
+
+    def test_it_calls_gym_cdas_public_helper_when_there_is_one(self, monkeypatch):
+        from gym_continuousDoubleAuction.train.model import moe_learner
+
+        seen = []
+        monkeypatch.setattr(moe_learner, "discard_moe_stats", seen.append, raising=False)
+        monkeypatch.setattr(moe_learner, "_collect", lambda e: pytest.fail("private call"))
+        _gym_cda.discard_moe_stats("encoder")
+        assert seen == ["encoder"]
+
+    def test_it_falls_back_to_the_private_call_on_an_older_gym_cda(self, monkeypatch):
+        from gym_continuousDoubleAuction.train.model import moe_learner
+
+        seen = []
+        monkeypatch.delattr(moe_learner, "discard_moe_stats", raising=False)
+        monkeypatch.setattr(moe_learner, "_collect", seen.append)
+        _gym_cda.discard_moe_stats("encoder")
+        assert seen == ["encoder"]
+
+    def test_no_component_imports_the_private_call(self):
+        root = Path(__file__).resolve().parent.parent / "cda_discorl"
+        users = [
+            p.relative_to(root).as_posix()
+            for p in root.rglob("*.py")
+            if "import _collect" in p.read_text()
+        ]
+        assert users == []
+
+
 class TestGymCdaIsNotFetchedByName:
     """gym-CDA #400: nobody holds gym-CDA's name on PyPI, so a plain requirement would let pip
     install whatever is uploaded under it. The `gymcda` extra points at the repository, and an
