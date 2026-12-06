@@ -222,6 +222,13 @@ def test_regimes_are_drawn_by_weight(tmp_path):
     # A step goes to the regime's env, which is the one the wrapper exposes.
     _play(wrapped, seed=2, steps=2)
     assert wrapped.traders is wrapped.env.traders
+    # Every agent's info says whether the episode's market has a fundamental (rsi_anchor's
+    # edge_only, cda_rsi.l0 arm D4).
+    _obs, infos = wrapped.reset(seed=1)
+    assert infos and all(i[extension.FUNDAMENTAL] == 1.0 for i in infos.values())
+    acts = {a: wrapped.action_spaces[a].sample() for a in wrapped.agents}
+    infos = wrapped.step(acts)[4]
+    assert all(i[extension.FUNDAMENTAL] == 1.0 for i in infos.values())
 
 
 def test_a_panel_regime_plays_its_own_env_keys_even_without_a_fundamental(tmp_path):
@@ -244,6 +251,9 @@ def test_a_panel_regime_plays_its_own_env_keys_even_without_a_fundamental(tmp_pa
     assert wrapped.env.config["terminal_valuation"] == "liquidation"
     assert len(wrapped.env.traders) == len(wrapped.possible_agents)  # no background traders
     assert wrapped.observation_spaces == make_env().observation_spaces
+    # And its infos say so, so rsi_anchor's edge_only leaves these rows free (arm D4).
+    _obs, infos = wrapped.reset(seed=4)
+    assert infos and all(i[extension.FUNDAMENTAL] == 0.0 for i in infos.values())
 
 
 def test_a_new_state_is_picked_up_at_the_next_reset(tmp_path):

@@ -35,6 +35,10 @@ changes is readable from its name:
   clone earned +0.081% on the dial markets' edge cells before any update, and D1 and D2 kept
   only +0.0045% and +0.024% of it after 1M steps.
 - `anchor_strong`: `anchor` at `ANCHOR_STRONG_COEFF` (1.0), five times the weight.
+- `anchor_edge`: `anchor` counted only in the markets with a hidden fundamental (the dial
+  markets; `rsi_anchor`'s `edge_only`), so in the no-information markets PPO is free to learn
+  to sit out. Needs `regime_mix`. Added 2026-12-06: D3 kept the clone's edge (+0.098%) and also
+  its losses in the no-information markets (-0.07% to -0.10% on all 18 checkpoints).
 - `gentle`: a smaller learning rate (2e-5) and entropy bonus (0.003 falling to 0.001 over 100
   iterations), for fine-tuning a clone rather than learning from scratch. Applied after
   `long_explore`, so it replaces that schedule.
@@ -104,6 +108,7 @@ PARTS: Dict[str, Dict[str, Any]] = {
     # The next ones need files or extensions; `config.py` fills them in.
     "anchor": {},
     "anchor_strong": {},
+    "anchor_edge": {},
     "panel_bots": {},
     "regime_mix": {},
     "step_charge": {},
@@ -174,6 +179,11 @@ ARMS: Dict[str, Dict[str, Any]] = {
         "parts": _A1
         + ["dial_market", "regime_mix", "step_charge", "warm_start", "anchor_strong", "gentle"],
         "note": "D3 with five times the KL weight",
+    },
+    "D4": {
+        "parts": _A1
+        + ["dial_market", "regime_mix", "step_charge", "warm_start", "anchor_edge", "gentle"],
+        "note": "D3 anchored only in the markets with information, free to sit out elsewhere",
     },
 }
 

@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **D4: the anchor only where the predictor has an edge** (2026-12-06, Huan chose "cap check +
+  build D4"). `rsi_anchor` 0.2.0 gains `edge_only`: the KL counts only on rows from markets with a
+  hidden fundamental, logged share `rsi_anchor_rows`. `rsi_curriculum` 0.1.1 writes
+  `rsi_regime_fundamental` into every agent's info. New L0 part `anchor_edge` (needs
+  `regime_mix`) and arm `D4` (D3 with it). Why: D3 kept the edge (+0.098%) but lost 0.07-0.10% in
+  every no-information market, 0 of 18 gate passes. No evaluator change. [docs/l0.md](docs/l0.md).
 - **D3 and D3s: fine-tuning anchored to the clone** (2026-12-06, Huan chose "D3 first"). New
   gym-CDA extension `rsi_anchor` (`cda_rsi/l0/anchor.py`): PPO's loss plus `coeff` x mean
   KL(clone || policy), the reference the frozen warm-start module, logged as `rsi_anchor_kl`.

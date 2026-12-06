@@ -8,7 +8,8 @@ overrides, as `noise_floor` writes) and, for the parts that need them:
   markets as its regimes, or both;
 - `warm_start`: `init_weights_from` pointing every trainable module at a cloned module
   directory (`warmstart.clone` writes it; `prepare` refuses a missing one);
-- `anchor`: the `rsi_anchor` extension, its reference the same cloned module;
+- `anchor` (and `anchor_strong`, `anchor_edge`): the `rsi_anchor` extension, its reference the
+  same cloned module;
 - `mispricing_aux` and `cbp_metrics`: the extension enabled with its settings.
 
 `train` then runs gym-CDA's trainer once per seed, as `noise_floor train` does, with the iteration
@@ -106,17 +107,30 @@ def build_overrides(
 
         path = os.path.abspath(warm_module)
         over["init_weights_from"] = {pid: path for pid in trainable_policy_ids(int(trained))}
-    anchored = [n for n in ("anchor", "anchor_strong") if n in names]
+    anchored = [n for n in ("anchor", "anchor_strong", "anchor_edge") if n in names]
     if anchored:
         if "warm_start" not in names or len(anchored) > 1:
             raise ValueError(
-                f"arm {arm_name!r}: one of anchor / anchor_strong keeps the policy near the "
-                "clone warm_start loads; it needs warm_start, and only one of the two"
+                f"arm {arm_name!r}: one of anchor / anchor_strong / anchor_edge keeps the policy "
+                "near the clone warm_start loads; it needs warm_start, and only one of them"
+            )
+        if anchored[0] == "anchor_edge" and "regime_mix" not in names:
+            raise ValueError(
+                f"arm {arm_name!r}: anchor_edge tells the markets apart by the rsi_curriculum "
+                "wrapper regime_mix adds; add regime_mix"
             )
         from cda_rsi.l0 import anchor
 
-        coeff = arms.ANCHOR_COEFF if anchored[0] == "anchor" else arms.ANCHOR_STRONG_COEFF
-        _enable(over, anchor.NAME, {"module": os.path.abspath(warm_module), "coeff": coeff})
+        coeff = arms.ANCHOR_STRONG_COEFF if anchored[0] == "anchor_strong" else arms.ANCHOR_COEFF
+        _enable(
+            over,
+            anchor.NAME,
+            {
+                "module": os.path.abspath(warm_module),
+                "coeff": coeff,
+                "edge_only": anchored[0] == "anchor_edge",
+            },
+        )
     if "mispricing_aux" in names:
         from cda_rsi.l0 import mispricing
 
