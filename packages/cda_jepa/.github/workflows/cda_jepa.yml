@@ -46,5 +46,10 @@ jobs:
           pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@${GYM_CDA_REF}"
           pip install ".[test,lejepa]"
 
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+          
       - name: Tests, including real training iterations
         run: python -m pytest -q
