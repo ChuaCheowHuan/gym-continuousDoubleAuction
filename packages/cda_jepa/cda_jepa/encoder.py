@@ -168,8 +168,8 @@ BOX_ACTIONS = ("size",)
 #: pretraining steps raised the spread but never reduced the prediction loss.
 #: At 0.2 the hinge is fully on at initialisation and still slightly on at
 #: those trained readings, so it is a mild, constant pressure rather than a
-#: switch that only bites in a collapse. The target stays a research decision
-#: (cda_jepa #22); this is the value that keeps #4's statistic trainable.
+#: switch that only bites in a collapse. Chosen by the owner on 2026-12-06 (cda_jepa
+#: #22): it keeps #4's statistic trainable and earlier runs comparable.
 VARIANCE_TARGET = 0.2
 
 
@@ -1000,10 +1000,8 @@ _LEARNER_MODULE = "cda_jepa.learner"
 def register_encoder(name: str, extension: Optional[str] = EXTENSION_NAME) -> None:
     """Register this encoder with gym-CDA under `name`.
 
-    A function rather than a decorator at import, because gym-CDA before 2.3 still
-    registers its own `jepa`: there the package registers nothing under that name
-    (see the bottom of this module), and its tests register it under a fixture
-    name, which `register` accepts beside the built-in one, to compare the two.
+    A function rather than a decorator, so a script can register the encoder under
+    another name beside `jepa` (the `jepa-collapse-check` skill does).
     """
 
     def build(layout: ObsLayout, spec: Dict[str, Any], input_dims: List[int]):
@@ -1023,7 +1021,7 @@ def register_encoder(name: str, extension: Optional[str] = EXTENSION_NAME) -> No
 
 
 # gym-CDA imports this module the first time a run looks up `jepa` (the
-# `gym_cda.encoders` entry point). A gym-CDA that still ships its own `jepa`
-# has registered it already, and never imports this module for that name.
+# `gym_cda.encoders` entry point). Every supported gym-CDA (2.7 and later) ships no
+# `jepa` of its own; the guard only keeps a second import from registering twice.
 if ENCODER_TYPE not in ENCODER_REGISTRY:
     register_encoder(ENCODER_TYPE)

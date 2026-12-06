@@ -45,12 +45,11 @@ build stops at the missing `third_party/*` directories.
 To move a fork to a newer commit: `git -C third_party/ijepa fetch && git -C third_party/ijepa
 checkout <sha>`, commit the submodule, and let CI run.
 
-## Against gym-CDA 2.2
+## gym-CDA versions
 
-gym-CDA 2.3 and later ship no `jepa`, and this package registers it. gym-CDA 2.2, the oldest this
-package supports (`_gym_cda.MINIMUM`), still ships its own, which wins; `tests/conftest.py` then registers this
-package's encoder as the fixture `_jepa_ext`, so the tests exercise this package's code either
-way. `JEPA` in conftest is the name to build.
+The oldest supported gym-CDA is 2.7 (`_gym_cda.MINIMUM`), the version the `gymcda` extra
+installs (#23). No supported gym-CDA ships a `jepa` of its own, so `tests/conftest.py` checks that
+the `jepa` gym-CDA resolves is this package's; `JEPA` there is `"jepa"`.
 
 ## What this package uses from gym-CDA
 
@@ -76,14 +75,14 @@ A test belongs here when it fails if this package's code is wrong. Behaviour tha
 | `test_pretrain.py` | The pretrainer: the loop, collapse, JEPA-specific checkpoint round-trip and spec mismatch, the CLI, and the function's defaults equal the CLI's (#35). The shared checkpoint format and fingerprint are gym-CDA's, tested there in `test_pretrained_format.py` (#28) |
 | `test_wiring.py` | A real gym-CDA `Algorithm`: the loss terms reach the optimiser, the NEXT_OBS connector is conditional, this package registers its own module and Learner classes |
 | `test_moved_checks.py` | Checks from other gym-CDA test files: one-row batches give finite losses (gym-CDA #242), pretraining builds in the corpus's book mode (#187), the Learner calls gym-CDA's loss seam |
-| `test_packaging.py` | The installed forks equal the submodules; the `lejepa` extra installs the submodule's pinned commit (#36); the entry points; the encoder imports with a shadowing `src/`; gym-CDA is never required by name, and the import check refuses a missing or out-of-range gym-CDA (#41) |
+| `test_packaging.py` | The default wheel ships no I-JEPA code (#24); an installed `lejepa` equals its submodule; the `lejepa` extra installs the submodule's pinned commit (#36); the entry points; the encoder imports with a shadowing `src/`; gym-CDA is never required by name, and the import check refuses a missing or out-of-range gym-CDA (#41); the floor is 2.7 (#23) |
 | `test_docs.py` | The settings table matches `JEPA_DEFAULTS`, and every relative link resolves (docs, `CLAUDE.md`, skills) |
-| `test_ci.py` | The workflow token is read-only, actions are commit-pinned, and Dependabot keeps the pins current |
+| `test_ci.py` | The workflow token is read-only, actions are commit-pinned, Dependabot keeps the pins current, and ruff is pinned in the `test` extra (#18) |
 
 ## CI
 
 `.github/workflows/cda_jepa.yml` checks out the submodules, installs gym-CDA at `GYM_CDA_REF`
 (default `master`) and runs the tests. The job token is read-only, and each action is pinned to a
-commit SHA that Dependabot updates. It does not yet run ruff
-([#18](https://github.com/ChuaCheowHuan/cda_jepa/issues/18)) or test the gym-CDA 2.2 floor
-([#23](https://github.com/ChuaCheowHuan/cda_jepa/issues/23)).
+commit SHA that Dependabot updates. The ruff steps wait on a workflow edit by the owner
+([#18](https://github.com/ChuaCheowHuan/cda_jepa/issues/18)); `ruff` is pinned in the `test`
+extra so they can run.

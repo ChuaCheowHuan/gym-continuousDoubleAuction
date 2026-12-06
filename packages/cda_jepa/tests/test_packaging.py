@@ -2,9 +2,8 @@
 
 Three claims:
 
-  1. **The installed forks ship unchanged.** `src` (I-JEPA) is installed straight
-     from the pinned submodule by `package-dir`, with no copy in this repository to
-     drift. `lejepa` is optional, and when installed from its pinned fork every
+  1. **The default wheel holds no fork code.** I-JEPA stays a submodule and is not
+     installed (#24). `lejepa` is optional, and when installed from its pinned fork every
      installed file must equal its submodule file byte for byte.
   2. **LeJEPA is opt-in.** It is not in the default wheel; `cda-jepa[lejepa]`
      installs the pinned fork and the scipy it imports (#19).
@@ -14,6 +13,7 @@ Three claims:
 """
 
 import importlib
+import importlib.util
 import os
 import re
 import subprocess
@@ -32,7 +32,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 #: Installed package -> the submodule directory it is built from.
 FORKS = {
-    "src": os.path.join(ROOT, "third_party", "ijepa", "src"),
     "lejepa": os.path.join(ROOT, "third_party", "lejepa", "lejepa"),
 }
 
@@ -66,11 +65,21 @@ def test_every_installed_fork_file_equals_the_submodule(package):
             assert got.read() == want.read(), f"{package}/{relpath} differs from the submodule"
 
 
+def test_the_default_wheel_ships_no_ijepa_code():
+    """#24: I-JEPA's CC BY-NC `src` was installed as a top-level package nothing imports."""
+    with open(os.path.join(ROOT, "pyproject.toml"), "rb") as handle:
+        setuptools = tomllib.load(handle)["tool"]["setuptools"]
+    packages = setuptools["packages"]
+    assert all(p == "cda_jepa" or p.startswith("cda_jepa.") for p in packages), packages
+    assert "package-dir" not in setuptools
+    assert importlib.util.find_spec("src") is None
+
+
 def test_the_encoder_imports_from_a_directory_that_shadows_src(tmp_path):
     """A user's own top-level `src/` must not break `import cda_jepa.encoder` (#5).
 
-    I-JEPA is installed as a namespace package named `src`, and a regular
-    package anywhere earlier on `sys.path` wins. The encoder used to import
+    I-JEPA was installed as a namespace package named `src`, and a regular
+    package anywhere earlier on `sys.path` won. The encoder used to import
     `src.masks.utils` at module level, so a normal `src/` layout made it fail
     far from the cause. The gather is written here now, so the import must work
     with a shadowing `src/__init__.py` present.
@@ -152,10 +161,6 @@ def test_the_encoder_entry_point_names_the_encoder_module():
 def test_the_encoder_belongs_to_the_extension():
     from gym_continuousDoubleAuction.train.model.encoders import encoder_extension
 
-    from conftest import GYM_CDA_HAS_JEPA
-
-    if GYM_CDA_HAS_JEPA:
-        pytest.skip("this gym-CDA still ships its own jepa")
     assert encoder_extension("jepa") == "jepa"
 
 
@@ -177,6 +182,13 @@ class TestGymCdaIsNotFetchedByName:
             r"gym-continuousDoubleAuction@[0-9a-f]{40}",
             extra,
         )
+
+    def test_the_floor_is_the_version_the_gymcda_extra_installs(self):
+        """#23: 2.2, which still shipped gym-CDA's own `jepa`, is no longer supported; the
+        floor is 2.7, the gym-CDA commit the `gymcda` extra pins."""
+        assert _gym_cda.MINIMUM == (2, 7)
+        with pytest.raises(ImportError, match="needs gym-CDA >=2.7,<3"):
+            _gym_cda.check("2.2.0")
 
     def test_the_installed_gym_cda_passes(self):
         assert _gym_cda.check() == metadata.version("gym_continuousDoubleAuction")

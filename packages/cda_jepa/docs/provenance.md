@@ -1,20 +1,21 @@
 # What comes from the I-JEPA and LeJEPA code
 
-Both forks are git submodules pinned to one commit. I-JEPA's `third_party/ijepa/src` is installed
-by default as the top-level package `src`; LeJEPA is optional and `cda-jepa[lejepa]` installs its
-pinned fork as the separate `lejepa` distribution (#19). Nothing of theirs is copied into this
-repository, and nothing of theirs is edited. `tests/test_packaging.py` checks every installed file
-against the submodule, byte for byte.
+Both forks are git submodules pinned to one commit. I-JEPA's `third_party/ijepa` is not installed
+(#24): nothing imports it, and as a top-level `src` it took a generic name in site-packages.
+LeJEPA is optional and `cda-jepa[lejepa]` installs its pinned fork as the separate `lejepa`
+distribution (#19). Nothing of theirs is copied into this repository, and nothing of theirs is
+edited. `tests/test_packaging.py` checks that the default wheel holds no fork code and every
+installed LeJEPA file against the submodule, byte for byte.
 
 ## I-JEPA (`src`)
 
 The authors' repository has no packaging and no `__init__.py` files, and its modules import each
-other as `src.masks...`, `src.utils...`. It can only be installed as a package named `src`, so it
-is (a namespace package, as in the repository). The encoder **does not import it at runtime**: its
+other as `src.masks...`, `src.utils...`, so it could only be installed as a package named `src`.
+Until #24 it was, and now it is not installed at all. The encoder **does not import it**: its
 one use, `apply_masks`, is a `torch.gather` and is written in `encoder.py`'s `_gather` instead,
 because a user's own top-level `src/` package can shadow the namespace package and break
-`import cda_jepa.encoder` (#5). The package still ships unchanged and `tests/test_packaging.py`
-still checks its bytes.
+`import cda_jepa.encoder` (#5). An opt-in feature that needs its code (the block masks, the
+schedulers below) would bring it back as an extra.
 
 | Piece | Used | Why |
 |---|---|---|
