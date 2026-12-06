@@ -354,7 +354,11 @@ def test_d3_anchors_ppo_to_the_clone_it_starts_from(tmp_path):
         meta = config.prepare(name, str(tmp_path), steps=4096, warm_module=str(warm))
         over = meta["overrides"]
         assert anchor.NAME in over["extensions_enabled"]
-        assert over["extension_settings"][anchor.NAME] == {"module": str(warm), "coeff": coeff}
+        assert over["extension_settings"][anchor.NAME] == {
+            "module": str(warm),
+            "coeff": coeff,
+            "edge_only": False,
+        }
         # The anchor and the warm start name the same module.
         assert set(over["init_weights_from"].values()) == {str(warm)}
         # `gentle` comes after `long_explore`, so its schedule wins.
@@ -374,15 +378,17 @@ def test_the_anchor_validates_its_settings(tmp_path):
     from cda_rsi.l0 import anchor
 
     cfg = SimpleNamespace(encoder_type="mlp")
-    anchor.validate({"module": str(tmp_path), "coeff": 0.2}, cfg)
+    ok = {"module": str(tmp_path), "coeff": 0.2, "edge_only": False}
+    anchor.validate(ok, cfg)
+    anchor.validate(dict(ok, edge_only=True), cfg)
     with pytest.raises(ValueError, match="directory"):
-        anchor.validate({"module": "", "coeff": 0.2}, cfg)
+        anchor.validate(dict(ok, module=""), cfg)
     with pytest.raises(ValueError, match="coeff"):
-        anchor.validate({"module": str(tmp_path), "coeff": -1.0}, cfg)
+        anchor.validate(dict(ok, coeff=-1.0), cfg)
+    with pytest.raises(ValueError, match="edge_only"):
+        anchor.validate(dict(ok, edge_only="yes"), cfg)
     with pytest.raises(ValueError, match="stateless"):
-        anchor.validate(
-            {"module": str(tmp_path), "coeff": 0.2}, SimpleNamespace(encoder_type="lstm")
-        )
+        anchor.validate(ok, SimpleNamespace(encoder_type="lstm"))
 
 
 def test_the_anchor_kl_is_zero_at_the_clone_and_grows_away_from_it():
@@ -415,3 +421,32 @@ def test_the_anchor_kl_is_zero_at_the_clone_and_grows_away_from_it():
         ref, ref, {Columns.LOSS_MASK: torch.tensor([0.0, 1.0])}, {Columns.ACTION_DIST_INPUTS: moved}
     )
     assert float(masked) == pytest.approx(0.0, abs=1e-7)
+    # D4: only the rows of markets with a fundamental count.
+    edge, _ = anchor.anchor_kl(
+        ref, ref, {anchor.EDGE: torch.tensor([0.0, 1.0])}, {Columns.ACTION_DIST_INPUTS: moved}
+    )
+    assert float(edge) == pytest.approx(0.0, abs=1e-7)
+    first, _ = anchor.anchor_kl(
+        ref, ref, {anchor.EDGE: torch.tensor([1.0, 0.0])}, {Columns.ACTION_DIST_INPUTS: moved}
+    )
+    assert float(first) == pytest.approx(float(rows[0]))
+
+
+def test_d4_anchors_only_in_the_markets_with_information(tmp_path):
+    from cda_rsi.l0 import anchor
+
+    warm = tmp_path / "clone" / "module"
+    warm.mkdir(parents=True)
+    over = config.prepare("D4", str(tmp_path), steps=4096, warm_module=str(warm))["overrides"]
+    assert over["extension_settings"][anchor.NAME] == {
+        "module": str(warm),
+        "coeff": arms.ANCHOR_COEFF,
+        "edge_only": True,
+    }
+    # The markets are told apart by the curriculum wrapper, which regime_mix enables.
+    assert "rsi_curriculum" in over["extensions_enabled"]
+    assert set(arms.parts("D4")) - set(arms.parts("D3")) == {"anchor_edge"}
+    with pytest.raises(ValueError, match="regime_mix"):
+        config.prepare("D1", str(tmp_path), warm_module=str(warm), extra_parts=["anchor_edge"])
+    with pytest.raises(ValueError, match="only one"):
+        config.prepare("D4", str(tmp_path), warm_module=str(warm), extra_parts=["anchor"])

@@ -34,7 +34,12 @@ from cda_rsi.curriculum import regimes as regimes_mod
 from cda_rsi.curriculum import state as state_mod
 
 NAME = "rsi_curriculum"
-VERSION = "0.1.0"
+
+#: Info key the wrapper adds for every agent on every reset and step: 1.0 when this episode's
+#: market has a hidden fundamental (gym-CDA's exogenous market), 0.0 when it has none. The
+#: `rsi_anchor` extension's `edge_only` mode reads it (cda_rsi.l0 arm D4, 2026-12-06).
+FUNDAMENTAL = "rsi_regime_fundamental"
+VERSION = "0.1.1"
 
 DEFAULTS: Dict[str, Any] = {
     # The curriculum state file (`state.write`); required.
@@ -178,7 +183,14 @@ class CurriculumEnv(_base_class()):  # type: ignore[misc]
         obs, infos = self.env.reset(seed=env_seed, options=options)
         self._last_obs = dict(obs)
         self._sync_spaces()
-        return obs, infos
+        return obs, self._tag(obs, infos)
+
+    def _tag(self, obs, infos):
+        flag = 0.0 if getattr(self.env, "exogenous", None) is None else 1.0
+        infos = dict(infos)
+        for agent in obs:
+            infos[agent] = {**dict(infos.get(agent) or {}), FUNDAMENTAL: flag}
+        return infos
 
     def step(self, actions):
         from gym_continuousDoubleAuction.train.evaluate import act
@@ -198,7 +210,7 @@ class CurriculumEnv(_base_class()):  # type: ignore[misc]
         obs, rewards, terminateds, truncateds, infos = self.env.step(actions)
         self._last_obs.update(obs)
         self.agents = list(getattr(self.env, "agents", self.possible_agents))
-        return obs, rewards, terminateds, truncateds, infos
+        return obs, rewards, terminateds, truncateds, self._tag(obs, infos)
 
     def seat_members(self) -> Dict[str, Optional[str]]:
         """Which member plays each opponent seat this episode (`None`: the league's pool)."""
