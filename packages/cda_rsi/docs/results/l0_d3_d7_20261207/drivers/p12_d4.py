@@ -21,9 +21,18 @@ def report():
     cmd = [sys.executable, "-m", "cda_rsi.l0", "report"]
     for arm in ("D2", "D3", ARM):
         cmd += ["--arm", f"{arm}={os.path.join(d3.OUT, arm, 'curve')}"]
-    cmd += ["--control", "D2", "--predictor", os.path.join(d3.RES, "calibration.json"),
-            "--oracle", os.path.join(d3.RES, "score_oracle.json"), "--out", out,
-            "--title", "L0 arms D3 and D4 (anchored to the clone) vs D2 under panel version 5"]
+    cmd += [
+        "--control",
+        "D2",
+        "--predictor",
+        os.path.join(d3.RES, "calibration.json"),
+        "--oracle",
+        os.path.join(d3.RES, "score_oracle.json"),
+        "--out",
+        out,
+        "--title",
+        "L0 arms D3 and D4 (anchored to the clone) vs D2 under panel version 5",
+    ]
     d3.base.log(f"report_d4 exit {subprocess.run(cmd).returncode}")
 
 
