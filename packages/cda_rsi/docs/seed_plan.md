@@ -52,3 +52,30 @@ The 1.41-point sd above was measured on agents that sent orders of hundreds of c
 2026-12-05 arms trade at most 10 contracts, and their final exo scores spread about 0.02 points
 across seeds (A1: +0.016%, +0.038%, +0.001%). The table above therefore overstates the seeds a
 small-order arm needs; the re-measure on an arm that passes (8 seeds) replaces it.
+
+## Across arms: the ledger and a fresh-seed replication (2026-12-08)
+
+The stopping rule above bounds the error of one arm. It does not count the arms tried before it,
+and every arm since panel version 3 was judged on the same validation cells, with later markets,
+charges and caps chosen after reading earlier arms' cell tables. By 2026-12-07 panel version 5
+had judged ten arms (D0 to D7, D6-noaux, D3 with a 20-lot cap). Panel version 4 showed the cost:
+A5 with a cap picked after reading A3 and A4 passed look 2 (t p 0.019) and then lost on the sealed
+test (-0.0725%, 0 of 30 rows).
+
+`cda_rsi/ledger.py` keeps the count and adds one step before the sealed test:
+
+| Step | Command | Passes when |
+|---|---|---|
+| Record every arm judged | `ledger add --arm D8 --decision fail --edge 0.0001 --source ...` | always: entries are appended, never edited |
+| Replicate on fresh seeds | `ledger replicate --arm D8 --checkpoint CK --module policy_0 --salt 1 --workers 4` | the sanity gate passes on the validation regimes and opponents with a new `base_seed` (drawn from the salt; a salt is used once per panel), candidate, passive and random all on those seeds, at alpha 0.05 / k |
+| Check before unsealing | `ledger ready --arm D8` | the arm has a seed-plan `pass` and a replication that still holds at today's alpha |
+
+k is the number of distinct arms the ledger holds for that panel version, so an arm added later
+lowers the alpha an earlier replication must meet (Bonferroni across arms; Holm across the two
+baselines, as the gate does). Under panel version 5 today k is 10 and alpha 0.005; A5 with its cap
+would have needed 0.0125 under version 4. The replication uses the frozen evaluator's code
+unchanged (verified before each score) with only the panel's seed replaced in memory, so it needs
+no re-freeze. The ledger is [results/arms_ledger.json](results/arms_ledger.json); its entries
+before 2026-12-08 were reconstructed from [l0.md](l0.md) and the PC's reports (D5's edge figure is
+only in the PC's `report_d5`). Public rules used to calibrate a panel are not arms; a rule put
+forward as a candidate is.
