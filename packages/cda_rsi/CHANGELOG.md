@@ -6,6 +6,14 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **D6: RL only, a book-only self-supervised head** (2026-12-07, Huan: "RL without predictor",
+  every signal from the order book). New gym-CDA extension `rsi_selfsup`
+  (`cda_rsi/l0/selfsup.py`): a training-only linear head on the actor embedding predicts the
+  mid's move over the next 4 and 16 steps and the signed tape flow over the next 4, its targets
+  computed from the episode's own book and tape afterwards (never the hidden fundamental); loss
+  `cost` (0.1) x mean(1 - R²). New L0 part `book_aux`, arm `D6` (PPO from scratch: D5's markets,
+  `step_charge` and `flatten`, no warm start or anchor, plus the head) and its ablation
+  `D6-noaux`. No evaluator change. [docs/l0.md](docs/l0.md).
 - **D5: flatten before the end** (2026-12-06, Huan chose "Build D5"). New gym-CDA extension
   `rsi_flatten` (`cda_rsi/l0/flatten.py`, env wrapper): in training only, on an episode's last
   `window` (64) steps in markets without a fundamental, each reward loses `coeff` (0.02) x
