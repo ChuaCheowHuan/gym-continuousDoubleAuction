@@ -739,3 +739,52 @@ def test_ibkr_connector_on_a_fake_ib():
     ib3.connect = connect
     flaky.ensure_connected()
     assert flaky.is_connected() and calls["n"] == 3
+
+
+def _kraken_book(typ, bids=(), asks=(), checksum=None):
+    """A Kraken v2 book message with numbers written as given (text keeps trailing zeros)."""
+    levels = lambda xs: ",".join(f'{{"price":{p},"qty":{q}}}' for p, q in xs)  # noqa: E731
+    entry = f'"bids":[{levels(bids)}],"asks":[{levels(asks)}]'
+    if checksum is not None:
+        entry += f',"checksum":{checksum}'
+    text = f'{{"channel":"book","type":"{typ}","data":[{{"symbol":"BTC/USD",{entry}}}]}}'
+    return RawMessage("kraken.BTCUSD", 1, "ws", text)
+
+
+def test_kraken_checksum_on_a_hand_computed_string():
+    import zlib
+
+    from cda_rsi.live.book import kraken_checksum
+
+    # Asks low to high, then bids high to low; "." removed, leading zeros stripped, the text as
+    # sent: 0.00100000 -> "100000", 45285.2 -> "452852".
+    want = zlib.crc32(b"452852" + b"100000" + b"452800" + b"15")
+    assert kraken_checksum([("45285.2", "0.00100000")], [("45280.0", "1.5")]) == want
+
+
+def test_kraken_book_is_cut_to_its_depth_and_checks_its_checksum():
+    from cda_rsi.live.book import kraken_checksum
+
+    k = KrakenParser(depth=2)
+    k.parse(_kraken_book("snapshot", bids=[("10.0", "1.0"), ("9.0", "1.0")], asks=[("11.0", "2")]))
+    # A better bid pushes 9.0 below the depth; Kraken sends no delete for it.
+    k.parse(_kraken_book("update", bids=[("10.5", "3.00")]))
+    assert sorted(k.book.bids) == [10.0, 10.5]
+    # Price moves down: 10.5 and 10.0 deleted. The cut level must not come back.
+    k.parse(_kraken_book("update", bids=[("10.5", "0"), ("10.0", "0")]))
+    assert k.book.best_bid() is None
+
+    good = kraken_checksum([("11.0", "2")], [("8.0", "1.50")])
+    (ev,) = k.parse(_kraken_book("update", bids=[("8.0", "1.50")], checksum=good))
+    assert ev.kind == "book" and (k.checksum_ok, k.checksum_bad) == (1, 0)
+    (ev,) = k.parse(_kraken_book("update", bids=[("7.0", "1")], checksum=good))
+    assert ev.kind == "book" and k.checksum_bad == 1  # "count": the book is kept
+
+    strict = KrakenParser(checksum="strict")
+    strict.parse(_kraken_book("snapshot", bids=[("10.0", "1")], asks=[("11.0", "1")]))
+    (ev,) = strict.parse(_kraken_book("update", bids=[("9.0", "1")], checksum=123))
+    assert ev.kind == "gap" and not strict.known
+    assert strict.parse(_kraken_book("update", bids=[("9.5", "1")])) == []  # unknown until snap
+    with pytest.raises(ValueError):
+        KrakenParser(checksum="maybe")
+    assert parser_for("kraken.BTCUSD", depth=10).depth == 10
