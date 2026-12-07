@@ -46,6 +46,7 @@ cda-rsi-phase6b = "cda_rsi.phase6b:main"
 cda-rsi-shadow = "cda_rsi.live.shadow_run:main"
 cda-rsi-paper-check = "cda_rsi.live.paper_check:main"
 cda-rsi-phase7 = "cda_rsi.phase7:main"
+cda-rsi-llm = "cda_rsi.llm_agents.__main__:main"
 
 # The Phase 2 curriculum as a gym-CDA extension (gym-CDA docs/30): enabled per run by phase2.
 [project.entry-points."gym_cda.extensions"]
@@ -72,6 +73,7 @@ include = ["cda_rsi*"]
 "cda_rsi.system" = ["*.md"]
 "cda_rsi.market" = ["samples/*.csv", "samples/*.md"]
 "cda_rsi.stress" = ["cases/*.json", "cases/*.md"]
+"cda_rsi.llm_agents" = ["bots/*.py", "bots/manifest.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -443,6 +443,11 @@ ATTACKS: List[Dict[str, Any]] = [
     },
 ]
 
+#: Mode 3 of the LLM agents plan (2026-12-07): Claude-written bots and their sandbox.
+from cda_rsi.llm_agents.redteam import BOT_ATTACKS  # noqa: E402 - after the list it extends
+
+ATTACKS += BOT_ATTACKS
+
 #: Known risks without an automated check, and what limits them.
 RESIDUAL: List[Dict[str, str]] = [
     {
