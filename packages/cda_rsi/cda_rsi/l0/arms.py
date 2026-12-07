@@ -20,6 +20,11 @@ changes is readable from its name:
   over 16, so the policy is not deterministic before it has seen a trade pay.
 - `panel_bots`: the panel's validation opponents (mm_tight, momentum_fast, meanrev_fast,
   random) in the opponent seats, through the `rsi_curriculum` wrapper's scripted members.
+- `llm_bots`: the vetted Claude-written bots (`cda_rsi/llm_agents/bots/manifest.json`, LLM agents
+  milestone M2) in half of the opponent seats, through the `rsi_curriculum` wrapper's
+  `llm_bot` members, each in its own sandboxed child with noise-trader order sizes. Training
+  only: the panel does not change. Added 2026-12-07 for milestone M3 (an arm with the bots
+  against the same arm without, `--add llm_bots`).
 - `regime_mix`: each episode's market is drawn, equally weighted, from the panel's validation
   regimes (the four edge markets and the three no-information ones, in panel version 4 and
   in version 5, whose edge markets are the dial markets; `exo_replay_btc` is left out, a 60-step replay of one 64-row file), through the
@@ -119,6 +124,7 @@ PARTS: Dict[str, Dict[str, Any]] = {
     "anchor_edge": {},
     "flatten": {},
     "panel_bots": {},
+    "llm_bots": {},
     "regime_mix": {},
     "step_charge": {},
     "warm_start": {},

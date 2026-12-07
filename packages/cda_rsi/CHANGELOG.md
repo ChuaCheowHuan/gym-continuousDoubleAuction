@@ -12,6 +12,19 @@ never rewritten (CLAUDE.md rule 6).
   the reason and how to unlock; `phase4 run` and `phase5b draft --architect` exit 4. Scripted
   backends and injected test transports are unchanged. No evaluator change.
   [docs/phase4.md](docs/phase4.md).
+- **LLM agents, milestones M1 and M2** (2026-12-07, Huan: "all" of the cloud-buildable items).
+  New package `cda_rsi/llm_agents/`: one external seat for three modes (a child process spoken to
+  by JSON lines, seeing only its own public view; intents validated by the seat, which draws order
+  sizes as noise traders do and enforces the inventory limit); mode 1 `llm_step`, mode 2
+  `llm_stance` (stance applied a fixed 8 steps later, a market-making rule trading on it), mode 3
+  `llm_bot`; transcripts (record, replay) for reproducible LLM scores; a local Ollama backend on
+  the loopback, API backends refused without `allow_api`; settings `use` (eval, train, both) and
+  `train_share` per mode; unofficial validation scores through the evaluator's own play loop.
+  Mode 3: a tighter bot guard, a sandboxed child with a per-step budget, 21 bots written by a
+  Claude Code thread in 7 families, vetted by behaviour fingerprints (21 of 21 accepted,
+  `bots/manifest.json`), and red-team attacks B01-B08 (60 attacks, all stopped). `rsi_curriculum`
+  0.2.0 seats the three kinds as training members; new L0 part `llm_bots`. Command `cda-rsi-llm`.
+  No evaluator or panel change (digest `25f2d3f7`). [docs/llm_agents.md](docs/llm_agents.md).
 - **D6: RL only, a book-only self-supervised head** (2026-12-07, Huan: "RL without predictor",
   every signal from the order book). New gym-CDA extension `rsi_selfsup`
   (`cda_rsi/l0/selfsup.py`): a training-only linear head on the actor embedding predicts the

@@ -37,17 +37,24 @@ META_FILE = "arm.json"
 
 
 def curriculum_state(
-    path: str, bots: bool = True, mix: bool = False, step_charge: bool = False
+    path: str,
+    bots: bool = True,
+    mix: bool = False,
+    step_charge: bool = False,
+    llm_bots: bool = False,
 ) -> Dict[str, Any]:
     """The `rsi_curriculum` state: with `bots`, the panel's validation opponents in the
     opponent seats (and the league); with `mix`, the panel's validation markets as the
-    episode's regimes (`arms.regime_mix`, with `step_charge` passed on). Neither: the league in
-    the arm's own market."""
+    episode's regimes (`arms.regime_mix`, with `step_charge` passed on); with `llm_bots`, the
+    vetted Claude-written bots in their `train_share` of the opponent seats (LLM agents M2).
+    None: the league in the arm's own market."""
     from cda_rsi.curriculum import state as state_mod
     from cda_rsi.evaluator import panel as panel_mod
 
     st = state_mod.initial(
-        "+".join(n for n, on in (("panel_bots", bots), ("regime_mix", mix)) if on)
+        "+".join(
+            n for n, on in (("panel_bots", bots), ("llm_bots", llm_bots), ("regime_mix", mix)) if on
+        )
     )
     if bots:
         opps = panel_mod.opponent_specs(panel_mod.load_panel(), "validation")
@@ -56,6 +63,10 @@ def curriculum_state(
         st["opponent_mix"] = [{"member": state_mod.LEAGUE, "weight": arms.BOTS_LEAGUE_WEIGHT}] + [
             {"member": m["name"], "weight": share} for m in st["population"]
         ]
+    if llm_bots:
+        from cda_rsi.llm_agents import curriculum as llm_curriculum
+
+        llm_curriculum.add_members(st, llm_curriculum.vetted_bots())
     if mix:
         st["regimes"] = arms.regime_mix(step_charge=step_charge)
     state_mod.write(st, path)
@@ -89,13 +100,14 @@ def build_overrides(
         raise ValueError(
             f"arm {arm_name!r}: step_charge charges the markets regime_mix adds; add regime_mix"
         )
-    if "panel_bots" in names or "regime_mix" in names:
+    if "panel_bots" in names or "regime_mix" in names or "llm_bots" in names:
         state_path = os.path.abspath(os.path.join(run_dir, STATE_FILE))
         curriculum_state(
             state_path,
             bots="panel_bots" in names,
             mix="regime_mix" in names,
             step_charge="step_charge" in names,
+            llm_bots="llm_bots" in names,
         )
         _enable(over, "rsi_curriculum", {"state_file": state_path, "trained_seats": int(trained)})
     if "warm_start" in names:
