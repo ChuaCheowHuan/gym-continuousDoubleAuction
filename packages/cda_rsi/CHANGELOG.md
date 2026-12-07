@@ -13,6 +13,15 @@ never rewritten (CLAUDE.md rule 6).
   others. Measured with it: D4 sd across 3 seeds 0.0071%, D5 0.0154% (each checkpoint's evaluation
   sem about 0.015%), against Phase 0's placeholder of 2.1 points.
 
+- **D7: market activity as an input** (2026-12-07, Huan: pure RL, the input feature, the
+  stay-flat charge as fallback). New gym-CDA extensions `rsi_activity` (`cda_rsi/l0/activity.py`,
+  module mixin: prints per step and two shares from the observation's recent-trade block, added
+  to the inputs of `pi` and `vf` through zero-initialised maps; no observation or evaluator change)
+  and `rsi_quiet` (`cda_rsi/l0/quiet.py`, env wrapper: a training-only charge on positions held
+  while the agent's own tape reads under 2 prints per step). New L0 parts `activity`, `quiet`;
+  arms `D7` (D6 + activity) and `D7q` (D7 + quiet). Why: D3-D5 could not tell the no-information
+  markets apart; a public sit-out rule on this reading passed the sanity gate (unofficial).
+  [docs/l0.md](docs/l0.md).
 - **Recorder hardened for long runs on the PC** (2026-12-07, Huan: record public crypto order
   books). Binance's diff-depth sequence is checked live (`BinanceResync`): a gap records a
   `resync` and fetches a snapshot within 5 s instead of leaving the book unknown up to 10 minutes.
