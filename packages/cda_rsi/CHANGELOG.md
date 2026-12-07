@@ -6,6 +6,19 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Recorder hardened for long runs on the PC** (2026-12-07, Huan: record public crypto order
+  books). Binance's diff-depth sequence is checked live (`BinanceResync`): a gap records a
+  `resync` and fetches a snapshot within 5 s instead of leaving the book unknown up to 10 minutes.
+  A feed silent for 60 s is reconnected. Kraken's replay parser now cuts the book to the
+  subscribed depth after every update (Kraken sends no delete for levels pushed out; before, those
+  levels could resurface as stale quotes) and checks the CRC32 checksum (counted by default,
+  `strict` makes a mismatch a gap). The recorder stops at `--min-free-gb` (default 20, exit 2),
+  refuses a second copy on one directory (exit 3), and rewrites `_status.json` every minute;
+  `--summary --check` rebuilds every book. New `binance_vision:` feeds (market-data-only hosts).
+  `convert recording` turns any Binance, Coinbase or Kraken recording into a replay CSV.
+  `scripts/windows/record.ps1` and `register_recorder.ps1` run it for weeks on Windows at
+  below-normal priority, from its own clone and venv. Not yet run against the real exchanges
+  (the cloud cannot reach them). [docs/recorder.md](docs/recorder.md).
 - **D6: RL only, a book-only self-supervised head** (2026-12-07, Huan: "RL without predictor",
   every signal from the order book). New gym-CDA extension `rsi_selfsup`
   (`cda_rsi/l0/selfsup.py`): a training-only linear head on the actor embedding predicts the
