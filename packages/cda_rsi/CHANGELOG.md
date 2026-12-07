@@ -13,6 +13,14 @@ never rewritten (CLAUDE.md rule 6).
   no-fundamental markets; D7 finds no edge (-0.001%) and trades more where there is nothing to
   predict.
 
+- **Arms ledger and a fresh-seed replication before the sealed test** (2026-12-08, suggestion 4
+  of the 7 Dec triage, Huan: proceed with the recommendations). `cda_rsi/ledger.py` records every
+  L0 arm judged on a panel's validation split (`docs/results/arms_ledger.json`, history from A1 to
+  D7 reconstructed), and `ledger replicate` re-runs the sanity gate with fresh episode seeds at
+  alpha 0.05 / k (k = arms tried on that panel; 10 on version 5). `ledger ready` must say READY
+  before `--unseal-test`. No evaluator change (digest 25f2d3f7).
+  [docs/seed_plan.md](docs/seed_plan.md).
+
 - **Noise floor from an L0 arm's curve** (2026-12-07, #30 option C1, Huan: go with the
   recommendations). `noise_floor from-curve <arm>/curve --out <dir>` builds the noise-floor report
   from the seeds of the arm carried forward (each seed's last checkpoint, as `l0 curve` scored it),
