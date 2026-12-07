@@ -197,3 +197,22 @@ fixed's -2.33%), and the arms are close elsewhere. Two modules were rejected at 
 seed 13 gen 5 policy_0, psro seed 7 gen 5 policy_0). The report still uses the placeholder
 noise floor σ 2.1%; the floor re-measured in [phase1.md](phase1.md) (about 1.0 to 1.4 points)
 would not change the verdict, since no p-value is near the threshold.
+
+## Noise floor of the D arms (2026-12-07, issue #30)
+
+Measured with `noise_floor from-curve` on each arm's learning curve (3 seeds, each seed's last
+checkpoint, evaluator digest 25f2d3f7, scored at liquidation value). D6's report is
+[results/noise_floor_D6/noise_floor.md](results/noise_floor_D6/noise_floor.md)
+([json](results/noise_floor_D6/noise_floor.json), [scores](results/noise_floor_D6/scores.json)).
+
+| Arm | Run score (mean) | SD across seeds | Evaluation sem of one checkpoint | Smallest gap, 3 seeds / 10 seeds |
+|---|---|---|---|---|
+| D4 | not kept | 0.0071% | about 0.015% | not kept |
+| D5 | not kept | 0.0154% | about 0.015% | not kept |
+| D6 | -0.1622% | 0.1198% | 0.0306% | 0.274% / 0.150% |
+
+D6's spread is about ten times D4's and D5's: one of its six modules (seed 1, policy_1) ends at
+-0.45%, and its run score is the overall score, not the edge half (D6 failed look 1 with an edge
+of +0.008%). The small-order D arms vary by hundredths of a point between seeds, against Phase
+0's placeholder of 2.1 points and the 1.0 to 1.4 points re-measured in Phase 1 for large-order
+agents. For an arm like D5, pass `--noise-floor` a report from that arm's own curve.
