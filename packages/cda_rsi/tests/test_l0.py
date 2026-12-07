@@ -539,3 +539,185 @@ def test_the_flatten_charge_is_the_inventory_on_the_last_steps_only():
     # A market with a hidden fundamental is never charged.
     for _t, diff, _infos, _e in _flatten_twins(exogenous=True, window=32):
         assert all(d == pytest.approx(0.0, abs=1e-12) for d in diff.values())
+
+
+# --- D6: RL only, a book-only self-supervised head (2026-12-07) ----------------------------
+
+
+def test_d6_is_ppo_from_scratch_with_d5_s_markets_and_the_book_head(tmp_path):
+    from cda_rsi.l0 import selfsup
+
+    d6 = config.prepare("D6", str(tmp_path), steps=4096)
+    over = d6["overrides"]
+    # No predictor anywhere: no warm start, no anchor, no mispricing label.
+    assert "init_weights_from" not in over
+    assert set(over["extensions_enabled"]) == {"rsi_curriculum", "rsi_flatten", selfsup.NAME}
+    assert over["extension_settings"][selfsup.NAME] == selfsup.DEFAULTS
+    assert set(arms.parts("D5")) - set(arms.parts("D6")) == {"warm_start", "anchor_edge", "gentle"}
+    assert set(arms.parts("D6")) - set(arms.parts("D6-noaux")) == {"book_aux"}
+    noaux = config.prepare("D6-noaux", str(tmp_path), steps=4096)["overrides"]
+    assert selfsup.NAME not in noaux["extensions_enabled"]
+    # Apart from the head, the twins are the same run.
+    strip = {"extensions_enabled", "extension_settings"}
+    assert {k: v for k, v in over.items() if k not in strip} == {
+        k: v for k, v in noaux.items() if k not in strip
+    }
+    for meta in (d6, config.prepare("D6-noaux", str(tmp_path), steps=4096)):
+        cfg = _cfg(meta, tmp_path)
+        assert cfg.trade_history == 16 and cfg.lr == 5e-5
+    # The wrapper must see the market the curriculum picked: it wraps the curriculum wrapper,
+    # and gym-CDA applies wrappers in name order.
+    assert sorted(["rsi_curriculum", selfsup.NAME]) == ["rsi_curriculum", selfsup.NAME]
+
+
+def test_the_book_head_validates_its_settings():
+    from cda_rsi.l0 import selfsup
+
+    class Cfg:
+        encoder_type = "mlp"
+
+    selfsup.validate(dict(selfsup.DEFAULTS), Cfg())
+    assert selfsup.target_names(selfsup.DEFAULTS) == ["mid4", "mid16", "flow4"]
+    selfsup.validate(dict(selfsup.DEFAULTS, flow_horizons=[]), Cfg())
+    for bad, match in [
+        ({"cost": -1}, "cost"),
+        ({"mid_horizons": [0]}, "mid_horizons"),
+        ({"mid_horizons": [2.5]}, "mid_horizons"),
+        ({"flow_horizons": [4, 4]}, "repeats"),
+        ({"mid_horizons": 4}, "list"),
+        ({"mid_horizons": [], "flow_horizons": []}, "both"),
+        ({"clip_flow": 0}, "clip_flow"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            selfsup.validate(dict(selfsup.DEFAULTS, **bad), Cfg())
+    Cfg.encoder_type = "lstm"
+    with pytest.raises(ValueError, match="stateless"):
+        selfsup.validate(dict(selfsup.DEFAULTS), Cfg())
+    from gym_continuousDoubleAuction.train import extensions
+
+    ext = extensions.load(selfsup.NAME)
+    assert ext.module_mixin is selfsup.SelfSupModule and ext.env_wrapper is selfsup.wrap
+
+
+def test_the_book_head_targets_are_future_mid_moves_and_flow_sums():
+    from cda_rsi.l0 import selfsup
+
+    mids = [100, 101, 103, 102, 110, 110]
+    flows = [0, 5, -2, 7, 1, 3]
+    tgt, ok = selfsup.targets(mids, flows, [1, 2], [2])
+    # Row t: mid[t+h] - mid[t]; flow printed after observation t, through t+h.
+    assert tgt[:, 0].tolist()[:5] == [1, 2, -1, 8, 0]
+    assert tgt[:, 1].tolist()[:4] == [3, 1, 7, 8]
+    assert tgt[:, 2].tolist()[:4] == [3, 5, 8, 4]
+    # A row whose horizon runs past the fragment has no target.
+    assert ok.tolist() == [1, 1, 1, 1, 0, 0]
+    assert tgt[4:].tolist() == [[0, 0, 0], [0, 0, 0]]
+    # A missing info (NaN) invalidates every target that reads it, and only those.
+    _, ok = selfsup.targets([100, np.nan, 102, 103], [0, 1, 1, 1], [1], [])
+    assert ok.tolist() == [0, 0, 1, 0]
+    _, ok = selfsup.targets([1, 1, 1, 1, 1], [0, 1, np.nan, 1, 1], [], [1])
+    assert ok.tolist() == [1, 0, 1, 1, 0]
+    # Clipping, and a fragment shorter than the horizon.
+    tgt, _ = selfsup.targets([0, 50], [0, -900], [1], [1], clip_ticks=20, clip_flow=500)
+    assert tgt[0].tolist() == [20, -500]
+    assert selfsup.targets([1, 2], [0, 0], [16], [])[1].tolist() == [0, 0]
+
+
+def test_the_book_head_reads_only_the_book_and_the_tape():
+    """The wrapper's mid is the book's mid in ticks, its flow the signed prints on the public
+    tape since the last observation; spaces and rewards pass through unchanged."""
+    from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv,
+    )
+
+    from cda_rsi.evaluator.baselines import mid_of
+    from cda_rsi.l0 import selfsup
+
+    cfg = {
+        "num_of_agents": 4,
+        "max_step": 24,
+        "episode_length_mode": "fixed",
+        "init_cash": 1000000,
+        "tick_size": 1,
+        "exogenous": {"enabled": True},
+        "terminal_valuation": "settlement",
+        "is_render": False,
+    }
+    plain = continuousDoubleAuctionEnv(dict(cfg))
+    env = selfsup.wrap(continuousDoubleAuctionEnv(dict(cfg)), dict(selfsup.DEFAULTS))
+    assert env.observation_spaces == plain.observation_spaces
+    o0, _ = plain.reset(seed=5)
+    o1, infos = env.reset(seed=5)
+    assert all(np.array_equal(o0[a], o1[a]) for a in o0)
+    assert all(infos[a][selfsup.FLOW] == 0.0 for a in o1)
+    space = plain.action_spaces["agent_0"]
+    space.seed(2)
+    printed = 0.0
+    for _ in range(24):
+        acts = {a: space.sample() for a in plain.agents}
+        before = len(env.env.LOB.tape)
+        _o, r0, term, _t, _i = plain.step(acts)
+        _o, r1, _t1, _t2, infos = env.step(acts)
+        assert r0 == r1
+        new = list(env.env.LOB.tape)[before:]
+        want = sum(
+            (1 if (e.get("init_party") or {}).get("side") == "bid" else -1) * float(e["quantity"])
+            for e in new
+        )
+        for a in infos:
+            assert infos[a][selfsup.FLOW] == pytest.approx(want)
+            assert infos[a][selfsup.MID] == pytest.approx(mid_of(env.env) / env.env.min_tick)
+        printed += abs(want)
+        if term["__all__"]:
+            break
+    assert printed > 0  # random play prints, so the flow was exercised
+
+
+def test_the_book_head_loss_is_one_minus_r2_over_valid_unmasked_rows():
+    import torch
+
+    from cda_rsi.l0 import selfsup
+
+    g = torch.Generator().manual_seed(0)
+    target = torch.randn(64, 3, generator=g) * torch.tensor([1.0, 4.0, 100.0])
+    valid = torch.ones(64)
+    valid[-8:] = 0
+    mask = torch.ones(64, dtype=torch.bool)
+    mask[:8] = False
+    names = ["mid4", "mid16", "flow4"]
+    # Perfect on the counted rows (garbage elsewhere): zero loss, R² 1.
+    pred = target.clone()
+    pred[:8] += 1e3
+    pred[-8:] -= 1e3
+    term, stats = selfsup.selfsup_loss(pred, target, valid, mask, names)
+    assert float(term) == pytest.approx(0.0, abs=1e-6)
+    assert float(stats["rsi_selfsup_r2_flow4"]) == pytest.approx(1.0)
+    assert float(stats[selfsup.ROWS_KEY]) == pytest.approx(48 / 56)
+    # Predicting each counted mean gives R² 0 on every target, whatever its scale.
+    rows = (valid * mask.float()).bool()
+    pred = target[rows].mean(0).expand(64, 3).clone()
+    term, stats = selfsup.selfsup_loss(pred, target, valid, mask, names)
+    assert float(term) == pytest.approx(1.0, rel=1e-5)
+    for n in names:
+        assert float(stats[f"rsi_selfsup_r2_{n}"]) == pytest.approx(0.0, abs=1e-5)
+    pred.requires_grad_(True)
+    selfsup.selfsup_loss(pred, target, valid, mask, names)[0].backward()
+    assert pred.grad[~rows].abs().sum() == 0
+
+
+@pytest.mark.skipif(not TRAIN, reason="set CDA_RSI_TRAIN=1 to train")
+def test_d6_trains_with_the_book_head(tmp_path):
+    from gym_continuousDoubleAuction.train.train import train
+
+    from cda_rsi.l0 import selfsup
+
+    meta = _short(config.prepare("D6", str(tmp_path)))
+    algo, res = train(_cfg(meta, tmp_path))
+    try:
+        stats = res["learners"]["policy_0"]
+        assert np.isfinite(stats[selfsup.LOSS_KEY]) and stats[selfsup.LOSS_KEY] > 0
+        assert 0.3 < stats[selfsup.ROWS_KEY] <= 1.0
+        for n in ("mid4", "mid16", "flow4"):
+            assert np.isfinite(stats[f"rsi_selfsup_r2_{n}"])
+    finally:
+        algo.stop()
