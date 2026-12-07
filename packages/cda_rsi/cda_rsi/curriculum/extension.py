@@ -11,8 +11,11 @@ episode reset:
    the trainable modules play the member while RLlib still trains only them. A scripted
    member (any `kind` the evaluator's `opponents.SCRIPTED` knows, e.g. the panel's
    `mm_tight`) acts the same way, reading the env as the evaluator's scripted seats do; it is
-   reset with a seed drawn from the wrapper's generator at each episode. `league` leaves the
-   seat to gym-CDA's own pool.
+   reset with a seed drawn from the wrapper's generator at each episode. An external member
+   (`llm_bot`, `llm_step`, `llm_stance`: `cda_rsi.llm_agents`) acts through its own public
+   view and child process, its sizes drawn as noise traders' are; one seat object (one child)
+   per opponent seat and member is kept for the run and closed with the wrapper. `league`
+   leaves the seat to gym-CDA's own pool.
 
 With the initial state (one regime, `base`, and `league` only) every episode is the run's own
 market and pool: the wrapper changes nothing but the market it was given, which `phase2` sets to
@@ -39,7 +42,7 @@ NAME = "rsi_curriculum"
 #: market has a hidden fundamental (gym-CDA's exogenous market), 0.0 when it has none. The
 #: `rsi_anchor` extension's `edge_only` mode reads it (cda_rsi.l0 arm D4, 2026-12-06).
 FUNDAMENTAL = "rsi_regime_fundamental"
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 
 DEFAULTS: Dict[str, Any] = {
     # The curriculum state file (`state.write`); required.
@@ -111,6 +114,7 @@ class CurriculumEnv(_base_class()):  # type: ignore[misc]
         self._rng = np.random.default_rng()
         self._seat_members: Dict[str, Optional[Dict[str, Any]]] = {}
         self._scripted: Dict[str, Any] = {}
+        self._external: Dict[tuple, Any] = {}
         self._last_obs: Dict[str, Any] = {}
         self.regime_name: Optional[str] = None
         self._sync_spaces()
@@ -174,9 +178,7 @@ class CurriculumEnv(_base_class()):  # type: ignore[misc]
             spec = None if name == state_mod.LEAGUE else state_mod.member(state, name)
             self._seat_members[agent] = spec
             if spec is not None and spec.get("kind", "module") != "module":
-                from cda_rsi.evaluator import opponents
-
-                policy = opponents.scripted(spec["kind"], spec.get("params"))
+                policy = self._policy_for(agent, spec)
                 policy.reset(int(self._rng.integers(2**31 - 1)))
                 self._scripted[agent] = policy
         env_seed = None if seed is None else int(self._rng.integers(2**31 - 1))
@@ -184,6 +186,18 @@ class CurriculumEnv(_base_class()):  # type: ignore[misc]
         self._last_obs = dict(obs)
         self._sync_spaces()
         return obs, self._tag(obs, infos)
+
+    def _policy_for(self, agent: str, spec: Dict[str, Any]):
+        from cda_rsi.llm_agents import seats as external
+
+        if spec["kind"] in external.KINDS:
+            key = (agent, spec["name"])
+            if key not in self._external:
+                self._external[key] = external.build(spec, "train")
+            return self._external[key]
+        from cda_rsi.evaluator import opponents
+
+        return opponents.scripted(spec["kind"], spec.get("params"))
 
     def _tag(self, obs, infos):
         flag = 0.0 if getattr(self.env, "exogenous", None) is None else 1.0
@@ -217,6 +231,9 @@ class CurriculumEnv(_base_class()):  # type: ignore[misc]
         return {a: (m["name"] if m else None) for a, m in self._seat_members.items()}
 
     def close(self):
+        for seat in self._external.values():
+            seat.close()
+        self._external = {}
         for env in self._envs.values():
             if env is not self.env and hasattr(env, "close"):
                 env.close()
