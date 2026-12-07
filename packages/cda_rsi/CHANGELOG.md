@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Phase 4 locked to scripted LLMs until isolation exists** (2026-12-07, option B1 of the
+  7 Dec triage; #23, #26 stay open). `llm.REAL_BACKENDS_LOCKED` (true) makes `llm.build` and
+  the DeepSeek, dsh and Claude Code backends' real transports raise `IsolationRequired`, with
+  the reason and how to unlock; `phase4 run` and `phase5b draft --architect` exit 4. Scripted
+  backends and injected test transports are unchanged. No evaluator change.
+  [docs/phase4.md](docs/phase4.md).
 - **D6: RL only, a book-only self-supervised head** (2026-12-07, Huan: "RL without predictor",
   every signal from the order book). New gym-CDA extension `rsi_selfsup`
   (`cda_rsi/l0/selfsup.py`): a training-only linear head on the actor embedding predicts the
