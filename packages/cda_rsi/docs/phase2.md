@@ -100,8 +100,10 @@ score by generation.
 - **The noise floor comes from a report file.** `report --noise-floor <noise_floor.json>` quotes
   that report's σ and recommended seeds. Without it the report uses Phase 0's (σ = 2.1 points per
   seed, closed market, liquidation training) and labels it provisional at the top. The floor is
-  being re-measured under the current evaluator before it is used ([phase1.md](phase1.md),
-  issue #30); until then, no arm is accepted on this report alone.
+  taken from the seeds of the L0 arm carried forward (issue #30, option C1):
+  `python -m cda_rsi.noise_floor from-curve <arm>/curve --out <dir>` turns that arm's learning
+  curve (each seed's last checkpoint, already scored by the frozen evaluator) into a
+  `noise_floor.json`. No arm is accepted on this report alone.
 - **Held-out markets.** Every arm trains in the base exogenous market, which is the
   `exo_settlement` validation regime. `exo_replay_btc` (a replayed BTC book) and the closed-market
   regimes are markets no arm trains in; `exo_jumpy_lagged` is in the sealed test split and is

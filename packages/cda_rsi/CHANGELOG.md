@@ -6,6 +6,13 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Noise floor from an L0 arm's curve** (2026-12-07, #30 option C1, Huan: go with the
+  recommendations). `noise_floor from-curve <arm>/curve --out <dir>` builds the noise-floor report
+  from the seeds of the arm carried forward (each seed's last checkpoint, as `l0 curve` scored it),
+  so `--noise-floor` describes the agents being compared instead of a separate 16-seed run of
+  others. Measured with it: D4 sd across 3 seeds 0.0071%, D5 0.0154% (each checkpoint's evaluation
+  sem about 0.015%), against Phase 0's placeholder of 2.1 points.
+
 - **D7: market activity as an input** (2026-12-07, Huan: pure RL, the input feature, the
   stay-flat charge as fallback). New gym-CDA extensions `rsi_activity` (`cda_rsi/l0/activity.py`,
   module mixin: prints per step and two shares from the observation's recent-trade block, added

@@ -3,6 +3,7 @@
     python -m cda_rsi.noise_floor train --seeds 0 1 2 3 4 5 6 7 --out runs/noise --parallel 3
     python -m cda_rsi.noise_floor score --out runs/noise --workers 4
     python -m cda_rsi.noise_floor report --out runs/noise
+    python -m cda_rsi.noise_floor from-curve <arm>/curve --out runs/noise_<arm>
 
 `train` runs gym-CDA's own trainer once per seed at one tier (default: the plan's "standard"
 tier, 4 agents, 512-step episodes, 30 iterations), each in its own directory. `score` puts each
@@ -237,6 +238,41 @@ def score_runs(out: str, workers: int) -> List[Dict[str, Any]]:
     return rows
 
 
+def from_curve(curve_dir: str) -> List[Dict[str, Any]]:
+    """Score rows from an L0 arm's learning curve (`l0 curve`: `seed*/curve.jsonl`), taking each
+    seed's last scored checkpoint, so the noise floor describes the arm actually carried forward
+    rather than a separate run of other agents (#30, option C1). The curve was scored by the same
+    frozen evaluator, so no re-scoring is needed. Curve rows carry no activity block."""
+    rows: List[Dict[str, Any]] = []
+    for path in sorted(glob.glob(os.path.join(curve_dir, "seed*", "curve.jsonl"))):
+        seed = _seed_of(os.path.dirname(path))
+        with open(path) as fh:
+            recs = [json.loads(line) for line in fh if line.strip()]
+        recs = [r for r in recs if r.get("module")]
+        if not recs:
+            continue
+        last = max(int(r["iteration"]) for r in recs)
+        for r in recs:
+            if int(r["iteration"]) != last:
+                continue
+            rows.append(
+                {
+                    "seed": seed,
+                    "module": r["module"],
+                    "checkpoint": r.get("checkpoint"),
+                    "iteration": last,
+                    "score": r.get("score"),
+                    "score_sem": r.get("score_sem"),
+                    "status": r.get("status", "ok"),
+                    "marked_score": r.get("marked_score"),
+                    "activity": {},
+                }
+            )
+    if not rows:
+        raise ValueError(f"{curve_dir}: no seed*/curve.jsonl with scored checkpoints")
+    return rows
+
+
 def _seed_of(path: str) -> int:
     name = os.path.basename(path)
     try:
@@ -303,11 +339,13 @@ def report(
         "seeds_needed": [],
         "min_detectable": [],
         "activity": {
-            k: float(np.mean([r["activity"][k] for r in ok if r["activity"].get(k) is not None]))
+            k: float(np.mean(vals))
             for k in ("pass_fraction", "rejection_fraction", "unmatched_fraction")
-        }
-        if ok
-        else {},
+            for vals in [
+                [r["activity"][k] for r in ok if (r.get("activity") or {}).get(k) is not None]
+            ]
+            if vals
+        },
     }
     if sigma:
         for m in comparisons:
@@ -343,7 +381,7 @@ def render(rep: Dict[str, Any], rows: Sequence[Dict[str, Any]]) -> str:
         lines.append(
             f"| {r['seed']} | {r['module']} | {pct(r['score'])} | "
             f"{r['score_sem']:.4%} | {pct(r.get('marked_score'))} | "
-            f"{r['activity'].get('pass_fraction', 0):.2f} | {r['status']} |"
+            f"{(r.get('activity') or {}).get('pass_fraction', 0):.2f} | {r['status']} |"
         )
     rs = rep["run_score"]
     lines += [
@@ -401,6 +439,11 @@ def main(argv=None) -> int:
         default=None,
         help="Score each module on these panel regimes only (e.g. the exogenous ones).",
     )
+    c = sub.add_parser(
+        "from-curve", help="the noise floor from an L0 arm's curve (each seed's last checkpoint)"
+    )
+    c.add_argument("curve", help="the arm's curve folder, holding seed*/curve.jsonl")
+    c.add_argument("--out", required=True)
     args = p.parse_args(argv)
 
     if args.cmd == "train":
@@ -415,6 +458,11 @@ def main(argv=None) -> int:
         return 0
     if args.cmd == "score":
         score_runs(args.out, args.workers)
+    if args.cmd == "from-curve":
+        os.makedirs(args.out, exist_ok=True)
+        rows = from_curve(args.curve)
+        with open(os.path.join(args.out, SCORES_FILE), "w") as fh:
+            json.dump(rows, fh, indent=2, default=str)
     with open(os.path.join(args.out, SCORES_FILE)) as fh:
         rows = json.load(fh)
     regimes = getattr(args, "regimes", None)
