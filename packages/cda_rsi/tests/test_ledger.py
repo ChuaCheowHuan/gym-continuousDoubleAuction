@@ -1,0 +1,247 @@
+"""The arms ledger: k per panel version and the alpha it sets, fresh seeds for a replication,
+salts never reused, the gate re-applied at the ledger's alpha, `ready`, the shipped history and
+the command line. Nothing here trains or scores: a fake scorer stands in for the evaluator."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from cda_rsi import ledger
+from cda_rsi.evaluator import panel as panel_mod
+
+EDGE = ["dial_a", "dial_b"]
+NO_HARM = ["base", "batch"]
+OPPONENTS = ["mm", "momentum", "meanrev", "random_opp"]
+
+
+def fake_panel(version=5, base_seed=20261130):
+    return {
+        "version": version,
+        "protocol": {"base_seed": base_seed},
+        "regimes": [{"name": r, "role": "edge"} for r in EDGE]
+        + [{"name": r, "role": "no_harm"} for r in NO_HARM],
+    }
+
+
+def fake_record(spec, panel, edge, harm):
+    """A full score record whose edge and no-harm cells hold the given means."""
+    cells = []
+    for i, o in enumerate(OPPONENTS):
+        for r in EDGE:
+            cells.append(
+                {"opponent": o, "regime": r, "role": "edge", "return_mean": edge + 1e-5 * i}
+            )
+        for r in NO_HARM:
+            cells.append({"opponent": o, "regime": r, "role": "no_harm", "return_mean": harm})
+    return {
+        "evaluator": {"digest": "d" * 64, "panel_version": panel["version"]},
+        "candidate": spec,
+        "split": "validation",
+        "status": "ok",
+        "score": edge,
+        "score_sem": 0.0,
+        "marked_score": edge,
+        "edge_score": edge,
+        "no_harm_score": harm,
+        "no_harm_margin": 1e-4,
+        "cells": cells,
+        "invariants": {"hits": {}},
+        "activity": {},
+    }
+
+
+def scorer(cand_edge=0.001, cand_harm=0.0, seen=None):
+    """A stand-in for `evaluator.score.score`: passive scores 0, random loses, the candidate
+    earns `cand_edge` on the edge cells. Records the base seed of every panel it was given."""
+
+    def score_fn(spec, split, workers, panel=None):
+        if seen is not None:
+            seen.append(panel["protocol"]["base_seed"])
+        if spec["kind"] == "idle":
+            return fake_record(spec, panel, 0.0, 0.0)
+        if spec["kind"] == "random":
+            return fake_record(spec, panel, -0.0004, -0.0015)
+        return fake_record(spec, panel, cand_edge, cand_harm)
+
+    return score_fn
+
+
+CAND = {"name": "D8:policy_0", "kind": "module", "checkpoint": "/x", "module_id": "policy_0"}
+
+
+def ledger_with(*arms, version=5):
+    data = {"arms": [], "replications": []}
+    for name, decision in arms:
+        ledger.add_arm(data, name, version, decision)
+    return data
+
+
+def test_k_counts_distinct_arms_per_panel_version_and_sets_alpha():
+    data = ledger_with(("D0", "fail"), ("D1", "more"), ("D1", "pass"), ("D2", "fail"))
+    ledger.add_arm(data, "A1", 4, "fail")
+    assert ledger.tried(data, 5) == 3  # D1's look 2 is the same arm
+    assert ledger.tried(data, 4) == 1
+    assert ledger.alpha_for(data, 5) == pytest.approx(0.05 / 3)
+    assert ledger.alpha_for(data, 6) == 0.05
+
+
+def test_an_unknown_decision_is_refused():
+    with pytest.raises(ValueError, match="decision"):
+        ledger.add_arm({"arms": []}, "D9", 5, "maybe")
+
+
+def test_fresh_seeds_differ_from_the_panel_and_from_each_other():
+    base = 20261130
+    seeds = {ledger.fresh_base_seed(base, s) for s in range(1, 50)}
+    assert len(seeds) == 49 and base not in seeds
+    assert ledger.fresh_base_seed(base, 3) == ledger.fresh_base_seed(base, 3)
+    with pytest.raises(ValueError, match="salt"):
+        ledger.fresh_base_seed(base, 0)
+    panel = fake_panel()
+    salted = ledger.salted_panel(panel, 2)
+    assert panel["protocol"]["base_seed"] == base  # the frozen panel is not touched
+    assert salted["protocol"]["base_seed"] == ledger.fresh_base_seed(base, 2)
+    # The cell seeds move with it: every cell plays new episodes.
+    a = panel_mod.cell_seed(base, "mm", "dial_a", episode=0)
+    b = panel_mod.cell_seed(salted["protocol"]["base_seed"], "mm", "dial_a", episode=0)
+    assert a != b
+
+
+def test_a_replication_scores_all_three_seats_on_the_fresh_seeds():
+    data = ledger_with(("D8", "pass"))
+    seen = []
+    res = ledger.replicate("D8", CAND, 1, data=data, panel=fake_panel(), score_fn=scorer(seen=seen))
+    fresh = ledger.fresh_base_seed(20261130, 1)
+    assert seen == [fresh, fresh, fresh]
+    assert res["passed"] and res["alpha"] == 0.05 and res["arms_tried"] == 1
+    assert res["edge_vs_passive"] > 0 and res["no_harm_held"]
+
+
+def test_a_replication_needs_the_arm_in_the_ledger_and_an_unused_salt():
+    data = ledger_with(("D8", "pass"))
+    with pytest.raises(ValueError, match="no validation entry"):
+        ledger.replicate("D9", CAND, 1, data=data, panel=fake_panel(), score_fn=scorer())
+    ledger.record_replication(
+        data, ledger.replicate("D8", CAND, 1, data=data, panel=fake_panel(), score_fn=scorer())
+    )
+    with pytest.raises(ValueError, match="already used"):
+        ledger.replicate("D8", CAND, 1, data=data, panel=fake_panel(), score_fn=scorer())
+
+
+def test_a_replication_that_does_harm_fails():
+    data = ledger_with(("D8", "pass"))
+    res = ledger.replicate(
+        "D8", CAND, 1, data=data, panel=fake_panel(), score_fn=scorer(cand_harm=-0.0005)
+    )
+    assert not res["passed"] and not res["no_harm_held"]
+
+
+def test_ready_needs_a_validation_pass_and_a_replication():
+    data = ledger_with(("D8", "more"))
+    res = ledger.ready(data, "D8", 5)
+    assert not res["ready"] and len(res["reasons"]) == 2
+    ledger.add_arm(data, "D8", 5, "pass")
+    assert not ledger.ready(data, "D8", 5)["ready"]
+    rep = ledger.replicate("D8", CAND, 1, data=data, panel=fake_panel(), score_fn=scorer())
+    ledger.record_replication(data, rep)
+    assert ledger.ready(data, "D8", 5)["ready"]
+    assert not ledger.ready(data, "D9", 5)["ready"]
+
+
+def test_arms_added_after_a_replication_raise_the_bar():
+    data = ledger_with(("D8", "pass"))
+    rep = ledger.replicate("D8", CAND, 1, data=data, panel=fake_panel(), score_fn=scorer())
+    rep.update(p_vs_passive=0.004, p_vs_random=0.001)  # passes at 0.05, not at 0.05 / 20
+    ledger.record_replication(data, rep)
+    assert ledger.ready(data, "D8", 5)["ready"]
+    for i in range(19):
+        ledger.add_arm(data, f"X{i}", 5, "fail")
+    res = ledger.ready(data, "D8", 5)
+    assert not res["ready"] and res["alpha"] == pytest.approx(0.0025)
+
+
+def test_the_shipped_ledger_holds_every_judged_arm():
+    data = ledger.load(ledger.DEFAULT_LEDGER)
+    v5 = {a["arm"] for a in ledger.arms_on(data, 5)}
+    assert {"D0", "D1", "D2", "D3", "D4", "D5", "D6", "D6-noaux", "D7"} <= v5
+    assert {a["digest"] for a in ledger.arms_on(data, 5)} == {"25f2d3f7"}
+    # The one validation pass so far, and what became of it.
+    passes = [a for a in data["arms"] if a["decision"] == "pass"]
+    assert [a["arm"] for a in passes] == ["A5+cap20"]
+    assert "sealed test" in passes[0]["note"]
+    assert all(a["decision"] in ledger.DECISIONS for a in data["arms"])
+
+
+def test_command_line(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "ledger.json"
+    assert (
+        ledger.main(
+            [
+                "--ledger",
+                str(path),
+                "add",
+                "--arm",
+                "D8",
+                "--decision",
+                "pass",
+                "--panel-version",
+                "5",
+                "--edge",
+                "0.001",
+            ]
+        )
+        == 0
+    )
+    assert (
+        ledger.main(
+            [
+                "--ledger",
+                str(path),
+                "add",
+                "--arm",
+                "D9",
+                "--decision",
+                "fail",
+                "--panel-version",
+                "5",
+            ]
+        )
+        == 0
+    )
+    assert "2 arms tried" in capsys.readouterr().out
+    assert ledger.main(["--ledger", str(path), "ready", "--arm", "D8", "--panel-version", "5"]) == 1
+    assert "NOT READY" in capsys.readouterr().out
+
+    real = ledger.replicate
+
+    def fake_replicate(arm, cand, salt, workers=1, data=None):
+        return real(arm, cand, salt, workers, data=data, panel=fake_panel(), score_fn=scorer())
+
+    monkeypatch.setattr(ledger, "replicate", fake_replicate)
+    out = tmp_path / "rep.json"
+    assert (
+        ledger.main(
+            [
+                "--ledger",
+                str(path),
+                "replicate",
+                "--arm",
+                "D8",
+                "--salt",
+                "1",
+                "--checkpoint",
+                str(tmp_path),
+                "--out",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(out.read_text())["passed"]
+    assert ledger.main(["--ledger", str(path), "ready", "--arm", "D8", "--panel-version", "5"]) == 0
+    assert ledger.main(["--ledger", str(path), "show"]) == 0
+    assert "replication D8 salt 1: pass" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        ledger.main(["--ledger", str(path), "replicate", "--arm", "D8", "--salt", "2"])

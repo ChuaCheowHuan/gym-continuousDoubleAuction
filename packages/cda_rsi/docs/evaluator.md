@@ -147,7 +147,10 @@ and the sanity gate never passes it.
 
 **Test split.** `--split test` needs `--unseal-test "<reason>"`, and each use is appended to
 `~/.cda_rsi/test_access.jsonl` (override with `CDA_RSI_TEST_LOG`). A phase uses it once, at
-its gate. The loop is never given the flag.
+its gate. The loop is never given the flag. Before it is used, `python -m cda_rsi.ledger ready
+--arm <arm>` must say READY: a validation pass and a fresh-seed replication at the alpha set by
+every arm tried on the panel ([seed_plan.md](seed_plan.md), "Across arms"). The evaluator does not
+check this itself; enforcing it inside `score` would be a re-freeze.
 
 **League snapshots.** `python -m cda_rsi.evaluator snapshot --checkpoint C --module policy_0
 --name league_g0` prints a panel entry with the module's SHA-256. Adding it to `snapshots` is

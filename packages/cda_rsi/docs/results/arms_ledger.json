@@ -1,0 +1,226 @@
+{
+  "_note": "Every L0 arm judged on a panel's validation split, appended, never edited (cda_rsi/ledger.py, docs/seed_plan.md). k per panel version sets the fresh-seed replication's alpha (0.05 / k) before a sealed test. Entries before 2026-12-08 were reconstructed from docs/l0.md and the PC's reports. Public rules used to calibrate a panel (mm_tight, the predictor, the sit-out rule) are not arms and are not listed; a rule put forward as a candidate is.",
+  "arms": [
+    {
+      "arm": "A1",
+      "panel_version": 3,
+      "digest": "4b997b77",
+      "decision": "fail",
+      "edge": null,
+      "seeds": 3,
+      "source": "docs/l0.md (L0 arms, 2026-12-05); docs/results/l0_arms_20261205/",
+      "note": "panel v3 has no edge cells; see the exo score in docs/l0.md",
+      "date": "2026-12-05"
+    },
+    {
+      "arm": "trade_tape",
+      "panel_version": 3,
+      "digest": "4b997b77",
+      "decision": "fail",
+      "edge": null,
+      "seeds": 3,
+      "source": "docs/l0.md (L0 arms, 2026-12-05); docs/results/l0_arms_20261205/",
+      "note": "panel v3 has no edge cells; see the exo score in docs/l0.md",
+      "date": "2026-12-05"
+    },
+    {
+      "arm": "A2",
+      "panel_version": 3,
+      "digest": "4b997b77",
+      "decision": "fail",
+      "edge": null,
+      "seeds": 3,
+      "source": "docs/l0.md (L0 arms, 2026-12-05); docs/results/l0_arms_20261205/",
+      "note": "panel v3 has no edge cells; see the exo score in docs/l0.md",
+      "date": "2026-12-05"
+    },
+    {
+      "arm": "X1",
+      "panel_version": 3,
+      "digest": "4b997b77",
+      "decision": "fail",
+      "edge": null,
+      "seeds": 3,
+      "source": "docs/l0.md (L0 arms, 2026-12-05); docs/results/l0_arms_20261205/",
+      "note": "panel v3 has no edge cells; see the exo score in docs/l0.md",
+      "date": "2026-12-05"
+    },
+    {
+      "arm": "W1",
+      "panel_version": 3,
+      "digest": "4b997b77",
+      "decision": "fail",
+      "edge": null,
+      "seeds": 3,
+      "source": "docs/l0.md (L0 arms, 2026-12-05); docs/results/l0_arms_20261205/",
+      "note": "panel v3 has no edge cells; see the exo score in docs/l0.md",
+      "date": "2026-12-05"
+    },
+    {
+      "arm": "A3",
+      "panel_version": 4,
+      "digest": "c5caa23d",
+      "decision": "fail",
+      "edge": -0.000963,
+      "seeds": 3,
+      "source": "docs/l0.md (A3 to A5 under panel version 4); docs/results/l0_arms_v4_20261205/",
+      "note": "seed mean of iteration-489 edge scores",
+      "date": "2026-12-05"
+    },
+    {
+      "arm": "A4",
+      "panel_version": 4,
+      "digest": "c5caa23d",
+      "decision": "fail",
+      "edge": -0.000217,
+      "seeds": 3,
+      "source": "docs/l0.md (A3 to A5 under panel version 4); docs/results/l0_arms_v4_20261205/",
+      "note": "seed mean of iteration-489 edge scores",
+      "date": "2026-12-05"
+    },
+    {
+      "arm": "A5",
+      "panel_version": 4,
+      "digest": "c5caa23d",
+      "decision": "fail",
+      "edge": 4e-05,
+      "seeds": 3,
+      "source": "docs/l0.md (A3 to A5 under panel version 4); docs/results/l0_arms_v4_20261205/",
+      "note": "uncapped; look 1 mean +0.004%, t p 0.14",
+      "date": "2026-12-05"
+    },
+    {
+      "arm": "A5+cap20",
+      "panel_version": 4,
+      "digest": "c5caa23d",
+      "decision": "more",
+      "edge": 6.2e-05,
+      "seeds": 3,
+      "source": "docs/l0.md (A3 to A5 under panel version 4); docs/results/l0_arms_v4_20261205/",
+      "note": "look 1: 3 of 3 seeds passed, t p 0.035; cap chosen after reading A3/A4",
+      "date": "2026-12-05"
+    },
+    {
+      "arm": "A5+cap20",
+      "panel_version": 4,
+      "digest": "c5caa23d",
+      "decision": "pass",
+      "edge": 7.8e-05,
+      "seeds": 5,
+      "source": "docs/l0.md (A3 to A5 under panel version 4); docs/results/l0_arms_v4_20261205/",
+      "note": "look 2 pass (t p 0.019); then FAILED the sealed test under 91dbb076: -0.0725%, 0 of 30 rows",
+      "date": "2026-12-05"
+    },
+    {
+      "arm": "D0",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "fail",
+      "edge": -0.00011,
+      "seeds": 3,
+      "source": "docs/l0.md; docs/results/l0_arms_v5_20261206/",
+      "note": null,
+      "date": "2026-12-06"
+    },
+    {
+      "arm": "D1",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "more",
+      "edge": 4.5e-05,
+      "seeds": 3,
+      "source": "docs/l0.md; docs/results/l0_arms_v5_20261206/",
+      "note": "t p 0.086",
+      "date": "2026-12-06"
+    },
+    {
+      "arm": "D2",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "more",
+      "edge": 0.00024,
+      "seeds": 3,
+      "source": "docs/l0.md; docs/results/l0_arms_v5_20261206/",
+      "note": "t p 0.032",
+      "date": "2026-12-06"
+    },
+    {
+      "arm": "D3",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "fail",
+      "edge": 0.00098,
+      "seeds": 3,
+      "source": "docs/l0.md (anchor, D3)",
+      "note": "0 of 18 rows; every row fails no-harm only (-0.070% to -0.100%)",
+      "date": "2026-12-06"
+    },
+    {
+      "arm": "D3+cap20",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "fail",
+      "edge": 0.00034,
+      "seeds": 3,
+      "source": "docs/l0.md (anchor in the edge markets, D4)",
+      "note": "edge about +0.031% to +0.036%; no-harm -0.024% to -0.040%",
+      "date": "2026-12-06"
+    },
+    {
+      "arm": "D4",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "fail",
+      "edge": 0.00099,
+      "seeds": 3,
+      "source": "docs/l0.md (flatten, D5)",
+      "note": "0 of 18 rows, all on no-harm (-0.025% to -0.073%)",
+      "date": "2026-12-06"
+    },
+    {
+      "arm": "D5",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "fail",
+      "edge": null,
+      "seeds": 3,
+      "source": "docs/l0.md (market activity, D7)",
+      "note": "no-harm -0.03% to -0.12%; edge figure in the PC's report_d5",
+      "date": "2026-12-07"
+    },
+    {
+      "arm": "D6",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "fail",
+      "edge": 8.1e-05,
+      "seeds": 3,
+      "source": "docs/results/noise_floor_D6/; PC report_d6",
+      "note": "t p 0.21; no-harm -0.40/-0.54/-0.06%",
+      "date": "2026-12-07"
+    },
+    {
+      "arm": "D6-noaux",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "fail",
+      "edge": 0.000202,
+      "seeds": 3,
+      "source": "PC report_d6",
+      "note": "t p 0.10; no-harm -0.34/-0.08/-0.10%",
+      "date": "2026-12-07"
+    },
+    {
+      "arm": "D7",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "fail",
+      "edge": -6e-06,
+      "seeds": 3,
+      "source": "PC report_d7",
+      "note": "t p 0.51; no-harm -0.44/-0.32/-0.12%",
+      "date": "2026-12-07"
+    }
+  ],
+  "replications": []
+}
