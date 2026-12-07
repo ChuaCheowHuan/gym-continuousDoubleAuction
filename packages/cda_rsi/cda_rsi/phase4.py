@@ -32,11 +32,14 @@ import numpy as np
 
 from cda_rsi import noise_floor
 from cda_rsi.evaluator import stats
+from cda_rsi.evolve import llm
 from cda_rsi.evolve import loop as loop_mod
 from cda_rsi.learner import common
 
 REPORT_JSON, REPORT_MD = "phase4.json", "phase4.md"
 EXIT_PAUSED = 75
+#: `run` refused because real LLM backends are locked until isolation exists (#23, #26).
+EXIT_LOCKED = 4
 
 #: The Phase 0 noise floor, quoted when `report --noise-floor` is not given (#32).
 PLACEHOLDER_SIGMA = noise_floor.PLACEHOLDER_SIGMA
@@ -177,6 +180,13 @@ def main(argv=None) -> int:
 
         if sanity_gate.guard(f"phase4 {args.cmd}"):
             return 3
+        # Checked after the gate, and not lifted by its override: real LLM backends stay
+        # refused until candidate runs are isolated (#23, #26).
+        try:
+            lp = loop_mod.Loop(args.out)
+        except llm.IsolationRequired as exc:
+            print(f"refused: {exc}", file=sys.stderr, flush=True)
+            return EXIT_LOCKED
 
     if args.cmd == "init":
         seed = None
@@ -187,7 +197,7 @@ def main(argv=None) -> int:
         print(f"initialised {args.arm} archive in {args.out}")
         return 0
     if args.cmd == "run":
-        status = loop_mod.Loop(args.out).run(args.generations)
+        status = lp.run(args.generations)
         print(f"status: {status}")
         return EXIT_PAUSED if status == "paused" else 0
     if args.cmd == "status":

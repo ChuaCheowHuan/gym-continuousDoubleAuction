@@ -215,7 +215,11 @@ def main(argv=None) -> int:
         if patch["kind"] == "architect" and args.architect:  # pragma: no cover - calls an LLM
             from cda_rsi.evolve import llm
 
-            backend = llm.build("architect", {"driver": "claude_code"}, llm.SpendMeter(0.0))
+            try:
+                backend = llm.build("architect", {"driver": "claude_code"}, llm.SpendMeter(0.0))
+            except llm.IsolationRequired as exc:
+                print(f"refused: {exc}", file=sys.stderr, flush=True)
+                return 4
             patch = harden.parse_architect(
                 backend.complete(patch["rationale"]).text, patch["id"], f["id"]
             )
