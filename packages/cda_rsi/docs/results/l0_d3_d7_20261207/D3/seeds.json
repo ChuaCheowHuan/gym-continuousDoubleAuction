@@ -1,0 +1,35 @@
+[
+ {
+  "seed": 0,
+  "score": 0.000938535323231371,
+  "gate_passed": false,
+  "final_iteration": 489,
+  "modules": {
+   "policy_0": 0.0006898352510096556,
+   "policy_1": 0.0011872353954530863
+  },
+  "passing_checkpoints": []
+ },
+ {
+  "seed": 1,
+  "score": 0.0009932310886903366,
+  "gate_passed": false,
+  "final_iteration": 489,
+  "modules": {
+   "policy_0": 0.0009342747511112129,
+   "policy_1": 0.00105218742626946
+  },
+  "passing_checkpoints": []
+ },
+ {
+  "seed": 2,
+  "score": 0.001008991267163527,
+  "gate_passed": false,
+  "final_iteration": 489,
+  "modules": {
+   "policy_0": 0.0009441539600602692,
+   "policy_1": 0.001073828574266785
+  },
+  "passing_checkpoints": []
+ }
+]
