@@ -10,10 +10,14 @@ Sources here:
 - `WebSocketSource`: a public exchange WebSocket feed, described by a `FeedSpec` (URL,
   subscribe messages, optional application-level ping and REST snapshot). Reconnects with
   backoff; each connect and disconnect is yielded as an event, so a recording shows its gaps.
+  A feed silent for `stale_s` is reconnected, and a feed with a sequence check (Binance)
+  fetches a fresh snapshot as soon as its diffs leave a gap (a `resync` event, then the
+  snapshot), instead of waiting for the periodic one.
 - `ReplaySource`: a recording written by `cda_rsi.live.recorder`, read back in order.
 
-`FEEDS` builds the specs for the public feeds the recorder knows: Binance spot, Coinbase
-Exchange, Kraken (v2), Bybit spot and OKX. None needs an API key.
+`FEEDS` builds the specs for the public feeds the recorder knows: Binance spot (main hosts, or
+the market-data-only `binance_vision` mirror), Coinbase Exchange, Kraken (v2), Bybit spot and
+OKX. None needs an API key, and nothing sent identifies the person running it.
 """
 
 from __future__ import annotations
@@ -38,7 +42,7 @@ class RawMessage:
 
     feed: str
     t_recv_ns: int
-    kind: str  # 'ws' | 'snapshot' | 'connect' | 'disconnect'
+    kind: str  # 'ws' | 'snapshot' | 'connect' | 'disconnect' | 'resync'
     data: str
 
     def to_json(self) -> str:
@@ -64,6 +68,68 @@ class FeedSpec:
     ping_every_s: float = 20.0
     snapshot_url: Optional[str] = None  # REST book snapshot, fetched on connect and periodically
     snapshot_every_s: float = 600.0
+    stale_s: float = 60.0  # reconnect when no message arrives for this long (0: never)
+    # A fresh per-connection sequence checker (see `BinanceResync`); None for feeds whose
+    # stream carries no sequence numbers or snapshots itself after a reconnect.
+    resync: Optional[Callable[[], "Resync"]] = None
+    min_resync_s: float = 5.0  # at most one gap-triggered snapshot this often
+
+
+class Resync:
+    """Watches one connection's messages for a sequence gap that needs a new snapshot."""
+
+    def on_snapshot(self, text: str) -> None:  # pragma: no cover - interface
+        raise NotImplementedError
+
+    def on_message(self, text: str) -> Optional[str]:  # pragma: no cover - interface
+        """The reason a fresh snapshot is needed, or None."""
+        raise NotImplementedError
+
+
+class BinanceResync(Resync):
+    """Binance's documented diff-depth check, done live so a gap costs seconds, not minutes.
+
+    After a snapshot (`lastUpdateId` L), diffs with `u <= L` are already in it; the first one
+    applied must have `U <= L + 1`; after that every diff's `U` is the previous `u + 1`. Any
+    other case (a dropped message, or a snapshot older than the stream) needs a new snapshot.
+    The replay parsers apply the same rule, so the recording rebuilds from the new snapshot.
+    """
+
+    def __init__(self) -> None:
+        self.snapshot_id: Optional[int] = None
+        self.last_u: Optional[int] = None  # None until a diff lines up with the snapshot
+
+    def on_snapshot(self, text: str) -> None:
+        try:
+            self.snapshot_id = int(json.loads(text)["lastUpdateId"])
+        except (ValueError, KeyError, TypeError):
+            self.snapshot_id = None
+        self.last_u = None
+
+    def on_message(self, text: str) -> Optional[str]:
+        try:
+            payload = json.loads(text)
+            ev = payload.get("data", payload)
+            if not isinstance(ev, dict) or ev.get("e") != "depthUpdate":
+                return None
+            first, final = int(ev["U"]), int(ev["u"])
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return None
+        if self.snapshot_id is None:
+            return "no snapshot"
+        if self.last_u is None:
+            if final <= self.snapshot_id:
+                return None  # already in the snapshot
+            if first > self.snapshot_id + 1:
+                return f"snapshot {self.snapshot_id} older than diff U={first}"
+            self.last_u = final
+            return None
+        if first != self.last_u + 1:
+            reason = f"diff U={first} after u={self.last_u}"
+            self.snapshot_id = self.last_u = None
+            return reason
+        self.last_u = final
+        return None
 
 
 class MarketDataSource:
@@ -123,20 +189,35 @@ class WebSocketSource(MarketDataSource):
                         await ws.send(msg)
                     yield RawMessage(self.name, _now_ns(), "connect", self.spec.url)
                     backoff = 1.0
+                    checker = self.spec.resync() if self.spec.resync else None
                     snap = await self._snapshot()
                     if snap:
+                        if checker:
+                            checker.on_snapshot(snap.data)
                         yield snap
-                    last_ping = last_snap = time.monotonic()
+                    last_ping = last_snap = last_msg = last_resync = time.monotonic()
                     while not self._stop.is_set():
                         try:
                             text = await asyncio.wait_for(ws.recv(), timeout=1.0)
                         except asyncio.TimeoutError:
                             text = None
+                        now = time.monotonic()
                         if text is not None:
                             if isinstance(text, bytes):
                                 text = text.decode(errors="replace")
+                            last_msg = now
                             yield RawMessage(self.name, _now_ns(), "ws", text)
-                        now = time.monotonic()
+                            reason = checker.on_message(text) if checker else None
+                            if reason and now - last_resync >= self.spec.min_resync_s:
+                                last_resync = last_snap = now
+                                logger.info("%s: resync: %s", self.name, reason)
+                                yield RawMessage(self.name, _now_ns(), "resync", reason)
+                                snap = await self._snapshot()
+                                if snap:
+                                    checker.on_snapshot(snap.data)
+                                    yield snap
+                        elif self.spec.stale_s and now - last_msg >= self.spec.stale_s:
+                            raise TimeoutError(f"no message for {self.spec.stale_s:g} s")
                         if self.spec.ping and now - last_ping >= self.spec.ping_every_s:
                             await ws.send(self.spec.ping)
                             last_ping = now
@@ -144,6 +225,8 @@ class WebSocketSource(MarketDataSource):
                             last_snap = now
                             snap = await self._snapshot()
                             if snap:
+                                if checker:
+                                    checker.on_snapshot(snap.data)
                                 yield snap
             except asyncio.CancelledError:
                 raise
@@ -195,18 +278,35 @@ class ReplaySource(MarketDataSource):
 # --- the public feeds --------------------------------------------------------------------
 
 
-def binance(symbol: str, depth_ms: int = 100) -> FeedSpec:
+#: Binance's hosts: the main API, and the market-data-only mirror (same messages, no account
+#: endpoints). `binance_vision:` feeds use the mirror, for networks where the main host is
+#: blocked or slow; both record under `binance.<SYMBOL>` and replay the same way.
+BINANCE_HOSTS = {
+    "main": ("wss://stream.binance.com:9443", "https://api.binance.com"),
+    "vision": ("wss://data-stream.binance.vision:443", "https://data-api.binance.vision"),
+}
+
+
+def binance(symbol: str, depth_ms: int = 100, host: str = "main") -> FeedSpec:
     """Binance spot: diff-depth and trades on one combined stream, plus a REST snapshot.
 
     The diff stream is only a book once applied to a snapshot (Binance's documented
-    procedure), so a snapshot is stored on every connect and every 10 minutes.
+    procedure), so a snapshot is stored on every connect, every 10 minutes, and within
+    `min_resync_s` of any sequence gap (`BinanceResync`).
     """
     s = symbol.lower()
+    ws, rest = BINANCE_HOSTS[host]
     return FeedSpec(
         name=f"binance.{symbol.upper()}",
-        url=f"wss://stream.binance.com:9443/stream?streams={s}@depth@{depth_ms}ms/{s}@trade",
-        snapshot_url=f"https://api.binance.com/api/v3/depth?symbol={symbol.upper()}&limit=1000",
+        url=f"{ws}/stream?streams={s}@depth@{depth_ms}ms/{s}@trade",
+        snapshot_url=f"{rest}/api/v3/depth?symbol={symbol.upper()}&limit=1000",
+        resync=BinanceResync,
     )
+
+
+def binance_vision(symbol: str, depth_ms: int = 100) -> FeedSpec:
+    """`binance` through the market-data-only hosts (`data-stream.binance.vision`)."""
+    return binance(symbol, depth_ms, host="vision")
 
 
 def coinbase(product: str) -> FeedSpec:
@@ -291,6 +391,7 @@ def okx(inst: str) -> FeedSpec:
 
 FEEDS: Dict[str, Callable[..., FeedSpec]] = {
     "binance": binance,
+    "binance_vision": binance_vision,
     "coinbase": coinbase,
     "kraken": kraken,
     "bybit": bybit,

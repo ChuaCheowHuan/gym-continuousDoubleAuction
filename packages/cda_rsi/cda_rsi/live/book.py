@@ -182,27 +182,108 @@ class CoinbaseParser(Parser):
         return []
 
 
+def _digits(text: str) -> str:
+    """Kraken's checksum form of a number as sent: no decimal point, no leading zeros."""
+    return text.replace(".", "").lstrip("0")
+
+
+def kraken_checksum(asks: List[Tuple[str, str]], bids: List[Tuple[str, str]]) -> int:
+    """Kraken v2's book checksum: CRC32 of the top 10 asks (low to high), then the top 10
+    bids (high to low), each level as price then quantity in `_digits` form, from the numbers'
+    text exactly as sent (so `0.00100000` keeps its trailing zeros)."""
+    import zlib
+
+    text = "".join(_digits(p) + _digits(q) for p, q in asks[:10])
+    text += "".join(_digits(p) + _digits(q) for p, q in bids[:10])
+    return zlib.crc32(text.encode()) & 0xFFFFFFFF
+
+
 class KrakenParser(Parser):
+    """Kraken v2 `book` and `trade`.
+
+    Kraken sends no delete for a level pushed below the subscribed depth, so the book is cut
+    to `depth` levels a side after every update (Kraken's documented rule); without the cut,
+    levels Kraken stopped updating would come back into view as the price moves.
+
+    Every book message carries a CRC32 of the top 10 levels. `checksum="count"` (the default)
+    counts mismatches in `checksum_bad` and keeps the book; `"strict"` treats a mismatch as a
+    gap until the next snapshot. Count first: the check depends on the numbers' text as sent,
+    and has not yet been run against Kraken itself.
+    """
+
+    def __init__(self, depth: int = 100, checksum: str = "count"):
+        super().__init__()
+        if checksum not in ("count", "strict", "off"):
+            raise ValueError(f"checksum must be count, strict or off, not {checksum!r}")
+        self.depth = depth
+        self.checksum = checksum
+        self.checksum_ok = 0
+        self.checksum_bad = 0
+        self._text: Dict[str, Dict[float, Tuple[str, str]]] = {"bid": {}, "ask": {}}
+
+    def _set(self, side: str, price: str, qty: str) -> None:
+        p, q = float(price), float(qty)
+        self.book.set(side, p, q)
+        if q <= 0:
+            self._text[side].pop(p, None)
+        else:
+            self._text[side][p] = (price, qty)
+
+    def _truncate(self) -> None:
+        for side in ("bid", "ask"):
+            book = self.book.bids if side == "bid" else self.book.asks
+            if len(book) > self.depth:
+                keep = sorted(book, reverse=(side == "bid"))[: self.depth]
+                drop = set(book) - set(keep)
+                for p in drop:
+                    del book[p]
+                    self._text[side].pop(p, None)
+
+    def _verify(self, expected) -> bool:
+        asks = [self._text["ask"][p] for p in sorted(self.book.asks)[:10]]
+        bids = [self._text["bid"][p] for p in sorted(self.book.bids, reverse=True)[:10]]
+        ok = kraken_checksum(asks, bids) == int(expected)
+        if ok:
+            self.checksum_ok += 1
+        else:
+            self.checksum_bad += 1
+        return ok
+
+    def _gap(self, t: int) -> MarketEvent:
+        for side in self._text.values():
+            side.clear()
+        return super()._gap(t)
+
     def parse(self, msg):
         t = msg.t_recv_ns
         if msg.kind == "disconnect":
             return [self._gap(t)]
         if msg.kind != "ws":
             return []
-        d = json.loads(msg.data)
+        # Numbers as their text, for the checksum.
+        d = json.loads(msg.data, parse_float=str, parse_int=str)
+        if not isinstance(d, dict):
+            return []
         ch, typ = d.get("channel"), d.get("type")
         if ch == "book":
             out = []
             for entry in d.get("data", []):
                 if typ == "snapshot":
                     self.book.clear()
+                    for side in self._text.values():
+                        side.clear()
                     self.known = True
                 elif not self.known:
                     continue
                 for lv in entry.get("bids", []):
-                    self.book.set("bid", float(lv["price"]), float(lv["qty"]))
+                    self._set("bid", lv["price"], lv["qty"])
                 for lv in entry.get("asks", []):
-                    self.book.set("ask", float(lv["price"]), float(lv["qty"]))
+                    self._set("ask", lv["price"], lv["qty"])
+                self._truncate()
+                if self.checksum != "off" and entry.get("checksum") is not None:
+                    if not self._verify(entry["checksum"]) and self.checksum == "strict":
+                        out.append(self._gap(t))
+                        continue
                 out.append(self._book(t))
             return out
         if ch == "trade":
@@ -222,9 +303,10 @@ class KrakenParser(Parser):
 PARSERS = {"binance": BinanceParser, "coinbase": CoinbaseParser, "kraken": KrakenParser}
 
 
-def parser_for(feed: str) -> Parser:
-    """`'binance.BTCUSDT'` -> a BinanceParser."""
+def parser_for(feed: str, **kwargs) -> Parser:
+    """`'binance.BTCUSDT'` -> a BinanceParser. `kwargs` go to the parser (Kraken's
+    `depth` and `checksum`); a venue whose parser takes none ignores them."""
     venue = feed.split(".", 1)[0]
     if venue not in PARSERS:
         raise ValueError(f"no parser for feed {feed!r}; known venues {sorted(PARSERS)}")
-    return PARSERS[venue]()
+    return PARSERS[venue](**kwargs) if venue == "kraken" else PARSERS[venue]()
