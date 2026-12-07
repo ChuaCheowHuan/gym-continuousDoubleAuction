@@ -12,6 +12,8 @@ never rewritten (CLAUDE.md rule 6).
   so `--noise-floor` describes the agents being compared instead of a separate 16-seed run of
   others. Measured with it: D4 sd across 3 seeds 0.0071%, D5 0.0154% (each checkpoint's evaluation
   sem about 0.015%), against Phase 0's placeholder of 2.1 points.
+  D6 (2026-12-07): sd 0.1198%, evaluation sem 0.0306%, recorded in
+  `docs/results/noise_floor_D6/` and `docs/phase2.md`; closes #30.
 
 - **D7: market activity as an input** (2026-12-07, Huan: pure RL, the input feature, the
   stay-flat charge as fallback). New gym-CDA extensions `rsi_activity` (`cda_rsi/l0/activity.py`,

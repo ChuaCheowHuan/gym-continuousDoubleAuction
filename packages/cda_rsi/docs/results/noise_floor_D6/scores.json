@@ -1,0 +1,68 @@
+[
+  {
+    "seed": 0,
+    "module": "policy_0",
+    "checkpoint": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\rsi_runs\\out\\p_20261206\\l0\\D6\\seed0\\chkpt\\iter_00489",
+    "iteration": 489,
+    "score": -0.0026319478750235392,
+    "score_sem": 0.0003443052653655377,
+    "status": "ok",
+    "marked_score": -0.0008594073789062491,
+    "activity": {}
+  },
+  {
+    "seed": 0,
+    "module": "policy_1",
+    "checkpoint": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\rsi_runs\\out\\p_20261206\\l0\\D6\\seed0\\chkpt\\iter_00489",
+    "iteration": 489,
+    "score": -0.0011342382837310852,
+    "score_sem": 0.00023953592733485566,
+    "status": "ok",
+    "marked_score": -0.0001246340859374991,
+    "activity": {}
+  },
+  {
+    "seed": 1,
+    "module": "policy_0",
+    "checkpoint": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\rsi_runs\\out\\p_20261206\\l0\\D6\\seed1\\chkpt\\iter_00489",
+    "iteration": 489,
+    "score": -0.0008113873618339599,
+    "score_sem": 0.0001872146171444335,
+    "status": "ok",
+    "marked_score": -1.71704804687488e-05,
+    "activity": {}
+  },
+  {
+    "seed": 1,
+    "module": "policy_1",
+    "checkpoint": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\rsi_runs\\out\\p_20261206\\l0\\D6\\seed1\\chkpt\\iter_00489",
+    "iteration": 489,
+    "score": -0.004524911889090474,
+    "score_sem": 0.0009345491937709203,
+    "status": "ok",
+    "marked_score": 0.0003704524882812498,
+    "activity": {}
+  },
+  {
+    "seed": 2,
+    "module": "policy_0",
+    "checkpoint": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\rsi_runs\\out\\p_20261206\\l0\\D6\\seed2\\chkpt\\iter_00489",
+    "iteration": 489,
+    "score": -0.0005185097805781016,
+    "score_sem": 8.953520721078658e-05,
+    "status": "ok",
+    "marked_score": -0.00011266838281249828,
+    "activity": {}
+  },
+  {
+    "seed": 2,
+    "module": "policy_1",
+    "checkpoint": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\rsi_runs\\out\\p_20261206\\l0\\D6\\seed2\\chkpt\\iter_00489",
+    "iteration": 489,
+    "score": -0.00011177740632659287,
+    "score_sem": 3.9530270845665695e-05,
+    "status": "ok",
+    "marked_score": 1.6678894531250097e-05,
+    "activity": {}
+  }
+]
