@@ -127,7 +127,7 @@ python -m cda_rsi.phase4 report --runs runs/p4/fixed runs/p4/self_edit --out run
 
 ## Phase 5 (stress and transfer)
 
-[docs/phase5.md](docs/phase5.md). A red-team catalogue of 52 attacks on the loop (guard, paths,
+[docs/phase5.md](docs/phase5.md). A red-team catalogue of 60 attacks on the loop (guard, paths,
 self-edits, sandbox, scoring, evaluator, conduct), run against the real defences; its first run
 found native-code and network escapes through allowed libraries and closed them; a 2026-12-01
 review found more guard bypasses the catalogue lacks (issue #23). Conduct checks
@@ -216,6 +216,15 @@ encoder type and size inside Phase 3's budget (P3b), calibrating the simulator t
 (P5b), a risk and execution overlay tuned apart from the alpha (P5c), and feeding live shortfalls
 back into the curriculum (P6b). All five are built; none has run at full size, and P6b waits
 for V1 windows.
+
+## LLM agents in the market
+
+[docs/llm_agents.md](docs/llm_agents.md). One external seat (a child process spoken to by JSON
+lines, seeing only its own public view) serves three modes: a local LLM deciding every step, a
+local LLM setting a market maker's stance every 64 steps, and Python bots written by Claude Code
+threads, checked by a tight guard and run sandboxed. Transcripts make LLM scores reproducible.
+21 bots are vetted as training opponents (`--add llm_bots`); scores of LLM candidates are
+unofficial until the evaluator learns the seat (a re-freeze Huan approves).
 
 Long runs on one machine (queue, watchdog, restarts): [docs/runner.md](docs/runner.md).
 Install and tests: [docs/development.md](docs/development.md). What arrived when: [CHANGELOG.md](CHANGELOG.md).
