@@ -1,0 +1,17 @@
+[
+ {
+  "seed": "seed0",
+  "score": 0.0002558064822047363,
+  "gate_passed": false
+ },
+ {
+  "seed": "seed1",
+  "score": -0.00046254184312338156,
+  "gate_passed": false
+ },
+ {
+  "seed": "seed2",
+  "score": 0.0001889315598312369,
+  "gate_passed": false
+ }
+]
