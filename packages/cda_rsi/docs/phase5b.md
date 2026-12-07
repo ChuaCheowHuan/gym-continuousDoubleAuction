@@ -82,7 +82,8 @@ if one no longer gives its expected status.
   best response as a frozen module with its hash;
 - an **architect** prompt, for what needs code (a new invariant, a conduct or passivity rule in
   the score). `--architect` sends it to P4's architect (Claude Code) and validates the
-  ```json patch it answers with;
+  ```json patch it answers with; while Phase 4's real backends are locked (`docs/phase4.md`,
+  sandbox section) it refuses and exits 4;
 - an **upstream** draft for an invariant finding: a gym-CDA issue body. The evaluator already
   rejects the episode; the fix is gym-CDA's (plan §9).
 
