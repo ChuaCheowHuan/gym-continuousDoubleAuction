@@ -53,6 +53,10 @@ changes is readable from its name:
   A3 and A4 ended those episodes 85-360 lots long or short and lost 0.2-1.4% selling them,
   while about breaking even at the mark (docs/l0.md).
 - `mispricing_aux`: the `rsi_mispricing` extension's auxiliary loss (Priority 5).
+- `book_aux`: the `rsi_selfsup` extension (`selfsup.py`): a training-only head predicting the
+  mid's move over the next 4 and 16 steps and the signed trade flow over the next 4, its
+  targets read from the book and the tape afterwards, never from the hidden fundamental.
+  Added 2026-12-07 for D6: Huan's rule that L0 is RL only, every signal from the order book.
 - `cbp_metrics`: Continual Backprop's `metrics_only` mode, if cda-cbp is installed: no change
   to training, a record of dead units.
 
@@ -119,6 +123,7 @@ PARTS: Dict[str, Dict[str, Any]] = {
     "step_charge": {},
     "warm_start": {},
     "mispricing_aux": {},
+    "book_aux": {},
     "cbp_metrics": {},
 }
 
@@ -202,6 +207,16 @@ ARMS: Dict[str, Dict[str, Any]] = {
             "flatten",
         ],
         "note": "D4 charged for inventory held near the end of the no-information markets",
+    },
+    # Huan, 2026-12-07: RL only, every signal from the order book; no predictor, no warm start
+    # from it, no anchor to it. D6 is PPO from scratch with D5's market and inventory charges.
+    "D6": {
+        "parts": _A1 + ["dial_market", "regime_mix", "step_charge", "flatten", "book_aux"],
+        "note": "PPO from scratch, D5's markets and charges, a book-only self-supervised head",
+    },
+    "D6-noaux": {
+        "parts": _A1 + ["dial_market", "regime_mix", "step_charge", "flatten"],
+        "note": "D6 without the self-supervised head (its ablation)",
     },
 }
 
