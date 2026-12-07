@@ -56,6 +56,7 @@ rsi_lob_cnn = "cda_rsi.learner.lob_cnn:EXTENSION"
 rsi_mispricing = "cda_rsi.l0.mispricing:EXTENSION"
 rsi_anchor = "cda_rsi.l0.anchor:EXTENSION"
 rsi_flatten = "cda_rsi.l0.flatten:EXTENSION"
+rsi_selfsup = "cda_rsi.l0.selfsup:EXTENSION"
 
 # Phase 3b's DeepLOB-style encoder, selectable as `encoder_type: "lob_cnn"` (gym-CDA docs/30).
 [project.entry-points."gym_cda.encoders"]
