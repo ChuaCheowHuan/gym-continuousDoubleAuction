@@ -721,3 +721,131 @@ def test_d6_trains_with_the_book_head(tmp_path):
             assert np.isfinite(stats[f"rsi_selfsup_r2_{n}"])
     finally:
         algo.stop()
+
+
+# --- D7: the market-activity input, and its stay-flat fallback (2026-12-07) ----------------
+
+
+def _tape_obs(ages, prints=16, private=None, width=None):
+    """An observation whose recent-trade block holds one print per age in `ages` (newest first)."""
+    from cda_rsi.l0 import activity
+
+    private = private or activity.private_dim()
+    width = width or (233 + 3 * prints)
+    obs = np.zeros(width, dtype=np.float32)
+    end = width - private
+    for slot, age in enumerate(ages):
+        obs[end - 3 * prints + 3 * slot : end - 3 * prints + 3 * slot + 3] = [
+            0.3,
+            0.1,
+            np.log1p(age),
+        ]
+    return obs
+
+
+def test_d7_is_d6_with_the_activity_input_and_d7q_adds_the_quiet_charge(tmp_path):
+    from cda_rsi.l0 import activity, quiet
+
+    for name in ("D7", "D7q"):
+        over = config.prepare(name, str(tmp_path), steps=4096)["overrides"]
+        assert over["extension_settings"][activity.NAME] == activity.DEFAULTS
+        assert "init_weights_from" not in over and "rsi_anchor" not in over["extensions_enabled"]
+    assert set(arms.parts("D7")) - set(arms.parts("D6")) == {"activity"}
+    assert set(arms.parts("D7q")) - set(arms.parts("D7")) == {"quiet"}
+    assert (
+        quiet.NAME
+        in config.prepare("D7q", str(tmp_path), steps=4096)["overrides"]["extension_settings"]
+    )
+    from types import SimpleNamespace
+
+    cfg = SimpleNamespace(encoder_type="mlp", env_config={"trade_history": 16})
+    activity.validate(dict(activity.DEFAULTS), cfg)
+    quiet.validate(dict(quiet.DEFAULTS), cfg)
+    with pytest.raises(ValueError, match="trade_history"):
+        activity.validate(dict(activity.DEFAULTS, prints=8), cfg)
+    with pytest.raises(ValueError, match="window"):
+        activity.validate(dict(activity.DEFAULTS, window=0), cfg)
+    with pytest.raises(ValueError, match="min_rate"):
+        quiet.validate(dict(quiet.DEFAULTS, min_rate=-1), cfg)
+
+
+def test_the_activity_reading_is_prints_per_step_from_the_tape():
+    from cda_rsi.l0 import activity
+
+    # Sixteen prints within 7 steps: the block covers 8 steps, 2 prints a step.
+    busy = _tape_obs([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7])
+    assert activity.rate(busy) == pytest.approx(2.0)
+    # Four prints in the last 32 steps and empty slots: 4 / 32.
+    quiet_ = _tape_obs([1, 5, 20, 31])
+    assert activity.rate(quiet_) == pytest.approx(4 / 32)
+    # Prints older than the window do not count; an empty tape reads 0.
+    assert activity.rate(_tape_obs([40, 50])) == 0.0
+    assert activity.rate(_tape_obs([])) == 0.0
+    f = activity.features(np.stack([busy, quiet_]), 16, 32, activity.private_dim())
+    assert f.shape == (2, activity.K)
+    assert f[0, 1] == pytest.approx(1.0) and f[1, 1] == pytest.approx(2 / 16)  # age < 8
+    assert f[1, 2] == pytest.approx(4 / 16)  # filled slots
+
+
+def test_the_quiet_charge_follows_each_agent_s_own_tape():
+    """`rsi_quiet` charges coeff x |position| x mid / starting NAV where the agent's own
+    observation reads under `min_rate` prints a step, and nothing where it reads busy."""
+    from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv,
+    )
+
+    from cda_rsi.evaluator.baselines import mid_of
+    from cda_rsi.l0 import activity, quiet
+
+    cfg = {
+        "num_of_agents": 4,
+        "max_step": 24,
+        "episode_length_mode": "fixed",
+        "init_cash": 1000000,
+        "tick_size": 1,
+        "initial_price_min": 50,
+        "initial_price_max": 100,
+        "exogenous": {"enabled": False},
+        "terminal_valuation": "liquidation",
+        "trade_history": 16,
+        "is_render": False,
+    }
+    plain = continuousDoubleAuctionEnv(dict(cfg))
+    wrapped = quiet.wrap(continuousDoubleAuctionEnv(dict(cfg)), dict(quiet.DEFAULTS, coeff=0.5))
+    plain.reset(seed=5)
+    wrapped.reset(seed=5)
+    space = plain.action_spaces["agent_0"]
+    space.seed(2)
+    seen_quiet = seen_charge = 0
+    for _ in range(23):
+        acts = {a: space.sample() for a in plain.agents}
+        _o, r0, *_ = plain.step(acts)
+        obs, r1, _t, _tr, infos = wrapped.step(acts)
+        for k, a in enumerate(wrapped.possible_agents):
+            if a not in obs:
+                continue
+            acc = wrapped.env.traders[k].acc
+            if activity.rate(obs[a]) < quiet.DEFAULTS["min_rate"]:
+                seen_quiet += 1
+                want = (
+                    0.5 * abs(float(acc.net_position)) * mid_of(wrapped.env) / float(acc.init_nav)
+                )
+            else:
+                want = 0.0
+            seen_charge += want > 0
+            assert r0[a] - r1[a] == pytest.approx(want, abs=1e-12)
+    assert seen_quiet and seen_charge
+
+
+def test_d7_trains_and_its_module_reads_the_tape(tmp_path):
+    """One iteration: the activity maps are in the inference module, start at zero, and the
+    checkpoint reloads with them (the evaluator loads it the same way)."""
+    if not os.environ.get("CDA_RSI_TRAIN"):
+        pytest.skip("set CDA_RSI_TRAIN=1 for the training runs")
+    meta = config.prepare("D7", str(tmp_path), steps=2048)
+    assert config.train(meta, [0], str(tmp_path), 1) == [0]
+    from gym_continuousDoubleAuction.train.probe.features import load_module
+
+    chk = sorted((tmp_path / "D7" / "seed0" / "chkpt").iterdir())[-1]
+    m = load_module(str(chk), "policy_0")
+    assert hasattr(m, "rsi_activity_pi") and hasattr(m, "rsi_activity_vf")

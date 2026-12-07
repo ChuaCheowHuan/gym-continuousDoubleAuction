@@ -48,6 +48,12 @@ changes is readable from its name:
   episode's last 64 steps in the markets without a fundamental (`flatten.py`). Needs
   `regime_mix`. Added 2026-12-06: D4 ended those episodes about 10 lots long or short and lost
   about 0.04% selling them, three to seven times the no-harm margin.
+- `activity`: the `rsi_activity` extension (`activity.py`): prints per step and two shares,
+  computed in the module from the observation's recent-trade block and added to the inputs of
+  `pi` and `vf` through zero-initialised maps. No observation or evaluator change. Added
+  2026-12-07 (D7): the D arms could not tell the no-information markets from the dial ones.
+- `quiet`: the `rsi_quiet` extension (`quiet.py`) charges, in training only, a position held
+  on any step the agent's own tape reads fewer than 2 prints per step. D7's fallback.
 - `gentle`: a smaller learning rate (2e-5) and entropy bonus (0.003 falling to 0.001 over 100
   iterations), for fine-tuning a clone rather than learning from scratch. Applied after
   `long_explore`, so it replaces that schedule.
@@ -123,6 +129,8 @@ PARTS: Dict[str, Dict[str, Any]] = {
     "anchor_strong": {},
     "anchor_edge": {},
     "flatten": {},
+    "activity": {},
+    "quiet": {},
     "panel_bots": {},
     "llm_bots": {},
     "regime_mix": {},
@@ -223,6 +231,19 @@ ARMS: Dict[str, Dict[str, Any]] = {
     "D6-noaux": {
         "parts": _A1 + ["dial_market", "regime_mix", "step_charge", "flatten"],
         "note": "D6 without the self-supervised head (its ablation)",
+    },
+    # Huan, 2026-12-07: D7 is D6 with a market-activity input, computed in the module from the
+    # tape the observation already carries (no evaluator change). D6 is its control; D7q, the
+    # stay-flat charge in quiet markets, is the fallback, run only if D7 still trades there.
+    "D7": {
+        "parts": _A1
+        + ["dial_market", "regime_mix", "step_charge", "flatten", "book_aux", "activity"],
+        "note": "D6 with how busy the market is as an input (prints per step, from the tape)",
+    },
+    "D7q": {
+        "parts": _A1
+        + ["dial_market", "regime_mix", "step_charge", "flatten", "book_aux", "activity", "quiet"],
+        "note": "D7 charged for positions held while its own tape reads a quiet market",
     },
 }
 
