@@ -133,3 +133,44 @@ def test_restrict_rescores_on_the_named_regimes():
     assert [c["regime"] for c in out["cells"]] == ["exo_a", "exo_b"]
     with pytest.raises(ValueError):
         noise_floor.restrict([row], ["nope"])
+
+
+def _curve_row(seed, module, iteration, score):
+    return {
+        "iteration": iteration,
+        "module": module,
+        "checkpoint": f"seed{seed}/chkpt/iter_{iteration:05d}",
+        "status": "ok",
+        "score": score,
+        "score_sem": 0.0001,
+        "marked_score": score + 0.001,
+    }
+
+
+def test_from_curve_takes_each_seeds_last_checkpoint(tmp_path):
+    import json
+
+    # Two seeds, two trainable modules, two checkpoints each; only the last one counts.
+    for seed, last in ((0, (0.002, 0.004)), (1, (0.006, 0.008))):
+        d = tmp_path / f"seed{seed}"
+        d.mkdir()
+        rows = [_curve_row(seed, "policy_0", 392, -1.0), _curve_row(seed, "policy_1", 392, -1.0)]
+        rows += [_curve_row(seed, f"policy_{i}", 489, s) for i, s in enumerate(last)]
+        (d / "curve.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    rows = noise_floor.from_curve(str(tmp_path))
+    assert {(r["seed"], r["module"]) for r in rows} == {
+        (s, f"policy_{i}") for s in (0, 1) for i in (0, 1)
+    }
+    rep = noise_floor.report(rows)
+    # Run scores 0.003 and 0.007: sd sqrt(2) * 0.002.
+    assert rep["runs"] == 2
+    assert rep["sigma_seed"] == pytest.approx(0.002 * np.sqrt(2))
+    # Curve rows carry no activity block; the report and its table still render.
+    assert rep["activity"] == {}
+    assert "| 0 | policy_0 |" in noise_floor.render(rep, rows)
+    # floor_from reads what `from-curve` writes.
+    out = tmp_path / "nf"
+    assert noise_floor.main(["from-curve", str(tmp_path), "--out", str(out)]) == 0
+    floor = noise_floor.floor_from(str(out / "noise_floor.json"))
+    assert floor["sigma"] == pytest.approx(0.002 * np.sqrt(2))
+    assert floor["provisional"] is False
