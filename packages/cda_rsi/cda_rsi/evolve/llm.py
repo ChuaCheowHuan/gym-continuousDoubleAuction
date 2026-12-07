@@ -15,6 +15,11 @@
 - `DshMutator` is the slot for DeepSeek Harness once it has a scriptable entry point.
 - `ScriptedLLM` answers from a list or a function, for tests and dry runs.
 
+**Locked.** Every real backend above is refused while `REAL_BACKENDS_LOCKED` is true, because a
+candidate run is not yet isolated from the loop's files (#23, #26): `build` raises
+`IsolationRequired`, and so does each real backend's own transport. `ScriptedLLM`, the disabled
+architect (`driver: "none"`) and injected test transports keep working.
+
 Nothing here runs in the candidate's sandbox: the proposer runs in the loop's process, and only
 its answer (a file) crosses into the sandbox, after `guard` has checked it.
 """
@@ -40,6 +45,35 @@ class QuotaPaused(RuntimeError):
 
 class BudgetExhausted(RuntimeError):
     """The mutator's spend cap for this generation is used up."""
+
+
+class IsolationRequired(RuntimeError):
+    """A real LLM backend was asked for while Phase 4 is locked (`REAL_BACKENDS_LOCKED`)."""
+
+
+#: Phase 4 (L3) is locked to scripted backends until candidate runs have OS-level isolation.
+#: The static guard is a blocklist and cannot be complete (#23); the sandbox runs a candidate as
+#: the loop's own user, so an accepted candidate could rewrite the evaluator and its digest.
+#: Unlock only in the reviewed change that lands the isolation chosen in #26, with that
+#: isolation's tests, and run L3 only with the project owner's approval.
+REAL_BACKENDS_LOCKED = True
+
+LOCK_MESSAGE = (
+    "Phase 4 is locked: real LLM backends (DeepSeek API, dsh, the Claude Code architect) are "
+    "refused until candidate runs have OS-level isolation. The AST guard cannot stop every "
+    "escape (cda_rsi #23), and the sandbox runs a candidate as the loop's own user, so it could "
+    "rewrite the evaluator and FROZEN.sha256. To unlock: implement the isolation chosen in "
+    "cda_rsi #26 (read-only repository and evaluator, only the run directory writable, no "
+    "network), then set REAL_BACKENDS_LOCKED = False in cda_rsi/evolve/llm.py in the same "
+    "reviewed change; running L3 also needs the project owner's approval. Tests and dry runs "
+    "pass ScriptedLLM backends to Loop(root, backends=...)."
+)
+
+
+def require_unlocked(what: str) -> None:
+    """Raise `IsolationRequired` for `what`, a real backend, while Phase 4 is locked."""
+    if REAL_BACKENDS_LOCKED:
+        raise IsolationRequired(f"{what}: {LOCK_MESSAGE}")
 
 
 class LLMError(RuntimeError):
@@ -131,6 +165,8 @@ class DeepSeekAPI(Backend):
         return (tin * self.cfg["price_in"] + tout * self.cfg["price_out"]) / 1e6
 
     def complete(self, prompt: str, system: str = "") -> Completion:
+        if self._post is _post_json:
+            require_unlocked("the DeepSeek API")
         if not self._key:
             raise LLMError(f"{self.cfg['key_env']} is not set")
         # The worst case of this call, so the cap holds before the call, not only after it.
@@ -180,6 +216,7 @@ class DshMutator(Backend):
             raise LLMError(
                 "the dsh driver has no confirmed command line yet; use mutator.driver 'api'"
             )
+        require_unlocked("the dsh mutator")
         proc = subprocess.run(
             self.command, input=(system + "\n\n" + prompt).strip(), capture_output=True, text=True
         )
@@ -239,6 +276,8 @@ class ClaudeCodeArchitect(Backend):
         return any(re.search(p, text, re.IGNORECASE) for p in QUOTA_PATTERNS)
 
     def complete(self, prompt: str, system: str = "") -> Completion:
+        if self._run is subprocess.run:
+            require_unlocked("the Claude Code architect")
         if self._run is subprocess.run and shutil.which(self.binary) is None:
             raise LLMError(f"{self.binary!r} is not on PATH (install Claude Code and log in)")
         # The prompt goes on stdin, which `claude -p` reads: one argument is capped at 128 KiB on
@@ -349,15 +388,19 @@ def extract_idea(text: str) -> str:
 
 
 def build(role: str, settings: dict, meter: SpendMeter) -> Backend:
-    """A backend from the Phase 4 config's `mutator` or `architect` section."""
+    """A backend from the Phase 4 config's `mutator` or `architect` section. Every real
+    backend raises `IsolationRequired` while `REAL_BACKENDS_LOCKED` is true."""
     driver = settings.get("driver")
     if role == "mutator":
         if driver in (None, "api"):
+            require_unlocked("mutator driver 'api'")
             return DeepSeekAPI(meter, settings.get("api"))
         if driver == "dsh":
+            require_unlocked("mutator driver 'dsh'")
             return DshMutator(settings.get("dsh_command"))
     if role == "architect":
         if driver in (None, "claude_code"):
+            require_unlocked("architect driver 'claude_code'")
             return ClaudeCodeArchitect(
                 settings.get("binary", "claude"),
                 settings.get("extra_args", ()),

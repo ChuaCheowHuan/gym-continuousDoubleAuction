@@ -19,6 +19,12 @@ never rewritten (CLAUDE.md rule 6).
   `scripts/windows/record.ps1` and `register_recorder.ps1` run it for weeks on Windows at
   below-normal priority, from its own clone and venv. Not yet run against the real exchanges
   (the cloud cannot reach them). [docs/recorder.md](docs/recorder.md).
+- **Phase 4 locked to scripted LLMs until isolation exists** (2026-12-07, option B1 of the
+  7 Dec triage; #23, #26 stay open). `llm.REAL_BACKENDS_LOCKED` (true) makes `llm.build` and
+  the DeepSeek, dsh and Claude Code backends' real transports raise `IsolationRequired`, with
+  the reason and how to unlock; `phase4 run` and `phase5b draft --architect` exit 4. Scripted
+  backends and injected test transports are unchanged. No evaluator change.
+  [docs/phase4.md](docs/phase4.md).
 - **LLM agents, milestones M1 and M2** (2026-12-07, Huan: "all" of the cloud-buildable items).
   New package `cda_rsi/llm_agents/`: one external seat for three modes (a child process spoken to
   by JSON lines, seeing only its own public view; intents validated by the seat, which draws order

@@ -291,8 +291,63 @@ def test_dsh_refuses_until_configured_and_extractors():
             (llm.extract_json if "json" in bad else llm.extract_code)(bad)
     with pytest.raises(ValueError):
         llm.build("mutator", {"driver": "nope"}, llm.SpendMeter(None))
+
+
+# --------------------------------------------------------------------------- the real-LLM lock
+# Phase 4 refuses every real LLM backend until candidate runs have OS-level isolation (#23, #26).
+
+
+REAL_DRIVERS = [
+    ("mutator", {}),
+    ("mutator", {"driver": "api"}),
+    ("mutator", {"driver": "dsh", "dsh_command": ["echo"]}),
+    ("architect", {}),
+    ("architect", {"driver": "claude_code"}),
+]
+
+
+@pytest.mark.parametrize("role,settings", REAL_DRIVERS)
+def test_build_refuses_every_real_backend_while_locked(role, settings):
+    assert llm.REAL_BACKENDS_LOCKED is True
+    with pytest.raises(llm.IsolationRequired) as exc:
+        llm.build(role, settings, llm.SpendMeter(None))
+    msg = str(exc.value)
+    assert "#26" in msg and "#23" in msg and "REAL_BACKENDS_LOCKED" in msg
+
+
+def test_build_still_makes_the_disabled_architect_while_locked():
+    backend = llm.build("architect", {"driver": "none"}, llm.SpendMeter(None))
+    assert isinstance(backend, llm.ScriptedLLM)
+
+
+def test_real_backends_built_directly_refuse_their_real_transport():
+    def boom(*a, **k):  # pragma: no cover - must never be reached
+        raise AssertionError("a real transport was reached")
+
+    with pytest.raises(llm.IsolationRequired):
+        llm.DeepSeekAPI(llm.SpendMeter(None), {}, environ={"DEEPSEEK_API_KEY": "k"}).complete("x")
+    with pytest.raises(llm.IsolationRequired):
+        llm.ClaudeCodeArchitect(environ={}).complete("x")
+    with pytest.raises(llm.IsolationRequired):
+        llm.DshMutator(["echo", "hi"]).complete("x")
+
+
+def test_unlocking_restores_the_real_backends(monkeypatch):
+    monkeypatch.setattr(llm, "REAL_BACKENDS_LOCKED", False)
     assert isinstance(llm.build("mutator", {}, llm.SpendMeter(None)), llm.DeepSeekAPI)
     assert isinstance(llm.build("architect", {}, llm.SpendMeter(None)), llm.ClaudeCodeArchitect)
+
+
+def test_phase4_run_is_refused_even_with_the_sanity_gate_open(tmp_path, monkeypatch, capsys):
+    root = str(tmp_path / "locked")
+    loop_mod.Loop.init(root, "fixed", dict(SMALL, islands=1, children_per_island=2))
+    with pytest.raises(llm.IsolationRequired):
+        loop_mod.Loop(root)
+    from cda_rsi import sanity_gate
+
+    monkeypatch.setattr(sanity_gate, "guard", lambda what: 0)  # an open (or overridden) gate
+    assert phase4.main(["run", "--out", root]) == phase4.EXIT_LOCKED
+    assert "#26" in capsys.readouterr().err
 
 
 # --------------------------------------------------------------------------- proposer

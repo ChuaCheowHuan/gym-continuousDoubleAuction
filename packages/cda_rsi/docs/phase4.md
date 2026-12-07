@@ -8,6 +8,8 @@ without self-editing?
 
 Status, 2026-11-30: **built and unit-tested on scripted LLMs and a fake evaluator; nothing has
 been run against a real LLM or trained.** Results will be added as a new section.
+Since 2026-12-07 it refuses every real LLM until candidate runs are isolated (see "Locked
+until then" below).
 
 ## What a candidate is
 
@@ -92,6 +94,18 @@ Each candidate trains in a gym-CDA subprocess with:
 The child runs as the loop's user and can write wherever that user can: the run directory is its
 working directory, not a limit. A review on 2026-12-01 found guard bypasses that reach `os` and
 the file system (issue #23); Phase 4 should not run with real LLMs until #24 and #26 are done. 2026-12-05: #24 (guard) and #25 (environment allowlist, digest pin) are fixed; #26 (OS isolation) still needs a decision.
+
+**Locked until then (2026-12-07).** `llm.REAL_BACKENDS_LOCKED` is true, so every real backend is
+refused with `IsolationRequired`: `llm.build` refuses the `api` and `dsh` mutators and the
+`claude_code` architect, and each of those backends refuses its own real transport (the HTTPS
+call or the subprocess) even when built directly. `phase4 run` prints why and exits 4, after the
+sanity gate and whatever its override says; `phase5b draft --architect` refuses the same way.
+`init`, `status`, `report`, the `none` architect and `ScriptedLLM` backends passed to
+`Loop(root, backends=...)` work as before, so the tests and dry runs are unchanged.
+To unlock: build the isolation #26 chooses (repository and evaluator read-only, only the run
+directory writable, no network), and set `REAL_BACKENDS_LOCKED = False` in
+`cda_rsi/evolve/llm.py` in the same reviewed change, with that isolation's tests. Running L3
+also needs Huan's approval.
 
 The fitness comes from the evaluator in the loop's process: a candidate cannot report its own
 score. `init` records the evaluator's digest in the loop state, outside the evaluator's directory,
