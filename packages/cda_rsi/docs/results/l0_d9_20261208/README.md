@@ -8,6 +8,7 @@ fundamental (`bots_no_info`, PR 75). It was trained on Huan's PC, cda_rsi db9ae4
 |---|---|
 | [report_d9/README.md](report_d9/README.md) | `l0 report`, control D6-noaux (verbatim) |
 | [D9/curve.md](D9/curve.md) | every scored checkpoint, by seed and module (verbatim) |
+| [D9/diag.md](D9/diag.md) | the no-harm diagnostic: the six high-edge rows, their partners and the best row, cell by cell |
 | [D9/best_row_vs_D6noaux_D7q.md](D9/best_row_vs_D6noaux_D7q.md) | best rows (highest no-harm, then edge) scored cell by cell, against D6-noaux's and D7q's (verbatim) |
 
 **Verdict: fail at look 1.** The mean edge is +0.016% (t p 0.33) and 0 of 3 seeds pass. Against
@@ -23,4 +24,12 @@ lost -0.76%. exo_replay_btc, which no arm trains in, is -0.013%.
 +0.335% (seed0 policy_0 at iteration 392, p 0.002 vs passive). Every one of them has no-harm
 between -0.19% and -0.35%, and the rows that come close to no harm have no edge. Within a seed,
 the two trained modules diverge: one finds edge, the other does not. The no-harm loss of the
-high-edge rows is not broken down by cell here; that is the next diagnostic.
+high-edge rows is broken down in [D9/diag.md](D9/diag.md).
+
+**Diagnostic** ([D9/diag.md](D9/diag.md), 2026-12-08, Huan: run it). Of each high-edge row's
+no-harm loss, 96-110% comes from the no-fundamental cells; exo_replay_btc is about neutral. Five
+of the six rows make money there at the mark (+0.03% to +0.28%) and then lose 0.29-0.74% to
+liquidation, ending with 117-277 lots, against every bot. The modules that hold large positions
+in the dial markets (295-750 lots) hold large positions in the no-information markets too, so
+D9's `step_charge` and `flatten` charges, at their current strengths, do not teach the policy to
+tell the two kinds of market apart.
