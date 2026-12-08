@@ -66,16 +66,19 @@ test (-0.0725%, 0 of 30 rows).
 
 | Step | Command | Passes when |
 |---|---|---|
-| Record every arm judged | `ledger add --arm D8 --decision fail --edge 0.0001 --source ...` | always: entries are appended, never edited |
+| Record every arm judged | `ledger add --arm D8 --from-report docs/results/<report>/report.json` (or by hand: `--decision fail --edge 0.0001 --source ...`) | always: entries are appended, never edited; the same arm, decision and seed count is not added twice |
 | Replicate on fresh seeds | `ledger replicate --arm D8 --checkpoint CK --module policy_0 --salt 1 --workers 4` | the sanity gate passes on the validation regimes and opponents with a new `base_seed` (drawn from the salt; a salt is used once per panel), candidate, passive and random all on those seeds, at alpha 0.05 / k |
 | Check before unsealing | `ledger ready --arm D8` | the arm has a seed-plan `pass` and a replication that still holds at today's alpha |
 
 k is the number of distinct arms the ledger holds for that panel version, so an arm added later
 lowers the alpha an earlier replication must meet (Bonferroni across arms; Holm across the two
-baselines, as the gate does). Under panel version 5 today k is 10 and alpha 0.005; A5 with its cap
+baselines, as the gate does). Under panel version 5 k was 10 (alpha 0.005) when the ledger
+was written and 11 with D7q (alpha 0.0045); A5 with its cap
 would have needed 0.0125 under version 4. The replication uses the frozen evaluator's code
 unchanged (verified before each score) with only the panel's seed replaced in memory, so it needs
 no re-freeze. The ledger is [results/arms_ledger.json](results/arms_ledger.json); its entries
-before 2026-12-08 were reconstructed from [l0.md](l0.md) and the PC's reports (D5's edge figure is
-only in the PC's `report_d5`). Public rules used to calibrate a panel are not arms; a rule put
-forward as a candidate is.
+before 2026-12-08 were reconstructed from [l0.md](l0.md) and the PC's reports (D5's entry has no edge figure; its
+`l0 report` has since been committed: +0.0909%, in
+[results/l0_d3_d7_20261207/reports/report_d5/](results/l0_d3_d7_20261207/reports/report_d5/README.md)). Public rules used to calibrate a panel are not arms; a rule put
+forward as a candidate is. The steps for D8 and D9 are in [l0.md](l0.md) ("Scoring D8 and D9
+when their runs end").

@@ -6,6 +6,13 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **`ledger add --from-report`** (2026-12-08): an arm's ledger entry is copied from its
+  `l0 report` `report.json` (the seed plan's last look: decision, mean edge, seeds; the digest),
+  not typed. It refuses a digest other than the panel version's arms', and adds nothing when the
+  ledger already holds that arm's judgement at that seed count, so a PC driver can run it again.
+  `docs/l0.md` has the runbook for scoring D8 and D9 (curve, report against D6-noaux, ledger add,
+  and replicate/ready only on a seed-plan pass). The ledger already held every arm judged under
+  panel version 5 (11, with D7q); no entry was added or changed.
 - **Results: L0 arms D6, D6-noaux and D7q under panel version 5** (2026-12-07/08, Huan's PC).
   `docs/results/l0_d6_d7q_20261207/` (D6 report, the head's last R², D7q's verdict and cells,
   a cloud check that the quiet charge fires) and a new section in `docs/l0.md`; D7q added to the
