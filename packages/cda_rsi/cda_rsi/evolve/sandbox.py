@@ -91,6 +91,22 @@ def child_env(parent: Mapping[str, str]) -> Dict[str, str]:
     return out
 
 
+def object_store_env(limits: Mapping[str, Any], env: Mapping[str, str]) -> Dict[str, str]:
+    """Keep Ray's object store under the file-size cap. Ray backs it with one file in /dev/shm
+    sized at 30% of RAM; past `file_mb` the kernel kills the raylet with SIGXFSZ and every
+    candidate run failed at `ray.init` ("node timed out during startup")."""
+    if not limits.get("file_mb"):
+        return {}
+    cap = int(int(limits["file_mb"]) * 2**20 * 3 // 4)
+    have = env.get(RAY_STORE_CAP)
+    if have and have.isdigit() and int(have) <= cap:
+        return {}
+    return {RAY_STORE_CAP: str(cap)}
+
+
+RAY_STORE_CAP = "RAY_DEFAULT_OBJECT_STORE_MAX_MEMORY_BYTES"
+
+
 def limits_supported() -> bool:
     """True where `resource.setrlimit` and `preexec_fn` exist (Linux, macOS), not on Windows."""
     return os.name == "posix" and importlib.util.find_spec("resource") is not None
@@ -176,6 +192,7 @@ def train(
     env.update(OMP_NUM_THREADS="1", CDA_RSI_SANDBOX="1")
     env[cand_mod.ENV_VAR] = os.path.abspath(source_path)
     env.setdefault("CDA_LOG_LEVEL", "WARNING")
+    env.update(object_store_env(lim, env))
     cmd = command(seed, os.path.join(run_dir, "train"), tier, trained, config, bool(lim["netns"]))
     started = time.time()
     with open(os.path.join(run_dir, "train.log"), "w") as log:
