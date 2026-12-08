@@ -11,7 +11,7 @@ overrides, as `noise_floor` writes) and, for the parts that need them:
   directory (`warmstart.clone` writes it; `prepare` refuses a missing one);
 - `anchor` (and `anchor_strong`, `anchor_edge`): the `rsi_anchor` extension, its reference the
   same cloned module;
-- `flatten`, `activity`, `flow`, `quiet`, `mispricing_aux`, `book_aux` and `cbp_metrics`: the extension enabled with its
+- `flatten` (with `flatten_strong`, at `arms.FLATTEN_STRONG`), `activity`, `flow`, `quiet`, `mispricing_aux`, `book_aux` and `cbp_metrics`: the extension enabled with its
   settings.
 
 `train` then runs gym-CDA's trainer once per seed, as `noise_floor train` does, with the iteration
@@ -175,7 +175,12 @@ def build_overrides(
             )
         from cda_rsi.l0 import flatten
 
-        _enable(over, flatten.NAME, dict(flatten.DEFAULTS))
+        settings = dict(flatten.DEFAULTS)
+        if "flatten_strong" in names:
+            settings.update(arms.FLATTEN_STRONG)
+        _enable(over, flatten.NAME, settings)
+    elif "flatten_strong" in names:
+        raise ValueError(f"arm {arm_name!r}: flatten_strong sets flatten's charge; add flatten")
     if "mispricing_aux" in names:
         from cda_rsi.l0 import mispricing
 
