@@ -253,6 +253,17 @@
       "source": "docs/results/l0_d9_20261208/report_d9",
       "note": "look at 3 seeds; t p 0.327; 0/3 seeds passed the gate",
       "date": "2026-12-08"
+    },
+    {
+      "arm": "D10",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "fail",
+      "edge": 0.003975,
+      "seeds": 3,
+      "source": "docs/results/l0_d10_20261208/report_d10",
+      "note": "look at 3 seeds; t p 0.065; 0/3 seeds passed the gate",
+      "date": "2026-12-08"
     }
   ],
   "replications": []
