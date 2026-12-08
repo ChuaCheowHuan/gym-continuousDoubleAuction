@@ -10,7 +10,12 @@ The sandbox is a subprocess (gym-CDA's trainer) with:
   sandbox refuses to start there (`SandboxUnsupported`) rather than run it unlimited (#36);
 - its own run directory as the working directory, and only that is written;
 - optionally its own network namespace (`netns: true`, Linux, needs `unshare` and user
-  namespaces): then even the loopback is the sandbox's own.
+  namespaces): then even the loopback is the sandbox's own;
+- or, with `limits["isolation"]` naming a backend other than `process`, OS-level isolation
+  (`cda_rsi/isolation.py`, #26): bubblewrap on Linux, bubblewrap in WSL2 or Docker on Windows.
+  The repository, the evaluator and the candidate file are read-only, only the run directory
+  is writable, there is no network, and the limits are applied inside the sandbox, so this
+  path needs no `preexec_fn` and runs from a Windows host.
 
 The score comes from the evaluator in the loop's process, never from the sandbox: a candidate
 cannot report its own fitness. `evaluate` returns a record the loop archives.
@@ -26,7 +31,7 @@ import sys
 import time
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
-from cda_rsi import noise_floor
+from cda_rsi import isolation, noise_floor
 from cda_rsi.evolve import candidate as cand_mod
 from cda_rsi.evolve import guard
 from cda_rsi.learner import common, menu
@@ -37,6 +42,8 @@ DEFAULT_LIMITS = {
     "file_mb": 2048,  # largest single file (RLIMIT_FSIZE)
     "wall_s": 3 * 3600,
     "netns": False,
+    # OS-level isolation (`cda_rsi.isolation` settings); `process` is the sandbox above alone.
+    "isolation": {"backend": "process"},
 }
 
 
@@ -89,6 +96,22 @@ def child_env(parent: Mapping[str, str]) -> Dict[str, str]:
         if up in ENV_ALLOW or up.startswith(ENV_ALLOW_PREFIXES):
             out[name] = value
     return out
+
+
+def object_store_env(limits: Mapping[str, Any], env: Mapping[str, str]) -> Dict[str, str]:
+    """Keep Ray's object store under the file-size cap. Ray backs it with one file in /dev/shm
+    sized at 30% of RAM; past `file_mb` the kernel kills the raylet with SIGXFSZ and every
+    candidate run failed at `ray.init` ("node timed out during startup")."""
+    if not limits.get("file_mb"):
+        return {}
+    cap = int(int(limits["file_mb"]) * 2**20 * 3 // 4)
+    have = env.get(RAY_STORE_CAP)
+    if have and have.isdigit() and int(have) <= cap:
+        return {}
+    return {RAY_STORE_CAP: str(cap)}
+
+
+RAY_STORE_CAP = "RAY_DEFAULT_OBJECT_STORE_MAX_MEMORY_BYTES"
 
 
 def limits_supported() -> bool:
@@ -163,8 +186,14 @@ def train(
     runner: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> Dict[str, Any]:
     """Train the candidate once; returns `{"exit": code, "checkpoint": path or None, ...}`."""
-    require_limits()
     lim = dict(DEFAULT_LIMITS, **(limits or {}))
+    iso = isolation.settings(lim.get("isolation"))
+    if iso["backend"] == "process":
+        require_limits()
+    else:
+        why = isolation.available(iso)
+        if why:
+            raise isolation.IsolationUnavailable(why)
     with open(source_path) as fh:
         source = fh.read()
     sha = cand_mod.sha256_file(source_path)
@@ -176,21 +205,33 @@ def train(
     env.update(OMP_NUM_THREADS="1", CDA_RSI_SANDBOX="1")
     env[cand_mod.ENV_VAR] = os.path.abspath(source_path)
     env.setdefault("CDA_LOG_LEVEL", "WARNING")
-    cmd = command(seed, os.path.join(run_dir, "train"), tier, trained, config, bool(lim["netns"]))
+    env.update(object_store_env(lim, env))
+    netns = bool(lim["netns"]) and iso["backend"] == "process"  # the others have no network
+    cmd = command(seed, os.path.join(run_dir, "train"), tier, trained, config, netns)
+    kwargs: Dict[str, Any] = {"env": env, "cwd": run_dir, "preexec_fn": _limit_fn(lim)}
+    timeout = float(lim["wall_s"])
+    plan = None
+    if iso["backend"] != "process":
+        plan = isolation.wrap(
+            cmd,
+            cfg=iso,
+            cwd=run_dir,
+            env=env,
+            rw=[run_dir],
+            ro=[source_path],
+            limits={k: lim[k] for k in ("cpu_s", "memory_gb", "file_mb", "wall_s")},
+        )
+        cmd = plan.argv
+        kwargs = {"env": plan.env, "cwd": plan.cwd}
+        timeout += 120.0  # the shim inside stops the run at wall_s; this is the backstop
     started = time.time()
     with open(os.path.join(run_dir, "train.log"), "w") as log:
         try:
-            proc = runner(
-                cmd,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                env=env,
-                cwd=run_dir,
-                timeout=float(lim["wall_s"]),
-                preexec_fn=_limit_fn(lim),
-            )
+            proc = runner(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=timeout, **kwargs)
             code = proc.returncode
         except subprocess.TimeoutExpired:
+            if plan is not None:
+                plan.kill()
             code = -9
     return {
         "exit": code,

@@ -89,11 +89,19 @@ Each candidate trains in a gym-CDA subprocess with:
   `CDA_*`, `RAY_*`, `PYTHON*`, `OMP_*`, `MKL_*`, `CUDA_*`; never a name containing `TOKEN`,
   `SECRET`, `PASSWORD`, `API_KEY` or `CREDENTIAL`), so tokens and cloud keys stay in the parent
   (#25);
-- optionally (`limits.netns: true`) its own network namespace through `unshare -rn`.
+- optionally (`limits.netns: true`) its own network namespace through `unshare -rn`;
+- Ray's object store capped at three quarters of `file_mb` (`RAY_DEFAULT_OBJECT_STORE_MAX_MEMORY_BYTES`).
+  Ray backs it with one file of 30% of RAM, and over the file-size cap the raylet died, so every
+  candidate run failed at `ray.init` before 2026-12-08 (#77);
+- or, with `limits.isolation` naming `bwrap`, `wsl` or `docker`, OS-level isolation
+  ([docs/isolation.md](isolation.md)). Everything but the run directory is read-only, there is
+  no network, and the limits are applied inside, so this path also runs from Windows.
 
 The child runs as the loop's user and can write wherever that user can: the run directory is its
 working directory, not a limit. A review on 2026-12-01 found guard bypasses that reach `os` and
 the file system (issue #23); Phase 4 should not run with real LLMs until #24 and #26 are done. 2026-12-05: #24 (guard) and #25 (environment allowlist, digest pin) are fixed; #26 (OS isolation) still needs a decision.
+2026-12-08: #26's option A is built ([docs/isolation.md](isolation.md)). Without `limits.isolation`, the
+paragraph above still holds.
 
 **Locked until then (2026-12-07).** `llm.REAL_BACKENDS_LOCKED` is true, so every real backend is
 refused with `IsolationRequired`: `llm.build` refuses the `api` and `dsh` mutators and the
@@ -106,6 +114,13 @@ To unlock: build the isolation #26 chooses (repository and evaluator read-only, 
 directory writable, no network), and set `REAL_BACKENDS_LOCKED = False` in
 `cda_rsi/evolve/llm.py` in the same reviewed change, with that isolation's tests. Running L3
 also needs Huan's approval.
+
+**The isolation is built (2026-12-08, [docs/isolation.md](isolation.md)); the lock is not
+lifted.** Set it with the loop setting `limits.isolation`, for example
+`--set 'limits={"isolation": {"backend": "bwrap"}}'` at `init`. Use bubblewrap on Linux. On
+Windows, use bubblewrap inside WSL2 or Docker. `python -m cda_rsi.isolation check --backend <it>`
+must pass on the machine first. Once the lock is lifted, `Loop` still refuses a real mutator or
+architect while `limits.isolation` is `process`.
 
 The fitness comes from the evaluator in the loop's process: a candidate cannot report its own
 score. `init` records the evaluator's digest in the loop state, outside the evaluator's directory,

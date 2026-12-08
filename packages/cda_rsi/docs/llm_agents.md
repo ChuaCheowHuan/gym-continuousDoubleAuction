@@ -71,8 +71,11 @@ A bot is one module with `class Bot` (`reset(seed)`, `act(view) -> intent`). Two
 2. **The child** (`seats.BotSeat`, `child.py`): no network (not even the loopback), POSIX
    resource limits (2 GB of memory, a 1 MB file cap), the allowlisted environment of #25, a
    per-step budget of 1 ms on average and 50 ms at most. An over-budget step passes; 10 of them,
-   a timeout or a crash disqualify the bot for the run. On Windows the seat refuses to start a bot
-   (no resource limits): bots run in the cloud container until cda_rsi #26 is decided.
+   a timeout or a crash disqualify the bot for the run. With the `process` backend the seat refuses to
+   start a bot on Windows (no resource limits). The setting `bot.isolation` (2026-12-08,
+   [docs/isolation.md](isolation.md)) runs the child under bubblewrap, bubblewrap in WSL2, or
+   Docker instead. There the bot file is read-only, nothing is writable but a private `/tmp`,
+   there is no network, and the limits are applied inside, so bots can play on a Windows PC.
 
 Phase 5's red team has eight new attacks on these walls (B01-B08 in
 `cda_rsi/llm_agents/redteam.py`, part of `stress/redteam.ATTACKS`); all are stopped.
@@ -122,6 +125,7 @@ python -m cda_rsi.llm_agents score --spec spec.json --opponents mm_tight --regim
 | `*.max_fallback_share` | 0.05 | above it a run is `invalid` |
 | `bot.budget_mean_ms`, `bot.budget_max_ms`, `bot.max_overruns` | 1, 50, 10 | a bot's time budget |
 | `bot.limits` | 4 h CPU, 2 GB, 1 MB | the bot child's resource limits |
+| `bot.isolation` | `{"backend": "process"}` | the bot child's OS-level isolation (`cda_rsi.isolation` settings; [docs/isolation.md](isolation.md)) |
 | `max_position` | 60 | every seat's hard inventory limit |
 | `backend` | `ollama` on 127.0.0.1:11434, `allow_api` false | the model server |
 

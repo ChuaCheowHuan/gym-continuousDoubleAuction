@@ -11,6 +11,8 @@ from __future__ import annotations
 import copy
 from typing import Any, Dict, Mapping, Optional
 
+from cda_rsi import isolation
+
 USES = ("eval", "train", "both")
 SIZES = ("noise", "asked")
 
@@ -41,6 +43,9 @@ DEFAULTS: Dict[str, Any] = {
         "max_overruns": 10,
         "timeout_s": 2.0,
         "limits": {"cpu_s": 4 * 3600, "memory_gb": 2.0, "file_mb": 1},
+        # OS-level isolation of the bot child (`cda_rsi.isolation`, #26): `process` is the
+        # POSIX child alone (refused on Windows); `bwrap`, `wsl` or `docker` wall it off.
+        "isolation": copy.deepcopy(isolation.DEFAULTS),
     },
     # Every seat: the hard inventory limit the seat enforces whatever the agent asks.
     "max_position": 60,
@@ -88,6 +93,7 @@ def validate(cfg: Mapping[str, Any]) -> None:
     st = cfg["stance"]
     if int(st["every"]) < 1 or int(st["delay"]) < 0:
         raise ValueError("llm_agents: stance.every must be >= 1 and stance.delay >= 0")
+    isolation.settings(cfg["bot"]["isolation"])
     if int(cfg["max_position"]) < 1:
         raise ValueError("llm_agents: max_position must be at least 1")
 
