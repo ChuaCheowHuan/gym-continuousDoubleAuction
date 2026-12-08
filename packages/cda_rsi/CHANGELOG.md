@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: L0 arm D9 under panel version 5** (2026-12-08, Huan's PC). The verbatim report, the
+  curve and the best-row cells are in `docs/results/l0_d9_20261208/`, and a new section is in
+  `docs/l0.md`. D9 is added to the arms ledger. D9 fails look 1 (+0.016%, p 0.33), with no gain over
+  D6-noaux (−0.004%). It stops the over-trading in the no-information markets (19 trades, 12 lots),
+  and some of its modules reach +0.335% edge, but none of them also passes no-harm.
 - **Results: L0 arm D8 under panel version 5** (2026-12-08, Huan's PC). The verbatim report is in
   `docs/results/l0_d8_20261208/`, and a new section is in `docs/l0.md`. D8 is added to the arms ledger
   (panel version 5: 12 arms). D8 fails look 1 with an edge of −0.147% (p 0.995), 0.167% below D6-noaux.
