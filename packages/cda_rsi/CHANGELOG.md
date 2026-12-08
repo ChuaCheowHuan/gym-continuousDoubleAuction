@@ -6,6 +6,25 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **OS-level isolation of LLM-written code** (2026-12-08, #26 option A, #23; Huan: proceed). New
+  module `cda_rsi/isolation.py`:
+  - Three backends: `bwrap` (Linux), `wsl` (bubblewrap inside WSL2, from Windows) and `docker`
+    (`docker/sandbox.Dockerfile`).
+  - The walls: repository, evaluator and packages read-only; only the run directory writable;
+    no network but a private loopback; the #25 environment; limits applied inside by a shim.
+  - `python -m cda_rsi.isolation check` runs the wall tests in the sandbox.
+  - Wired in through two settings: Phase 4's `limits.isolation` and the bots' `bot.isolation`.
+    The default stays `process`.
+  - Once the lock is lifted, `Loop` refuses a real LLM under `process`.
+  - **The lock is not lifted.** `REAL_BACKENDS_LOCKED` stays true. No evaluator change (digest
+    25f2d3f7).
+  - Tested under bubblewrap in the cloud: every wall holds, #23's escape is stopped, and a
+    candidate trains one iteration. The WSL2 and Docker routes are unit-tested only.
+  - [docs/isolation.md](docs/isolation.md).
+- **Fix: the Phase 4 sandbox's file-size cap killed Ray** (#77). Ray backs its object store with
+  a file of 30% of RAM in `/dev/shm`. Over the default 2 GB `file_mb` the raylet died, so every
+  candidate run failed at `ray.init`. The store is now capped at three quarters of `file_mb`.
+
 - **Results: L0 arms D6, D6-noaux and D7q under panel version 5** (2026-12-07/08, Huan's PC).
   `docs/results/l0_d6_d7q_20261207/` (D6 report, the head's last R², D7q's verdict and cells,
   a cloud check that the quiet charge fires) and a new section in `docs/l0.md`; D7q added to the
