@@ -35,6 +35,12 @@ never rewritten (CLAUDE.md rule 6).
   D6 (2026-12-07): sd 0.1198%, evaluation sem 0.0306%, recorded in
   `docs/results/noise_floor_D6/` and `docs/phase2.md`; closes #30.
 
+- **D9: the panel's bots in the no-information markets** (2026-12-08, Huan: "build an arm that
+  trains the no-information markets against the panel's bots"). `rsi_curriculum` 0.3.0: a regime
+  may carry its own `opponent_mix`. New L0 part `bots_no_info` (needs `regime_mix`, excludes
+  `panel_bots`); arm `D9` (D6-noaux + bots_no_info), control D6-noaux. Why: D6-D7q trained the
+  markets without a fundamental only against copies of themselves and lost 0.3-1% there against
+  the panel's bots. No evaluator change (digest 25f2d3f7). [docs/l0.md](docs/l0.md).
 - **D8: order flow with a 16-step memory** (2026-12-08, Huan: "module with memory"). New gym-CDA
   extension `rsi_flow` (`cda_rsi/l0/flow.py`, module mixin): the predictor's signed flow over 1,
   4 and 16 steps and since the start, touch and depth imbalance and the mid's move, computed from

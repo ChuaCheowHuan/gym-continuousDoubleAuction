@@ -881,6 +881,41 @@ def test_d8_is_d6_noaux_with_the_flow_input(tmp_path):
         flow.validate(dict(flow.DEFAULTS), SimpleNamespace(encoder_type="lstm", env_config={}))
 
 
+def test_d9_seats_the_panel_s_bots_only_in_the_no_information_markets(tmp_path):
+    meta = config.prepare("D9", str(tmp_path), steps=4096)
+    assert set(arms.parts("D9")) - set(arms.parts("D6-noaux")) == {"bots_no_info"}
+    assert set(arms.parts("D6-noaux")) - set(arms.parts("D9")) == set()
+    over = meta["overrides"]
+    noaux = config.prepare("D6-noaux", str(tmp_path / "noaux"), steps=4096)["overrides"]
+    # The same run apart from the state file it points at.
+    strip = {"extension_settings"}
+    assert {k: v for k, v in over.items() if k not in strip} == {
+        k: v for k, v in noaux.items() if k not in strip
+    }
+    with open(over["extension_settings"]["rsi_curriculum"]["state_file"]) as fh:
+        st = json.load(fh)
+    bots = [o["name"] for o in panel_mod.opponent_specs(panel_mod.load_panel(), "validation")]
+    assert sorted(m["name"] for m in st["population"]) == sorted(bots)
+    assert st["opponent_mix"] == [{"member": "league", "weight": 1.0}]
+    fundamental = {
+        r["name"]: bool((r["env"].get("exogenous") or {}).get("enabled")) for r in st["regimes"]
+    }
+    assert set(fundamental.values()) == {True, False}
+    for reg in st["regimes"]:
+        if fundamental[reg["name"]]:
+            assert "opponent_mix" not in reg
+        else:
+            mix = {e["member"]: e["weight"] for e in reg["opponent_mix"]}
+            assert mix.pop("league") == pytest.approx(arms.BOTS_LEAGUE_WEIGHT)
+            assert set(mix) == set(bots)
+            assert sum(mix.values()) == pytest.approx(1.0 - arms.BOTS_LEAGUE_WEIGHT)
+    # It needs the markets regime_mix adds, and panel_bots would seat the bots everywhere.
+    with pytest.raises(ValueError, match="bots_no_info"):
+        config.prepare("D0", str(tmp_path / "x"), steps=4096, extra_parts=["bots_no_info"])
+    with pytest.raises(ValueError, match="bots_no_info"):
+        config.prepare("D9", str(tmp_path / "y"), steps=4096, extra_parts=["panel_bots"])
+
+
 def _dial_episode(steps=80, seed=3):
     """A passive seat's observations and the predictor's public features, step by step, in the
     dial market against random seats."""
