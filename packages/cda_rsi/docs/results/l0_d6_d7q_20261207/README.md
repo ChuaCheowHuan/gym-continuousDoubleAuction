@@ -6,6 +6,8 @@ All three fail look 1 (0 of 18 checkpoints each). Evaluator `25f2d3f7`, validati
 - `reports/report_d6/`: `l0 report` for D6 and D6-noaux (control D6-noaux), with D5 beside them.
 - `D6/selfsup_last.json`: the book-only head's last-iteration loss and R² per seed and module.
   ("iterations" counts progress rows, including D6's rows retrained after the restart.)
+- `reports/report_d7q/`: `l0 report` for D7q (control D7), with D7, D6 and D5 beside it.
+- `D7q/selfsup_last.json`: D7q's head at the last iteration (rounded on the PC).
 - `D7q/summary.md`: D7q's verdict, best-row cells against D7 and D6, edge-cell trading, head R².
 - `D7q/quiet_check.py`: the cloud check below.
 - The D6 noise floor (cda_rsi #30) is in [../noise_floor_D6/](../noise_floor_D6/); D7 is in
@@ -26,3 +28,13 @@ With random play the reading separates the markets as intended, and the charge f
 step of the no-information markets. So the charge is not silenced by the agent's own prints in
 this setting. Not checked: the trained league, where every seat is a copy of a policy trading
 about 245 times an episode and the tape may read busy; that needs the PC's checkpoints.
+
+## Who the agents trained against in the no-information markets
+
+From D7q's `curriculum_state.json` (D6 and D7 use the same parts): `opponent_mix` is the league
+alone, so in the three markets without a fundamental (3 of 7 regimes, about 43% of episodes)
+every opponent seat is a copy of a trained policy (policy_2/3 or a champion snapshot), and with
+`exogenous` off there are no noise, informed or market-making background traders. The agents
+learn those markets only against themselves, but the panel scores them there against
+meanrev_fast, mm_tight, momentum_fast and random. Their tape in training is whatever the league
+prints, so "quiet" in training is not the quiet the panel shows.
