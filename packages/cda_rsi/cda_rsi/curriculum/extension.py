@@ -15,7 +15,8 @@ episode reset:
    (`llm_bot`, `llm_step`, `llm_stance`: `cda_rsi.llm_agents`) acts through its own public
    view and child process, its sizes drawn as noise traders' are; one seat object (one child)
    per opponent seat and member is kept for the run and closed with the wrapper. `league`
-   leaves the seat to gym-CDA's own pool.
+   leaves the seat to gym-CDA's own pool. A regime that carries its own `opponent_mix` (same
+   form) is played with that mix instead (since 0.3.0; arm D9).
 
 With the initial state (one regime, `base`, and `league` only) every episode is the run's own
 market and pool: the wrapper changes nothing but the market it was given, which `phase2` sets to
@@ -42,7 +43,7 @@ NAME = "rsi_curriculum"
 #: market has a hidden fundamental (gym-CDA's exogenous market), 0.0 when it has none. The
 #: `rsi_anchor` extension's `edge_only` mode reads it (cda_rsi.l0 arm D4, 2026-12-06).
 FUNDAMENTAL = "rsi_regime_fundamental"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 DEFAULTS: Dict[str, Any] = {
     # The curriculum state file (`state.write`); required.
@@ -169,7 +170,9 @@ class CurriculumEnv(_base_class()):  # type: ignore[misc]
         pick = regimes[int(self._rng.choice(len(regimes), p=state_mod.weights(regimes)))]
         self.env = self._env_for(pick)
         self.regime_name = pick["name"]
-        mix = state["opponent_mix"]
+        # A regime may name its own opponent mix (e.g. the panel's bots only where nothing
+        # settles at a fundamental); without one, the state's mix applies.
+        mix = pick.get("opponent_mix") or state["opponent_mix"]
         p = state_mod.weights(mix)
         self._seat_members = {}
         self._scripted = {}

@@ -5,7 +5,8 @@ overrides, as `noise_floor` writes) and, for the parts that need them:
 
 - `panel_bots` and `regime_mix`: `<out>/<arm>/curriculum_state.json`, the `rsi_curriculum`
   state with the panel's validation opponents as scripted members, the panel's validation
-  markets as its regimes, or both;
+  markets as its regimes, or both; `bots_no_info` gives the opponents only to the regimes
+  without a fundamental;
 - `warm_start`: `init_weights_from` pointing every trainable module at a cloned module
   directory (`warmstart.clone` writes it; `prepare` refuses a missing one);
 - `anchor` (and `anchor_strong`, `anchor_edge`): the `rsi_anchor` extension, its reference the
@@ -42,33 +43,48 @@ def curriculum_state(
     mix: bool = False,
     step_charge: bool = False,
     llm_bots: bool = False,
+    bots_no_info: bool = False,
 ) -> Dict[str, Any]:
     """The `rsi_curriculum` state: with `bots`, the panel's validation opponents in the
     opponent seats (and the league); with `mix`, the panel's validation markets as the
     episode's regimes (`arms.regime_mix`, with `step_charge` passed on); with `llm_bots`, the
-    vetted Claude-written bots in their `train_share` of the opponent seats (LLM agents M2).
-    None: the league in the arm's own market."""
+    vetted Claude-written bots in their `train_share` of the opponent seats (LLM agents M2);
+    with `bots_no_info` (needs `mix`, not `bots`), the panel's validation opponents only in
+    the markets without a fundamental, each such regime carrying `bots`'s opponent mix while
+    the state's mix (the league) plays the dial markets. None: the league in the arm's own
+    market."""
     from cda_rsi.curriculum import state as state_mod
     from cda_rsi.evaluator import panel as panel_mod
 
-    st = state_mod.initial(
-        "+".join(
-            n for n, on in (("panel_bots", bots), ("llm_bots", llm_bots), ("regime_mix", mix)) if on
-        )
+    if bots_no_info and (bots or not mix):
+        raise ValueError("bots_no_info seats the bots in regime_mix's markets only: mix, not bots")
+    parts = (
+        ("panel_bots", bots),
+        ("llm_bots", llm_bots),
+        ("regime_mix", mix),
+        ("bots_no_info", bots_no_info),
     )
-    if bots:
+    st = state_mod.initial("+".join(n for n, on in parts if on))
+    bots_mix = None
+    if bots or bots_no_info:
         opps = panel_mod.opponent_specs(panel_mod.load_panel(), "validation")
         st["population"] = [state_mod.scripted_member(o) for o in opps if o["kind"] != "module"]
         share = (1.0 - arms.BOTS_LEAGUE_WEIGHT) / max(1, len(st["population"]))
-        st["opponent_mix"] = [{"member": state_mod.LEAGUE, "weight": arms.BOTS_LEAGUE_WEIGHT}] + [
+        bots_mix = [{"member": state_mod.LEAGUE, "weight": arms.BOTS_LEAGUE_WEIGHT}] + [
             {"member": m["name"], "weight": share} for m in st["population"]
         ]
+    if bots:
+        st["opponent_mix"] = bots_mix
     if llm_bots:
         from cda_rsi.llm_agents import curriculum as llm_curriculum
 
         llm_curriculum.add_members(st, llm_curriculum.vetted_bots())
     if mix:
         st["regimes"] = arms.regime_mix(step_charge=step_charge)
+        if bots_no_info:
+            for reg in st["regimes"]:
+                if not (reg["env"].get("exogenous") or {}).get("enabled"):
+                    reg["opponent_mix"] = [dict(e) for e in bots_mix]
     state_mod.write(st, path)
     return st
 
@@ -100,6 +116,12 @@ def build_overrides(
         raise ValueError(
             f"arm {arm_name!r}: step_charge charges the markets regime_mix adds; add regime_mix"
         )
+    if "bots_no_info" in names and ("regime_mix" not in names or "panel_bots" in names):
+        raise ValueError(
+            f"arm {arm_name!r}: bots_no_info seats the panel's bots in the no-information "
+            "markets regime_mix adds (panel_bots seats them everywhere); add regime_mix, "
+            "drop panel_bots"
+        )
     if "panel_bots" in names or "regime_mix" in names or "llm_bots" in names:
         state_path = os.path.abspath(os.path.join(run_dir, STATE_FILE))
         curriculum_state(
@@ -108,6 +130,7 @@ def build_overrides(
             mix="regime_mix" in names,
             step_charge="step_charge" in names,
             llm_bots="llm_bots" in names,
+            bots_no_info="bots_no_info" in names,
         )
         _enable(over, "rsi_curriculum", {"state_file": state_path, "trained_seats": int(trained)})
     if "warm_start" in names:

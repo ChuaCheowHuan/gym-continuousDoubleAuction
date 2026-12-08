@@ -25,6 +25,11 @@ changes is readable from its name:
   `llm_bot` members, each in its own sandboxed child with noise-trader order sizes. Training
   only: the panel does not change. Added 2026-12-07 for milestone M3 (an arm with the bots
   against the same arm without, `--add llm_bots`).
+- `bots_no_info`: with `regime_mix`, only the markets without a fundamental seat the panel's
+  validation opponents (as `panel_bots`: 80%, the league 20%); the dial markets keep the
+  league alone. Added 2026-12-08 for D9 (Huan: "yes, proceed"): D6 to D7q trained those
+  markets only against copies of themselves, with no background traders, and were scored
+  there against these bots, losing up to 1% to mm_tight.
 - `regime_mix`: each episode's market is drawn, equally weighted, from the panel's validation
   regimes (the four edge markets and the three no-information ones, in panel version 4 and
   in version 5, whose edge markets are the dial markets; `exo_replay_btc` is left out, a 60-step replay of one 64-row file), through the
@@ -140,6 +145,7 @@ PARTS: Dict[str, Dict[str, Any]] = {
     "flow": {},
     "panel_bots": {},
     "llm_bots": {},
+    "bots_no_info": {},
     "regime_mix": {},
     "step_charge": {},
     "warm_start": {},
@@ -258,6 +264,12 @@ ARMS: Dict[str, Dict[str, Any]] = {
         "parts": _A1
         + ["dial_market", "regime_mix", "step_charge", "flatten", "book_aux", "activity", "quiet"],
         "note": "D7 charged for positions held while its own tape reads a quiet market",
+    },
+    # Huan, 2026-12-08: train the no-information markets against the panel's bots. D9 is
+    # D6-noaux with the bots in those markets' opponent seats only; D6-noaux is its control.
+    "D9": {
+        "parts": _A1 + ["dial_market", "regime_mix", "step_charge", "flatten", "bots_no_info"],
+        "note": "D6-noaux with the panel's bots as opponents in the no-information markets",
     },
 }
 
