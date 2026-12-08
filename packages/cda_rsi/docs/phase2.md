@@ -53,7 +53,9 @@ flowchart LR
   trainable modules play the member while RLlib trains only them. `league` leaves the seat to
   gym-CDA's pool. No gym-CDA change was needed. Since 0.2.0 (2026-12-07) a member may also be
   an external seat (`llm_bot`, `llm_step`, `llm_stance`; [llm_agents.md](llm_agents.md)), kept
-  with its child process for the run and closed with the wrapper.
+  with its child process for the run and closed with the wrapper. Since 0.3.0 (2026-12-08) a
+  regime may carry its own `opponent_mix`, played in that market instead of the state's (L0 arm
+  D9 seats the panel's bots only in the markets without a fundamental).
 - **`meta.py`: PSRO's meta-game.** New members are played against every member in the base
   market, seats alternating and swapped on odd episodes as the evaluator's cross-play does. The
   mixture is the evaluator's own max-entropy Nash (`crossplay.nash_average`), blended with 10%
