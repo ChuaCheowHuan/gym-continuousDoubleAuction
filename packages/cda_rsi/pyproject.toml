@@ -59,6 +59,7 @@ rsi_anchor = "cda_rsi.l0.anchor:EXTENSION"
 rsi_flatten = "cda_rsi.l0.flatten:EXTENSION"
 rsi_activity = "cda_rsi.l0.activity:EXTENSION"
 rsi_quiet = "cda_rsi.l0.quiet:EXTENSION"
+rsi_flow = "cda_rsi.l0.flow:EXTENSION"
 rsi_selfsup = "cda_rsi.l0.selfsup:EXTENSION"
 
 # Phase 3b's DeepLOB-style encoder, selectable as `encoder_type: "lob_cnn"` (gym-CDA docs/30).

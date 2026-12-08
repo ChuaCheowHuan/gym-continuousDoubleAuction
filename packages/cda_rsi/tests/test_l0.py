@@ -849,3 +849,151 @@ def test_d7_trains_and_its_module_reads_the_tape(tmp_path):
     chk = sorted((tmp_path / "D7" / "seed0" / "chkpt").iterdir())[-1]
     m = load_module(str(chk), "policy_0")
     assert hasattr(m, "rsi_activity_pi") and hasattr(m, "rsi_activity_vf")
+
+
+# --- D8: the predictor's order-flow features, with a 16-step memory in the module (2026-12-08) -
+
+
+def test_d8_is_d6_noaux_with_the_flow_input(tmp_path):
+    from types import SimpleNamespace
+
+    from cda_rsi.l0 import flow
+
+    over = config.prepare("D8", str(tmp_path), steps=4096)["overrides"]
+    assert over["extension_settings"][flow.NAME] == flow.DEFAULTS
+    assert flow.NAME in over["extensions_enabled"]
+    assert "init_weights_from" not in over and "rsi_anchor" not in over["extensions_enabled"]
+    assert set(arms.parts("D8")) - set(arms.parts("D6-noaux")) == {"flow"}
+    assert set(arms.parts("D6-noaux")) - set(arms.parts("D8")) == set()
+
+    cfg = SimpleNamespace(encoder_type="mlp", env_config={"n_hist": 4, "book_mode": "grid"})
+    flow.validate(dict(flow.DEFAULTS), cfg)
+    with pytest.raises(ValueError, match="n_hist"):
+        flow.validate(dict(flow.DEFAULTS, frames=3), cfg)
+    with pytest.raises(ValueError, match="window"):
+        flow.validate(dict(flow.DEFAULTS, window=2), cfg)
+    with pytest.raises(ValueError, match="grid"):
+        flow.validate(
+            dict(flow.DEFAULTS),
+            SimpleNamespace(encoder_type="mlp", env_config={"book_mode": "levels"}),
+        )
+    with pytest.raises(ValueError, match="mlp"):
+        flow.validate(dict(flow.DEFAULTS), SimpleNamespace(encoder_type="lstm", env_config={}))
+
+
+def _dial_episode(steps=80, seed=3):
+    """A passive seat's observations and the predictor's public features, step by step, in the
+    dial market against random seats."""
+    import copy
+
+    from cda_rsi.evaluator.baselines import PublicView
+    from cda_rsi.evaluator.opponents import PASS, action
+    from cda_rsi.evaluator.play import make_env
+
+    p = panel_mod.load_panel()
+    cfg = arms.merge(copy.deepcopy(p["protocol"]["env"]), arms.training_market(p))
+    cfg.update(max_step=steps + 8, num_of_agents=4)
+    env = make_env(cfg)
+    obs, _ = env.reset(seed=seed)
+    me = env.possible_agents[0]
+    view = PublicView()
+    view.reset()
+    view.observe(env, 0)
+    observations, public = [obs[me]], [dict(view.last["features"])]
+    space = env.action_spaces[me]
+    space.seed(seed)
+    for _ in range(steps):
+        acts = {a: space.sample() for a in env.agents}
+        acts[me] = action(PASS)
+        obs, *_ = env.step(acts)
+        view.observe(env, 0)
+        observations.append(obs[me])
+        public.append(dict(view.last["features"]))
+    return np.array(observations), public, float(env.limit_max_size)
+
+
+def test_the_flow_features_are_the_predictor_s_from_the_observation_alone():
+    """Read only from the seat's own observations and the module's memory, the flows equal the
+    evaluator's `PublicView` flows (which read the tape) and the imbalances and mid move track
+    its readings. A passive seat, so the seat's own prints (which `PublicView` leaves out and
+    the observation counts) never occur."""
+    from cda_rsi.l0 import flow
+
+    observations, public, scale = _dial_episode()
+    feats = flow.features_numpy(observations)
+    assert feats.shape == (len(observations), flow.K)
+
+    def contracts(x):
+        return np.sign(x) * np.expm1(np.abs(x)) * scale
+
+    for name in ("flow_1", "flow_4", "flow_16", "flow_cum"):
+        mine = contracts(feats[:, flow.NAMES.index(name)])
+        theirs = np.array([f[name] for f in public])
+        assert np.abs(theirs).max() > 0, name
+        np.testing.assert_allclose(mine, theirs, atol=1e-2, err_msg=name)
+    # 16-step flow is not 4-step flow: the memory reaches past the observation's 4 frames.
+    assert not np.allclose(
+        feats[:, flow.NAMES.index("flow_16")], feats[:, flow.NAMES.index("flow_4")]
+    )
+    for name, key in (
+        ("touch_imbalance", "touch_imbalance"),
+        ("depth_imbalance", "depth_imbalance"),
+        ("mid_move", "mid_move_ticks"),
+    ):
+        theirs = np.array([f[key] for f in public])
+        assert np.corrcoef(feats[:, flow.NAMES.index(name)], theirs)[0, 1] > 0.98, name
+
+
+def test_the_flow_memory_carries_across_calls_and_starts_fresh():
+    """One call over a sequence equals one call per step with the state carried, as RLlib runs
+    it in training and in the env runners; a zero state is a fresh episode."""
+    import torch
+
+    from cda_rsi.l0 import flow
+
+    observations, _public, _scale = _dial_episode(steps=40)
+    lay, w = flow.layout(), flow.DEFAULTS["window"]
+    obs = torch.as_tensor(observations, dtype=torch.float32)[None]
+    zero = torch.zeros(1, flow.state_dim(w))
+    whole, end = flow.sequence(obs, zero, w, 4, lay)
+    state, steps = zero, []
+    for t in range(obs.shape[1]):
+        f, state = flow.step(obs[:, t], state, w, 4, lay)
+        steps.append(f)
+    torch.testing.assert_close(whole[0], torch.stack(steps, 1)[0])
+    torch.testing.assert_close(end, state)
+    # Split in two with the state carried: the same features.
+    first, mid_state = flow.sequence(obs[:, :17], zero, w, 4, lay)
+    second, _ = flow.sequence(obs[:, 17:], mid_state, w, 4, lay)
+    torch.testing.assert_close(torch.cat([first, second], 1), whole)
+    # A fresh state forgets: the mid move restarts from 0 and the running total from this step.
+    again, _ = flow.sequence(obs[:, 17:], zero, w, 4, lay)
+    assert again[0, 0, flow.NAMES.index("mid_move")] == 0.0
+    assert not torch.allclose(again, second)
+
+
+def test_d8_trains_with_its_memory_and_the_evaluator_plays_it(tmp_path):
+    """One iteration: the module is stateful, its maps are in the inference module and moved,
+    and the evaluator's `Module` seat plays a whole episode with it, carrying its state."""
+    if not os.environ.get("CDA_RSI_TRAIN"):
+        pytest.skip("set CDA_RSI_TRAIN=1 for the training runs")
+    import copy
+
+    from gym_continuousDoubleAuction.train.probe.features import load_module
+
+    from cda_rsi.evaluator import opponents
+    from cda_rsi.evaluator.play import play_episode
+    from cda_rsi.l0 import flow
+
+    meta = config.prepare("D8", str(tmp_path), steps=2048)
+    assert config.train(meta, [0], str(tmp_path), 1) == [0]
+    chk = sorted((tmp_path / "D8" / "seed0" / "chkpt").iterdir())[-1]
+    m = load_module(str(chk), "policy_0")
+    assert m.is_stateful()
+    assert set(m.get_initial_state()) == {flow.ACTOR, flow.CRITIC}
+    assert hasattr(m, "rsi_flow_pi") and hasattr(m, "rsi_flow_vf")
+    assert float(m.rsi_flow_pi.weight.abs().sum()) > 0
+    env = copy.deepcopy(panel_mod.load_panel()["protocol"]["env"])
+    env["max_step"] = 12
+    result = play_episode(env, [opponents.Module(m), opponents.Random()], seed=1)
+    assert result["seats"][0]["steps"] == 12
