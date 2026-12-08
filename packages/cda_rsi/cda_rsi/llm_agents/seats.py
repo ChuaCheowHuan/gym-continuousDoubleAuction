@@ -29,6 +29,7 @@ from typing import Any, Dict, List, Mapping, Optional
 import numpy as np
 
 from cda_rsi.evaluator.opponents import Policy
+from cda_rsi import isolation as iso_mod
 from cda_rsi.llm_agents import config as cfg_mod
 from cda_rsi.llm_agents import intents, prompts, stance as stance_mod, transcript as tr
 from cda_rsi.llm_agents import transport as tp
@@ -162,6 +163,7 @@ class BotSeat(ExternalSeat):
         limits: Optional[Mapping[str, Any]] = None,
         transport: Optional[tp.Transport] = None,
         allow_inprocess: bool = False,
+        isolation: Optional[Mapping[str, Any]] = None,
         **kw,
     ):
         kw["sizes"] = "noise"  # a bot never picks its sizes (the size tell)
@@ -173,6 +175,7 @@ class BotSeat(ExternalSeat):
         self.max_overruns = int(max_overruns)
         self.timeout_s = float(timeout_s)
         self.limits = dict(cfg_mod.DEFAULTS["bot"]["limits"], **(limits or {}))
+        self.isolation = iso_mod.settings(isolation)
         if isinstance(transport, tp.InProcess) and not allow_inprocess:
             raise ValueError("a bot runs in-process only in tests (allow_inprocess)")
         self._transport = transport
@@ -183,13 +186,27 @@ class BotSeat(ExternalSeat):
 
     def _start(self) -> tp.Transport:
         if self._transport is None:
-            pre = _limits_preexec(self.limits)
-            self._transport = tp.Subprocess(
-                tp.child_argv("bot", self.path, self.sha256),
-                env=tp.child_env(),
-                preexec_fn=pre,
-                cwd=os.path.dirname(self.path),
-            )
+            argv = tp.child_argv("bot", self.path, self.sha256)
+            cwd = os.path.dirname(self.path)
+            if self.isolation["backend"] == "process":
+                pre = _limits_preexec(self.limits)
+                self._transport = tp.Subprocess(argv, env=tp.child_env(), preexec_fn=pre, cwd=cwd)
+            else:
+                # Walled off (#26): the bot file read-only, nothing writable but a private
+                # /tmp, no network; the limits are applied inside, so this runs from Windows.
+                why = iso_mod.available(self.isolation)
+                if why:
+                    raise iso_mod.IsolationUnavailable(why)
+                plan = iso_mod.wrap(
+                    argv,
+                    cfg=self.isolation,
+                    cwd=cwd,
+                    env=tp.child_env(),
+                    ro=[cwd],
+                    limits=self.limits,
+                )
+                self._plan = plan
+                self._transport = tp.Subprocess(plan.argv, env=plan.env, cwd=plan.cwd)
             hello = self._transport.request({"op": "hello"}, max(self.timeout_s, 30.0))
             if hello.get("identity", {}).get("bot_sha256") != self.sha256:
                 self._disqualify(f"bot refused to load: {hello.get('detail', hello)}")
@@ -201,6 +218,10 @@ class BotSeat(ExternalSeat):
         if self._transport is not None:
             getattr(self._transport, "kill", self._transport.close)()
             self._transport = None
+        plan = getattr(self, "_plan", None)
+        if plan is not None:
+            plan.kill()  # a container outlives its killed client
+            self._plan = None
 
     def _reset_agent(self, seed):
         if self.disqualified:
@@ -494,6 +515,7 @@ def build(
             max_overruns=m["max_overruns"],
             timeout_s=m["timeout_s"],
             limits=m["limits"],
+            isolation=m["isolation"],
             **common,
             **params,
         )

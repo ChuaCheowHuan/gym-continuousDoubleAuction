@@ -34,6 +34,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 
 import numpy as np
 
+from cda_rsi import isolation
 from cda_rsi.evolve import guard, islands, llm, meta
 from cda_rsi.evolve import proposer as proposer_mod
 from cda_rsi.evolve.archive import Archive
@@ -104,10 +105,23 @@ class Loop:
             raise FileNotFoundError(f"{root}: no Phase 4 state; run `init` first")
         cfg = self.state["settings"]
         self.meter = meter or llm.SpendMeter(cfg["mutator_cap_usd"])
-        self.backends = backends or {
-            "mutator": llm.build("mutator", cfg["mutator"], self.meter),
-            "architect": llm.build("architect", cfg["architect"], self.meter),
-        }
+        if backends is None:
+            backends = {
+                "mutator": llm.build("mutator", cfg["mutator"], self.meter),
+                "architect": llm.build("architect", cfg["architect"], self.meter),
+            }
+            # Reached only once the lock is lifted: a real LLM's candidates never run
+            # without OS-level isolation (#26), whatever the lock says.
+            real = [r for r, b in backends.items() if not isinstance(b, llm.ScriptedLLM)]
+            if real and evaluate_fn is None:
+                try:
+                    isolation.require_isolated(
+                        (cfg.get("limits") or {}).get("isolation"),
+                        f"Phase 4 with a real {' and '.join(real)}",
+                    )
+                except isolation.NotIsolated as exc:
+                    raise llm.IsolationRequired(str(exc)) from None
+        self.backends = backends
         self.evaluate_fn = evaluate_fn or self._default_evaluate
         self.clock = clock
 
