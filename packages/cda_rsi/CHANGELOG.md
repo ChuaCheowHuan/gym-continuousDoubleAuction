@@ -6,6 +6,10 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **D10: a stronger end charge in the no-information markets** (2026-12-08, Huan's choice after
+  D9's no-harm diagnostic). New L0 part `flatten_strong` (needs `flatten`) sets `rsi_flatten` to
+  coeff 0.2 over the last 128 steps (0.02 over 64 before); arm `D10` (D9 + flatten_strong),
+  control D9. No evaluator change (digest 25f2d3f7). [docs/l0.md](docs/l0.md).
 - **Results: L0 arm D9 under panel version 5** (2026-12-08, Huan's PC). The verbatim report, the
   curve and the best-row cells are in `docs/results/l0_d9_20261208/`, and a new section is in
   `docs/l0.md`. D9 is added to the arms ledger. D9 fails look 1 (+0.016%, p 0.33), with no gain over
