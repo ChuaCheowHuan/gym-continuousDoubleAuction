@@ -52,6 +52,12 @@ changes is readable from its name:
   computed in the module from the observation's recent-trade block and added to the inputs of
   `pi` and `vf` through zero-initialised maps. No observation or evaluator change. Added
   2026-12-07 (D7): the D arms could not tell the no-information markets from the dial ones.
+- `flow`: the `rsi_flow` extension (`flow.py`): the predictor's order-flow features (signed
+  volume over 1, 4 and 16 steps and since the episode began, touch and depth imbalance, the mid's
+  move), computed in the module from the newest book frame with the last 16 steps' signed volume
+  kept as recurrent state, and added to the inputs of `pi` and `vf` through zero-initialised maps.
+  No observation or evaluator change. Added 2026-12-08 (D8): the predictor's largest weight is
+  16-step flow, which the observation's 4 frames and 16 prints (about 5 steps) cannot show.
 - `quiet`: the `rsi_quiet` extension (`quiet.py`) charges, in training only, a position held
   on any step the agent's own tape reads fewer than 2 prints per step. D7's fallback.
 - `gentle`: a smaller learning rate (2e-5) and entropy bonus (0.003 falling to 0.001 over 100
@@ -131,6 +137,7 @@ PARTS: Dict[str, Dict[str, Any]] = {
     "flatten": {},
     "activity": {},
     "quiet": {},
+    "flow": {},
     "panel_bots": {},
     "llm_bots": {},
     "regime_mix": {},
@@ -239,6 +246,13 @@ ARMS: Dict[str, Dict[str, Any]] = {
         "parts": _A1
         + ["dial_market", "regime_mix", "step_charge", "flatten", "book_aux", "activity"],
         "note": "D6 with how busy the market is as an input (prints per step, from the tape)",
+    },
+    # Huan, 2026-12-08: D8 is D6-noaux with the predictor's order-flow features and a 16-step
+    # memory of signed volume inside the module ("module with memory": no observation or
+    # evaluator change). D6-noaux is its control.
+    "D8": {
+        "parts": _A1 + ["dial_market", "regime_mix", "step_charge", "flatten", "flow"],
+        "note": "D6-noaux with order flow over 1, 4 and 16 steps and since the start as inputs",
     },
     "D7q": {
         "parts": _A1

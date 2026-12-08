@@ -30,6 +30,14 @@ never rewritten (CLAUDE.md rule 6).
   D6 (2026-12-07): sd 0.1198%, evaluation sem 0.0306%, recorded in
   `docs/results/noise_floor_D6/` and `docs/phase2.md`; closes #30.
 
+- **D8: order flow with a 16-step memory** (2026-12-08, Huan: "module with memory"). New gym-CDA
+  extension `rsi_flow` (`cda_rsi/l0/flow.py`, module mixin): the predictor's signed flow over 1,
+  4 and 16 steps and since the start, touch and depth imbalance and the mid's move, computed from
+  the newest book frame with the last 16 steps' signed volume kept as the module's recurrent
+  state, added to the inputs of `pi` and `vf` through zero-initialised maps; no observation or
+  evaluator change. New L0 part `flow`; arm `D8` (D6-noaux + flow). Why: the predictor's largest
+  weight is 16-step flow, which the observation (4 frames, 16 prints) cannot show.
+  [docs/l0.md](docs/l0.md).
 - **D7: market activity as an input** (2026-12-07, Huan: pure RL, the input feature, the
   stay-flat charge as fallback). New gym-CDA extensions `rsi_activity` (`cda_rsi/l0/activity.py`,
   module mixin: prints per step and two shares from the observation's recent-trade block, added
