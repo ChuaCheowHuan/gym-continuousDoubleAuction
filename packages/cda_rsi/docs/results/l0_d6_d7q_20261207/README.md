@@ -8,7 +8,7 @@ All three fail look 1 (0 of 18 checkpoints each). Evaluator `25f2d3f7`, validati
   ("iterations" counts progress rows, including D6's rows retrained after the restart.)
 - `reports/report_d7q/`: `l0 report` for D7q (control D7), with D7, D6 and D5 beside it.
 - `D7q/selfsup_last.json`: D7q's head at the last iteration (rounded on the PC).
-- `D7q/summary.md`: D7q's verdict, best-row cells against D7 and D6, edge-cell trading, head R².
+- `D7q/summary.md`: D7q's verdict and best-row cells, transcribed; `D7q/best_row_vs_D7_D6.md`: the PC's cell table verbatim, every cell.
 - `D7q/quiet_check.py`: the cloud check below.
 - The D6 noise floor (cda_rsi #30) is in [../noise_floor_D6/](../noise_floor_D6/); D7 is in
   [../l0_d3_d7_20261207/](../l0_d3_d7_20261207/).
