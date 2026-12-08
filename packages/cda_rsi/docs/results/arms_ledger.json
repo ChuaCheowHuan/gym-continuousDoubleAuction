@@ -231,6 +231,17 @@
       "source": "docs/results/l0_d6_d7q_20261207/D7q/; PC report_d7q",
       "note": "t p 0.59; no-harm -0.29/-0.56/-0.73%",
       "date": "2026-12-08"
+    },
+    {
+      "arm": "D8",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "fail",
+      "edge": -0.0014705240239047638,
+      "seeds": 3,
+      "source": "docs/results/l0_d8_20261208/report_d8",
+      "note": "look at 3 seeds; t p 0.995; 0/3 seeds passed the gate",
+      "date": "2026-12-08"
     }
   ],
   "replications": []
