@@ -209,6 +209,29 @@ def test_a_scripted_member_plays_its_seat(tmp_path):
         S.scripted_member({"name": "x", "kind": "nope"})
 
 
+def test_a_regime_with_its_own_opponent_mix_plays_it(tmp_path):
+    """cda_rsi.l0 arm D9: the panel's bots only in the markets without a fundamental. A regime
+    that carries `opponent_mix` seats that mix; the others keep the state's (the league)."""
+    st = S.initial("bots_no_info")
+    st["population"] = [S.scripted_member({"name": "still", "kind": "idle"})]
+    quiet = R.make({"noise_traders.arrival_prob": 0.9})
+    st["regimes"] = [
+        dict(R.base(), weight=1.0),
+        dict(quiet, weight=0.0, opponent_mix=[{"member": "still", "weight": 1.0}]),
+    ]
+    wrapped, path = _wrapper(tmp_path, st)
+    wrapped.reset(seed=3)
+    assert wrapped.regime_name == R.BASE_NAME
+    assert all(m is None for m in wrapped.seat_members().values())
+    st["regimes"][0]["weight"], st["regimes"][1]["weight"] = 0.0, 1.0
+    wrapped, _ = _wrapper(tmp_path, st)
+    wrapped.reset(seed=3)
+    assert wrapped.regime_name == quiet["name"]
+    assert wrapped.seat_members() == {"agent_2": "still", "agent_3": "still"}
+    # The extra key does not reach the market.
+    assert "opponent_mix" not in R.env_overrides(st["regimes"][1])
+
+
 def test_regimes_are_drawn_by_weight(tmp_path):
     st = S.initial("curriculum")
     hard = R.make({"informed_traders.count": 3, "fundamental.jump_prob": 0.04})
