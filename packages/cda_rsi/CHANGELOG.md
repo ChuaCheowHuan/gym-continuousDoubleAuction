@@ -6,6 +6,9 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: L0 arm D8 under panel version 5** (2026-12-08, Huan's PC). The verbatim report is in
+  `docs/results/l0_d8_20261208/`, and a new section is in `docs/l0.md`. D8 is added to the arms ledger
+  (panel version 5: 12 arms). D8 fails look 1 with an edge of −0.147% (p 0.995), 0.167% below D6-noaux.
 - **OS-level isolation of LLM-written code** (2026-12-08, #26 option A, #23; Huan: proceed). New
   module `cda_rsi/isolation.py`:
   - Three backends: `bwrap` (Linux), `wsl` (bubblewrap inside WSL2, from Windows) and `docker`
