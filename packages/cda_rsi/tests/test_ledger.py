@@ -165,7 +165,7 @@ def test_arms_added_after_a_replication_raise_the_bar():
 def test_the_shipped_ledger_holds_every_judged_arm():
     data = ledger.load(ledger.DEFAULT_LEDGER)
     v5 = {a["arm"] for a in ledger.arms_on(data, 5)}
-    assert {"D0", "D1", "D2", "D3", "D4", "D5", "D6", "D6-noaux", "D7"} <= v5
+    assert {"D0", "D1", "D2", "D3", "D4", "D5", "D6", "D6-noaux", "D7", "D7q"} <= v5
     assert {a["digest"] for a in ledger.arms_on(data, 5)} == {"25f2d3f7"}
     # The one validation pass so far, and what became of it.
     passes = [a for a in data["arms"] if a["decision"] == "pass"]
@@ -245,3 +245,90 @@ def test_command_line(tmp_path, monkeypatch, capsys):
     assert "replication D8 salt 1: pass" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         ledger.main(["--ledger", str(path), "replicate", "--arm", "D8", "--salt", "2"])
+
+
+# --- entries from an `l0 report` ------------------------------------------------------------
+
+DIGEST = "25f2d3f7" + "0" * 56
+
+
+def fake_report(arms, digest=DIGEST):
+    """`l0 report`'s report.json, reduced to what the ledger reads: per arm its seed plan."""
+    out = []
+    for name, plan in arms.items():
+        out.append({"name": name, "path": f"runs/{name}/curve", "records": [], "seedplan": plan})
+    return {"digest": digest, "control": None, "arms": out}
+
+
+def plan(*looks):
+    """A seed plan from (seeds, mean, decision) per look; the last look decides."""
+    ls = [{"seeds": n, "mean": m, "p_t": 0.2, "gate_passes": 0, "decision": d} for n, m, d in looks]
+    if ls[-1]["decision"] == "more":
+        return {"decision": "incomplete", "looks": ls, "seeds_needed": 5}
+    return {"decision": ls[-1]["decision"], "looks": ls, "seeds_used": ls[-1]["seeds"]}
+
+
+def test_an_entry_from_a_report_copies_the_last_look():
+    rep = fake_report(
+        {
+            "D8": plan((3, 0.0004, "more")),
+            "D9": plan((3, -0.0001, "fail")),
+            "D7": plan((3, 0.0003, "more"), (5, 0.0005, "pass")),
+        }
+    )
+    data = {"arms": [], "replications": []}
+    e8 = ledger.add_from_report(data, rep, "D8", 5, source="docs/results/x/report.json")
+    assert (e8["decision"], e8["edge"], e8["seeds"]) == ("more", 0.0004, 3)
+    assert e8["digest"] == "25f2d3f7" and e8["panel_version"] == 5
+    assert e8["source"] == "docs/results/x/report.json"
+    assert "t p 0.2" in e8["note"]
+    e9 = ledger.add_from_report(data, rep, "D9", 5, source="b")
+    assert (e9["decision"], e9["edge"], e9["seeds"]) == ("fail", -0.0001, 3)
+    e7 = ledger.add_from_report(data, rep, "D7", 5, source="c")
+    assert (e7["decision"], e7["edge"], e7["seeds"]) == ("pass", 0.0005, 5)
+    assert ledger.tried(data, 5) == 3
+
+
+def test_a_report_entry_refuses_what_it_cannot_copy():
+    rep = fake_report({"D8": {"decision": "incomplete", "looks": [], "seeds_needed": 3}})
+    data = {"arms": [], "replications": []}
+    with pytest.raises(ValueError, match="no look"):
+        ledger.add_from_report(data, rep, "D8", 5)
+    with pytest.raises(ValueError, match="not in the report"):
+        ledger.add_from_report(data, rep, "D9", 5)
+    # Another evaluator than the arms already judged on this panel version.
+    ledger.add_arm(data, "D6", 5, "fail", digest="25f2d3f7")
+    other = fake_report({"D8": plan((3, 0.0, "fail"))}, digest="ab" * 32)
+    with pytest.raises(ValueError, match="digest"):
+        ledger.add_from_report(data, other, "D8", 5)
+    assert ledger.tried(data, 5) == 1
+
+
+def test_the_same_judgement_is_not_added_twice():
+    """A driver re-run after a crash must not append the same look again."""
+    data = {"arms": [], "replications": []}
+    rep = fake_report({"D8": plan((3, 0.0004, "more"))})
+    ledger.add_from_report(data, rep, "D8", 5, source="s")
+    with pytest.raises(ValueError, match="already"):
+        ledger.add_from_report(data, rep, "D8", 5, source="s")
+    # Look 2 of the same arm is a new judgement.
+    rep2 = fake_report({"D8": plan((3, 0.0004, "more"), (5, 0.0006, "pass"))})
+    ledger.add_from_report(data, rep2, "D8", 5, source="s2")
+    assert [a["seeds"] for a in data["arms"]] == [3, 5]
+
+
+def test_command_line_from_a_report(tmp_path, capsys):
+    path = tmp_path / "ledger.json"
+    rep = tmp_path / "report.json"
+    rep.write_text(json.dumps(fake_report({"D9": plan((3, -0.0001, "fail"))})))
+    args = ["--ledger", str(path), "add", "--arm", "D9", "--from-report", str(rep)]
+    assert ledger.main(args + ["--panel-version", "5"]) == 0
+    entry = ledger.load(str(path))["arms"][0]
+    assert (entry["decision"], entry["edge"], entry["source"]) == ("fail", -0.0001, str(rep))
+    assert "1 arms tried" in capsys.readouterr().out
+    # Re-running the same command changes nothing and says so.
+    assert ledger.main(args + ["--panel-version", "5"]) == 0
+    assert "already" in capsys.readouterr().out
+    assert len(ledger.load(str(path))["arms"]) == 1
+    with pytest.raises(SystemExit):
+        ledger.main(["--ledger", str(path), "add", "--arm", "D9"])
