@@ -3,13 +3,14 @@ replication before a candidate may spend the sealed test split.
 
     python -m cda_rsi.ledger show
     python -m cda_rsi.ledger add --arm D8 --decision fail --edge 0.0001 --source docs/l0.md
+    python -m cda_rsi.ledger add --arm D8 --from-report docs/results/l0_d8_<date>/report.json
     python -m cda_rsi.ledger replicate --arm D8 --checkpoint CK --module policy_0 --salt 1 \\
         --workers 4 --out runs/D8/replication.json
     python -m cda_rsi.ledger ready --arm D8
 
 Why: the seed plan (`seedplan.py`) bounds the error of one arm's test. It says nothing about how
-many arms were tried before it. Panel version 5's validation cells have judged ten arms (D0 to
-D7, D6-noaux, D3 capped), and the markets, thresholds and charges of later arms were chosen after
+many arms were tried before it. Panel version 5's validation cells had judged eleven arms by
+2026-12-08 (D0 to D7, D6-noaux, D7q, D3 capped), and the markets, thresholds and charges of later arms were chosen after
 reading earlier arms' cell tables. The more arms are judged on the same cells, the likelier one
 passes by luck. Panel version 4 showed the cost: A5 with a 20-lot cap passed look 2 on
 validation and lost on the sealed test (-0.0725%, 0 of 30 rows).
@@ -123,6 +124,69 @@ def add_arm(
     }
     data["arms"].append(entry)
     return entry
+
+
+def _decision_of(plan: Dict[str, Any]) -> Dict[str, Any]:
+    """The seed plan's last look, which is the judgement: `pass`, `fail` or `more`."""
+    looks = plan.get("looks") or []
+    if not looks:
+        raise ValueError(
+            f"the seed plan took no look yet ({plan.get('decision')}, "
+            f"{plan.get('seeds_needed')} seeds needed): nothing was judged"
+        )
+    last = looks[-1]
+    if last["decision"] not in DECISIONS:
+        raise ValueError(f"unknown seed-plan decision {last['decision']!r}")
+    return last
+
+
+def add_from_report(
+    data: Dict[str, Any],
+    report: Dict[str, Any],
+    arm: str,
+    panel_version: int,
+    source: Optional[str] = None,
+    note: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Append `arm`'s judgement as `l0 report` wrote it (its `report.json`): the seed plan's
+    last look gives the decision, the seed mean of edge scores and the seeds; the report's
+    evaluator digest is kept. Refused: an arm the report does not hold, a plan with no look, a
+    digest other than the one this panel version's arms were judged under, and an entry the
+    ledger already holds (so a driver that runs again after a crash adds nothing)."""
+    found = [a for a in report.get("arms", []) if a.get("name") == arm]
+    if not found:
+        names = [a.get("name") for a in report.get("arms", [])]
+        raise ValueError(f"{arm!r} is not in the report (it holds {names})")
+    last = _decision_of(found[0]["seedplan"])
+    digest = (report.get("digest") or "")[:8] or None
+    known = {a.get("digest") for a in arms_on(data, panel_version)} - {None}
+    if digest and known and digest not in known:
+        raise ValueError(
+            f"the report's evaluator digest {digest} is not the one panel version "
+            f"{panel_version}'s arms were judged under ({sorted(known)})"
+        )
+    edge = float(last["mean"])
+    seeds = int(last["seeds"])
+    for a in arms_on(data, panel_version):
+        if a["arm"] == arm and a["decision"] == last["decision"] and a.get("seeds") == seeds:
+            raise ValueError(f"{arm} at {seeds} seeds is already in the ledger ({a['date']})")
+    words = [f"look at {seeds} seeds"]
+    if last.get("p_t") is not None:
+        words.append(f"t p {last['p_t']:.3g}")
+    if last.get("gate_passes") is not None:
+        words.append(f"{last['gate_passes']}/{seeds} seeds passed the gate")
+    text = "; ".join(words) + (f"; {note}" if note else "")
+    return add_arm(
+        data,
+        arm,
+        panel_version,
+        last["decision"],
+        digest=digest,
+        edge=edge,
+        seeds=seeds,
+        source=source,
+        note=text,
+    )
 
 
 # --- replication ----------------------------------------------------------------------------
@@ -305,7 +369,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     sub.add_parser("show", help="every arm judged, per panel version, and k")
     a = sub.add_parser("add", help="append one arm's validation judgement")
     a.add_argument("--arm", required=True)
-    a.add_argument("--decision", required=True, choices=DECISIONS)
+    a.add_argument("--decision", default=None, choices=DECISIONS)
+    a.add_argument(
+        "--from-report",
+        default=None,
+        help="an `l0 report` report.json: decision, edge, seeds and digest come from it",
+    )
     a.add_argument("--panel-version", type=int, default=None, help="default: the shipped panel")
     a.add_argument("--digest", default=None)
     a.add_argument("--edge", type=float, default=None, help="mean edge score, as a fraction")
@@ -332,6 +401,29 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
     if args.cmd == "add":
         version = args.panel_version or _current_version()
+        if bool(args.decision) == bool(args.from_report):
+            raise SystemExit("give exactly one of --decision and --from-report")
+        if args.from_report:
+            with open(args.from_report) as fh:
+                report = json.load(fh)
+            try:
+                entry = add_from_report(
+                    data,
+                    report,
+                    args.arm,
+                    version,
+                    source=args.source or args.from_report,
+                    note=args.note,
+                )
+            except ValueError as exc:
+                if "already in the ledger" not in str(exc):
+                    raise SystemExit(str(exc))
+                print(f"{exc}: nothing added")
+                return 0
+            save(data, path)
+            print(json.dumps(entry))
+            print(f"panel version {version}: {tried(data, version)} arms tried")
+            return 0
         entry = add_arm(
             data,
             args.arm,
