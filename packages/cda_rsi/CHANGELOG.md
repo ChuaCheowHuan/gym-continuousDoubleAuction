@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: L0 arms D6, D6-noaux and D7q under panel version 5** (2026-12-07/08, Huan's PC).
+  `docs/results/l0_d6_d7q_20261207/` (D6 report, the head's last R², D7q's verdict and cells,
+  a cloud check that the quiet charge fires) and a new section in `docs/l0.md`; D7q added to the
+  arms ledger. All three fail look 1: no edge from scratch, the head adds nothing measurable, and
+  D7q trades and holds more in the no-information markets than D7.
 - **Results: L0 arms D3, D4, D5 and D7 under panel version 5** (2026-12-06/07, Huan's PC, Huan:
   record them). `docs/results/l0_d3_d7_20261207/` (reports, curves, seed plans, the D3 20-lot
   overlay check, best-row cell tables, PC drivers) and a new section in `docs/l0.md`. All four

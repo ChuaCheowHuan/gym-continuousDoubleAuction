@@ -220,6 +220,17 @@
       "source": "PC report_d7",
       "note": "t p 0.51; no-harm -0.44/-0.32/-0.12%",
       "date": "2026-12-07"
+    },
+    {
+      "arm": "D7q",
+      "panel_version": 5,
+      "digest": "25f2d3f7",
+      "decision": "fail",
+      "edge": -8.3e-05,
+      "seeds": 3,
+      "source": "docs/results/l0_d6_d7q_20261207/D7q/; PC report_d7q",
+      "note": "t p 0.59; no-harm -0.29/-0.56/-0.73%",
+      "date": "2026-12-08"
     }
   ],
   "replications": []
