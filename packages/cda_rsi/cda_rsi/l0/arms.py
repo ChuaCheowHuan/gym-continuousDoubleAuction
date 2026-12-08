@@ -53,6 +53,10 @@ changes is readable from its name:
   episode's last 64 steps in the markets without a fundamental (`flatten.py`). Needs
   `regime_mix`. Added 2026-12-06: D4 ended those episodes about 10 lots long or short and lost
   about 0.04% selling them, three to seven times the no-harm margin.
+- `flatten_strong`: with `flatten`, its charge at `FLATTEN_STRONG` (coeff 0.2, ten times the
+  default, over the last 128 steps instead of 64). Added 2026-12-08 for D10 (Huan's choice
+  after D9's diagnostic): D9's high-edge modules ended the no-information episodes holding
+  117-277 lots and lost 0.29-0.74% liquidating them, though `flatten` at 0.02 was on.
 - `activity`: the `rsi_activity` extension (`activity.py`): prints per step and two shares,
   computed in the module from the observation's recent-trade block and added to the inputs of
   `pi` and `vf` through zero-initialised maps. No observation or evaluator change. Added
@@ -140,6 +144,7 @@ PARTS: Dict[str, Dict[str, Any]] = {
     "anchor_strong": {},
     "anchor_edge": {},
     "flatten": {},
+    "flatten_strong": {},
     "activity": {},
     "quiet": {},
     "flow": {},
@@ -271,7 +276,24 @@ ARMS: Dict[str, Dict[str, Any]] = {
         "parts": _A1 + ["dial_market", "regime_mix", "step_charge", "flatten", "bots_no_info"],
         "note": "D6-noaux with the panel's bots as opponents in the no-information markets",
     },
+    # Huan, 2026-12-08 (after D9's diagnostic): D9 with ten times the end-of-episode inventory
+    # charge in the no-information markets, over twice the window. D9 is its control.
+    "D10": {
+        "parts": _A1
+        + [
+            "dial_market",
+            "regime_mix",
+            "step_charge",
+            "flatten",
+            "bots_no_info",
+            "flatten_strong",
+        ],
+        "note": "D9 with the no-information end charge at 0.2 over the last 128 steps",
+    },
 }
+
+#: `flatten_strong`'s `rsi_flatten` settings (D10): ten times the default charge, twice the window.
+FLATTEN_STRONG = {"coeff": 0.2, "window": 128}
 
 #: Panel regimes `regime_mix` leaves out of training: a 60-step replay of one 64-row file, with
 #: its own tick and horizon, would teach the file rather than a market.

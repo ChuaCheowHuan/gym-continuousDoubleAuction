@@ -916,6 +916,25 @@ def test_d9_seats_the_panel_s_bots_only_in_the_no_information_markets(tmp_path):
         config.prepare("D9", str(tmp_path / "y"), steps=4096, extra_parts=["panel_bots"])
 
 
+def test_d10_is_d9_with_a_stronger_end_charge(tmp_path):
+    from cda_rsi.l0 import flatten
+
+    assert set(arms.parts("D10")) - set(arms.parts("D9")) == {"flatten_strong"}
+    assert set(arms.parts("D9")) - set(arms.parts("D10")) == set()
+    over = config.prepare("D10", str(tmp_path / "d10"), steps=4096)["overrides"]
+    d9 = config.prepare("D9", str(tmp_path / "d9"), steps=4096)["overrides"]
+    assert over["extension_settings"][flatten.NAME] == {"coeff": 0.2, "window": 128}
+    assert d9["extension_settings"][flatten.NAME] == flatten.DEFAULTS
+    flatten.validate(over["extension_settings"][flatten.NAME], None)
+    # Apart from the charge (and the state file's path), the same run.
+    strip = {"extension_settings"}
+    assert {k: v for k, v in over.items() if k not in strip} == {
+        k: v for k, v in d9.items() if k not in strip
+    }
+    with pytest.raises(ValueError, match="flatten_strong"):
+        config.prepare("D0", str(tmp_path / "x"), steps=4096, extra_parts=["flatten_strong"])
+
+
 def _dial_episode(steps=80, seed=3):
     """A passive seat's observations and the predictor's public features, step by step, in the
     dial market against random seats."""
