@@ -780,6 +780,36 @@ def test_the_sandbox_refuses_to_start_where_it_has_no_limits(tmp_path, monkeypat
     assert stopped and "refuses to start" in why
 
 
+def test_rays_object_store_is_kept_under_the_file_size_cap(tmp_path):
+    # Ray backs its object store with one /dev/shm file of 30% of RAM; over RLIMIT_FSIZE the
+    # raylet dies and every candidate run failed at ray.init on a 16 GB machine.
+    src = tmp_path / "c.py"
+    src.write_text(GOOD)
+    seen = {}
+
+    def runner(cmd, **kw):
+        seen.update(kw)
+        return subprocess.CompletedProcess(cmd, 1)
+
+    sandbox.train(str(src), str(tmp_path / "run"), 0, noise_floor.TIERS["screen"], runner=runner)
+    cap = int(seen["env"][sandbox.RAY_STORE_CAP])
+    assert 0 < cap < sandbox.DEFAULT_LIMITS["file_mb"] * 2**20
+    assert sandbox.object_store_env({"file_mb": 0}, {}) == {}
+    assert sandbox.object_store_env({"file_mb": 8}, {sandbox.RAY_STORE_CAP: "100"}) == {}
+
+
+@pytest.mark.skipif(
+    not os.environ.get("CDA_RSI_TRAIN") or not sandbox.limits_supported(),
+    reason="trains: set CDA_RSI_TRAIN=1 (POSIX only)",
+)
+def test_a_candidate_trains_one_iteration_under_the_default_limits(tmp_path):
+    src = tmp_path / "c.py"
+    src.write_text(GOOD)
+    tier = {"agents": 4, "max_step": 64, "iters": 1}
+    res = sandbox.train(str(src), str(tmp_path / "run"), 0, tier, limits={"wall_s": 900})
+    assert res["exit"] == 0 and res["checkpoint"], (tmp_path / "run" / "train.log").read_text()
+
+
 def test_a_candidate_with_crlf_line_endings_matches_its_file_hash(tmp_path):
     # Written on Windows (or checked out with autocrlf): the hash is of the bytes on disk (#36).
     path = tmp_path / "c.py"
