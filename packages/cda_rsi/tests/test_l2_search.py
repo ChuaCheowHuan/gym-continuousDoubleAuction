@@ -204,6 +204,52 @@ def test_a_search_runs_resumes_and_finds_a_candidate(tmp_path, one_module):
     assert "member 3" in S.report(state)
 
 
+def test_a_search_continues_a_finished_one_from_its_last_generation(tmp_path, one_module):
+    cfg = S.settings({"population": 4, "generations": 2, "full_top": 1, "parallel": 1})
+    first = str(tmp_path / "s1")
+    _run_stub(first, cfg, lambda m, stage: 1e-4 * m)
+    # Member 1 ended on a method the next search leaves out, and the PC records paths relative
+    # to the search's own folder.
+    path = os.path.join(first, S.STATE)
+    prev = json.load(open(path))
+    for L in prev["members"]:
+        L["history"][-1]["checkpoint"] = f"member{L['id']}/chkpt/last"
+    prev["members"][1]["history"][-1]["params"]["method"] = "ppo_discorl"
+    json.dump(prev, open(path, "w"))
+    sha = S.sha256_file(path)
+    out = str(tmp_path / "s2")
+    cfg2 = S.settings(dict(cfg, start_from="../s1", start_sha256=sha, base_seed=7, generations=1))
+    st = S.initial(cfg2, S.space(["ppo"]), out, lambda c: {"policy_0": c})
+    assert st["start"] == {"from": "../s1", "sha256": sha, "generation": 1}
+    ends = {L["id"]: L["history"][-1] for L in prev["members"]}
+    best = max((i for i in ends if i != 1), key=lambda i: ends[i]["fitness"])
+    for L in st["members"]:
+        src = best if L["id"] == 1 else L["id"]
+        want = os.path.normpath(os.path.join(first, f"member{src}", "chkpt", "last"))
+        assert L["init_from"] == {"policy_0": want}
+        assert L["parent"]["id"] == src and L["run"] == 0 and L["history"] == []
+        assert L["params"]["method"] == "ppo"
+        if L["id"] != 1:
+            assert L["params"] == ends[L["id"]]["params"]
+    # The continued search runs, and its report says where it started.
+    os.makedirs(out)
+    plan = {"settings": cfg2, "space": S.space(["ppo"]), "no_harm_margin": 1e-4}
+    json.dump(plan, open(os.path.join(out, S.PLAN), "w"))
+    state = S.run(
+        out,
+        train=_stub_train,
+        scorer=_stub_scorer(lambda m, stage: 0.0),
+        module_dirs=lambda c: {"policy_0": c},
+        plan_check=False,
+    )
+    assert state["generation"] == 1 and "Continues `../s1`" in S.report(state)
+    # A start that changed after the plan was written is refused.
+    with pytest.raises(SystemExit, match="changed after the plan"):
+        S.initial(dict(cfg2, start_sha256="0" * 64), S.space(["ppo"]), out)
+    rec = S.plan_record(cfg2, S.space(["ppo"]))
+    assert rec["start_points"] == {"continue": "../s1", "state_sha256": sha}
+
+
 def test_the_schedule_follows_each_copy_back_to_its_parent():
     state = {
         "members": [
