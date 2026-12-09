@@ -1,0 +1,356 @@
+"""The L2 search (docs/l2_search.md): its space, members, fitness, selection, resume and plan, and
+the two extensions it adds (the training position limit and the privileged critic)."""
+
+import json
+import os
+
+import numpy as np
+import pytest
+
+from cda_rsi.evaluator import panel as panel_mod
+from cda_rsi.evaluator import play
+from cda_rsi.l0 import arms, poslimit, privileged
+from cda_rsi.l0 import search as S
+
+TRAIN = os.environ.get("CDA_RSI_TRAIN") == "1"
+
+
+def _env(regime: str):
+    pan = panel_mod.load_panel()
+    reg = next(r for r in panel_mod.regimes(pan, "validation") if r["name"] == regime)
+    return play.make_env(dict(panel_mod.env_for(pan, reg), num_of_agents=4))
+
+
+# --- the space ------------------------------------------------------------------------------
+
+
+def test_samples_and_perturbations_stay_in_the_space_and_repeat():
+    sp = S.space(["ppo", "ppo_cbp"])
+    a = S.sample(sp, np.random.default_rng(1))
+    assert a == S.sample(sp, np.random.default_rng(1))
+    for _ in range(50):
+        a = S.perturb(sp, a, np.random.default_rng(len(str(a))), 1.2)
+        for k, dim in sp.items():
+            if "choice" in dim:
+                assert a[k] in dim["choice"]
+            else:
+                lo, hi = dim.get("log") or dim["uniform"]
+                assert lo <= a[k] <= hi
+    assert set(S.D9_POINT) == set(S.SPACE)
+
+
+def test_curriculum_weights_split_the_markets_and_seat_the_bots(tmp_path):
+    from cda_rsi.l0 import config
+
+    over = config.build_overrides("D9", str(tmp_path))
+    st = json.load(open(over["extension_settings"]["rsi_curriculum"]["state_file"]))
+    S.curriculum_weights(st, 0.3, 0.6)
+    info = [r for r in st["regimes"] if (r["env"].get("exogenous") or {}).get("enabled")]
+    none = [r for r in st["regimes"] if r not in info]
+    assert sum(r["weight"] for r in none) == pytest.approx(0.3)
+    assert sum(r["weight"] for r in info) == pytest.approx(0.7)
+    for r in none:
+        mix = {m["member"]: m["weight"] for m in r["opponent_mix"]}
+        assert mix["league"] == pytest.approx(0.4) and sum(mix.values()) == pytest.approx(1.0)
+    for r in info:
+        assert "opponent_mix" not in r
+    # D9's own point is D9: 3 of 7 markets without information, the bots at 0.8.
+    st2 = json.load(open(over["extension_settings"]["rsi_curriculum"]["state_file"]))
+    before = [(r["name"], r["weight"], r.get("opponent_mix")) for r in st2["regimes"]]
+    S.curriculum_weights(st2, S.D9_POINT["no_info_weight"], S.D9_POINT["bots_share"])
+    after = [(r["name"], r["weight"] * 7, r.get("opponent_mix")) for r in st2["regimes"]]
+    for (n0, w0, m0), (n1, w1, m1) in zip(before, after):
+        assert n0 == n1 and w1 == pytest.approx(w0)
+        if m0:
+            assert [e["member"] for e in m0] == [e["member"] for e in m1]
+            for e0, e1 in zip(m0, m1):
+                assert e1["weight"] == pytest.approx(e0["weight"])
+
+
+def test_a_member_is_d9_with_its_knobs_the_cap_and_its_start(tmp_path):
+    from gym_continuousDoubleAuction.train.cli import _parse_args
+
+    from cda_rsi import noise_floor
+
+    cfg = S.settings({"speed": False})
+    params = dict(S.D9_POINT, privileged=True, method="ppo_cbp", flatten_coeff=0.1, lr=1e-4)
+    over = S.member_overrides(params, str(tmp_path), cfg, {"policy_0": "/m0", "policy_1": "/m1"})
+    on = over["extensions_enabled"]
+    for name in ("rsi_curriculum", "rsi_flatten", "cbp", poslimit.NAME, privileged.NAME):
+        assert name in on
+    assert over["extension_settings"]["rsi_flatten"] == {"coeff": 0.1, "window": 64}
+    assert over["extension_settings"][poslimit.NAME] == {"max_position": 50, "trained_seats": 2}
+    assert over["lr"] == 1e-4 and over["init_weights_from"] == {
+        "policy_0": "/m0",
+        "policy_1": "/m1",
+    }
+    plain = S.member_overrides(S.D9_POINT, str(tmp_path / "plain"), cfg)
+    assert (
+        privileged.NAME not in plain["extensions_enabled"]
+        and "cbp" not in plain["extensions_enabled"]
+    )
+    # gym-CDA takes it.
+    path = noise_floor.write_config(plain, str(tmp_path / "o.json"))
+    c = _parse_args(
+        ["--agents", "4", "--trained-agents", "2", "--max-step", "512", "--iters", "1"]
+        + ["--config", path, "--log-base-dir", str(tmp_path / "log")]
+    )
+    assert poslimit.NAME in c.extensions_enabled and c.chkpt_freq == cfg["chunk_iters"]
+
+
+# --- fitness, selection, candidates ---------------------------------------------------------
+
+
+def test_fitness_is_edge_less_ten_times_the_no_harm_shortfall():
+    m = 1e-4
+    assert S.fitness(6e-4, -3e-4, m, 10) == pytest.approx(6e-4 - 10 * 2e-4)  # -0.14%
+    assert S.fitness(6e-4, -0.5e-4, m, 10) == pytest.approx(6e-4)  # inside the margin
+    assert S.fitness(None, 0.0, m, 10) is None
+
+
+def _members(n, trades):
+    return [
+        {
+            "id": i,
+            "params": dict(S.D9_POINT),
+            "run": 0,
+            "run_start_gen": 0,
+            "init_from": None,
+            "parent": None,
+            "history": [{"generation": 0, "score": {"trades": trades[i]}}],
+        }
+        for i in range(n)
+    ]
+
+
+def test_the_bottom_copy_the_top_and_the_archive_keeps_the_odd_trader():
+    cfg = S.settings({"population": 6})
+    sp = S.space(["ppo"])
+    # Fitness 0..5 by id; member 0 (the worst) trades most unlike the best (member 5).
+    ms = _members(6, trades=[300, 20, 20, 20, 20, 20])
+    fit = {i: float(i) for i in range(6)}
+    ckpts = {i: f"/c{i}" for i in range(6)}
+    events = S.select(ms, fit, ckpts, 0, cfg, sp, module_dirs=lambda c: {"policy_0": c})
+    children = [e["child"] for e in events]
+    assert 0 not in children and children == [1, 2]  # 0 kept out; the next two replaced
+    assert all(e["parent"] in (4, 5) for e in events)
+    assert ms[1]["run"] == 1 and ms[1]["run_start_gen"] == 1
+    assert ms[1]["init_from"]["policy_0"] in ("/c4", "/c5")
+    # An unfit member ranks below every scored one and is never kept.
+    ms = _members(6, trades=[300, 20, 20, 20, 20, 20])
+    fit[0] = None
+    events = S.select(ms, fit, ckpts, 0, S.settings({"archive": 1}), sp, lambda c: {})
+    assert 0 in [e["child"] for e in events]
+
+
+def _stub_train(out, L, gen, cfg):
+    L["_rows"] = {"env_steps": 1, "wall_s": 1}
+    return f"/ckpt/m{L['id']}/r{L['run']}/g{gen}"
+
+
+def _stub_scorer(edges):
+    def scorer(spec, stage):
+        member = int(spec["name"].split("/m")[1].split("/")[0])
+        e = edges(member, stage)
+        return {"edge": e, "no_harm": 0.0, "trades": 10.0 + member, "status": "ok", "episodes": 1}
+
+    return scorer
+
+
+def _run_stub(out, cfg, edges, **kw):
+    os.makedirs(out, exist_ok=True)
+    plan = {"settings": cfg, "space": S.space(["ppo"]), "no_harm_margin": 1e-4}
+    json.dump(plan, open(os.path.join(out, S.PLAN), "w"))
+    return S.run(
+        out,
+        train=kw.get("train", _stub_train),
+        scorer=_stub_scorer(edges),
+        module_dirs=lambda c: {"policy_0": c},
+        plan_check=False,
+    )
+
+
+@pytest.fixture
+def one_module(monkeypatch):
+    from cda_rsi import noise_floor
+
+    monkeypatch.setattr(noise_floor, "trainable_modules", lambda c: ["policy_0"])
+
+
+def test_a_search_runs_resumes_and_finds_a_candidate(tmp_path, one_module):
+    cfg = S.settings({"population": 4, "generations": 3, "full_top": 1, "parallel": 1})
+    out = str(tmp_path / "s")
+    # Member 3 earns 0.05% at every stage; the rest 0.
+    edges = lambda m, stage: 5e-4 if m == 3 else 0.0  # noqa: E731
+    calls = []
+
+    def crashing(out_, L, gen, cfg_):
+        calls.append((L["id"], gen))
+        if gen == 1 and L["id"] == 2 and len([c for c in calls if c == (2, 1)]) == 1:
+            raise RuntimeError("power cut")
+        return _stub_train(out_, L, gen, cfg_)
+
+    with pytest.raises(RuntimeError, match="power cut"):
+        _run_stub(out, cfg, edges, train=crashing)
+    state = json.load(open(os.path.join(out, S.STATE)))
+    assert state["generation"] == 1  # generation 0 kept
+    state = _run_stub(out, cfg, edges, train=crashing)
+    assert state["generation"] == 3
+    # Generation 0 was not trained again after the restart.
+    assert calls.count((0, 0)) == 1
+    full = [h for L in state["members"] for h in L["history"] if h["full"]]
+    assert len(full) == 3  # one full score a generation
+    assert state["candidates"] and state["candidates"][0]["member"] == 3
+    assert "member 3" in S.report(state)
+
+
+def test_the_schedule_follows_each_copy_back_to_its_parent():
+    state = {
+        "members": [
+            {
+                "id": 0,
+                "history": [
+                    {"generation": 0, "run": 0, "params": {"a": 0}},
+                    {"generation": 1, "run": 0, "params": {"a": 0}},
+                ],
+            },
+            {
+                "id": 1,
+                "history": [
+                    {"generation": 0, "run": 0, "params": {"a": 1}},
+                    {"generation": 1, "run": 1, "params": {"a": 2}},
+                    {"generation": 2, "run": 1, "params": {"a": 2}},
+                ],
+            },
+        ],
+        "log": [{"generation": 0, "child": 1, "parent": 0}],
+    }
+    segs = S.lineage(state, 1, 2)
+    assert [(s["member"], s["generation"], s["params"]["a"]) for s in segs] == [
+        (0, 0, 0),
+        (1, 1, 2),
+        (1, 2, 2),
+    ]
+
+
+def test_a_plan_is_written_once_and_a_changed_plan_is_refused(tmp_path):
+    out = str(tmp_path / "s")
+    assert S.main(["plan", "--out", out, "--methods", "ppo", "--set", "population=4"]) == 0
+    plan = json.load(open(os.path.join(out, S.PLAN)))
+    assert plan["settings"]["population"] == 4 and plan["panel_version"] == 5
+    assert plan["evaluator_digest"].startswith("25f2d3f7")
+    with pytest.raises(SystemExit, match="exists"):
+        S.main(["plan", "--out", out, "--methods", "ppo"])
+    cfg = S.settings({"population": 4})
+    S.check_plan(out, cfg, S.space(["ppo"]))
+    with pytest.raises(SystemExit, match="does not match"):
+        S.check_plan(out, S.settings({"population": 5}), S.space(["ppo"]))
+
+
+# --- the position limit ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("limit", [3, 20])
+def test_the_limit_holds_the_trained_seats_and_leaves_the_others(limit):
+    env = _env("dial_settlement")
+    w = poslimit.PosLimitEnv(env, {"max_position": limit, "trained_seats": 2})
+    w.reset(seed=3)
+    rng = np.random.default_rng(0)
+    worst, others, cuts = 0, 0, 0
+    for _ in range(300):
+        acts = {}
+        for a in env.agents:
+            sp = env.action_spaces[a]
+            sp.seed(int(rng.integers(1 << 30)))
+            acts[a] = sp.sample()
+        _, _, te, tr, info = w.step(acts)
+        worst = max(worst, *(abs(env.traders[i].acc.net_position) for i in (0, 1)))
+        others = max(others, *(abs(env.traders[i].acc.net_position) for i in (2, 3)))
+        cuts += sum(info[a].get(poslimit.CUT, 0) for a in ("agent_0", "agent_1") if a in info)
+        if te.get("__all__") or tr.get("__all__"):
+            break
+    # Resting orders count toward the cap; a fill can overshoot by at most a lot or two.
+    assert worst <= limit + 2 and cuts > 0
+    assert others > limit + 2  # the opponents are not capped
+
+
+def test_the_limit_validates_and_matches_the_evaluator_overlay():
+    from cda_rsi.execution import overlay
+
+    phi = poslimit.phi(50)
+    assert phi == overlay.validate(dict(overlay.NEUTRAL, max_position=50))
+    assert phi["max_loss"] == 0.0 and phi["size_mult"] == 1.0
+    for bad in ({"max_position": 0, "trained_seats": 2}, {"max_position": 5, "trained_seats": 0}):
+        with pytest.raises(ValueError):
+            poslimit.validate(bad, None)
+
+
+# --- the privileged critic ------------------------------------------------------------------
+
+
+def test_the_critic_s_features_read_the_fundamental_only_where_there_is_one():
+    env = _env("dial_settlement")
+    env.reset(seed=5)
+    f = privileged.features(env, 0)
+    assert len(f) == privileged.K and f[0] == 1.0 and -2 <= f[1] <= 2 and f[4] == 1.0
+    quiet = _env("base")
+    quiet.reset(seed=5)
+    g = privileged.features(quiet, 0)
+    assert g[:3] == [0.0, 0.0, 0.0] and g[4] == 1.0
+    rows = privileged.rows([{privileged.INFO: f}, {}, None])
+    assert rows.shape == (3, privileged.K) and rows[1:].sum() == 0
+
+
+def test_the_critic_is_ppo_s_and_needs_a_stateless_encoder():
+    class Cfg:
+        algorithm = "appo"
+        encoder_type = "mlp"
+
+    with pytest.raises(ValueError, match="PPO"):
+        privileged.validate({}, Cfg())
+    Cfg.algorithm, Cfg.encoder_type = "ppo", "lstm"
+    with pytest.raises(ValueError, match="stateless"):
+        privileged.validate({}, Cfg())
+
+
+@pytest.mark.skipif(not TRAIN, reason="set CDA_RSI_TRAIN=1 to train")
+def test_the_privileged_critic_learns_from_its_features_and_stays_off_the_scored_module(tmp_path):
+    from gym_continuousDoubleAuction.train.cli import _parse_args
+    from gym_continuousDoubleAuction.train.train import train
+
+    from cda_rsi import noise_floor
+
+    cfg = S.settings({"speed": False})
+    over = S.member_overrides(dict(S.D9_POINT, privileged=True), str(tmp_path), cfg)
+    path = noise_floor.write_config(over, str(tmp_path / "o.json"))
+    c = _parse_args(
+        ["--agents", "4", "--trained-agents", "2", "--max-step", "64", "--iters", "1"]
+        + ["--config", path, "--log-base-dir", str(tmp_path / "log")]
+    )
+    algo, _ = train(c)
+    try:
+        learner = algo.learner_group._learner.module["policy_0"]
+        w = learner.rsi_privileged_vf.weight.detach().abs().sum().item()
+        assert w > 0  # moved off zero: the features reached the value function with gradient
+        # What the evaluator scores (the action distribution) does not read the critic's map.
+        import torch
+        from ray.rllib.core.columns import Columns
+
+        obs = torch.randn(8, learner.observation_space.shape[0])
+        before = learner.forward_inference({Columns.OBS: obs})[Columns.ACTION_DIST_INPUTS]
+        with torch.no_grad():
+            learner.rsi_privileged_vf.weight.mul_(100.0)
+        after = learner.forward_inference({Columns.OBS: obs})[Columns.ACTION_DIST_INPUTS]
+        assert torch.equal(before, after)
+    finally:
+        algo.stop()
+
+
+def test_the_extensions_are_found_by_gym_cda():
+    from gym_continuousDoubleAuction.train import extensions
+
+    names = extensions.available()
+    assert poslimit.NAME in names and privileged.NAME in names
+    # Both wrap the curriculum wrapper (wrappers apply in name order).
+    assert sorted(["rsi_curriculum", poslimit.NAME, privileged.NAME])[0] == "rsi_curriculum"
+    assert arms.TRAINED == poslimit.DEFAULTS["trained_seats"]
