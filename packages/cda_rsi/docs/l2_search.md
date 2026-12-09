@@ -1,0 +1,134 @@
+# The L2 search (population-based training from D9)
+
+Huan approved this plan on 2026-12-09 (project guide, "Proposal (9 Dec)"). The L2 loop is RL
+only, and it starts from D9. If it finds nothing within its budget, the next step is the same
+search started from D5. The code is `cda_rsi/l0/search.py`, with two new gym-CDA extensions:
+`rsi_poslimit` (`cda_rsi/l0/poslimit.py`) and `rsi_privileged` (`cda_rsi/l0/privileged.py`).
+
+## Why a search
+
+Five hand-made arms in a row, D6 to D10, failed the gate. Each one changed one knob, and a PC run
+took about 5 hours to tell us so. The cloud detectability check (9 Dec) showed that the market type
+is visible from the first step: the background market makers quote 2 ticks wide in the dial
+markets and are absent in the no-information markets. So the failure is in learning and reward,
+not in what the agent can see. A population-based search turns those knobs together, judged by the
+gate's own two numbers.
+
+## What a member is
+
+Each member is D9's recipe: the dial market, the regime mix, the step charge, the end-of-episode
+charge, and the panel's bots in the no-information markets. Each member has its own point in the
+search space, and every member trains under a 50-lot position cap.
+
+| Knob | Range | D9's value |
+| --- | --- | --- |
+| `method` | `ppo`, `ppo_cbp`, `ppo_discorl` | `ppo` |
+| `privileged` (critic sees the fundamental in training only) | on / off | off |
+| `lr` | log 1e-5 to 2e-4 | 5e-5 |
+| `entropy_coeff` | log 1e-3 to 3e-2 | 0.01 |
+| `flatten_coeff` (end charge in no-information markets) | log 0.01 to 0.3 | 0.02 |
+| `flatten_window` | 32, 64, 128, 256 steps | 64 |
+| `bots_share` (panel bots' share in no-information markets) | 0.4 to 1.0 | 0.8 |
+| `no_info_weight` (share of episodes without a fundamental) | 0.2 to 0.6 | 3/7 |
+
+Member 0 is D9 exactly, with the cap. Member 1 is D9 with the privileged critic. The other members
+are drawn from the space.
+
+- **`rsi_poslimit`** applies the evaluator's own overlay (`execution/overlay.py`, the one P5c
+  scores with) to the trained seats in training: `max_position` 50, every other overlay setting
+  neutral. Opponents are not capped. The fitness is scored with the same overlay, so a member
+  cannot earn edge from size the cap would remove (D10's lesson).
+- **`rsi_privileged`** is an asymmetric actor-critic. In training, the value head also reads five
+  features that the policy never sees: whether the market has a fundamental, the gap between
+  the fundamental and the mid, the position value, the exposure, and the time left. They enter
+  through a zero-initialised linear map, so the member starts as plain D9. The map exists only
+  on the learner's module; the policy that plays, and that the evaluator scores, is unchanged.
+
+## One generation
+
+1. **Train** every member `steps_per_gen` (102,400) more env steps, 3 at once. Each member's run
+   is a budgeted run in chunks under the watchdog (`learner.budget.train_to_budget`).
+2. **Screen**: each member's modules play 2 of each validation cell's 8 episodes through the
+   frozen evaluator's episode code, with the cap. This is used for selection only, never as
+   evidence.
+3. **Full score**: the 2 best by screen are scored on the whole validation split
+   (`evaluator.score`, with the cap).
+4. **Select**: the bottom third copy a top member's weights (gym-CDA `init_weights_from`) and
+   perturb its knobs (x or / 1.2, or redraw with probability 0.1). One member outside the top is
+   kept out of replacement (the archive): the one whose trades per episode are furthest from the
+   best member's, so the population does not collapse onto one behaviour such as near-passive.
+
+## Fitness
+
+For each module, then averaged over the run's modules:
+
+    fitness = edge - 10 x max(0, -0.01% - no_harm)
+
+Here `edge` and `no_harm` are the evaluator's `edge_score` and `no_harm_score`, and 0.01% is the
+panel's `no_harm_margin`. Example: edge +0.06% with no-harm -0.03% gives 0.06 - 10 x 0.02 =
+-0.14%. A member that does no harm keeps its edge; a member that loses in the no-information
+markets is pushed down hard.
+
+A member is a **candidate** when two full scores in a row on its lineage have an edge of at least
++0.03% and a no-harm of at least -0.01%. A candidate is not a result. It is replayed from scratch
+on fresh seeds and judged by the seed plan at the arms ledger's alpha, then `ledger ready`, then the
+sealed test with Huan's OK. (The replay command is not built yet: `search report` writes each
+member's lineage, which has everything it needs.)
+
+## Pre-registration
+
+`search plan` writes `plan.json` once: the settings, the space, the start points, the fitness,
+the candidate rule, the stop rule, the evaluator digest and the panel version, with a sha256 over
+all of them. `search run` refuses to start if the plan in the output folder differs from the
+settings it would use. Search S1's plan is
+[results/l2_search_s1/plan.json](results/l2_search_s1/plan.json).
+
+Stop rule: the RL-only line ends when its budget of 35-40 PC hours (about 6 searches) is spent,
+or after 2 searches in a row where no member beats D9 (member 0) by 0.03% edge at no-harm of at
+least -0.01%. The next step after that is the same search started from D5.
+
+## Cost
+
+About 4M env steps an hour with 3 runs at once, and about 4 minutes to score a module. S1 trains
+6 members x 10 generations x 102,400 steps (about 6.1M steps, 1.5 hours) and scores 6 screens and
+2 full scores a generation (about 3-4 hours). Plan on about 5-6 PC hours per search.
+
+## Auto-resume
+
+Every run must resume after an interruption (Huan's standing rule, 9 Dec).
+
+- `search_state.json` is written after each member's training and after each score. A restarted
+  `search run` skips what is done and carries on from the same generation.
+- Each member's training resumes from its last checkpoint (chunk checkpoints every 25
+  iterations).
+- On the PC, the search runs as a step of the queue runner ([runner.md](runner.md)). The runner
+  restarts a step that crashes or stops writing (the watch list covers `search_state.json` and
+  each member's training log and progress file), and the logon task `RSI runner` restarts the
+  runner after a reboot.
+
+## Runbook (Huan's PC)
+
+The search starts only on Huan's typed go (for example "start S1").
+
+1. In the LF clone (`rsi_src\cda_rsi`): `git pull`, then `pip install -e . --no-deps` (new entry
+   points). Check that `cda_cbp` and `cda_discorl` import in the venv; `search run` refuses a
+   method whose package is missing.
+2. Copy `docs/results/l2_search_s1/` to `rsi_runs\out\l2_s1\` (it holds `plan.json` and
+   `queue.json`).
+3. `python -m cda_rsi.runner run rsi_runs\out\l2_s1\queue.json`, or register the logon task
+   (`scripts\windows\register_task.ps1`) pointing at that queue.
+4. Progress: `python -m cda_rsi.l0.search report --out rsi_runs\out\l2_s1` prints each
+   generation's fitness, the best member, the candidates and each member's lineage.
+
+Commands:
+
+    python -m cda_rsi.l0.search plan --out OUT [--methods ppo ppo_cbp ppo_discorl] [--set k=v]
+    python -m cda_rsi.l0.search run --out OUT [--workers N]
+    python -m cda_rsi.l0.search report --out OUT
+
+## Known weaknesses
+
+The guide lists them in full. In short: the in-search scores suffer from the winner's curse
+(about +0.04% at 1.3 standard errors), so only a fresh-seed replay counts; a population of 6 is
+small; D9 itself has almost no edge; and the market-type tell (the background market makers'
+spread) is a simulator artefact that may not transfer.

@@ -229,4 +229,6 @@ unofficial until the evaluator learns the seat (a re-freeze Huan approves).
 Isolation of LLM-written code (Phase 4 candidates, mode 3 bots), with bubblewrap on Linux and
 bubblewrap in WSL2 or Docker on Windows: [docs/isolation.md](docs/isolation.md).
 Long runs on one machine (queue, watchdog, restarts): [docs/runner.md](docs/runner.md).
+The L2 search (population-based training from D9, 50-lot cap, gate-shaped fitness):
+[docs/l2_search.md](docs/l2_search.md).
 Install and tests: [docs/development.md](docs/development.md). What arrived when: [CHANGELOG.md](CHANGELOG.md).

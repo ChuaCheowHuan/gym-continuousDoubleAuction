@@ -6,6 +6,16 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **The L2 search from D9** (2026-12-09, Huan approved the full plan with a 50-lot cap). New
+  `python -m cda_rsi.l0.search plan|run|report`: population-based training over D9's recipe
+  (method incl. PPO+CBP and PPO+DiscoRL, privileged critic, learning rate, entropy, end charge,
+  bots' share, no-information weight), with a gate-shaped fitness (edge minus 10 x the no-harm
+  shortfall), two-stage scoring (screen, then full validation for the top 2), a diverse archive
+  member, a pre-registered plan, and resume after any interruption. Two new extensions:
+  `rsi_poslimit` (the evaluator's overlay as a 50-lot cap in training) and `rsi_privileged` (the
+  critic sees the fundamental in training only). Search S1's plan and runner queue are in
+  `docs/results/l2_search_s1/`. No evaluator change (digest 25f2d3f7); needs
+  `pip install -e .` for the entry points. [docs/l2_search.md](docs/l2_search.md).
 - **Results: L0 arm D10 under panel version 5** (2026-12-08, Huan's PC). The report, curve, cells and
   diagnostic are in `docs/results/l0_d10_20261208/`, there is a new section in `docs/l0.md`, and D10
   is in the arms ledger (panel version 5: 14 arms). D10 fails look 1. Its edge is +0.398% (p 0.065),
