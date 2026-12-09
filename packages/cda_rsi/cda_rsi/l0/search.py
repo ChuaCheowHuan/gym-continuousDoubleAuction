@@ -115,6 +115,10 @@ DEFAULTS: Dict[str, Any] = {
     "base_seed": 20261209,
     "speed": True,
     "cores": None,
+    # Continue a finished search: its folder (relative to OUT, or absolute) and the sha256 of
+    # its search_state.json, pinned in the plan so the start cannot change after it is written.
+    "start_from": None,
+    "start_sha256": None,
 }
 
 
@@ -416,8 +420,16 @@ def settings(overrides: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     return out
 
 
-def initial(cfg: Mapping[str, Any], sp: Mapping[str, Any]) -> Dict[str, Any]:
-    """Member 0 is D9 (with the cap); member 1 D9 with the privileged critic; the rest drawn."""
+def initial(
+    cfg: Mapping[str, Any],
+    sp: Mapping[str, Any],
+    out: str = ".",
+    module_dirs: Callable[[str], Dict[str, str]] = common.module_dirs,
+) -> Dict[str, Any]:
+    """Member 0 is D9 (with the cap); member 1 D9 with the privileged critic; the rest drawn.
+    With `start_from`, the members are the finished search's last generation instead."""
+    if cfg.get("start_from"):
+        return continued(cfg, sp, out, module_dirs)
     rng = common.rng(int(cfg["base_seed"]), "search", "init")
     members = []
     for i in range(int(cfg["population"])):
@@ -438,6 +450,10 @@ def initial(cfg: Mapping[str, Any], sp: Mapping[str, Any]) -> Dict[str, Any]:
                 "history": [],
             }
         )
+    return _state(cfg, members)
+
+
+def _state(cfg: Mapping[str, Any], members: List[Dict[str, Any]], **extra) -> Dict[str, Any]:
     return {
         "version": VERSION,
         "generation": 0,
@@ -445,7 +461,88 @@ def initial(cfg: Mapping[str, Any], sp: Mapping[str, Any]) -> Dict[str, Any]:
         "members": members,
         "log": [],
         "candidates": [],
+        **extra,
     }
+
+
+def sha256_file(path: str) -> str:
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def continued(
+    cfg: Mapping[str, Any],
+    sp: Mapping[str, Any],
+    out: str,
+    module_dirs: Callable[[str], Dict[str, str]] = common.module_dirs,
+) -> Dict[str, Any]:
+    """The first population of a search that continues a finished one.
+
+    Each member starts from the finished search's member of the same id at its last generation:
+    its knobs and its weights (gym-CDA `init_weights_from`). A member whose method is not in this
+    search's space takes the knobs and weights of the best allowed member instead (by its last
+    fitness), with the knobs perturbed, as a copy in selection would."""
+    src = cfg["start_from"]
+    src_dir = src if os.path.isabs(src) else os.path.normpath(os.path.join(out, src))
+    path = os.path.join(src_dir, STATE)
+    if not os.path.exists(path):
+        raise SystemExit(f"start_from: no {path}")
+    got = sha256_file(path)
+    if cfg.get("start_sha256") and got != cfg["start_sha256"]:
+        raise SystemExit(
+            f"start_from: {path} has sha256 {got[:12]}, the plan pinned "
+            f"{str(cfg['start_sha256'])[:12]}: the start changed after the plan was written"
+        )
+    prev = common.read_json(path)
+    last = int(prev["generation"]) - 1
+    if last < 0:
+        raise SystemExit(f"start_from: {path} has no finished generation")
+    if len(prev["members"]) != int(cfg["population"]):
+        raise SystemExit(
+            f"start_from: {len(prev['members'])} members there, population is {cfg['population']}"
+        )
+    allowed = set(sp["method"]["choice"])
+
+    def final(L):
+        got = [h for h in L["history"] if h["generation"] == last]
+        if not got:
+            raise SystemExit(f"start_from: member {L['id']} has no generation {last}")
+        return got[0]
+
+    ends = {L["id"]: final(L) for L in prev["members"]}
+    ok = [L for L in prev["members"] if ends[L["id"]]["params"]["method"] in allowed]
+    if not ok:
+        raise SystemExit("start_from: no member there uses a method in this search's space")
+    best = max(ok, key=lambda L: (ends[L["id"]].get("fitness") or -math.inf, -L["id"]))
+    rng = common.rng(int(cfg["base_seed"]), "search", "continue")
+    members = []
+    for L in prev["members"]:
+        e = ends[L["id"]]
+        source = L if e["params"]["method"] in allowed else best
+        se = ends[source["id"]]
+        ckpt = se["checkpoint"]
+        if not os.path.isabs(ckpt):  # a search run from its own folder records relative paths
+            ckpt = os.path.normpath(os.path.join(src_dir, ckpt))
+        params = dict(se["params"])
+        if source is not L:
+            params = perturb(sp, params, rng, float(cfg["perturb_factor"]))
+        members.append(
+            {
+                "id": L["id"],
+                "params": params,
+                "run": 0,
+                "run_start_gen": 0,
+                "init_from": module_dirs(ckpt),
+                "parent": {
+                    "search": src,
+                    "id": source["id"],
+                    "generation": last,
+                    "checkpoint": ckpt,
+                },
+                "history": [],
+            }
+        )
+    return _state(cfg, members, start={"from": src, "sha256": got, "generation": last})
 
 
 def protected(members: List[Dict[str, Any]], fit: Dict[int, Optional[float]], top: set, k: int):
@@ -538,7 +635,11 @@ def plan_record(cfg: Mapping[str, Any], sp: Mapping[str, Any]) -> Dict[str, Any]
         "base_arm": BASE_ARM,
         "settings": dict(cfg),
         "space": sp,
-        "start_points": {"member0": D9_POINT, "member1": dict(D9_POINT, privileged=True)},
+        "start_points": (
+            {"continue": cfg["start_from"], "state_sha256": cfg.get("start_sha256")}
+            if cfg.get("start_from")
+            else {"member0": D9_POINT, "member1": dict(D9_POINT, privileged=True)}
+        ),
         "fitness": "per module: edge - penalty * max(0, -margin - no_harm); run: mean of modules",
         "candidate_rule": "two full scores in a row with edge >= min_edge and no_harm >= -margin",
         "stop_rule": (
@@ -591,7 +692,7 @@ def run(
         missing = [m for m in sp["method"]["choice"] if m not in available_methods()]
         if missing:
             raise SystemExit(f"the plan's methods {missing} are not installed here")
-    state = common.read_json(path) or initial(cfg, sp)
+    state = common.read_json(path) or initial(cfg, sp, out, module_dirs)
     margin = float(plan.get("no_harm_margin") or 1e-4)
     train = train or _train_member
     for gen in range(int(state["generation"]), int(cfg["generations"])):
@@ -721,6 +822,13 @@ def report(state: Dict[str, Any]) -> str:
         "Screen no-harm | Full edge | Full no-harm | Trades/ep | Fitness |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
+    if state.get("start"):
+        st = state["start"]
+        lines[2:2] = [
+            f"Continues `{st['from']}` from its generation {st['generation']} "
+            f"(search_state.json sha256 {st['sha256'][:12]}). Generation numbers restart at 0.",
+            "",
+        ]
     for g in range(int(state["generation"])):
         for L in state["members"]:
             h = [x for x in L["history"] if x["generation"] == g]
