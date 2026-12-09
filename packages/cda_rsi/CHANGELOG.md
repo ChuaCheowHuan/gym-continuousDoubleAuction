@@ -6,6 +6,13 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: L2 search S1, and S2 continuing it** (2026-12-09, Huan's PC; Huan chose to continue
+  S1). S1 found no candidate in 10 generations. Its best full score had edge +0.014% and no-harm
+  -0.006%. The population converged on PPO+CBP and trades per episode fell from about 230 to 50.
+  The report is in `docs/results/l2_search_s1/`. New search settings `start_from` and
+  `start_sha256` start a search from a finished search's last generation. S2's plan (PPO and
+  PPO+CBP, from S1) and its queue are in `docs/results/l2_search_s2/`.
+  [docs/l2_search.md](docs/l2_search.md).
 - **The L2 search from D9** (2026-12-09, Huan approved the full plan with a 50-lot cap). New
   `python -m cda_rsi.l0.search plan|run|report`: population-based training over D9's recipe
   (method incl. PPO+CBP and PPO+DiscoRL, privileged critic, learning rate, entropy, end charge,

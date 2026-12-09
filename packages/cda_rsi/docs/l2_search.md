@@ -91,7 +91,7 @@ least -0.01%. The next step after that is the same search started from D5.
 
 About 4M env steps an hour with 3 runs at once, and about 4 minutes to score a module. S1 trains
 6 members x 10 generations x 102,400 steps (about 6.1M steps, 1.5 hours) and scores 6 screens and
-2 full scores a generation (about 3-4 hours). Plan on about 5-6 PC hours per search.
+2 full scores a generation (about 3-4 hours). Plan on about 5-6 PC hours per search; S1 took 3 hours.
 
 ## Auto-resume
 
@@ -125,6 +125,52 @@ Commands:
     python -m cda_rsi.l0.search plan --out OUT [--methods ppo ppo_cbp ppo_discorl] [--set k=v]
     python -m cda_rsi.l0.search run --out OUT [--workers N]
     python -m cda_rsi.l0.search report --out OUT
+
+## Continuing a finished search
+
+A search can start from another search's last generation instead of from D9. Set `start_from` to the
+finished search's folder (relative to OUT), and set `start_sha256` to the sha256 of that search's
+`search_state.json`. The plan pins both, so the start cannot change after the plan is written.
+
+- Each member starts from the finished search's member with the same id: its knobs and its weights,
+  through `init_weights_from`.
+- If a member's method is not in the new search's space, it takes the knobs and weights of the best
+  allowed member instead, with the knobs perturbed.
+- Generation numbers restart at 0, and the report says where the search started.
+
+## Results
+
+### S1 (9 Dec 2026, Huan's PC): no candidate
+
+S1 ran all 10 generations in 3 h 03 min, on one runner start with no restarts. The report is
+[results/l2_search_s1/report.md](results/l2_search_s1/report.md), verbatim. The copy on the PC has
+CRLF line endings and sha256 d631dc3e; `search_state.json` there has sha256 fa5b234e.
+
+- **No candidate.** No lineage had two qualifying full scores in a row. On the stop rule, this is
+  miss 1 of 2.
+- **Best full score.** Generation 8, member 2: PPO+CBP with the privileged critic, lr 3.5e-5,
+  end charge 0.014 over 32 steps, bots' share 1.0. Its edge was +0.014% and its no-harm -0.006%,
+  so it passed no-harm but was short of the +0.03% edge bar.
+- **Best fitness by generation:**
+
+  | Gen | Best fitness |
+  | --- | --- |
+  | 0 | -0.90% |
+  | 1 | -0.52% |
+  | 2 | -0.24% |
+  | 3 | -0.22% |
+  | 4 | -0.10% |
+  | 5 | -0.29% |
+  | 6 | -0.10% |
+  | 7 | -0.05% |
+  | 8 | +0.004% (screen) |
+  | 9 | -0.07% |
+
+- **The population moved to PPO+CBP.** It held 4 of the 6 members at the end. Trades per episode fell
+  from about 230 to about 50. Every full no-harm score stayed negative.
+- **Next (Huan's choice, 9 Dec):** S2 continues S1's final population for 10 more generations,
+  with PPO and PPO+CBP only. The plan is [results/l2_search_s2/plan.json](results/l2_search_s2/plan.json).
+  Member 3 ended S1 on PPO+DiscoRL, so it starts from the best other member.
 
 ## Known weaknesses
 
