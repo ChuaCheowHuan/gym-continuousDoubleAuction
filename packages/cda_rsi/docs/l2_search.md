@@ -202,6 +202,20 @@ The candidate rule and the gate are unchanged: edge of at least +0.03% and no-ha
 
 The plan is [results/l2_search_s3/plan.json](results/l2_search_s3/plan.json), and the queue sits beside it. Out folder on the PC: `rsi_runs\out\l2_s3`.
 
+### S3 (10 Dec 2026, Huan's PC): no candidate; no-harm and edge never held together
+
+S3 ran all 10 generations in 3 h 58 min on one runner start, with no PC crash. One member's checkpoint rename hit a Windows file lock, and the trainer's watchdog resumed it from the checkpoint before, losing about 25 iterations.
+
+The report is [results/l2_search_s3/report.md](results/l2_search_s3/report.md), transcribed from the PC's paste with all 60 rows and 18 copy lines. The file on the PC is 8,728 bytes with sha256 d94db3e7; this copy is 8,635 bytes. As with S2's, the copy is 93 bytes short, a difference that was not traced. `search_state.json` on the PC has sha256 0b6e124f.
+
+- **No candidate:** the third RL-only miss in a row (S1, S2, S3).
+- **The new fitness stopped the collapse.** The full-scored members kept 11-46 trades per episode, against about 1 in S2, and the population moved from PPO+CBP to plain PPO.
+- **No-harm passed late, without the edge.** Four full scores passed no-harm: generation 4 member 0 at -0.009%, generation 5 member 5 at -0.008%, and generation 9 members 1 and 3 at -0.006% and -0.008%. Their edge was only +0.015% to +0.020%, about half the bar.
+- **The best full edge failed no-harm.** It was +0.028% (generation 2), with no-harm -0.027%.
+- **The trade-off held for all 10 generations:** the trading that earns in the dial markets also loses in the quiet ones.
+
+**What three searches say:** with D9's recipe, PPO finds about +0.02-0.03% edge, and a policy that keeps it also leaks about 0.02% where there is no information. Neither a harsh penalty (S1, S2) nor a gentle one with an idle charge (S3) separated the two behaviours. The edge found is also far below what a public-feature predictor earns in the same market, about +0.10%.
+
 ## Known weaknesses
 
 The guide lists them in full. In short: the in-search scores suffer from the winner's curse

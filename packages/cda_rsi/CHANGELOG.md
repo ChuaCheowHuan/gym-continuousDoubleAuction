@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: L2 search S3** (2026-12-10, Huan's PC). S3 found no candidate, the third RL-only miss in a
+  row. The idle penalty kept members trading (11-46 trades per episode). Late members passed
+  no-harm (-0.006% to -0.009%), but only with +0.015-0.020% edge; the best edge, +0.028%, failed
+  no-harm at -0.027%. The report is in `docs/results/l2_search_s3/`,
+  [docs/l2_search.md](docs/l2_search.md).
 - **L2 search S3: a fitness that does not reward going flat** (2026-12-10, Huan's choice after S2).
   New search settings `min_trades` and `idle_penalty` (off by default): a module trading less than
   `min_trades` times per episode loses `idle_penalty`. S3's plan uses penalty 2, min_trades 5,
