@@ -1,0 +1,51 @@
+{
+  "state": "state",
+  "cwd": ".",
+  "env": {
+    "OMP_NUM_THREADS": "1",
+    "CDA_RSI_STALL_S": "3600",
+    "CDA_RSI_CHUNK_RETRIES": "3"
+  },
+  "defaults": {
+    "stall_s": 7200,
+    "retries": 5,
+    "backoff_s": 120,
+    "poll_s": 30,
+    "cleanup": [
+      "ray",
+      "stop",
+      "--force"
+    ]
+  },
+  "steps": [
+    {
+      "name": "search",
+      "cmd": [
+        "{python}",
+        "-m",
+        "cda_rsi.l0.search",
+        "run",
+        "--out",
+        ".",
+        "--workers",
+        "4"
+      ],
+      "watch": [
+        "search_state.json",
+        "member*/run*/train.log",
+        "member*/run*/train/*/progress.jsonl"
+      ]
+    },
+    {
+      "name": "report",
+      "cmd": [
+        "{python}",
+        "-m",
+        "cda_rsi.l0.search",
+        "report",
+        "--out",
+        "."
+      ]
+    }
+  ]
+}
