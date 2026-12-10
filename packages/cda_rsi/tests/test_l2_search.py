@@ -562,3 +562,38 @@ def test_the_extensions_are_found_by_gym_cda():
     # Both wrap the curriculum wrapper (wrappers apply in name order).
     assert sorted(["rsi_curriculum", poslimit.NAME, privileged.NAME])[0] == "rsi_curriculum"
     assert arms.TRAINED == poslimit.DEFAULTS["trained_seats"]
+
+
+def test_the_state_is_written_while_members_train_without_racing_them(
+    tmp_path, one_module, monkeypatch
+):
+    # S4 (10 Dec) crashed with "dictionary changed size during iteration": the main thread wrote
+    # the state while another worker's train() added a key to its member. Member 0 returns only
+    # after member 1 has added its key, and member 1 waits for that write before returning.
+    import threading
+
+    added, written = threading.Event(), threading.Event()
+    seen = []
+
+    def train(out, L, gen, cfg):
+        if L["id"] == 0:
+            assert added.wait(10)
+        else:
+            L["_rows"] = {"env_steps": 1, "wall_s": 1}
+            added.set()
+            written.wait(10)
+        return f"/ckpt/m{L['id']}/r{L['run']}/g{gen}"
+
+    real = S.common.write_json
+
+    def write(state, path):
+        if "members" in state and added.is_set() and not written.is_set():
+            seen.append([sorted(L) for L in state["members"]])
+            written.set()
+        return real(state, path)
+
+    monkeypatch.setattr(S.common, "write_json", write)
+    cfg = S.settings({"population": 2, "generations": 1, "parallel": 2, "full_top": 1})
+    state = _run_stub(str(tmp_path), cfg, lambda m, s: 0.0, train=train)
+    assert seen and all("_rows" not in keys for keys in seen[0])  # no worker key in the state
+    assert [h["env_steps"] for L in state["members"] for h in L["history"]] == [None, 1]

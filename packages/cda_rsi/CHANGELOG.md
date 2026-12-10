@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Fix: the L2 search's state write raced its training threads** (2026-12-10, found when S4's
+  search process crashed once on the PC with "dictionary changed size during iteration"; the
+  runner resumed it). Each worker now trains on its own copy of its member, so the main thread
+  never serializes a dict another thread is changing.
+
 - **L2 search from D5, with the anchor turned off and a from-scratch twin** (2026-12-10, Huan's
   choice after S3). New search settings `base_arm` (`"D9"` or `"D5"`), `warm_module`,
   `warm_digest`, `anchor_off_gen` and `paired_with`. From D5, members start from the predictor
