@@ -25,7 +25,7 @@
     "start_sha256": null,
     "base_arm": "D5",
     "warm_module": "../p_20261206/l0/D2/clone/module",
-    "warm_digest": null,
+    "warm_digest": "c3714e5724ff5c14bb52495f4e03ba25dc414070d811ccfb00875a29c523254e",
     "anchor_off_gen": 5,
     "paired_with": "../l2_s4c"
   },
@@ -117,6 +117,6 @@
   "evaluator_digest": "25f2d3f76920f044d77f23fc1f050e4b779dd720f9268757a57ce7e44f5b632b",
   "panel_version": 5,
   "no_harm_margin": 0.0001,
-  "sha256": "49ed2ef947d5fdc616e2df2ed86b01637caeb3f557c6757c32e92d2a1207612a",
-  "written": "2026-12-10 08:08:49 UTC"
+  "sha256": "e15cd66b3afeb30e0db5e54ba2f433543c9d25d148fe9aa2b0e5ebd861325369",
+  "written": "2026-12-10 08:13:30 UTC"
 }

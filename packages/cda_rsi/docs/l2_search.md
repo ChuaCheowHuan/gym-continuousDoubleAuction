@@ -249,9 +249,10 @@ The report is [results/l2_search_s3/report.md](results/l2_search_s3/report.md), 
 Huan chose the D5-start search after S3, and asked for a strict check that the anchor reached zero
 and a from-scratch run to compare with. Two plans, run one after the other on the PC:
 
-- **S4** ([results/l2_search_s4/plan.json](results/l2_search_s4/plan.json), sha256 49ed2ef9): from
-  D5, the clone `../p_20261206/l0/D2/clone/module` (D5's own warm module: D2's cloned predictor),
-  pinned at the first start. The anchor is off from generation 5, so generations 5-9 can make a
+- **S4** ([results/l2_search_s4/plan.json](results/l2_search_s4/plan.json), sha256 e15cd66b): from
+  D5, the clone `../p_20261206/l0/D2/clone/module` (D5's own warm module: D2's cloned predictor,
+  three files, as D5's `arm.json` and `train_overrides.json` on the PC name it), pinned in the plan
+  by digest c3714e57, computed on the PC. The anchor is off from generation 5, so generations 5-9 can make a
   candidate.
 - **S4c** ([results/l2_search_s4c/plan.json](results/l2_search_s4c/plan.json), sha256 35737019):
   the twin, from D9.
