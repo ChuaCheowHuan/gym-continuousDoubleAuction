@@ -187,3 +187,60 @@ class TestTwoRunsFindingTheSameStaleLock:
         assert not (tmp_path / LOCK_FILE).exists()
         with RunLock(str(tmp_path), "run_b"):  # the guard left behind blocks nobody
             assert (tmp_path / LOCK_FILE).exists()
+
+
+class TestWindowsNeverSignals:
+    """#414: on Windows `os.kill(pid, 0)` sends Ctrl+C (signal 0 is CTRL_C_EVENT) or raises
+    WinError 87 for a dead pid, so a crashed run's lock could never be taken over."""
+
+    @pytest.fixture
+    def windows(self, monkeypatch):
+        from gym_continuousDoubleAuction.train import run_lock
+
+        def kill(pid, sig):
+            raise OSError(87, "The parameter is incorrect")  # what Windows does for a dead pid
+
+        monkeypatch.setattr(run_lock, "_WINDOWS", True)
+        monkeypatch.setattr(run_lock.os, "kill", kill)
+        return run_lock
+
+    def test_a_dead_holder_is_stale_without_a_signal(self, tmp_path, windows, monkeypatch):
+        monkeypatch.setattr(windows, "_windows_started", lambda pid: None)
+        _write_lock(tmp_path, pid=4242, started=1000.0)
+        with RunLock(str(tmp_path), "run_b"):
+            assert json.loads((tmp_path / LOCK_FILE).read_text())["run_id"] == "run_b"
+
+    def test_a_live_holder_still_refuses(self, tmp_path, windows, monkeypatch):
+        monkeypatch.setattr(windows, "_windows_started", lambda pid: 999.0)
+        _write_lock(tmp_path, pid=4242, started=1000.0)
+        with pytest.raises(RunLockedError):
+            with RunLock(str(tmp_path), "run_b"):
+                pass
+
+    def test_a_reused_pid_is_stale(self, tmp_path, windows, monkeypatch):
+        """A process that began after the lock was written is not its holder."""
+        monkeypatch.setattr(windows, "_windows_started", lambda pid: 5000.0)
+        _write_lock(tmp_path, pid=4242, started=1000.0)
+        with RunLock(str(tmp_path), "run_b"):
+            pass
+
+    def test_an_error_asking_the_os_means_stale(self, tmp_path, windows, monkeypatch):
+        def fail(pid):
+            raise OSError("no")
+
+        monkeypatch.setattr(windows, "_windows_started", fail)
+        _write_lock(tmp_path, pid=4242, started=1000.0)
+        with RunLock(str(tmp_path), "run_b"):
+            pass
+
+
+def test_an_unexpected_os_error_from_the_probe_means_stale(tmp_path, monkeypatch):
+    from gym_continuousDoubleAuction.train import run_lock
+
+    def kill(pid, sig):
+        raise OSError(87, "The parameter is incorrect")
+
+    monkeypatch.setattr(run_lock.os, "kill", kill)
+    _write_lock(tmp_path, pid=4242)
+    with RunLock(str(tmp_path), "run_b"):
+        pass
