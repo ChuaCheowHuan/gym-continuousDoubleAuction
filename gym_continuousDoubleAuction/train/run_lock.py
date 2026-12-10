@@ -43,13 +43,61 @@ class RunLockedError(RuntimeError):
     """Another live run holds this checkpoint folder."""
 
 
-def _process_alive(pid: int) -> bool:
+#: True on Windows, where `os.kill(pid, 0)` is not a probe: signal 0 is `CTRL_C_EVENT`, so it
+#: sends Ctrl+C to the pid's console group, or raises WinError 87 for a dead pid (#414).
+_WINDOWS = os.name == "nt"
+
+#: Seconds a process may appear to start after the lock was written and still be its holder
+#: (the clock's resolution and the time between the process starting and writing the lock).
+_START_SLACK_S = 2.0
+
+
+def _windows_started(pid: int) -> Optional[float]:  # pragma: no cover - Windows only
+    """When process `pid` started (Unix time), or None if no live process has that pid.
+
+    Asks the OS (`OpenProcess`, `GetExitCodeProcess`, `GetProcessTimes`); never signals."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        if ctypes.get_last_error() == 5:  # ERROR_ACCESS_DENIED: it exists, it is not ours
+            return 0.0
+        return None
+    try:
+        code = wintypes.DWORD()
+        if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)) or code.value != 259:
+            return None  # 259 = STILL_ACTIVE
+        times = [wintypes.FILETIME() for _ in range(4)]
+        if not kernel32.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]):
+            return 0.0
+        ticks = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+        return (ticks - 116444736000000000) / 1e7  # 100 ns ticks since 1601 -> Unix time
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _process_alive(pid: int, started: Optional[float] = None) -> bool:
+    """Whether the lock's holder `pid`, which wrote the lock at `started`, still runs."""
+    if _WINDOWS:
+        try:
+            began = _windows_started(pid)
+        except OSError:
+            return False
+        if began is None:
+            return False
+        # A process that began after the lock was written reuses the holder's pid.
+        return not (started and began and began > float(started) + _START_SLACK_S)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
     except PermissionError:
         return True  # it exists; it is just not ours to signal
+    except OSError:
+        return False
     return True
 
 
@@ -89,7 +137,9 @@ class RunLock:
         pid = held.get("pid")
         if not isinstance(pid, int):
             return True
-        return pid == os.getpid() or not _process_alive(pid)
+        started = held.get("started")
+        started = float(started) if isinstance(started, (int, float)) else None
+        return pid == os.getpid() or not _process_alive(pid, started)
 
     @contextlib.contextmanager
     def _guard(self) -> Iterator[None]:
