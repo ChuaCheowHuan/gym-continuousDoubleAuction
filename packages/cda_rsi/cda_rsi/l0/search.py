@@ -111,6 +111,9 @@ DEFAULTS: Dict[str, Any] = {
     "archive": 1,
     "max_position": 50,
     "penalty": 10.0,
+    # A module trading fewer than `min_trades` times per episode loses `idle_penalty` (0 = off).
+    "min_trades": 0.0,
+    "idle_penalty": 0.0,
     "min_edge": 0.0003,
     "base_seed": 20261209,
     "speed": True,
@@ -302,10 +305,24 @@ def candidate_spec(checkpoint: str, module: str, max_position: int, label: str) 
     }
 
 
-def fitness(edge: Optional[float], no_harm: Optional[float], margin: float, penalty: float):
+def fitness(
+    edge: Optional[float],
+    no_harm: Optional[float],
+    margin: float,
+    penalty: float,
+    trades: Optional[float] = None,
+    min_trades: float = 0.0,
+    idle_penalty: float = 0.0,
+):
+    """edge - penalty x no-harm shortfall, less `idle_penalty` for a module that trades fewer
+    than `min_trades` times per episode (so going flat is not the cheapest way out of the
+    no-harm penalty; S2's lesson)."""
     if edge is None or no_harm is None:
         return None
-    return float(edge) - float(penalty) * max(0.0, -float(margin) - float(no_harm))
+    f = float(edge) - float(penalty) * max(0.0, -float(margin) - float(no_harm))
+    if float(min_trades) > 0 and (trades is None or float(trades) < float(min_trades)):
+        f -= float(idle_penalty)
+    return f
 
 
 def _summarise(records: List[Dict[str, Any]], roles: Mapping[str, str]) -> Dict[str, Any]:
@@ -386,7 +403,15 @@ def score_run(
             r = full_module(spec, workers)
         r = dict(r, module=module)
         r["fitness"] = (
-            fitness(r["edge"], r["no_harm"], margin, cfg["penalty"])
+            fitness(
+                r["edge"],
+                r["no_harm"],
+                margin,
+                cfg["penalty"],
+                r.get("trades"),
+                cfg["min_trades"],
+                cfg["idle_penalty"],
+            )
             if r["status"] == "ok"
             else None
         )
@@ -640,7 +665,10 @@ def plan_record(cfg: Mapping[str, Any], sp: Mapping[str, Any]) -> Dict[str, Any]
             if cfg.get("start_from")
             else {"member0": D9_POINT, "member1": dict(D9_POINT, privileged=True)}
         ),
-        "fitness": "per module: edge - penalty * max(0, -margin - no_harm); run: mean of modules",
+        "fitness": (
+            "per module: edge - penalty * max(0, -margin - no_harm), less idle_penalty when "
+            "trades per episode < min_trades; run: mean of modules"
+        ),
         "candidate_rule": "two full scores in a row with edge >= min_edge and no_harm >= -margin",
         "stop_rule": (
             "RL-only ends when its budget of 35-40 PC hours (about 6 searches) is spent, or after "
