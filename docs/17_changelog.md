@@ -5080,4 +5080,4 @@ trading, and the observation carried order flow only as per-frame sums.
   there. A process that started after the lock's `started` time is taken as a reused pid, so the
   lock is stale. On POSIX an unexpected `OSError` from the probe means stale.
   [29](29_fixed_issues.md).
-- **Tests**: `test_run_lock.py` 15 to 20. Unit total 2,222, integration 140, suite 2,362.
+- **Tests**: `test_run_lock.py` 15 to 21 (one runs only on Windows). Unit total 2,223, integration 140, suite 2,363.
