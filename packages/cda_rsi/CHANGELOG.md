@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: L2 search S2** (2026-12-10, Huan's PC). S2 found no candidate: stop-rule miss 2 of 2, so
+  the RL-only line ends. Its best full edge was +0.028%, with no-harm -0.022%. After that the
+  population stopped trading (about 1 trade per episode) to escape the no-harm penalty. The report
+  is in `docs/results/l2_search_s2/`, and there is a results section in
+  [docs/l2_search.md](docs/l2_search.md).
 - **Results: L2 search S1, and S2 continuing it** (2026-12-09, Huan's PC; Huan chose to continue
   S1). S1 found no candidate in 10 generations. Its best full score had edge +0.014% and no-harm
   -0.006%. The population converged on PPO+CBP and trades per episode fell from about 230 to 50.
