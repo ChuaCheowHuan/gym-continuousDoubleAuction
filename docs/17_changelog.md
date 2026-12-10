@@ -5072,3 +5072,12 @@ trading, and the observation carried order flow only as per-frame sums.
   cda_disco_rl #26.
 - **Tests**: `test_loss_seam.py` 5 to 7. Unit total 2,217, integration 140, suite 2,357.
 
+
+## 135. The stale-lock check no longer signals on Windows (2026-12-10)
+
+- **Fix** (#414): `run_lock._process_alive` asks Windows whether the lock's pid is alive
+  (`OpenProcess`, `GetExitCodeProcess`) instead of calling `os.kill(pid, 0)`, which sends Ctrl+C
+  there. A process that started after the lock's `started` time is taken as a reused pid, so the
+  lock is stale. On POSIX an unexpected `OSError` from the probe means stale.
+  [29](29_fixed_issues.md).
+- **Tests**: `test_run_lock.py` 15 to 20. Unit total 2,222, integration 140, suite 2,362.
