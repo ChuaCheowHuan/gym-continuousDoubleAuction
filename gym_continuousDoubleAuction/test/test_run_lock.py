@@ -244,3 +244,19 @@ def test_an_unexpected_os_error_from_the_probe_means_stale(tmp_path, monkeypatch
     _write_lock(tmp_path, pid=4242)
     with RunLock(str(tmp_path), "run_b"):
         pass
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the real kernel32 exists only on Windows")
+def test_on_real_windows_the_os_is_asked(tmp_path):
+    """The ctypes path itself (#414): this process is alive, a dead pid is not, and a process
+    that started after the lock was written is a reused pid."""
+    import time
+
+    from gym_continuousDoubleAuction.train.run_lock import _process_alive
+
+    assert _process_alive(os.getpid(), time.time()) is True
+    assert _process_alive(_dead_pid()) is False
+    assert _process_alive(os.getpid(), time.time() - 10 * 86400) is False
+    _write_lock(tmp_path, pid=_dead_pid())
+    with RunLock(str(tmp_path), "run_b"):
+        assert json.loads((tmp_path / LOCK_FILE).read_text())["run_id"] == "run_b"
