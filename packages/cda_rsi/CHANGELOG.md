@@ -6,6 +6,16 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **L2 search from D5, with the anchor turned off and a from-scratch twin** (2026-12-10, Huan's
+  choice after S3). New search settings `base_arm` (`"D9"` or `"D5"`), `warm_module`,
+  `warm_digest`, `anchor_off_gen` and `paired_with`. From D5, members start from the predictor
+  clone, anchored to it in the dial markets, with `anchor_coeff` and `bots_share` searched. The
+  clone is pinned by digest, in the plan or at the first start. From `anchor_off_gen` every member
+  trains without the anchor, and a candidate needs both full scores from anchor-free generations,
+  checked in the run's config and its metrics. S4 (from D5, anchor off from generation 5) and its
+  twin S4c (from D9, same settings and seed) are pre-registered in `docs/results/l2_search_s4/` and
+  `docs/results/l2_search_s4c/`. [docs/l2_search.md](docs/l2_search.md).
+
 - **Results: L2 search S3** (2026-12-10, Huan's PC). S3 found no candidate, the third RL-only miss in a
   row. The idle penalty kept members trading (11-46 trades per episode). Late members passed
   no-harm (-0.006% to -0.009%), but only with +0.015-0.020% edge; the best edge, +0.028%, failed

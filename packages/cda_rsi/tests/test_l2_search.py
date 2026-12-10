@@ -98,6 +98,161 @@ def test_a_member_is_d9_with_its_knobs_the_cap_and_its_start(tmp_path):
     assert poslimit.NAME in c.extensions_enabled and c.chkpt_freq == cfg["chunk_iters"]
 
 
+def test_a_member_from_d5_is_the_anchored_clone_with_the_bots_and_its_knobs(tmp_path, one_module):
+    from gym_continuousDoubleAuction.train.cli import _parse_args
+
+    from cda_rsi import noise_floor
+    from cda_rsi.l0 import anchor
+
+    warm = tmp_path / "clone" / "module"
+    warm.mkdir(parents=True)
+    (warm / "w.pt").write_bytes(b"weights")
+    sp = S.space(["ppo", "ppo_cbp"], "D5")
+    assert set(S.D5_POINT) == set(sp) and sp["bots_share"]["uniform"] == [0.0, 1.0]
+    assert "anchor_coeff" not in S.space(["ppo"])  # D9's space is unchanged
+    with pytest.raises(ValueError, match="base_arm"):
+        S.space(["ppo"], "D7")
+    cfg = S.settings({"speed": False, "base_arm": "D5", "warm_module": "clone/module"})
+    params = dict(S.D5_POINT, anchor_coeff=0.5, bots_share=0.6)
+    over = S.member_overrides(params, str(tmp_path / "r"), cfg, None, str(warm))
+    on = over["extensions_enabled"]
+    for name in ("rsi_curriculum", "rsi_flatten", anchor.NAME, poslimit.NAME):
+        assert name in on
+    assert over["extension_settings"][anchor.NAME] == {
+        "module": str(warm),
+        "coeff": 0.5,
+        "edge_only": True,
+    }
+    assert set(over["init_weights_from"].values()) == {str(warm)}  # run 0 starts at the clone
+    assert over["lr"] == 2e-5 and over["entropy_coeff"] == 0.003
+    # The bots sit in the no-information markets at the member's share.
+    st = json.load(open(over["extension_settings"]["rsi_curriculum"]["state_file"]))
+    quiet = [r for r in st["regimes"] if not (r["env"].get("exogenous") or {}).get("enabled")]
+    assert quiet and all(
+        sum(e["weight"] for e in r["opponent_mix"] if e["member"] != "league") == pytest.approx(0.6)
+        for r in quiet
+    )
+    # A copy starts from its parent's weights, still anchored to the clone.
+    copy_ = S.member_overrides(params, str(tmp_path / "c"), cfg, {"policy_0": "/p0"}, str(warm))
+    assert copy_["init_weights_from"] == {"policy_0": "/p0"}
+    assert copy_["extension_settings"][anchor.NAME]["module"] == str(warm)
+    path = noise_floor.write_config(over, str(tmp_path / "o.json"))
+    c = _parse_args(
+        ["--agents", "4", "--trained-agents", "2", "--max-step", "512", "--iters", "1"]
+        + ["--config", path, "--log-base-dir", str(tmp_path / "log")]
+    )
+    assert anchor.NAME in c.extensions_enabled
+    # The plan pins the clone: its start points are D5's, and a changed clone is refused.
+    out = str(tmp_path)
+    digest = S.dir_digest(str(warm))
+    cfg = S.settings(dict(cfg, warm_digest=digest))
+    st = S.initial(cfg, sp)
+    assert st["members"][0]["params"] == S.D5_POINT
+    assert st["members"][1]["params"] == dict(S.D5_POINT, privileged=True)
+    rec = S.plan_record(cfg, sp)
+    assert rec["base_arm"] == "D5" and rec["start_points"]["member0"] == S.D5_POINT
+    json.dump(rec, open(os.path.join(out, S.PLAN), "w"))
+    (warm / "w.pt").write_bytes(b"retrained")
+    with pytest.raises(SystemExit, match="clone changed"):
+        S.run(out, train=_stub_train, scorer=_stub_scorer(lambda m, s: 0.0))
+    # A plan written without the clone at hand pins it at the first start, and a resume refuses
+    # a clone that changed since.
+    out2 = tmp_path / "unpinned"
+    out2.mkdir()
+    cfg2 = S.settings(dict(cfg, warm_digest=None, warm_module=str(warm), generations=1))
+    json.dump(S.plan_record(cfg2, sp), open(out2 / S.PLAN, "w"))
+    st2 = S.run(
+        str(out2),
+        train=_stub_train,
+        scorer=_stub_scorer(lambda m, s: 0.0),
+        module_dirs=lambda c: {"policy_0": c},
+    )
+    assert st2["warm_digest"] == S.dir_digest(str(warm))
+    assert json.load(open(out2 / S.STATE))["warm_digest"] == st2["warm_digest"]
+    assert "pinned at the first start" in S.report(st2)
+    (warm / "w.pt").write_bytes(b"retrained again")
+    with pytest.raises(SystemExit, match="changed during the search"):
+        S.run(
+            str(out2),
+            train=_stub_train,
+            scorer=_stub_scorer(lambda m, s: 0.0),
+            module_dirs=lambda c: {"policy_0": c},
+        )
+
+
+def test_from_d5_the_anchor_goes_off_and_only_checked_anchor_free_runs_count(tmp_path, one_module):
+    from cda_rsi.l0 import anchor
+
+    def train(out, L, gen, cfg):
+        # What a real run leaves: its config, and progress rows (with the anchor's metric when on).
+        on = S.anchored(cfg, int(L["run_start_gen"]))
+        rdir = os.path.join(out, f"member{L['id']}", f"run{L['run']}")
+        os.makedirs(os.path.join(rdir, "train", "seed1"), exist_ok=True)
+        exts = ["rsi_curriculum"] + ([anchor.NAME] if on else [])
+        json.dump(
+            {"overrides": {"extensions_enabled": exts}}, open(f"{rdir}/train_overrides.json", "w")
+        )
+        row = {"rsi_anchor_kl": 0.01} if on else {"policy_loss": 0.1}
+        with open(os.path.join(rdir, "train", "seed1", "progress.jsonl"), "a") as fh:
+            fh.write(json.dumps(row) + "\n")
+        return _stub_train(out, L, gen, cfg)
+
+    cfg = S.settings(
+        {"population": 4, "generations": 4, "full_top": 4, "parallel": 1}
+        | {"base_arm": "D5", "anchor_off_gen": 2}
+    )
+    out = str(tmp_path / "s")
+    os.makedirs(out)
+    plan = {"settings": cfg, "space": S.space(["ppo"], "D5"), "no_harm_margin": 1e-4}
+    json.dump(plan, open(os.path.join(out, S.PLAN), "w"))
+    state = S.run(
+        out,
+        train=train,
+        scorer=_stub_scorer(lambda m, stage: 5e-4),  # every member qualifies at every stage
+        module_dirs=lambda c: {"policy_0": c},
+        plan_check=False,
+    )
+    by_gen = {}
+    for L in state["members"]:
+        for h in L["history"]:
+            by_gen.setdefault(h["generation"], set()).add(h["anchor"])
+    assert 0.2 in by_gen[0] and min(by_gen[0] | by_gen[1]) > 0  # members' own weights
+    assert by_gen[2] == by_gen[3] == {0.0}
+    # Every member started a new run at generation 2, from its own weights.
+    for L in state["members"]:
+        assert L["run_start_gen"] >= 2
+        h1 = [h for h in L["history"] if h["generation"] == 1][0]
+        h2 = [h for h in L["history"] if h["generation"] == 2][0]
+        assert h2["run"] > h1["run"]
+    # Qualifying with the anchor on (generations 0-1) or straddling it (1-2) never counts; two
+    # anchor-free generations (2-3) do.
+    assert state["candidates"] and {c["generation"] for c in state["candidates"]} == {3}
+    assert "| Anchor |" in S.report(state)
+    # The strict check reads the run itself: an anchor metric in its rows fails it.
+    L = state["members"][0]
+    assert S.anchor_off_verified(out, L["id"], L["run"])
+    rows = os.path.join(
+        out, f"member{L['id']}", f"run{L['run']}", "train", "seed1", "progress.jsonl"
+    )
+    with open(rows, "a") as fh:
+        fh.write(json.dumps({"rsi_anchor_kl": 0.0}) + "\n")
+    assert not S.anchor_off_verified(out, L["id"], L["run"])
+    assert not S.anchor_off_verified(out, 99, 0)  # no run, no pass
+    # And the config it trains with has no anchor at all.
+    warm = tmp_path / "clone"
+    warm.mkdir()
+    over = S.member_overrides(
+        S.D5_POINT,
+        str(tmp_path / "r"),
+        S.settings({"speed": False, "base_arm": "D5"}),
+        None,
+        str(warm),
+        anchor_on=False,
+    )
+    assert anchor.NAME not in over["extensions_enabled"]
+    assert anchor.NAME not in over["extension_settings"]
+
+
 # --- fitness, selection, candidates ---------------------------------------------------------
 
 

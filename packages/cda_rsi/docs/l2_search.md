@@ -1,4 +1,4 @@
-# The L2 search (population-based training from D9)
+# The L2 search (population-based training from D9, or from D5)
 
 Huan approved this plan on 2026-12-09 (project guide, "Proposal (9 Dec)"). The L2 loop is RL
 only, and it starts from D9. If it finds nothing within its budget, the next step is the same
@@ -141,6 +141,34 @@ finished search's folder (relative to OUT), and set `start_sha256` to the sha256
   allowed member instead, with the knobs perturbed.
 - Generation numbers restart at 0, and the report says where the search started.
 
+## Starting from D5
+
+With `base_arm` `"D5"`, members start from D5 instead of D9: the predictor clone's weights (through
+`init_weights_from`), D5's parts and its gentle step (lr 2e-5, entropy 0.003), and `rsi_anchor`, a
+KL pull towards the clone in the dial markets only. Two knobs join the space: `anchor_coeff` (the
+KL weight, log-uniform 0.02-2, D5's own 0.2 at the start) and `bots_share` (0-1; D5 trained against
+the league only, so its start is 0). D5 is the only arm with a real edge at normal size (+0.09%),
+and it fails no-harm, so the search tunes what D5 never did.
+
+- **The clone is pinned.** `warm_module` names the clone's folder (relative to OUT).
+  `warm_digest` pins its sha256 (`dir_digest`: every file's relative path and sha256). A plan written
+  away from the clone's machine leaves `warm_digest` empty: the first start pins it in
+  `search_state.json`, the report prints it, and a resume refuses a clone that changed.
+- **The anchor goes off.** From `anchor_off_gen` on, every member trains without `rsi_anchor`.
+  Each member starts a new run from its own last checkpoint (a run's config is fixed when it
+  starts), and copies made after that inherit the anchor-free run.
+- **Only anchor-free generations count.** A candidate needs both of its full scores from
+  generations trained with the anchor off. This is checked in two places: the run's
+  `train_overrides.json` must not enable or configure `rsi_anchor`, and no row of the run's
+  `progress.jsonl` may hold an `rsi_anchor` metric (with at least one row present). The report's
+  Anchor column shows the weight each generation trained with.
+- **A from-scratch twin.** `paired_with` names the other search of a pre-registered pair. The twin
+  starts from D9, with the same settings, seed, methods, fitness and generations, and no clone. A
+  D5 candidate shows the clone's head start was needed only if the twin makes none.
+
+The weights still begin as the clone's: an anchor-free candidate has learned on its own from there,
+not from nothing. That is why the twin runs too.
+
 ## Results
 
 ### S1 (9 Dec 2026, Huan's PC): no candidate
@@ -215,6 +243,26 @@ The report is [results/l2_search_s3/report.md](results/l2_search_s3/report.md), 
 - **The trade-off held for all 10 generations:** the trading that earns in the dial markets also loses in the quiet ones.
 
 **What three searches say:** with D9's recipe, PPO finds about +0.02-0.03% edge, and a policy that keeps it also leaks about 0.02% where there is no information. Neither a harsh penalty (S1, S2) nor a gentle one with an idle charge (S3) separated the two behaviours. The edge found is also far below what a public-feature predictor earns in the same market, about +0.10%.
+
+### S4 plan (10 Dec 2026, Huan's choice: the D5-start search, with the anchor off and a twin)
+
+Huan chose the D5-start search after S3, and asked for a strict check that the anchor reached zero
+and a from-scratch run to compare with. Two plans, run one after the other on the PC:
+
+- **S4** ([results/l2_search_s4/plan.json](results/l2_search_s4/plan.json), sha256 e15cd66b): from
+  D5, the clone `../p_20261206/l0/D2/clone/module` (D5's own warm module: D2's cloned predictor,
+  three files, as D5's `arm.json` and `train_overrides.json` on the PC name it), pinned in the plan
+  by digest c3714e57, computed on the PC. The anchor is off from generation 5, so generations 5-9 can make a
+  candidate.
+- **S4c** ([results/l2_search_s4c/plan.json](results/l2_search_s4c/plan.json), sha256 35737019):
+  the twin, from D9.
+- **Both:** PPO and PPO+CBP, population 6, 10 generations of 102,400 steps, penalty 2, min_trades 5,
+  idle_penalty 0.05%, no archive, base seed 20261212, the 50-lot cap. The candidate rule's bar is
+  unchanged (+0.03% edge, no-harm at least -0.01%, two full scores in a row).
+- **Cost:** about 4 PC hours each, so about 8 of the 22-27 PC hours left in the budget (S1-S3 used about 13).
+
+Out folders on the PC: `rsi_runs\out\l2_s4` and `rsi_runs\out\l2_s4c`; the queues sit beside the
+plans.
 
 ## Known weaknesses
 
