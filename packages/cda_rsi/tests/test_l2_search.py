@@ -106,6 +106,13 @@ def test_fitness_is_edge_less_ten_times_the_no_harm_shortfall():
     assert S.fitness(6e-4, -3e-4, m, 10) == pytest.approx(6e-4 - 10 * 2e-4)  # -0.14%
     assert S.fitness(6e-4, -0.5e-4, m, 10) == pytest.approx(6e-4)  # inside the margin
     assert S.fitness(None, 0.0, m, 10) is None
+    # S3's fitness: a gentler penalty, and going flat costs 0.05%.
+    assert S.fitness(2.84e-4, -2.18e-4, m, 2, 26.8, 5, 5e-4) == pytest.approx(
+        2.84e-4 - 2 * 1.18e-4
+    )  # S2's best edge now beats flat: +0.0048%
+    assert S.fitness(0.0, 2e-5, m, 2, 0.8, 5, 5e-4) == pytest.approx(-5e-4)  # flat
+    assert S.fitness(0.0, 2e-5, m, 2, None, 5, 5e-4) == pytest.approx(-5e-4)
+    assert S.fitness(0.0, 2e-5, m, 2, 0.8) == pytest.approx(0.0)  # off by default
 
 
 def _members(n, trades):

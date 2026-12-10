@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **L2 search S3: a fitness that does not reward going flat** (2026-12-10, Huan's choice after S2).
+  New search settings `min_trades` and `idle_penalty` (off by default): a module trading less than
+  `min_trades` times per episode loses `idle_penalty`. S3's plan uses penalty 2, min_trades 5,
+  idle_penalty 0.05%, no archive, starting from S1's final population; the candidate rule is
+  unchanged. `docs/results/l2_search_s3/`, [docs/l2_search.md](docs/l2_search.md).
 - **Results: L2 search S2** (2026-12-10, Huan's PC). S2 found no candidate: stop-rule miss 2 of 2, so
   the RL-only line ends. Its best full edge was +0.028%, with no-harm -0.022%. After that the
   population stopped trading (about 1 trade per episode) to escape the no-harm penalty. The report

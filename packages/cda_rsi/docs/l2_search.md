@@ -69,6 +69,9 @@ panel's `no_harm_margin`. Example: edge +0.06% with no-harm -0.03% gives 0.06 - 
 -0.14%. A member that does no harm keeps its edge; a member that loses in the no-information
 markets is pushed down hard.
 
+Two optional settings make going flat cost something: a module that trades fewer than
+`min_trades` times per episode loses `idle_penalty` (both 0, so off, in S1 and S2).
+
 A member is a **candidate** when two full scores in a row on its lineage have an edge of at least
 +0.03% and a no-harm of at least -0.01%. A candidate is not a result. It is replayed from scratch
 on fresh seeds and judged by the seed plan at the arms ledger's alpha, then `ledger ready`, then the
@@ -187,6 +190,17 @@ The report is [results/l2_search_s2/report.md](results/l2_search_s2/report.md), 
   - The archive kept a member that was different but much worse, so it did not keep useful diversity.
 
 **What S1 and S2 say together:** RL from D9's recipe finds a small edge, about +0.02-0.03%, only together with a small leak in the no-information markets, about -0.02%. Selecting against the leak removes the edge with it: the policy does not separate "trade in dial markets" from "trade in quiet markets", although the market type is visible (step 1 check).
+
+### S3 plan (10 Dec 2026, Huan's choice: one more RL-only search with a new fitness)
+
+The candidate rule and the gate are unchanged: edge of at least +0.03% and no-harm of at least -0.01%, two full scores in a row. Only the fitness that steers selection changes, so that a member with a little edge and a little leak ranks above a flat one:
+
+- **penalty 2** (was 10). S2's best, edge +0.028% with no-harm -0.022%, now scores +0.0284 - 2 x 0.0118 = **+0.005%** (it scored -0.09%);
+- **min_trades 5, idle_penalty 0.05%**. A member at about 1 trade per episode scores **-0.05%** (it scored about 0);
+- **archive 0**. In S2 the archive slot kept a member at -0.12% to -0.24% no-harm for all 10 generations;
+- **start from S1's final population** (the members still traded there; S2's had gone flat), with PPO and PPO+CBP and base seed 20261211.
+
+The plan is [results/l2_search_s3/plan.json](results/l2_search_s3/plan.json), and the queue sits beside it. Out folder on the PC: `rsi_runs\out\l2_s3`.
 
 ## Known weaknesses
 
