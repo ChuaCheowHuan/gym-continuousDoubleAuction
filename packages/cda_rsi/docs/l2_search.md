@@ -172,6 +172,22 @@ CRLF line endings and sha256 d631dc3e; `search_state.json` there has sha256 fa5b
   with PPO and PPO+CBP only. The plan is [results/l2_search_s2/plan.json](results/l2_search_s2/plan.json).
   Member 3 ended S1 on PPO+DiscoRL, so it starts from the best other member.
 
+### S2 (9-10 Dec 2026, Huan's PC): no candidate, and the population stopped trading
+
+S2 continued S1's final population for 10 generations with PPO and PPO+CBP. It was interrupted twice and resumed both times:
+- a PC crash a minute after the start (0x13A), after which the runner's task was fixed to run without a window and to relaunch every 10 minutes;
+- a manual restart plus a Windows Update at generation 5, after which it resumed from the last checkpoints when the PC came back.
+
+The report is [results/l2_search_s2/report.md](results/l2_search_s2/report.md), transcribed from the PC's paste with all 60 rows and 18 copy lines. The file on the PC is 8,837 bytes with sha256 ca510f8e; this copy is 8,744 bytes, a difference that was not traced. `search_state.json` on the PC has sha256 9e23affc.
+
+- **No candidate.** On the stop rule this is **miss 2 of 2**: no member beat D9 by 0.03% edge while staying inside the no-harm limit, in two searches in a row. The RL-only line ends here, after about 9 of its 35-40 PC hours.
+- **The best full edge was +0.028%** (generation 2, PPO with the privileged critic), but its no-harm was -0.022%. Every full score with edge above +0.02% had no-harm between -0.017% and -0.031%.
+- **The population collapsed to not trading.** Trades per episode fell from 34-59 at the start to 0.5-1 from generation 7. With that, full no-harm turned slightly positive (up to +0.004%) and edge went to about 0.
+  - Under this fitness, going flat is the cheapest way out of the no-harm penalty. Only the archive member, slot 0, kept trading (80-165 trades per episode), and its no-harm was -0.12% to -0.24%.
+  - The archive kept a member that was different but much worse, so it did not keep useful diversity.
+
+**What S1 and S2 say together:** RL from D9's recipe finds a small edge, about +0.02-0.03%, only together with a small leak in the no-information markets, about -0.02%. Selecting against the leak removes the edge with it: the policy does not separate "trade in dial markets" from "trade in quiet markets", although the market type is visible (step 1 check).
+
 ## Known weaknesses
 
 The guide lists them in full. In short: the in-search scores suffer from the winner's curse
