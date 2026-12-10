@@ -903,12 +903,15 @@ def run(
         todo = [L for L in members if entry(L) is None]
 
         def one(L):
-            ckpt = train(out, L, gen, cfg)
-            return L, ckpt
+            # A worker trains on its own copy: the main thread writes `state` while the others
+            # train, and a member dict that changed size mid-write crashed S4 (10 Dec).
+            mine = dict(L)
+            ckpt = train(out, mine, gen, cfg)
+            return L, ckpt, mine.get("_rows")
 
         with ThreadPoolExecutor(max_workers=max(1, int(cfg["parallel"]))) as pool:
-            for L, ckpt in pool.map(one, todo):
-                rows = L.pop("_rows", {}) or {}
+            for L, ckpt, rows in pool.map(one, todo):
+                rows = rows or {}
                 L["history"].append(
                     {
                         "generation": gen,
