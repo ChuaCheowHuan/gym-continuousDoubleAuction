@@ -3338,3 +3338,17 @@ still closing, in proportion to what each has left, its owner left out; in #392'
 closes 5 at 99 and 5 at 99 x 0.5. The key `liquidation_sharing` (`"pro_rata"` default,
 `"independent"` the old valuation) covers both `terminal_valuation` and `step_valuation`.
 `test_liquidation_sharing.py` ([17](17_changelog.md) §132).
+
+### From a cda_rsi run on Windows (fixed 2026-12-10)
+
+#### The stale-lock check sent Ctrl+C on Windows (#414)
+
+`run_lock._process_alive` checked a lock's pid with `os.kill(pid, 0)`. On Windows signal 0 is
+`CTRL_C_EVENT`, so the call is not a probe. For a dead pid it raised `OSError` (WinError 87),
+which was not caught, so a run whose trainer had crashed natively could never take its own lock
+back, and every restart failed. For a reused pid it sent a real Ctrl+C to that process's console
+group. In cda_rsi's L2 search S4c this killed the queue runner and stopped the run for 1 h 40 min.
+On Windows the check now asks the OS (`OpenProcess`, `GetExitCodeProcess`, `GetProcessTimes`) and
+never signals. A process that started after the lock was written is a reused pid, so the lock is
+stale. On POSIX any other `OSError` from the probe now also means stale.
+`test_run_lock.py` (`TestWindowsNeverSignals`) ([17](17_changelog.md) §135).
