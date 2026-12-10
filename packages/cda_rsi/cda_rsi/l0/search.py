@@ -67,7 +67,6 @@ from cda_rsi.learner import common
 
 STATE = "search_state.json"
 PLAN = "plan.json"
-BASE_ARM = "D9"
 VERSION = 1
 
 #: The knobs, each `{"log"|"uniform": [lo, hi]}` or `{"choice": [...]}` (as `learner.menu`).
@@ -96,6 +95,30 @@ D9_POINT: Dict[str, Any] = {
     "no_info_weight": 3 / 7,
 }
 
+#: D5's own point (Huan's fallback, 2026-12-10): the `gentle` fine-tuning step and entropy, the
+#: default end charge, no bots (D5 trained against the league only), the anchor's 0.2.
+D5_POINT: Dict[str, Any] = {
+    "method": "ppo",
+    "privileged": False,
+    "lr": 2e-5,
+    "entropy_coeff": 0.003,
+    "flatten_coeff": 0.02,
+    "flatten_window": 64,
+    "bots_share": 0.0,
+    "no_info_weight": 3 / 7,
+    "anchor_coeff": 0.2,
+}
+
+#: The extra knobs of a search from D5: the anchor's weight (`rsi_anchor`'s coeff, the KL to the
+#: clone in the dial markets) and the bots' share down to none (D5's own).
+D5_SPACE: Dict[str, Dict[str, Any]] = {
+    "anchor_coeff": {"log": [0.02, 2.0]},
+    "bots_share": {"uniform": [0.0, 1.0]},
+}
+
+#: The arms a search can start from, and their start points.
+BASES = {"D9": D9_POINT, "D5": D5_POINT}
+
 DEFAULTS: Dict[str, Any] = {
     "population": 6,
     "generations": 10,
@@ -122,6 +145,16 @@ DEFAULTS: Dict[str, Any] = {
     # its search_state.json, pinned in the plan so the start cannot change after it is written.
     "start_from": None,
     "start_sha256": None,
+    # The arm members are built on: D9 (from scratch) or D5 (the predictor clone, anchored in the
+    # dial markets; needs `warm_module`, relative to OUT or absolute, pinned by `warm_digest`, or at the first start when that is None).
+    "base_arm": "D9",
+    "warm_module": None,
+    "warm_digest": None,
+    # From D5: from this generation on every member trains with the anchor off (a new run from
+    # its own weights), and only anchor-free generations can make a candidate (None: never off).
+    "anchor_off_gen": None,
+    # The other search of a pre-registered comparison (a D5 search and its from-scratch twin).
+    "paired_with": None,
 }
 
 
@@ -139,9 +172,16 @@ def _draw(dim: Mapping[str, Any], rng: np.random.Generator) -> Any:
     return values[int(rng.integers(len(values)))]
 
 
-def space(methods: Optional[Sequence[str]] = None) -> Dict[str, Dict[str, Any]]:
-    """`SPACE` with `method` cut to `methods` (the installed ones, by default)."""
+def space(
+    methods: Optional[Sequence[str]] = None, base_arm: str = "D9"
+) -> Dict[str, Dict[str, Any]]:
+    """`SPACE` with `method` cut to `methods` (the installed ones, by default); from D5, with
+    `D5_SPACE`'s knobs too."""
+    if base_arm not in BASES:
+        raise ValueError(f"base_arm {base_arm!r}: one of {sorted(BASES)}")
     out = copy.deepcopy(SPACE)
+    if base_arm == "D5":
+        out.update(copy.deepcopy(D5_SPACE))
     out["method"]["choice"] = list(methods if methods is not None else available_methods())
     return out
 
@@ -212,11 +252,66 @@ def curriculum_weights(st: Dict[str, Any], no_info_weight: float, bots_share: fl
             r["opponent_mix"] = [e for e in mix if e["weight"] > 0]
 
 
+def resolve(out: str, path: Optional[str]) -> Optional[str]:
+    if not path:
+        return None
+    return path if os.path.isabs(path) else os.path.normpath(os.path.join(out, path))
+
+
+def anchored(cfg: Mapping[str, Any], gen: int) -> bool:
+    """Whether a run starting at generation `gen` trains with the anchor to the clone."""
+    if (cfg.get("base_arm") or "D9") != "D5":
+        return False
+    off = cfg.get("anchor_off_gen")
+    return off is None or int(gen) < int(off)
+
+
+def anchor_off_verified(out: str, member: int, run: int) -> bool:
+    """The strict check that a run trained with no anchor: its gym-CDA config does not enable
+    `rsi_anchor`, and none of its progress rows carries an `rsi_anchor` metric."""
+    from cda_rsi.l0 import anchor
+
+    rdir = os.path.join(out, f"member{member}", f"run{run}")
+    cfg = common.read_json(os.path.join(rdir, "train_overrides.json"))
+    if not cfg:
+        return False
+    over = cfg.get("overrides", cfg)
+    if anchor.NAME in over.get("extensions_enabled", []) or anchor.NAME in over.get(
+        "extension_settings", {}
+    ):
+        return False
+    rows = 0
+    for d, _, files in os.walk(os.path.join(rdir, "train")):
+        for f in files:
+            if f == "progress.jsonl":
+                with open(os.path.join(d, f)) as fh:
+                    for line in fh:
+                        rows += 1
+                        if anchor.NAME in line:
+                            return False
+    return rows > 0
+
+
+def dir_digest(root: str) -> str:
+    """sha256 over the sorted lines `<relative posix path> <sha256 of the bytes>` of every file
+    under `root`: pins a cloned module's folder in a plan."""
+    lines = []
+    for d, _, files in os.walk(root):
+        for f in files:
+            full = os.path.join(d, f)
+            rel = os.path.relpath(full, root).replace(os.sep, "/")
+            with open(full, "rb") as fh:
+                lines.append(f"{rel} {hashlib.sha256(fh.read()).hexdigest()}")
+    return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
+
+
 def member_overrides(
     params: Mapping[str, Any],
     run_dir: str,
     cfg: Mapping[str, Any],
     init_from: Optional[Mapping[str, str]] = None,
+    warm_module: Optional[str] = None,
+    anchor_on: bool = True,
 ) -> Dict[str, Any]:
     """gym-CDA overrides for a member at `params`: D9's, the knobs, the cap, its start."""
     from cda_rsi.curriculum import state as state_mod
@@ -228,7 +323,22 @@ def member_overrides(
     sp = None
     if cfg.get("speed"):
         sp = speed.preset(cfg.get("cores"), int(cfg["parallel"]))
-    over = l0config.build_overrides(BASE_ARM, run_dir, arms.TRAINED, speed=sp)
+    base = cfg.get("base_arm") or "D9"
+    if base == "D5":
+        # D5 plus the panel's bots in the no-information markets, so `bots_share` means what it
+        # does from D9 (D5's own point is a share of 0: the league only).
+        over = l0config.build_overrides(
+            "D5", run_dir, arms.TRAINED, warm_module, speed=sp, extra_parts=["bots_no_info"]
+        )
+        from cda_rsi.l0 import anchor
+
+        if anchor_on:
+            over["extension_settings"][anchor.NAME]["coeff"] = float(params["anchor_coeff"])
+        else:
+            over["extensions_enabled"].remove(anchor.NAME)
+            del over["extension_settings"][anchor.NAME]
+    else:
+        over = l0config.build_overrides(base, run_dir, arms.TRAINED, speed=sp)
     state_path = over["extension_settings"]["rsi_curriculum"]["state_file"]
     st = common.read_json(state_path)
     curriculum_weights(st, params["no_info_weight"], params["bots_share"])
@@ -267,7 +377,14 @@ def _train_member(out: str, L: Dict[str, Any], gen: int, cfg: Mapping[str, Any])
 
     rdir = os.path.join(out, f"member{L['id']}", f"run{L['run']}")
     os.makedirs(rdir, exist_ok=True)
-    over = member_overrides(L["params"], rdir, cfg, L.get("init_from"))
+    over = member_overrides(
+        L["params"],
+        rdir,
+        cfg,
+        L.get("init_from"),
+        resolve(out, cfg.get("warm_module")),
+        anchor_on=anchored(cfg, int(L["run_start_gen"])),
+    )
     config = noise_floor.write_config(over, os.path.join(rdir, "train_overrides.json"))
     seed = int(common.key(f"{cfg['base_seed']}/{L['id']}/{L['run']}") % 100000)
     train_dir = os.path.join(rdir, "train")
@@ -458,10 +575,11 @@ def initial(
     rng = common.rng(int(cfg["base_seed"]), "search", "init")
     members = []
     for i in range(int(cfg["population"])):
+        point = BASES[cfg.get("base_arm") or "D9"]
         if i == 0:
-            params = dict(D9_POINT)
+            params = dict(point)
         elif i == 1:
-            params = dict(D9_POINT, privileged=True)
+            params = dict(point, privileged=True)
         else:
             params = sample(sp, rng)
         members.append(
@@ -657,23 +775,38 @@ def plan_record(cfg: Mapping[str, Any], sp: Mapping[str, Any]) -> Dict[str, Any]
     panel = panel_mod.load_panel()
     body = {
         "version": VERSION,
-        "base_arm": BASE_ARM,
+        "base_arm": cfg.get("base_arm") or "D9",
         "settings": dict(cfg),
         "space": sp,
         "start_points": (
             {"continue": cfg["start_from"], "state_sha256": cfg.get("start_sha256")}
             if cfg.get("start_from")
-            else {"member0": D9_POINT, "member1": dict(D9_POINT, privileged=True)}
+            else {
+                "member0": BASES[cfg.get("base_arm") or "D9"],
+                "member1": dict(BASES[cfg.get("base_arm") or "D9"], privileged=True),
+            }
         ),
         "fitness": (
             "per module: edge - penalty * max(0, -margin - no_harm), less idle_penalty when "
             "trades per episode < min_trades; run: mean of modules"
         ),
-        "candidate_rule": "two full scores in a row with edge >= min_edge and no_harm >= -margin",
+        "candidate_rule": "two full scores in a row with edge >= min_edge and no_harm >= -margin"
+        + (
+            ", both in generations trained with the anchor off (checked in the run's config and "
+            "its metrics)"
+            if (cfg.get("base_arm") or "D9") == "D5"
+            else ""
+        ),
         "stop_rule": (
             "RL-only ends when its budget of 35-40 PC hours (about 6 searches) is spent, or after "
             "2 searches in a row where no member beats D9 (member 0) by 0.03% edge at "
             "no-harm >= -margin; then the same search started from D5"
+        )
+        if not cfg.get("paired_with")
+        else (
+            "one run of each search of the pair, within what is left of the 35-40 PC hours; "
+            "a D5 candidate (anchor off, checked) shows the clone's head start was needed only "
+            "if its from-scratch twin, with the same settings and seed, makes none"
         ),
         "evaluator_digest": freeze.digest(freeze.current()),
         "panel_version": panel.get("version"),
@@ -717,10 +850,28 @@ def run(
         from cda_rsi.evaluator import freeze
 
         freeze.verify()
+        if cfg.get("base_arm") == "D5":
+            warm = resolve(out, cfg.get("warm_module"))
+            if not warm or not os.path.isdir(warm):
+                raise SystemExit(f"base_arm D5: no cloned module at {warm!r}")
+            got = dir_digest(warm)
+            if cfg.get("warm_digest") and got != cfg["warm_digest"]:
+                raise SystemExit(
+                    f"base_arm D5: {warm} has digest {got[:12]}, the plan pinned "
+                    f"{str(cfg['warm_digest'])[:12]}: the clone changed after the plan was written"
+                )
         missing = [m for m in sp["method"]["choice"] if m not in available_methods()]
         if missing:
             raise SystemExit(f"the plan's methods {missing} are not installed here")
     state = common.read_json(path) or initial(cfg, sp, out, module_dirs)
+    if plan_check and cfg.get("base_arm") == "D5" and not cfg.get("warm_digest"):
+        # a plan written away from the clone's machine pins it at the first start instead
+        if state.get("warm_digest") and state["warm_digest"] != got:
+            raise SystemExit(
+                f"base_arm D5: {warm} has digest {got[:12]}, the first start pinned "
+                f"{state['warm_digest'][:12]}: the clone changed during the search"
+            )
+        state["warm_digest"] = got
     margin = float(plan.get("no_harm_margin") or 1e-4)
     train = train or _train_member
     for gen in range(int(state["generation"]), int(cfg["generations"])):
@@ -730,6 +881,24 @@ def run(
             got = [h for h in L["history"] if h["generation"] == gen]
             return got[0] if got else None
 
+        # 0. the anchor goes off: each member still in a run begun with it starts a new run
+        #    from its own weights (a run's gym-CDA config is fixed when it starts)
+        if (cfg.get("base_arm") or "D9") == "D5" and cfg.get("anchor_off_gen") == gen:
+            for L in members:
+                if entry(L) is None and int(L["run_start_gen"]) < gen:
+                    last = [h for h in L["history"] if h["generation"] == gen - 1][0]
+                    L.update(
+                        run=L["run"] + 1,
+                        run_start_gen=gen,
+                        init_from=module_dirs(last["checkpoint"]),
+                        parent={
+                            "id": L["id"],
+                            "generation": gen - 1,
+                            "checkpoint": last["checkpoint"],
+                            "reason": "anchor off",
+                        },
+                    )
+            common.write_json(state, path)
         # 1. train (resumable per member)
         todo = [L for L in members if entry(L) is None]
 
@@ -748,6 +917,11 @@ def run(
                         "checkpoint": ckpt,
                         "env_steps": rows.get("env_steps"),
                         "wall_s": rows.get("wall_s"),
+                        "anchor": (
+                            float(L["params"]["anchor_coeff"])
+                            if anchored(cfg, int(L["run_start_gen"]))
+                            else 0.0
+                        ),
                         "score": None,
                         "full": None,
                     }
@@ -785,7 +959,13 @@ def run(
         for L in members:
             e = entry(L)
             prev = [h for h in L["history"] if h["generation"] == gen - 1 and h["run"] == L["run"]]
-            if qualifies(e, cfg, margin) and prev and qualifies(prev[0], cfg, margin):
+            free = (cfg.get("base_arm") or "D9") != "D5" or (
+                not e.get("anchor")
+                and prev
+                and not prev[0].get("anchor")
+                and anchor_off_verified(out, L["id"], L["run"])
+            )
+            if qualifies(e, cfg, margin) and prev and qualifies(prev[0], cfg, margin) and free:
                 state["candidates"].append(
                     {
                         "member": L["id"],
@@ -850,6 +1030,22 @@ def report(state: Dict[str, Any]) -> str:
         "Screen no-harm | Full edge | Full no-harm | Trades/ep | Fitness |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
+    anchor_col = (state.get("settings") or {}).get("base_arm") == "D5"
+    if anchor_col:
+        lines[-2] += " Anchor |"
+        lines[-1] += "---|"
+        lines.insert(
+            -2,
+            "From D5: Anchor is the KL weight to the predictor clone the generation trained with "
+            "(0 = off). Only anchor-free generations, checked in the run's config and metrics, "
+            "can make a candidate."
+            + (
+                f" Clone digest {state['warm_digest'][:12]} (pinned at the first start)."
+                if state.get("warm_digest")
+                else ""
+            )
+            + "\n",
+        )
     if state.get("start"):
         st = state["start"]
         lines[2:2] = [
@@ -871,6 +1067,11 @@ def report(state: Dict[str, Any]) -> str:
                 f"{_pct(s.get('no_harm'))} | {_pct(f.get('edge'))} | {_pct(f.get('no_harm'))} | "
                 f"{'-' if s.get('trades') is None else round(s['trades'], 1)} | "
                 f"{_pct(h.get('fitness'))} |"
+                + (
+                    (" - |" if h.get("anchor") is None else f" {h['anchor']:g} |")
+                    if anchor_col
+                    else ""
+                )
             )
     lines += ["", "## Candidates", ""]
     if not state["candidates"]:
@@ -923,7 +1124,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if os.path.exists(path):
             raise SystemExit(f"{path} exists: a plan is written once; a new plan is a new --out")
         cfg = settings(_parse_set(args.set))
-        rec = plan_record(cfg, space(args.methods))
+        rec = plan_record(cfg, space(args.methods, cfg["base_arm"]))
         rec["written"] = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
         sha = rec["sha256"]
         common.write_json(rec, path)
