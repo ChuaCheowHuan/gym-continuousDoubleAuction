@@ -2,7 +2,8 @@
 
 They are evaluator seats (Approval 1, given 2026-12-04), so `score` gives them an official
 record under the evaluator's digest, like any panel opponent or trained module. A candidate
-spec names one as `{"kind": "oracle" | "large_print" | "predictor", "params": {...}}`.
+spec names one as `{"kind": "oracle" | "large_print" | "predictor" | "gated_predictor",
+"params": {...}}`.
 
 Every rule trades market orders of a fixed number of `contracts`, keeps `|position|` within
 `max_position`, and in its last `flatten_last` steps only reduces the position. In a settled
@@ -15,7 +16,9 @@ candidate. Its record says `reads_hidden_state`, and the sanity gate refuses it.
 **Public means public.** `large_print` and `predictor` touch the env only through
 `PublicView`: the book (bids, asks and the tape of prints), `env.min_tick`, the mark and last
 price, the step counter and horizon, the order-size settings and the seat's own trader. Nothing
-else: not `env.exogenous`, not `info`, not another trader's account. cda_rsi's
+else: not `env.exogenous`, not `info`, not another trader's account. `gated_predictor` reads
+the same view, plus how many aggressing orders other traders sent each step (a count of the
+same prints). cda_rsi's
 `tests/test_baseline.py` plays them through an env proxy that raises on any other attribute.
 
 Prints are grouped by aggressing order, the way an exchange's aggregated-trade feed groups the
@@ -105,6 +108,8 @@ class Tape:
         self._tape_id: Optional[int] = None
         self._cursor = 0
         self.steps: Deque[Tuple[float, float]] = deque(maxlen=self.keep)
+        #: Other traders' aggressing orders read by the last `update`.
+        self.last_count = 0
         self.cum_all = 0.0
         self.cum_large = 0.0
 
@@ -114,6 +119,7 @@ class Tape:
             self._tape_id, self._cursor = id(tape), 0
         prints = prints_since(tape, self._cursor, own_id)
         self._cursor = len(tape)
+        self.last_count = len(prints)
         signed_all = sum(q for _, q in prints)
         signed_large = sum(q for _, q in prints if abs(q) > self.large)
         self.steps.append((signed_all, signed_large))
@@ -311,22 +317,85 @@ class Predictor(_Rule):
     def predict(self) -> float:
         return float(((self.view.vector() - self._mu) / self._sd) @ self._w + self._b)
 
-    def act(self, env, index, obs):
-        state = self.view.observe(env, index)
+    def _want(self, state: Dict[str, Any]) -> int:
+        """+1 buy, -1 sell, 0 none: the predicted value against the touch."""
         value = state["mid"] + self.predict() * state["tick"]
         edge = self.threshold * state["tick"]
-        want = 0
         if state["ask"] is not None and value - state["ask"] >= edge:
-            want = 1
-        elif state["bid"] is not None and state["bid"] - value >= edge:
-            want = -1
+            return 1
+        if state["bid"] is not None and state["bid"] - value >= edge:
+            return -1
+        return 0
+
+    def act(self, env, index, obs):
+        state = self.view.observe(env, index)
+        return self._order(env, state, self._want(state))
+
+
+class GatedPredictor(Predictor):
+    """The predictor with a public sit-out gate and a persistence filter.
+
+    The gate is the market's activity: the mean number of aggressing orders other traders sent
+    per step over the last `gate_window` steps (a count of prints, no sizes or trader IDs
+    beyond telling its own prints apart). Below `min_prints` the seat sends no order, and for
+    the first `warmup` steps it waits while the window fills. A
+    signal must also point the same way `persist` steps in a row before it trades. The
+    position limit and `flatten_last` apply as in every rule, so the end-of-episode unwind runs
+    whether the gate is open or not.
+
+    With `min_prints` 0, `warmup` 0 and `persist` 1 it plays exactly as `predictor` (a test
+    checks this). The settings are searched by `cda_rsi.gate_search`; the 2026-12-07 scratch
+    rule was `gate_window` 32, `min_prints` 1.0 to 1.5 and `warmup` 16.
+    """
+
+    kind = "gated_predictor"
+
+    def __init__(
+        self,
+        gate_window: int = 32,
+        min_prints: float = 0.0,
+        warmup: int = 0,
+        persist: int = 1,
+        **kw,
+    ):
+        super().__init__(**kw)
+        self.gate_window = int(gate_window)
+        self.min_prints = float(min_prints)
+        self.warmup = int(warmup)
+        self.persist = int(persist)
+        if self.gate_window < 1 or self.persist < 1 or self.warmup < 0 or self.min_prints < 0:
+            raise ValueError("gate_window and persist are at least 1; warmup, min_prints >= 0")
+        self.reset(None)
+
+    def reset(self, seed):
+        super().reset(seed)
+        self.counts: Deque[int] = deque(maxlen=self.gate_window)
+        self.steps_seen = 0
+        self.streak = (0, 0)  # (direction, steps in a row)
+
+    def activity(self) -> float:
+        """Other traders' aggressing orders per step over the window."""
+        return float(np.mean(self.counts)) if self.counts else 0.0
+
+    def gate_open(self) -> bool:
+        return self.steps_seen > self.warmup and self.activity() >= self.min_prints
+
+    def act(self, env, index, obs):
+        state = self.view.observe(env, index)
+        self.counts.append(self.view.tape.last_count)
+        self.steps_seen += 1
+        want = self._want(state)
+        side, run = self.streak
+        self.streak = (want, run + 1 if want == side else 1)
+        if want and (self.streak[1] < self.persist or not self.gate_open()):
+            want = 0
         return self._order(env, state, want)
 
 
 #: `kind` in a candidate spec -> class.
-RULES = {cls.kind: cls for cls in (Oracle, LargePrint, Predictor)}
+RULES = {cls.kind: cls for cls in (Oracle, LargePrint, Predictor, GatedPredictor)}
 #: The rules that read only public data.
-PUBLIC = ("large_print", "predictor")
+PUBLIC = ("large_print", "predictor", "gated_predictor")
 #: The rules that read state no trader sees (the fundamental): ceilings, never candidates.
 HIDDEN = ("oracle",)
 
