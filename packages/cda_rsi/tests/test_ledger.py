@@ -166,7 +166,9 @@ def test_the_shipped_ledger_holds_every_judged_arm():
     data = ledger.load(ledger.DEFAULT_LEDGER)
     v5 = {a["arm"] for a in ledger.arms_on(data, 5)}
     assert {"D0", "D1", "D2", "D3", "D4", "D5", "D6", "D6-noaux", "D7", "D7q"} <= v5
-    assert {a["digest"] for a in ledger.arms_on(data, 5)} == {"25f2d3f7"}
+    # Every arm before the gated predictor's re-freeze (2026-12-11) was judged under 25f2d3f7.
+    assert {a["digest"] for a in ledger.arms_on(data, 5)} == {"25f2d3f7", "e3236fbf"}
+    assert {a["arm"] for a in ledger.arms_on(data, 5) if a["digest"] == "e3236fbf"} == {"gate_g1"}
     # The one validation pass so far, and what became of it.
     passes = [a for a in data["arms"] if a["decision"] == "pass"]
     assert [a["arm"] for a in passes] == ["A5+cap20"]

@@ -264,6 +264,17 @@
       "source": "docs/results/l0_d10_20261208/report_d10",
       "note": "look at 3 seeds; t p 0.065; 0/3 seeds passed the gate",
       "date": "2026-12-08"
+    },
+    {
+      "arm": "gate_g1",
+      "panel_version": 5,
+      "digest": "e3236fbf",
+      "decision": "fail",
+      "edge": 0.0011808685377307703,
+      "seeds": null,
+      "source": "docs/results/gate_g1/report.md",
+      "note": "gated predictor, CMA-ES 200 evals on tuning seeds (plan 0b19d33e); holdout on validation: gate beats passive p 7.3e-05 and random p 8.7e-05, but no-harm -0.0111% misses the -0.01% margin by 0.0011%; not replicated",
+      "date": "2026-12-11"
     }
   ],
   "replications": []

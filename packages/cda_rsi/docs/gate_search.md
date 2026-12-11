@@ -94,3 +94,35 @@ python -m cda_rsi.runner run rsi_runs\out\gate_g1\queue.json
 
 under the "RSI runner" task (headless, relaunched every 10 minutes) as S1 to S4c. The folder's
 name is the arm's name in the ledger.
+
+## G1 results (2026-12-11, Huan's PC)
+
+Ran 10:59 to 12:49 UTC: 200 evaluations at about 33 s, no restarts. Report verbatim in
+[results/gate_g1/report.md](results/gate_g1/report.md) (the PC's file is CRLF, sha256
+`bdeaabbe`; this LF copy converts back to it byte for byte), summary in
+[results/gate_g1/summary.json](results/gate_g1/summary.json) (re-flowed; the PC's file has sha256
+`73d87f5d`). Ledger: `gate_g1`, fail, panel version 5 now has 15 arms (replication alpha 0.0033).
+
+**The holdout failed, by 0.0011%.** The best point (threshold 1.23, 9 contracts, cap 107, window
+25, `min_prints` 1.05, warm-up 32) on the official validation episodes:
+
+| Seat | Edge | No-harm |
+|---|---|---|
+| G1's best point | +0.1181% (beats passive p 7e-05, random p 9e-05) | -0.0111% (margin -0.01%: fails) |
+| the 2026-12-07 hand gate | +0.1302% | +0.0048% |
+| the 2026-12-10 predictor, no gate | +0.1353% | -0.1938% |
+| G1's best point, gate open | +0.1162% | -0.2444% |
+
+What it shows:
+
+- **The gate works.** The same point with its gate open loses 0.244% on no-harm; gated, 0.011%.
+  The gate removes about 95% of that no-harm loss and keeps the edge (+0.118% gated, +0.116%
+  open).
+- **The fitness let the search lean on the margin.** At penalty 2, a no-harm shortfall of 0.002%
+  costs 0.004% fitness, less than the edge a bigger size and a lower threshold buy, so from
+  generation 11 the best points sat at or just past -0.01% on the tuning episodes (generation 18,
+  the winner: -0.0117%). Held out, it stayed just past it. A point picked from inside the margin
+  (generations 4, 6 and 8 had +0.008% to +0.021%) would have had room for the noise.
+- **The search did not beat the hand gate.** On the same held-out episodes the hand gate has more
+  edge and a safe no-harm. Its threshold was picked on these episodes on 2026-12-07, so this is
+  not a fair win for it, but nothing in G1 improved on it.
