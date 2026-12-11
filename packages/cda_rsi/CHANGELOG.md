@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: the 2026-12-07 hand gate on fresh seeds** (2026-12-11, cloud). Validation gate pass
+  under `e3236fbf` (edge +0.1302%, no-harm +0.0048%); on ledger salts 1-5 at alpha 0.003125 four
+  pass and one (salt 2, edge +0.068%, p 0.005) does not separate; no-harm positive on all five.
+  Ledger: arm `hand_gate_7dec` (pass, threshold picked in-sample) and its five replications;
+  `ledger ready` says ready. [docs/gate_search.md](docs/gate_search.md).
+
 - **Results: G1, the gated predictor's search** (2026-12-11, Huan's PC). No candidate: the best
   point's holdout had edge +0.1181% but no-harm -0.0111%, 0.0011% past the margin, so no
   replication ran. The gate cut the point's no-harm loss from -0.244% to -0.011%; the fitness's

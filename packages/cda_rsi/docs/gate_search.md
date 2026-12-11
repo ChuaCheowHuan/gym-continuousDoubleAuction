@@ -126,3 +126,27 @@ What it shows:
 - **The search did not beat the hand gate.** On the same held-out episodes the hand gate has more
   edge and a safe no-harm. Its threshold was picked on these episodes on 2026-12-07, so this is
   not a fair win for it, but nothing in G1 improved on it.
+
+## The 2026-12-07 hand gate on fresh seeds (2026-12-11, cloud)
+
+Huan's choice after G1: replicate the hand gate first, and run G2 (a stricter no-harm) only if
+it fails. Its threshold was picked on the validation episodes, so the fresh seeds are the test
+that counts. The resumable script and its output are in
+[results/hand_gate_20261211/](results/hand_gate_20261211/). Validation, under `e3236fbf`: the
+sanity gate passes (edge +0.1302%, no-harm +0.0048%). Then the ledger's salts 1 to 5 (unused on
+panel version 5), at alpha 0.05 / 16 = 0.003125 (16 arms with the hand gate itself):
+
+| Salt | Edge vs passive | p | Edge vs random | p | No-harm | Passed |
+|---|---|---|---|---|---|---|
+| 1 | +0.1062% | 2.8e-04 | +0.1608% | 5.0e-05 | +0.0145% | yes |
+| 2 | +0.0683% | 5.0e-03 | +0.1317% | 1.2e-04 | +0.0066% | no (vs passive p 0.005 > alpha 0.003125) |
+| 3 | +0.0867% | 4.1e-04 | +0.1279% | 6.0e-07 | +0.0042% | yes |
+| 4 | +0.0812% | 1.1e-03 | +0.1196% | 9.2e-04 | +0.0112% | yes |
+| 5 | +0.1145% | 3.5e-05 | +0.1539% | 4.6e-05 | +0.0109% | yes |
+
+Four of five pass; the fifth has a positive edge that does not separate at the corrected alpha.
+No-harm is positive on every seed set. The edge on fresh seeds (+0.068% to +0.115%, mean
++0.091%) is below the +0.130% on the episodes the threshold was picked on, as expected after an
+in-sample choice. The ledger holds the arm (`hand_gate_7dec`, pass, with the in-sample note) and
+all five replications; `ledger ready --arm hand_gate_7dec` says ready (it needs one passing
+replication at the current alpha). The sealed test is not opened: that needs Huan's typed OK.
