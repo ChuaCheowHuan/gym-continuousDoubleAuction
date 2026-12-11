@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "seat": "gated_predictor",
+  "settings": {
+    "model": "docs/results/panel_v5_20261206/model.json",
+    "budget": 200,
+    "popsize": 10,
+    "sigma0": 0.25,
+    "seed": 20261213,
+    "tune_salt": 1,
+    "penalty": 2.0,
+    "min_trades": 5.0,
+    "idle_penalty": 0.0005,
+    "min_edge": 0.0003,
+    "replicates": 5
+  },
+  "space": {
+    "threshold": [
+      "float",
+      0.5,
+      4.0
+    ],
+    "contracts": [
+      "int",
+      1,
+      10
+    ],
+    "max_position": [
+      "int",
+      5,
+      50
+    ],
+    "gate_window": [
+      "int",
+      8,
+      64
+    ],
+    "min_prints": [
+      "float",
+      0.0,
+      3.0
+    ],
+    "warmup": [
+      "int",
+      0,
+      32
+    ],
+    "persist": [
+      "int",
+      1,
+      4
+    ],
+    "flatten_last": [
+      "int",
+      0,
+      128
+    ]
+  },
+  "start": {
+    "threshold": 2.0,
+    "contracts": 5,
+    "max_position": 50,
+    "gate_window": 32,
+    "min_prints": 1.2,
+    "warmup": 16,
+    "persist": 1,
+    "flatten_last": 0
+  },
+  "references": {
+    "predictor_10dec": {
+      "kind": "predictor",
+      "params": {
+        "contracts": 5,
+        "threshold": 2.0
+      }
+    },
+    "hand_gate_7dec": {
+      "kind": "gated_predictor",
+      "params": {
+        "contracts": 5,
+        "threshold": 2.0,
+        "gate_window": 32,
+        "min_prints": 1.2,
+        "warmup": 16
+      }
+    }
+  },
+  "model_sha256": "472890ac2caf8db7dedb7a631f71f478cbf04fb29ada05c9ebc718e0ec28bae0",
+  "tuning": "validation regimes and opponents, base_seed 126079803 (tune_salt 1); the official validation seeds are not used",
+  "fitness": "edge - penalty * max(0, -margin - no_harm), less idle_penalty when trades per episode < min_trades",
+  "holdout_rule": "the best searched point (highest fitness, earliest on ties) on the official validation episodes passes the sanity gate (vs passive and random, Holm) and has edge >= min_edge and no_harm >= -margin",
+  "replication_rule": "after a holdout pass only: the sanity gate on `replicates` fresh ledger salts at the ledger's alpha counting this search as one more arm; replicated = all pass",
+  "sealed_test": "not run by this command; once, with Huan's typed OK",
+  "evaluator_digest": "e3236fbfef1f7d1672ca5464a980e8bd0fdc727e287dc47f2eab0bf20258c8f9",
+  "panel_version": 5,
+  "no_harm_margin": 0.0001,
+  "sha256": "c736d8d8b97b66c080d7668f06defb3025b4e56162a0f81ac7ccfda152edcc30"
+}
