@@ -85,7 +85,7 @@ RUN pip install \
 # used to be a second, hand-maintained copy of that list here (docs/15 S4-8),
 # which is how a pin drifts. torch is already satisfied by the CUDA wheel
 # above, so `torch>=2.13.0,<3` in the file resolves to it and pulls no CPU
-# build. Ray 2.56.x hard-pins gymnasium==1.2.2 - do not bump it independently.
+# build. Ray 2.57.x hard-pins gymnasium==1.2.2 - do not bump it independently.
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install -r /tmp/requirements.txt jupyterlab==4.6.7 notebook==7.6.6
 

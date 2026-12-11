@@ -5081,3 +5081,16 @@ trading, and the observation carried order flow only as per-frame sums.
   lock is stale. On POSIX an unexpected `OSError` from the probe means stale.
   [29](29_fixed_issues.md).
 - **Tests**: `test_run_lock.py` 15 to 21 (one runs only on Windows). Unit total 2,223, integration 140, suite 2,363.
+
+## 136. Ray 2.56.1 to 2.57.2 (2026-12-11)
+
+- **Dependency**: `ray[rllib]` 2.56.1 to 2.57.2 in `setup.py`, `requirements.txt`,
+  `requirements-lock.txt` and the runtime profiles. CI's `pip-audit` began failing on 2026-12-10
+  on CVE-2026-126195 in Ray 2.56.1 (fixed in 2.57.0); Huan chose the smallest release that clears
+  it. Ray 2.57.2 still pins `gymnasium==1.2.2`, and no other locked package changes.
+- **Checked on Linux**: unit 2,220 passed (2 skipped), integration 140 passed, `CDA_rand` 1,000
+  steps; cda_rsi 633 passed and the evaluator's predictor seat scored the same on both versions to
+  every digit; cda_cbp 216 passed. In cda_disco_rl, `test_cbp_targets.py`'s
+  `test_it_catches_up_over_the_next_steps` fails in the full suite on 2.57.2 but passes alone; its
+  gap follows CBP re-drawing the same unit every step, so it depends on the random stream
+  (cda_disco_rl #53).
