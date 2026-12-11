@@ -6,6 +6,13 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: L2 searches S4 and S4c** (2026-12-10, Huan's PC). Neither made a candidate. S4, from
+  D5's clone, had +0.051-0.062% edge with the anchor on, but failed no-harm, and with the anchor off
+  it fell to near-idle (edge at most +0.018%). Its from-scratch twin S4c ended closer to the bar
+  than any search so far: +0.0292% edge with no-harm -0.0041%. Reports in
+  `docs/results/l2_search_s4/` and `docs/results/l2_search_s4c/`,
+  [docs/l2_search.md](docs/l2_search.md).
+
 - **Fix: the L2 search's state write raced its training threads** (2026-12-10, found when S4's
   search process crashed once on the PC with "dictionary changed size during iteration"; the
   runner resumed it). Each worker now trains on its own copy of its member, so the main thread
