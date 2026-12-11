@@ -30,7 +30,7 @@ traders sent each step. The searched settings:
 |---|---|---|
 | `threshold` | 0.5 to 4 ticks | Trade when the predicted value clears the touch by this much |
 | `contracts` | 1 to 10 | Order size |
-| `max_position` | 5 to 50 | Position cap (50 = the L2 searches' cap) |
+| `max_position` | 5 to 200 | Position cap (200 = the seats' default; widened from 5 to 50 by Huan on 2026-12-11, see below) |
 | `gate_window` | 8 to 64 steps | Window of the activity average |
 | `min_prints` | 0 to 3 | Sit out below this many aggressing orders per step |
 | `warmup` | 0 to 32 steps | No orders while the window first fills |
@@ -43,7 +43,7 @@ artefact, and the sealed test's pro-rata cells have no market makers.
 
 ## What `run` does
 
-1. **Search.** CMA-ES from the 2026-12-07 hand gate (capped at 50 contracts), population
+1. **Search.** CMA-ES from the 2026-12-07 hand gate exactly (200-contract cap), population
    `popsize`, `budget` evaluations, on the validation regimes and opponents with the base seed
    replaced (`tune_base_seed`, its own namespace, never a ledger salt's). Fitness as S3/S4:
    edge - 2 x max(0, -0.01% - no-harm), less 0.05% under 5 trades per episode.
@@ -67,9 +67,19 @@ One score is about 50 s on 4 cloud cores (2026-12-07 and 2026-12-10); nothing tr
 torch runs. G1 is 200 evaluations, about 3 hours, then 6 holdout scores and, after a pass, 15
 replication scores (about 20 minutes).
 
+## The position cap
+
+The plan first capped positions at 5 to 50 contracts, the L2 searches' cap (a guard against PPO
+inflating its size, D10's lesson). The cloud smoke run of 2026-12-11 (budget 4) found the best
+point at a 42-contract cap held to edge +0.053% (no-harm -0.006%) on the held-out episodes,
+while the hand gate at the seats' 200-contract cap made +0.130% (no-harm +0.005%). Huan widened
+the range to 5 to 200 before G1 ran. Scores are at liquidation value, so a larger position is
+not paid at the mark; the risk it adds is in markets that liquidate at the end, which the
+no-harm cells and the sealed test's pro-rata cells measure.
+
 ## G1
 
-Pre-registered in [results/gate_g1/](results/gate_g1/): `plan.json` (budget 200, population 10,
+Pre-registered in [results/gate_g1/](results/gate_g1/): `plan.json` (cap 5 to 200, budget 200, population 10,
 seed 20261213, tune salt 1, penalty 2, min trades 5, idle penalty 0.0005, 5 replicates; evaluator
 digest `e3236fbf`) and `queue.json` for [the runner](runner.md). On the PC, after this merges and
 Huan types the go:
