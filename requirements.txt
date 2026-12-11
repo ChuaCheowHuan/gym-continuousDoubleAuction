@@ -7,15 +7,15 @@
 #     pip install -r requirements.txt
 #     pip install -e .
 #
-# Python 3.12 (the only version CI tests; developed on 3.12). Ray 2.56
+# Python 3.12 (the only version CI tests; developed on 3.12). Ray 2.57
 # supports a wider 3.10-3.14 range in principle, but this repo does not
 # verify it: setup.py's python_requires is ">=3.12,<3.13" (#369).
 
 # --- RL stack -----------------------------------------------------------------
-# Ray 2.56.x hard-pins gymnasium==1.2.2. Do NOT bump gymnasium independently:
+# Ray 2.57.x hard-pins gymnasium==1.2.2. Do NOT bump gymnasium independently:
 # a newer gymnasium (1.3.x) is incompatible with this Ray release and pip will
 # either refuse to resolve or silently break RLlib's env checks.
-ray[rllib]==2.56.1
+ray[rllib]==2.57.2
 gymnasium==1.2.2
 
 # torch is deliberately unpinned to a local (+cpu / +cu***) build so the same

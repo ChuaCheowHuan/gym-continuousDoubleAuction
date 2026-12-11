@@ -27,7 +27,7 @@ VENV="$REPO/.venv"   # already covered by .gitignore
 
 cd "$REPO"
 
-# 3.12 specifically: 3.13 is not what CI tests and Ray 2.56.1 does not ship
+# 3.12 specifically: 3.13 is not what CI tests and Ray 2.57.2 does not ship
 # wheels for every 3.13 dependency combination this project pins.
 PY=""
 for candidate in python3.12 python3; do

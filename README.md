@@ -8,7 +8,7 @@ fundamental value, traders who do not learn and a replayed order book
 ([docs/31](docs/31_exogenous_market.md)).
 
 The environment is a Gymnasium / Ray RLlib `MultiAgentEnv`. It comes with a league-based
-self-play training pipeline on RLlib 2.56's new API stack: PPO by default, with APPO, IMPALA and a
+self-play training pipeline on RLlib 2.57's new API stack: PPO by default, with APPO, IMPALA and a
 hybrid-action SAC on the algorithm menu ([docs/32](docs/32_algorithms.md)).
 
 > **Research only.** This repository is not meant for real trading in any form. See the

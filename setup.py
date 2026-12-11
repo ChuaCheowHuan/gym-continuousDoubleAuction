@@ -114,9 +114,9 @@ setup(
         "pyarrow>=15",
         "tabulate>=0.10",
         # Base class of the env. Pinned to the same release requirements.txt
-        # pins, because Ray 2.56.x hard-pins gymnasium==1.2.2 and the two
+        # pins, because Ray 2.57.x hard-pins gymnasium==1.2.2 and the two
         # cannot be bumped independently.
-        "ray[rllib]==2.56.1",
+        "ray[rllib]==2.57.2",
     ],
     extras_require={
         # pip install -e ".[rllib]"
