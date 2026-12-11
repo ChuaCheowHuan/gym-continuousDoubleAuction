@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: the 2026-12-07 hand gate passes the sealed test split** (2026-12-11, cloud, Huan's
+  typed OK). Pre-registered rule (`sanity_gate.decide`, alpha 0.05, no-harm within -0.01%):
+  edge +0.0973% vs passive (p 0.017), +0.1303% vs random (p 0.0032), no-harm -0.0021%. Panel
+  version 5's test split is spent for this phase.
+  [docs/gate_search.md](docs/gate_search.md).
+
 - **Results: the 2026-12-07 hand gate on fresh seeds** (2026-12-11, cloud). Validation gate pass
   under `e3236fbf` (edge +0.1302%, no-harm +0.0048%); on ledger salts 1-5 at alpha 0.003125 four
   pass and one (salt 2, edge +0.068%, p 0.005) does not separate; no-harm positive on all five.
