@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: G1, the gated predictor's search** (2026-12-11, Huan's PC). No candidate: the best
+  point's holdout had edge +0.1181% but no-harm -0.0111%, 0.0011% past the margin, so no
+  replication ran. The gate cut the point's no-harm loss from -0.244% to -0.011%; the fitness's
+  penalty of 2 let the search settle on the margin. Ledger entry `gate_g1` (fail, digest
+  `e3236fbf`). [docs/gate_search.md](docs/gate_search.md).
+
 - **Three Claude skills committed** (2026-12-11): `rsi-new-experiment`, `rsi-pc-run` and
   `rsi-judge-and-record` in `.claude/skills/`, copied from the versions Huan saved and corrected
   against the code (report and ledger commands, the runner's restart policy, digest `e3236fbf`).
