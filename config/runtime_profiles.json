@@ -54,7 +54,7 @@
       "drive_mount_point": "/content/gdrive",
       "_pip_note": "Read by the notebook's bootstrap cell, which runs before the package is importable and so reads this file with plain json.load. Pins must track requirements.txt. torch, numpy and pandas are deliberately absent: Colab preinstalls them, and installing this repo's pins would replace Colab's CUDA torch build with a CPU wheel. scikit-learn used to be named here too; it is no longer a dependency of anything, so there is nothing left to exclude.",
       "pip_packages": [
-        "ray[rllib]==2.56.1",
+        "ray[rllib]==2.57.2",
         "gymnasium==1.2.2",
         "sortedcontainers>=2.4",
         "tabulate>=0.10"

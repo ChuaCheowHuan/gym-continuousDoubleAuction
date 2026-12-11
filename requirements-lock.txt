@@ -56,7 +56,7 @@ pydantic_core==2.46.4
 pyparsing==3.3.2
 python-dateutil==2.9.0.post0
 PyYAML==6.0.3
-ray==2.56.1
+ray==2.57.2
 referencing==0.37.0
 requests==2.34.2
 rpds-py==2026.6.3
