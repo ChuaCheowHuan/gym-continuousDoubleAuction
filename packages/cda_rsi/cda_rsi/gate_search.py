@@ -63,7 +63,7 @@ KIND = "gated_predictor"
 SPACE: Dict[str, tuple] = {
     "threshold": ("float", 0.5, 4.0),
     "contracts": ("int", 1, 10),
-    "max_position": ("int", 5, 50),
+    "max_position": ("int", 5, 200),
     "gate_window": ("int", 8, 64),
     "min_prints": ("float", 0.0, 3.0),
     "warmup": ("int", 0, 32),
@@ -72,11 +72,13 @@ SPACE: Dict[str, tuple] = {
 }
 
 #: Where CMA-ES starts: the 2026-12-07 hand gate (threshold 2, 5 contracts, 32-step window,
-#: 1.2 orders per step, 16-step warm-up) at the L2 searches' 50-contract cap.
+#: 1.2 orders per step, 16-step warm-up, the seats' 200-contract cap), exactly as scored then.
+#: Huan widened the cap's range from 5-50 to 5-200 on 2026-12-11, after the smoke run showed a
+#: 42-contract cap holding the edge to about +0.05% where the hand gate made +0.13%.
 START: Dict[str, Any] = {
     "threshold": 2.0,
     "contracts": 5,
-    "max_position": 50,
+    "max_position": 200,
     "gate_window": 32,
     "min_prints": 1.2,
     "warmup": 16,
