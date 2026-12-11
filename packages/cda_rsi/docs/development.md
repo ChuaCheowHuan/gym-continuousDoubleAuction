@@ -150,3 +150,7 @@ cda_rsi/
 scripts/windows/    run_queue.ps1, register_task.ps1, queue.example.json for the PC; record.ps1,
                     register_recorder.ps1 for the order-book recorder (docs/recorder.md)
 ```
+
+Claude skills for the experiment workflow (new experiment, PC run, judge and record) are in
+`.claude/skills/`. Those copies are the source of truth; a copy saved to a Claude account is
+re-saved from them after a change.

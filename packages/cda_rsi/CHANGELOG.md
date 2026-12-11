@@ -6,6 +6,10 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Three Claude skills committed** (2026-12-11): `rsi-new-experiment`, `rsi-pc-run` and
+  `rsi-judge-and-record` in `.claude/skills/`, copied from the versions Huan saved and corrected
+  against the code (report and ledger commands, the runner's restart policy, digest `e3236fbf`).
+  The repository copies are the source of truth. Docs only; no code changed.
 - **G1's position cap widened to 5-200 contracts** (2026-12-11, Huan's choice after the smoke
   run: a 42-contract cap held the edge to +0.053% where the hand gate at 200 made +0.130%). The
   search starts from the hand gate exactly. G1's plan re-written before it ran.

@@ -34,3 +34,10 @@ gym-continuousDoubleAuction. The plan is `docs/RSI_RESEARCH_PLAN.md`; Phase 0's 
   that market, at the fundamental. Train in it with `noise_floor train --set
   'exogenous={"enabled": true}' --set terminal_valuation=settlement` (gym-CDA's trainer itself
   takes a `--config` file, not `--set`).
+
+## Skills
+
+Project skills are in `.claude/skills/`: `rsi-new-experiment` (design, pre-register and build an
+arm or search), `rsi-pc-run` (run it on the PC with auto-resume) and `rsi-judge-and-record`
+(judge it against the v5 gate and record it). The copies here are the source of truth: change a
+skill in this repository, then re-save it to the account if you use it there.
