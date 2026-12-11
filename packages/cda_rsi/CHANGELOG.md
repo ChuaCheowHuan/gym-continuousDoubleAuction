@@ -6,6 +6,15 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **The gated predictor and its search** (2026-12-11, Huan's choice after S1-S4c). A new
+  evaluator seat, `gated_predictor`: the frozen panel v5 predictor behind a public sit-out gate
+  (other traders' aggressing orders per step over a window), a warm-up and a persistence filter;
+  open, it plays exactly as `predictor`. Re-frozen: digest `e3236fbf` (existing seats score as
+  before). `python -m cda_rsi.gate_search plan|run|report` searches its settings with CMA-ES on
+  tuning seeds, scores the best once on the official validation episodes beside three references,
+  and replicates a pass on fresh ledger salts. G1 is pre-registered in
+  `docs/results/gate_g1/`. [docs/gate_search.md](docs/gate_search.md).
+
 - **Results: L2 searches S4 and S4c** (2026-12-10, Huan's PC). Neither made a candidate. S4, from
   D5's clone, had +0.051-0.062% edge with the anchor on, but failed no-harm, and with the anchor off
   it fell to near-idle (edge at most +0.018%). Its from-scratch twin S4c ended closer to the bar

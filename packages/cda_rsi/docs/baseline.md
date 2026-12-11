@@ -12,11 +12,12 @@ yet run** beyond a smoke check: every number below the line "Results" will be a 
 | `oracle` | the hidden fundamental (`env.exogenous`) | Buys at market when the expected settlement value is `threshold` ticks above the ask, sells on the mirror. The ceiling, not a candidate. Passes where the market has no fundamental. |
 | `large_print` | the tape | Follows other traders' prints larger than `large` contracts (default 10): buys when their signed volume over the last `window` steps is at least `trigger`, sells on the mirror. Background noise orders are at most 10 contracts; informed ones are larger (gym-CDA docs/31). |
 | `predictor` | the book and the tape | Ridge model of the mispricing (expected settlement minus mid, in ticks) from 13 public features, traded with the oracle's threshold rule. |
+| `gated_predictor` | the book and the tape | The predictor behind a public sit-out gate: no order while other traders' aggressing orders per step, averaged over `gate_window` steps, are below `min_prints`, nor in the first `warmup` steps; a signal must point the same way `persist` steps running. Open (`min_prints` 0, `warmup` 0, `persist` 1) it plays exactly as `predictor`. Its settings are searched by [gate_search.md](gate_search.md). |
 
 Every seat trades market orders of a fixed `contracts`, keeps `|position|` within
 `max_position`, and in its last `flatten_last` steps only reduces its position.
 
-**Public means public.** `large_print` and `predictor` touch the env only through
+**Public means public.** `large_print`, `predictor` and `gated_predictor` touch the env only through
 `public.PublicView`: the book, the tape, the mark, the tick, the clock, the size settings and
 their own account. `tests/test_baseline.py` plays both through an env proxy that raises on
 anything else (and shows the proxy refusing the oracle).
