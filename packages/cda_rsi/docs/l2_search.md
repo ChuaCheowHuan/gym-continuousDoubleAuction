@@ -264,6 +264,24 @@ and a from-scratch run to compare with. Two plans, run one after the other on th
 Out folders on the PC: `rsi_runs\out\l2_s4` and `rsi_runs\out\l2_s4c`; the queues sit beside the
 plans.
 
+### S4 and S4c (10 Dec 2026, Huan's PC): no candidate; the clone did not help once its anchor was off
+
+Neither search made a candidate. The reports are [results/l2_search_s4/report.md](results/l2_search_s4/report.md) and [results/l2_search_s4c/report.md](results/l2_search_s4c/report.md), transcribed from the PC's pastes. The PC writes Windows line endings: with them restored, each copy's sha256 matches the PC file exactly (S4 7f0a2434, 9,286 bytes; S4c edea85f8, 8,640 bytes). That also explains the 93 bytes S2 and S3's copies were short: one carriage return per line. `search_state.json` on the PC: S4 6b97565f, S4c 90f50497.
+
+**S4 (from D5's clone):**
+- **Anchor on (generations 0-4):** every full score had +0.051% to +0.062% edge, the highest of any search, with no-harm -0.041% to -0.069% at 65-79 trades per episode.
+- **Anchor off (generations 5-9):** the edge was gone within two generations. Generation 5's best full edge was +0.043% (no-harm -0.051%). From generation 6 the population traded 4-13 times per episode, with +0.001% to +0.018% edge and no-harm about -0.01%.
+
+**S4c (the twin, from D9):**
+- It started far worse: 89-272 trades per episode, edge -0.06% to +0.005%, no-harm -0.07% to -0.20%.
+- It improved steadily, down to 17-30 trades per episode by generations 7-9.
+- Its late full scores were the closest any search has come: generation 8 member 1 +0.0292% edge with no-harm -0.0041% (0.0008% short of the bar); generation 8 member 0 +0.0288% / -0.0114%; generation 9 members 0 and 1 +0.0249% / -0.0055% and +0.0269% / -0.0095%.
+- The one full score at or above +0.03% edge (generation 6 member 2, +0.0308%) failed no-harm at -0.0278%.
+
+**The pair, read by its pre-registered rule:** S4 made no anchor-free candidate, so the rule's question (was the clone's head start needed?) does not arise. Without the rule, S4c ended ahead of S4's anchor-free generations. Two caveats: the twins share settings and seed, but members 2-5 were drawn differently, because S4 draws one more knob (`anchor_coeff`); and in-search scores carry the winner's curse.
+
+**Runs:** S4 took 3 h 54 min; its search process crashed once on a race in the state write, and the runner resumed it (fixed in cda_rsi PR 92). S4c took 5 h 26 min, including a 1 h 40 min stop: a trainer crashed natively and left a lock that gym-CDA's Windows liveness check could not clear (gym-CDA #414, fixed in PR 415). The PC now clears stale locks before each start, and a second task restarts a runner that is marked running but is not. The test split was not unsealed.
+
 ## Known weaknesses
 
 The guide lists them in full. In short: the in-search scores suffer from the winner's curse
