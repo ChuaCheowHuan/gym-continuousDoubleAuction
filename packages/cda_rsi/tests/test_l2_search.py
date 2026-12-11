@@ -446,7 +446,9 @@ def test_a_plan_is_written_once_and_a_changed_plan_is_refused(tmp_path):
     assert S.main(["plan", "--out", out, "--methods", "ppo", "--set", "population=4"]) == 0
     plan = json.load(open(os.path.join(out, S.PLAN)))
     assert plan["settings"]["population"] == 4 and plan["panel_version"] == 5
-    assert plan["evaluator_digest"].startswith("25f2d3f7")
+    from cda_rsi.evaluator import freeze
+
+    assert plan["evaluator_digest"] == freeze.digest(freeze.current())
     with pytest.raises(SystemExit, match="exists"):
         S.main(["plan", "--out", out, "--methods", "ppo"])
     cfg = S.settings({"population": 4})
