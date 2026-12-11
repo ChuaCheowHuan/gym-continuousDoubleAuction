@@ -86,6 +86,7 @@ def test_public_rules_read_only_the_book_tape_clock_and_their_own_account(model)
     for policy in (
         rules.LargePrint(contracts=6, trigger=1.0),
         rules.Predictor(model=model, threshold=0.0, contracts=6),
+        rules.GatedPredictor(model=model, threshold=0.0, contracts=6, gate_window=8),
     ):
         rec = _episode(_Guarded(policy))
         assert rec["steps"] == 96 and rec["seats"][0]["trades"] > 0
@@ -104,8 +105,11 @@ def test_prints_are_grouped_per_aggressing_order_and_own_prints_dropped():
     assert public.prints_since(tape, 2, own_id=None) == [(3, -2.0), (9, 12.0)]
     t = public.Tape(large=10)
     assert t.update(tape, own_id=None) == (20.0, 12.0)
+    assert t.last_count == 3  # aggressing orders, not fills: what the gated predictor counts
     tape.append(rec(7, "ask", 11))
     assert t.update(tape, own_id=None) == (-11.0, -11.0)
+    assert t.last_count == 1
+    assert t.update(tape, own_id=None) == (0.0, 0.0) and t.last_count == 0
     assert t.window(4, large=True) == 1.0 and t.cum_all == 9.0
     # A new episode's tape (another object) starts over.
     assert t.update(deque([rec(1, "bid", 1)]), own_id=None) == (1.0, 0.0)
@@ -147,6 +151,34 @@ def test_idle_earns_nothing_and_the_oracle_sits_out_a_market_without_a_fundament
     seats = [rules.Oracle(contracts=6)] + [rules.build({"kind": "random"}) for _ in range(5)]
     out = play_episode(dict(base, max_step=32), seats, 2)
     assert out["seats"][0]["trades"] == 0
+
+
+def test_an_open_gated_predictor_plays_exactly_as_the_predictor(model):
+    # min_prints 0, warmup 0 and persist 1 leave the gate open on every step.
+    kw = dict(model=model, threshold=0.5, contracts=4, max_position=30, flatten_last=8)
+    plain = _episode(rules.Predictor(**kw), seed=11)
+    gated = _episode(rules.GatedPredictor(min_prints=0.0, warmup=0, persist=1, **kw), seed=11)
+    assert plain["seats"][0]["trades"] > 0
+
+    def drop_name(seats):
+        return [{k: v for k, v in s.items() if k != "policy"} for s in seats]
+
+    assert drop_name(gated["seats"]) == drop_name(plain["seats"])
+
+
+def test_the_gate_and_the_persistence_filter_stop_orders(model):
+    kw = dict(model=model, threshold=0.0, contracts=4)
+    assert _episode(rules.GatedPredictor(**kw))["seats"][0]["trades"] > 0
+    # No market is this busy, so the gate never opens; nor does it during the warm-up.
+    assert _episode(rules.GatedPredictor(min_prints=1e6, **kw))["seats"][0]["trades"] == 0
+    assert _episode(rules.GatedPredictor(warmup=96, **kw))["seats"][0]["trades"] == 0
+    # A signal must hold `persist` steps running: longer than the episode, never.
+    assert _episode(rules.GatedPredictor(persist=97, **kw))["seats"][0]["trades"] == 0
+    seat = rules.GatedPredictor(gate_window=4, **kw)
+    _episode(seat)
+    assert len(seat.counts) == 4 and seat.activity() == float(np.mean(seat.counts))
+    with pytest.raises(ValueError):
+        rules.GatedPredictor(gate_window=0, **kw)
 
 
 def test_flatten_last_only_reduces_the_position():
@@ -214,7 +246,12 @@ def _small_panel(max_step=16):
 def test_the_evaluator_seats_every_baseline(model):
     from cda_rsi.evaluator import baselines, panel as panel_mod
 
-    params = {"oracle": {}, "large_print": {"window": 4}, "predictor": {"model": model}}
+    params = {
+        "oracle": {},
+        "large_print": {"window": 4},
+        "predictor": {"model": model},
+        "gated_predictor": {"model": model, "min_prints": 1.0},
+    }
     assert set(params) == set(baselines.RULES)
     for kind, p in params.items():
         seat = panel_mod.build_policy({"kind": kind, "params": p}, deterministic=False)
