@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **G1's position cap widened to 5-200 contracts** (2026-12-11, Huan's choice after the smoke
+  run: a 42-contract cap held the edge to +0.053% where the hand gate at 200 made +0.130%). The
+  search starts from the hand gate exactly. G1's plan re-written before it ran.
+  [docs/gate_search.md](docs/gate_search.md).
+
 - **The gated predictor and its search** (2026-12-11, Huan's choice after S1-S4c). A new
   evaluator seat, `gated_predictor`: the frozen panel v5 predictor behind a public sit-out gate
   (other traders' aggressing orders per step over a window), a warm-up and a persistence filter;

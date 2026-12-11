@@ -98,6 +98,18 @@ def test_the_space_round_trips_and_integers_stay_in_range():
     assert gs.decode(np.full(len(gs.SPACE), 2.0))["contracts"] == 10  # clipped to the cube
 
 
+def test_the_search_starts_at_the_7_dec_hand_gate_and_may_reach_its_cap():
+    import inspect
+
+    from cda_rsi.evaluator import baselines
+
+    hand = dict(gs.REFERENCES["hand_gate_7dec"]["params"])
+    default = inspect.signature(baselines._Rule.__init__).parameters["max_position"].default
+    hand.setdefault("max_position", default)  # 200, the seat's default
+    assert {k: gs.START[k] for k in hand} == hand
+    assert gs.SPACE["max_position"][2] >= hand["max_position"] == 200  # Huan, 11 Dec
+
+
 def test_tuning_seeds_are_neither_the_panel_s_nor_any_ledger_salt_s():
     base = int(_panel()["protocol"]["base_seed"])
     tuning = {gs.tune_base_seed(base, s) for s in range(1, 50)}

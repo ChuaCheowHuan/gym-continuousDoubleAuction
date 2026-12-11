@@ -28,7 +28,7 @@
     "max_position": [
       "int",
       5,
-      50
+      200
     ],
     "gate_window": [
       "int",
@@ -59,7 +59,7 @@
   "start": {
     "threshold": 2.0,
     "contracts": 5,
-    "max_position": 50,
+    "max_position": 200,
     "gate_window": 32,
     "min_prints": 1.2,
     "warmup": 16,
@@ -94,5 +94,5 @@
   "evaluator_digest": "e3236fbfef1f7d1672ca5464a980e8bd0fdc727e287dc47f2eab0bf20258c8f9",
   "panel_version": 5,
   "no_harm_margin": 0.0001,
-  "sha256": "c736d8d8b97b66c080d7668f06defb3025b4e56162a0f81ac7ccfda152edcc30"
+  "sha256": "0b19d33e279bac98314da148ed5b7f710d71f89923c803d8bf572562becc5e21"
 }
