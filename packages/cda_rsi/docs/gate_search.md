@@ -150,3 +150,37 @@ No-harm is positive on every seed set. The edge on fresh seeds (+0.068% to +0.11
 in-sample choice. The ledger holds the arm (`hand_gate_7dec`, pass, with the in-sample note) and
 all five replications; `ledger ready --arm hand_gate_7dec` says ready (it needs one passing
 replication at the current alpha). The sealed test is not opened: that needs Huan's typed OK.
+
+## The 2026-12-07 hand gate on the sealed test split (2026-12-11, cloud)
+
+Huan typed the OK ("Unseal for the hand gate", 14:25 UTC) after `ledger ready` said ready. This is
+panel version 5's one use of its test split. The protocol was written to `prereg.json` before any
+test episode ran: the hand gate exactly as replicated (no tuning), passive and random on the same
+test cells, and the rule it passed on validation, unchanged: `sanity_gate.decide` at alpha 0.05
+with Holm over the two baselines, plus no-harm within -0.01%. An edge of at least +0.03% is
+reported but does not decide. Files: [results/hand_gate_20261211/test/](results/hand_gate_20261211/test/)
+(the script, the three records, `result.json` and `test_access.jsonl`, three entries). The
+script there was put through `ruff format` after it ran (one blank line).
+
+**Decision: pass.** Test split, under `e3236fbf`: 3 opponents the arm never met (`mm_mid`,
+`momentum_mid`, `meanrev_mid`) by 3 held-out dial markets and 2 pro-rata no-harm markets, 8
+episodes a cell.
+
+| | Edge vs passive | p | Edge vs random | p | No-harm | Score |
+|---|---|---|---|---|---|---|
+| Test | +0.0973% (7 of 9 cells ahead) | 0.017 | +0.1303% (8 of 9) | 0.0032 | -0.0021% (margin -0.01%) | +0.0576% |
+
+Edge cells, mean liquidation return per opponent and market:
+
+| Opponent | dial_holdout | dial_lag8_vol3 | dial_batch_rebate |
+|---|---|---|---|
+| mm_mid | +0.271% | -0.008% | +0.016% |
+| momentum_mid | +0.043% | +0.030% | +0.194% |
+| meanrev_mid | -0.052% | +0.184% | +0.198% |
+
+In the no-harm cells the gate kept it out against `mm_mid` and `meanrev_mid` (exactly 0). Against
+`momentum_mid` it traded: -0.0003% in `pro_rata_taker_5bps` and -0.012% in
+`pro_rata_batch_rebate`, where the mark showed +0.342%, a gain the book could not pay at
+liquidation. The test edge (+0.097%) sits inside the fresh-seed range on validation (+0.068% to
++0.115%). It is the first candidate to pass a sealed test in this project; A5 + cap 20 lost its
+(version 4) test at -0.0725%. The test split of panel version 5 is now spent for this phase.
