@@ -342,3 +342,44 @@ How to read it:
 
 **The run.** G2 started at 02:01 UTC and finished at 07:01 UTC. A 0x13A bugcheck at about 04:51 UTC left the PC at the sign-in screen for 1 h 26 min. The runner resumed from `evals.jsonl` at sign-in, with no evaluation lost.
 
+## Stress test of G2 (2026-12-12, cloud, validation only)
+
+Huan asked for a stress test before any unseal. It was pre-registered in [results/g2_stress_20261212/](results/g2_stress_20261212/) (`prereg.json`, `stress.py`). A run passes when it clears the sanity gate (alpha 0.05), has edge of at least +0.03%, and has no-harm of at least -0.01%. Nothing here enters the ledger.
+
+| Part | Result | Rule | Verdict |
+|---|---|---|---|
+| A: each setting about ±25% (16 variants) | 12 of 16 pass. G2's point reproduces its holdout exactly. | at least 13 of 16 | **not robust** |
+| B: salts 101 to 105 | 1 of 5 pass | at least 4 of 5 | **not robust** |
+| C: 20 bps taker fee in the edge markets | edge +0.045%, no-harm -0.0084% | reported | pass |
+| D: sizes 1 to 15 in every validation market | edge +0.051% (p 1.6e-05), no-harm -0.0102% | reported | fail by 0.0002% |
+
+**Part A.** The four failures all move toward more trading:
+- threshold 1.84: no-harm -0.018%
+- 3 contracts: no-harm -0.012%
+- persist 1: no-harm -0.023%
+- 1 contract: edge +0.029%, just under the bar
+
+The moves toward less trading all pass: threshold 3.06, persist 3, `min_prints` 1.35, and the cap, window, warm-up and flatten moves.
+
+**Part B.**
+
+| Salt | Edge | No-harm | Fails on |
+|---|---|---|---|
+| 101 | +0.035% | -0.0102% | no-harm |
+| 102 | +0.026% | -0.0103% | both |
+| 103 | +0.014% | -0.0087% | edge (p 0.097) |
+| 104 | passes | | |
+| 105 | +0.033% | -0.0110% | no-harm |
+
+**What this says.** Pool the 11 seed sets G2 has played at its point: the holdout, 5 replications and 5 stress salts.
+
+| Measure | Mean | sd | sem |
+|---|---|---|---|
+| Edge | +0.035% | 0.010% | 0.003% |
+| No-harm | -0.0090% | 0.0013% | 0.0004% |
+
+- **The edge is real and survives the sealed test's size range** (part D: +0.051%).
+- **The no-harm cost sits on the margin itself.** Any one seed set lands on either side of -0.01% by chance, and 5 of the 11 fail it.
+- **The replication's 5 of 5 was partly luck.** It is a winner's-curse pattern: the search picked the point whose tuning no-harm happened to land inside the margin.
+- **The sealed test would be close to a coin flip on no-harm.** Its no-harm cells are new markets, pro-rata matching with an 8 bps taker fee and a 2-tick noise market, so even that is a guess.
+
