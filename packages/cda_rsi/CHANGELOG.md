@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: G2 passes and replicates** (2026-12-12, Huan's PC). C1's size-free model behind a
+  CMA-ES-tuned gate: holdout edge +0.0466% (p 6e-4), no-harm -0.0084%; 5 of 5 fresh seed sets
+  pass at alpha 0.0167. The first size-free candidate to pass panel v6 validation; `ledger ready
+  gate_g2` holds. Sealed test not run. [docs/gate_search.md](docs/gate_search.md).
+
 - **G2 pre-registered** (2026-12-12): the gate search for C1's size-free model on panel v6,
   no-harm penalty 10 (G1: 2), seed 20261214; plan and queue in `docs/results/gate_g2/`. Cloud
   smoke run passed end to end. Runs on the PC on Huan's typed go.

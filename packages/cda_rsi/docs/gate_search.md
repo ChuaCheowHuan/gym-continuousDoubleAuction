@@ -306,3 +306,39 @@ python -m cda_rsi.runner run rsi_runs\out\gate_g2\queue.json
 
 Run it under the "RSI runner" and "RSI watchdog" tasks (headless, relaunched every 10 minutes).
 
+## G2 results (2026-12-12, Huan's PC)
+
+**The holdout passed and replicated 5 of 5.** This is the first size-free candidate to pass panel v6 validation. The report is copied verbatim in [results/gate_g2/report.md](results/gate_g2/report.md). The PC's file is CRLF, sha256 `c9cc7e6d`, and this copy reproduces that hash with CRLF line ends. Run notes and hashes are in [results/gate_g2/summary_relayed.md](results/gate_g2/summary_relayed.md).
+
+**Best point** (generation 18):
+
+| Setting | Value |
+|---|---|
+| threshold | 2.45 |
+| contracts | 2 |
+| cap | 140 |
+| gate window | 8 |
+| `min_prints` | 1.08 |
+| warm-up | 7 |
+| persistence | 2 |
+| flatten | last 4 steps |
+
+On the tuning episodes it scored edge +0.028% with no-harm -0.008%, and 67.5 trades per episode.
+
+| Official validation episodes | Edge | No-harm |
+|---|---|---|
+| **G2 best point** | **+0.0466%** (p 6.1e-04 vs passive, 23 of 32 cells; 9.7e-06 vs random) | **-0.0084%** |
+| C1 with the hand gate | +0.0849% | -0.0780% |
+| G2's point with the gate open | +0.0553% | -0.0678% |
+| C1 ungated | +0.0705% | -0.1946% |
+
+**Fresh seeds**, salts 1 to 5, at alpha 0.0167 (3 arms on panel version 6): all 5 pass. Edge ranges from +0.031% to +0.046%, and no-harm from -0.0075% to -0.0096%. `ledger ready gate_g2` is true.
+
+How to read it:
+- **The gate pays for no-harm with edge.** It keeps 55% of C1's edge, and it holds no-harm by trading 2 contracts, waiting 2 steps for a signal to persist, and reading activity over 8 steps instead of 32.
+- **No-harm is a small, steady cost, not zero.** It is negative in all 6 scorings and within 0.0016% of the margin each time. The worst salt (1) was 0.0004% from failing.
+- **The edge is thin on 2 salts:** +0.031% and +0.033%, against a bar of +0.03%.
+- **Replication moves only the seeds.** The markets and opponents are still the validation ones. The sealed test is the first look at unseen markets: three untrained dial points with sizes 1 to 15, pro-rata matching with fees, a 2-tick noise market, and three new opponents. Opening it needs Huan's typed OK.
+
+**The run.** G2 started at 02:01 UTC and finished at 07:01 UTC. A 0x13A bugcheck at about 04:51 UTC left the PC at the sign-in screen for 1 h 26 min. The runner resumed from `evals.jsonl` at sign-in, with no evaluation lost.
+

@@ -308,6 +308,17 @@
       "source": "docs/results/v6_20261212/c2",
       "note": "C1 refitted with noise_mm_1tick/3tick in the data; edge -0.077%, no-harm -0.112%",
       "date": "2026-12-12"
+    },
+    {
+      "arm": "gate_g2",
+      "panel_version": 6,
+      "digest": "57a4355c",
+      "decision": "pass",
+      "edge": 0.00046631302756579133,
+      "seeds": null,
+      "source": "docs/results/gate_g2/report.md",
+      "note": "gated predictor with C1's size-free model, CMA-ES 200 evals on tuning seeds (plan 302c0755, penalty 10); holdout on validation: edge +0.0466% (p 6.1e-04 vs passive, 9.7e-06 vs random), no-harm -0.0084% (margin -0.01%); replicated 5/5 at alpha 0.0167",
+      "date": "2026-12-12"
     }
   ],
   "replications": [
@@ -448,6 +459,161 @@
           "gate_window": 32,
           "min_prints": 1.2,
           "warmup": 16
+        }
+      }
+    },
+    {
+      "arm": "gate_g2",
+      "panel_version": 6,
+      "salt": 1,
+      "base_seed": 1646234043,
+      "arms_tried": 3,
+      "alpha": 0.016666666666666666,
+      "passed": true,
+      "edge_vs_passive": 0.00045658818135980067,
+      "p_vs_passive": 0.0001563134183627299,
+      "edge_vs_random": 0.000969530186600837,
+      "p_vs_random": 9.578786945313274e-08,
+      "no_harm": -9.639185045324605e-05,
+      "no_harm_held": true,
+      "candidate_ok": true,
+      "digest": "57a4355cd99f4d6d32d436962a2f91ccd9d4e579b3f095952a500fdefe1c8cfd",
+      "candidate": {
+        "name": "gate_g2",
+        "kind": "gated_predictor",
+        "params": {
+          "threshold": 2.4519,
+          "contracts": 2,
+          "max_position": 140,
+          "gate_window": 8,
+          "min_prints": 1.0771,
+          "warmup": 7,
+          "persist": 2,
+          "flatten_last": 4
+        }
+      }
+    },
+    {
+      "arm": "gate_g2",
+      "panel_version": 6,
+      "salt": 2,
+      "base_seed": 1340955799,
+      "arms_tried": 3,
+      "alpha": 0.016666666666666666,
+      "passed": true,
+      "edge_vs_passive": 0.0003257984917126487,
+      "p_vs_passive": 0.008237182274701618,
+      "edge_vs_random": 0.0008601453101499919,
+      "p_vs_random": 3.999506162469895e-06,
+      "no_harm": -9.012639285531745e-05,
+      "no_harm_held": true,
+      "candidate_ok": true,
+      "digest": "57a4355cd99f4d6d32d436962a2f91ccd9d4e579b3f095952a500fdefe1c8cfd",
+      "candidate": {
+        "name": "gate_g2",
+        "kind": "gated_predictor",
+        "params": {
+          "threshold": 2.4519,
+          "contracts": 2,
+          "max_position": 140,
+          "gate_window": 8,
+          "min_prints": 1.0771,
+          "warmup": 7,
+          "persist": 2,
+          "flatten_last": 4
+        }
+      }
+    },
+    {
+      "arm": "gate_g2",
+      "panel_version": 6,
+      "salt": 3,
+      "base_seed": 2002415789,
+      "arms_tried": 3,
+      "alpha": 0.016666666666666666,
+      "passed": true,
+      "edge_vs_passive": 0.000411834865727536,
+      "p_vs_passive": 0.004498639327162823,
+      "edge_vs_random": 0.0008773517107724989,
+      "p_vs_random": 1.3760160999346137e-06,
+      "no_harm": -7.539947940826522e-05,
+      "no_harm_held": true,
+      "candidate_ok": true,
+      "digest": "57a4355cd99f4d6d32d436962a2f91ccd9d4e579b3f095952a500fdefe1c8cfd",
+      "candidate": {
+        "name": "gate_g2",
+        "kind": "gated_predictor",
+        "params": {
+          "threshold": 2.4519,
+          "contracts": 2,
+          "max_position": 140,
+          "gate_window": 8,
+          "min_prints": 1.0771,
+          "warmup": 7,
+          "persist": 2,
+          "flatten_last": 4
+        }
+      }
+    },
+    {
+      "arm": "gate_g2",
+      "panel_version": 6,
+      "salt": 4,
+      "base_seed": 17733167,
+      "arms_tried": 3,
+      "alpha": 0.016666666666666666,
+      "passed": true,
+      "edge_vs_passive": 0.0003074044816848564,
+      "p_vs_passive": 0.005746234952756303,
+      "edge_vs_random": 0.0007739381882780899,
+      "p_vs_random": 9.30620045097046e-06,
+      "no_harm": -9.141406153530019e-05,
+      "no_harm_held": true,
+      "candidate_ok": true,
+      "digest": "57a4355cd99f4d6d32d436962a2f91ccd9d4e579b3f095952a500fdefe1c8cfd",
+      "candidate": {
+        "name": "gate_g2",
+        "kind": "gated_predictor",
+        "params": {
+          "threshold": 2.4519,
+          "contracts": 2,
+          "max_position": 140,
+          "gate_window": 8,
+          "min_prints": 1.0771,
+          "warmup": 7,
+          "persist": 2,
+          "flatten_last": 4
+        }
+      }
+    },
+    {
+      "arm": "gate_g2",
+      "panel_version": 6,
+      "salt": 5,
+      "base_seed": 1392345569,
+      "arms_tried": 3,
+      "alpha": 0.016666666666666666,
+      "passed": true,
+      "edge_vs_passive": 0.00041842658695646017,
+      "p_vs_passive": 0.00032595507219830246,
+      "edge_vs_random": 0.0008222988571606562,
+      "p_vs_random": 5.316992772638358e-07,
+      "no_harm": -9.021819392985768e-05,
+      "no_harm_held": true,
+      "candidate_ok": true,
+      "digest": "57a4355cd99f4d6d32d436962a2f91ccd9d4e579b3f095952a500fdefe1c8cfd",
+      "candidate": {
+        "name": "gate_g2",
+        "kind": "gated_predictor",
+        "params": {
+          "threshold": 2.4519,
+          "contracts": 2,
+          "max_position": 140,
+          "gate_window": 8,
+          "min_prints": 1.0771,
+          "warmup": 7,
+          "persist": 2,
+          "flatten_last": 4
         }
       }
     }
