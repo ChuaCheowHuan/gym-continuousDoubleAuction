@@ -342,3 +342,20 @@ How to read it:
 
 **The run.** G2 started at 02:01 UTC and finished at 07:01 UTC. A 0x13A bugcheck at about 04:51 UTC left the PC at the sign-in screen for 1 h 26 min. The runner resumed from `evals.jsonl` at sign-in, with no evaluation lost.
 
+## G3: a search that aims inside the margin (built 2026-12-12)
+
+The stress test showed G2's no-harm sits on the margin: it averages -0.0090% with a sem of 0.0004% over 11 seed sets. That happened because the search chose its point on one tuning seed set, and its fitness charged nothing until no-harm crossed -0.01%. G3 changes both, with two new settings in `gate_search` (G1's and G2's plans are unchanged and still check):
+
+- **`tune_sets`** (default 1): each point is scored on that many tuning seed sets (salts `tune_salt`, `tune_salt + 1`, ...), and edge, no-harm and trades are their means. Each set's result is kept under `sets` in `evals.jsonl`.
+- **`fitness_margin`** (default None, meaning the panel's margin): the margin the fitness penalises below. The holdout and replication rules keep the panel's -0.01%.
+
+Pre-registered in [results/gate_g3/](results/gate_g3/): `plan.json` (sha256 `7eb08ad1`, evaluator `57a4355c`) and `queue.json`. The settings:
+- C1's model
+- `fitness_margin` 5e-5, so the search aims at no-harm of -0.005% or better
+- penalty 10
+- `tune_sets` 2, with tune salts 2 and 3 (G2 tuned on salt 1)
+- seed 20261215
+- budget 200, population 10, start at the hand gate
+
+Everything else is as G2. Every point costs 2 scores, so G3 is about 6 hours on the PC. After a holdout pass, its replications run at the ledger's alpha with G3 counted as panel version 6's fourth arm (alpha 0.0125). On the PC, after this merges and Huan types "start G3", the steps are G2's with `gate_g3`.
+
