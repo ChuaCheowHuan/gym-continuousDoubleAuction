@@ -38,7 +38,7 @@ orders are 1 to 10 lots reads a 1-to-15-lot market the same way.
 A model names the features it was fitted on (`model["features"]`), and the predictor reads them
 by name, so a model fitted on a subset (`dataset.fit(..., features=[...])`) runs unchanged, and a
 model naming a feature `PublicView` lacks is refused when the seat is built. Old models list the
-first 15 names in their original order, so they score exactly as before.
+first 13 names in their original order, so they score exactly as before.
 
 ## The dataset and model (`dataset.py`)
 
