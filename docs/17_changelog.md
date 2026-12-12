@@ -5094,3 +5094,14 @@ trading, and the observation carried order flow only as per-frame sums.
   `test_it_catches_up_over_the_next_steps` fails in the full suite on 2.57.2 but passes alone; its
   gap follows CBP re-drawing the same unit every step, so it depends on the random stream
   (cda_disco_rl #53).
+
+## 137. The informed trader's order size can be drawn (2026-12-12)
+
+- **Config** `exogenous.informed_traders.size_mode` (both config files): `max`, the default and the
+  behaviour so far, asks for `max_size`; `uniform` asks for a size drawn from 1 to `max_size`, as a
+  noise trader does, on a generator seeded beside the episode's, so the fundamental and every other
+  draw are unchanged. With the default makers every informed print under `max` is 20 lots and every
+  noise print at most 10, so print size alone named the informed trader. cda_rsi's panel v5
+  predictor leaned on that and its stress test failed without it (cda_rsi PRs 100, 101); Huan
+  approved panel v6, which needs the setting. [31](31_exogenous_market.md).
+- **Tests**: `test_exogenous.py` 37 to 41. Unit total 2,227, integration 140, suite 2,367.
