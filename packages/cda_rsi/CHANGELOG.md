@@ -11,6 +11,11 @@ never rewritten (CLAUDE.md rule 6).
   margin. Earlier plans still check. G3: C1's model, aim -0.005%, 2 tuning sets, penalty 10.
   [docs/gate_search.md](docs/gate_search.md).
 
+- **Results: stress test of G2** (2026-12-12, cloud, validation only). Settings ±25%: 12 of 16
+  pass (rule 13); salts 101-105: 1 of 5 (rule 4); 20 bps taker fee passes; sizes 1-15 keep the
+  edge (+0.051%) but miss no-harm by 0.0002%. Over 11 seed sets G2's no-harm averages -0.0090%
+  (sem 0.0004%): a cost on the margin itself. [docs/gate_search.md](docs/gate_search.md).
+
 - **Results: G2 passes and replicates** (2026-12-12, Huan's PC). C1's size-free model behind a
   CMA-ES-tuned gate: holdout edge +0.0466% (p 6e-4), no-harm -0.0084%; 5 of 5 fresh seed sets
   pass at alpha 0.0167. The first size-free candidate to pass panel v6 validation; `ledger ready
