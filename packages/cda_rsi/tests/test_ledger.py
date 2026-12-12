@@ -184,9 +184,14 @@ def test_the_shipped_ledger_holds_every_judged_arm():
     # Panel version 6 (evaluator 57a4355c): the size-free candidates C1 and C2 failing no-harm,
     # then G2 (C1's model behind a searched gate) passing and replicating 5 of 5.
     v6 = ledger.arms_on(data, 6)
-    assert [a["arm"] for a in v6] == ["v6_c1", "v6_c2", "gate_g2"]
+    assert [a["arm"] for a in v6] == ["v6_c1", "v6_c2", "gate_g2", "gate_g3"]
     assert {a["digest"] for a in v6} == {"57a4355c"}
-    assert [a["decision"] for a in v6] == ["fail", "fail", "pass"]
+    assert [a["decision"] for a in v6] == ["fail", "fail", "pass", "fail"]
+    # G3's holdout passed but 1 of 5 replications did not meet its plan's all-pass rule.
+    g3 = [r for r in data["replications"] if r["arm"] == "gate_g3"]
+    assert [r["salt"] for r in g3] == [6, 7, 8, 9, 10]
+    assert [r["passed"] for r in g3] == [False, False, False, True, False]
+    assert not ledger.ready(data, "gate_g3", 6)["ready"]
     g2 = [r for r in data["replications"] if r["arm"] == "gate_g2"]
     assert [r["salt"] for r in g2] == [1, 2, 3, 4, 5] and all(r["passed"] for r in g2)
     assert ledger.ready(data, "gate_g2", 6)["ready"]
