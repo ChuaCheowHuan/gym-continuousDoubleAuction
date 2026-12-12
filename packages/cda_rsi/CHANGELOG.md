@@ -6,6 +6,10 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Evaluator `a3113ee5`: `gated_predictor` takes `hold_ticks`**, a signal-aware end-of-episode
+  unwind (off by default; existing seats play as before). U1 (G2 + flatten 32 + hold 1) is
+  pre-registered for fresh-seed scoring, after a diagnosis that G2's no-harm loss is inventory
+  sold at the end. [docs/gate_search.md](docs/gate_search.md).
 - **Results: G3 does not replicate** (2026-12-12, Huan's PC). Holdout passed (edge +0.0564%,
   no-harm -0.0066%) but 1 of 5 fresh seed sets pass at alpha 0.0125, each failure on edge vs
   passive. The no-harm buffer worked (fresh-seed mean -0.0050%); the edge got noisier. Ledger:

@@ -378,6 +378,13 @@ class GatedPredictor(Predictor):
     position limit and `flatten_last` apply as in every rule, so the end-of-episode unwind runs
     whether the gate is open or not.
 
+    With `hold_ticks` set, the unwind is signal-aware: in the last `flatten_last` steps the seat
+    keeps its position while the predictor still points the position's way by at least
+    `hold_ticks` ticks, and unwinds otherwise. In a settled market a backed position is paid at
+    the fundamental; where nothing backs it, it is sold before the end (2026-12-12 diagnosis:
+    G2's no-harm loss was mostly inventory sold at the book at the end). `None` (the default)
+    is the plain unwind.
+
     With `min_prints` 0, `warmup` 0 and `persist` 1 it plays exactly as `predictor` (a test
     checks this). The settings are searched by `cda_rsi.gate_search`; the 2026-12-07 scratch
     rule was `gate_window` 32, `min_prints` 1.0 to 1.5 and `warmup` 16.
@@ -391,9 +398,11 @@ class GatedPredictor(Predictor):
         min_prints: float = 0.0,
         warmup: int = 0,
         persist: int = 1,
+        hold_ticks: Optional[float] = None,
         **kw,
     ):
         super().__init__(**kw)
+        self.hold_ticks = None if hold_ticks is None else float(hold_ticks)
         self.gate_window = int(gate_window)
         self.min_prints = float(min_prints)
         self.warmup = int(warmup)
@@ -414,6 +423,17 @@ class GatedPredictor(Predictor):
 
     def gate_open(self) -> bool:
         return self.steps_seen > self.warmup and self.activity() >= self.min_prints
+
+    def _order(self, env, state: Dict[str, Any], want: int) -> Dict[str, Any]:
+        pos = state["position"]
+        if (
+            self.hold_ticks is not None
+            and pos
+            and 0 < state["steps_left"] <= self.flatten_last
+            and self.predict() * np.sign(pos) >= self.hold_ticks
+        ):
+            return action(PASS)
+        return super()._order(env, state, want)
 
     def act(self, env, index, obs):
         state = self.view.observe(env, index)

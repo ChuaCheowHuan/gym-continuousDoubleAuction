@@ -251,6 +251,35 @@ def test_the_gate_and_the_persistence_filter_stop_orders(model):
         rules.GatedPredictor(gate_window=0, **kw)
 
 
+def test_hold_ticks_keeps_a_backed_position_through_the_unwind(model):
+    # Off (None) or unreachable, the unwind runs as before; always reachable, the seat never
+    # trades in its last `flatten_last` steps, so it ends with the position it had there.
+    kw = dict(model=model, threshold=0.0, contracts=4, max_position=30, flatten_last=24)
+
+    def drop_name(rec):
+        return [{k: v for k, v in s.items() if k != "policy"} for s in rec["seats"]]
+
+    plain = _episode(rules.GatedPredictor(**kw), seed=11)
+    assert drop_name(_episode(rules.GatedPredictor(hold_ticks=None, **kw), seed=11)) == drop_name(
+        plain
+    )
+    assert drop_name(_episode(rules.GatedPredictor(hold_ticks=1e9, **kw), seed=11)) == drop_name(
+        plain
+    )
+    seat = rules.GatedPredictor(hold_ticks=-1e9, **kw)
+    positions = []
+    orig = seat._order
+
+    def spy(env, state, want):
+        if 0 < state["steps_left"] <= seat.flatten_last:
+            positions.append(state["position"])
+        return orig(env, state, want)
+
+    seat._order = spy
+    _episode(seat, seed=11)
+    assert positions and any(positions) and len(set(positions)) == 1
+
+
 def test_flatten_last_only_reduces_the_position():
     # From 40 steps out the rule may only shrink |position|; checked step by step.
     env = make_env(episodes.exo_env(64))
