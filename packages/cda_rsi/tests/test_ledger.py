@@ -181,6 +181,11 @@ def test_the_shipped_ledger_holds_every_judged_arm():
     assert [r["salt"] for r in reps] == [1, 2, 3, 4, 5]
     assert [r["passed"] for r in reps] == [True, False, True, True, True]
     assert all(a["decision"] in ledger.DECISIONS for a in data["arms"])
+    # Panel version 6 (evaluator 57a4355c): the size-free candidates, both failing no-harm.
+    v6 = ledger.arms_on(data, 6)
+    assert [a["arm"] for a in v6] == ["v6_c1", "v6_c2"]
+    assert {a["digest"] for a in v6} == {"57a4355c"}
+    assert {a["decision"] for a in v6} == {"fail"}
 
 
 def test_command_line(tmp_path, monkeypatch, capsys):

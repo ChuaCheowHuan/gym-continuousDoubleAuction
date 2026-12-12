@@ -6,6 +6,13 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: panel v6 baselines and size-free candidates C1, C2** (2026-12-12, cloud, validation
+  only). C1 (size-free ridge behind the hand gate) earns +0.085% edge, +0.144% with equal-size
+  informed orders, but fails no-harm (-0.078%, lost in the noise markets); C2 (refitted with noise
+  markets) fails worse. The v5 hand gate still passes v6 validation on the tell cells alone. Ledger:
+  `v6_c1`, `v6_c2`. The `gymcda` extra pins gym-CDA with PR 417 (PR 103).
+  [docs/gate_search.md](docs/gate_search.md).
+
 - **Panel version 6** (2026-12-12, Huan's approval of the design; evaluator re-frozen
   `e3236fbf` -> `57a4355c`, approved by merging). Each dial market also appears with equal-size
   informed orders (`_u`, gym-CDA's `informed_traders.size_mode` `uniform`, PR 417); two noise

@@ -247,3 +247,31 @@ scale is the market's order size. A real market's order sizes change by asset an
 next predictor needs flow features that do not depend on size: signed trade counts, or flow divided
 by recent volume. Those are `PublicView` features, which live in the frozen evaluator, so they
 belong in panel v6 with its re-freeze.
+
+## Panel version 6: baselines and the first size-free candidates (2026-12-12, cloud)
+
+Evaluator `57a4355c` (PR 102), validation split only. Files are in
+[results/v6_20261212/](results/v6_20261212/). The rule is `sanity_gate.decide` (alpha 0.05,
+Holm over passive and random, no-harm margin -0.01%) plus edge of at least +0.03%. The "tell"
+cells are v5's dial markets; the `_u` cells are the same markets with equal-size informed orders.
+
+| Seat | Edge | Tell cells | `_u` cells | No-harm | Decision |
+|---|---|---|---|---|---|
+| random | -0.038% | | | -0.148% | baseline |
+| oracle (reads the fundamental) | +0.367% | +0.347% | +0.387% | -0.147% | reference, never passes |
+| `large_print` (defaults) | +0.040% (p 0.073) | +0.080% | 0 | -0.000% | fail |
+| 7 Dec hand gate, v5 model | +0.065% (p 0.0013) | +0.130% | 0 | +0.003% | passes |
+| C1: size-free ridge + hand gate | +0.085% (p 0.0025) | +0.026% | +0.144% | -0.078% | **fail** |
+| C2: C1 refitted with noise markets | -0.077% | -0.167% | +0.013% | -0.112% | **fail** |
+
+**C1** (pre-registered in `c1/prereg.json`):
+- Model: ridge on the size-free features only (`count_*`, `flow_norm_*`, the two imbalances, spread, mid move, time left), fitted on 256 recorder episodes in `dial_settlement` and 256 in `dial_settlement_u`. Test R² is 0.09 and 0.24.
+- Seat: the hand gate's settings unchanged.
+- Result: it finds edge where the old model has none (+0.144% in the `_u` cells, vs 0), but it loses in the new noise markets: `noise_mm_1tick` -0.28%, `noise_mm_3tick` -0.14%. There, noise traders keep the activity gate open, and the model trades their flow, which carries no information. Thresholds 1 and 3 fail no-harm too (-0.11%, -0.04%).
+
+**C2** adds `noise_mm_1tick` and `noise_mm_3tick` to the fit (fresh recorder seeds). It is worse on both counts. Flow predicts the next move in the noise markets too (R² 0.08 to 0.10), so the model blends two different relations and loses the dial one.
+
+**The v6 judge still passes a size reader.** The frozen v5 model with the hand gate passes v6 validation. It earns +0.130% in the tell cells and nothing in the `_u` cells, and the average clears the bar. The sealed test, with sizes 1 to 15 everywhere, would catch it. A rule requiring edge in the `_u` cells would catch it on validation, but that is a judge change for Huan.
+
+Ledger: `v6_c1` and `v6_c2`, both fail. Panel version 6 has k = 2.
+

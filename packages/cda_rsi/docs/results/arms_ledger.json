@@ -286,6 +286,28 @@
       "source": "docs/results/hand_gate_20261211/",
       "note": "gated_predictor (5 contracts, threshold 2, window 32, min_prints 1.2, warmup 16); its threshold was picked on these validation episodes on 2026-12-07 (in-sample); sanity gate pass under e3236fbf: edge +0.1302% (p 0.00061), no-harm +0.0048%",
       "date": "2026-12-11"
+    },
+    {
+      "arm": "v6_c1",
+      "panel_version": 6,
+      "digest": "57a4355c",
+      "decision": "fail",
+      "edge": 0.000849,
+      "seeds": 1,
+      "source": "docs/results/v6_20261212/c1",
+      "note": "size-free ridge (count_*, flow_norm_*, book) behind the hand gate, threshold 2; edge +0.085% p 0.0025 but no-harm -0.078% (noise_mm_1tick -0.28%, noise_mm_3tick -0.14%)",
+      "date": "2026-12-12"
+    },
+    {
+      "arm": "v6_c2",
+      "panel_version": 6,
+      "digest": "57a4355c",
+      "decision": "fail",
+      "edge": -0.000769,
+      "seeds": 1,
+      "source": "docs/results/v6_20261212/c2",
+      "note": "C1 refitted with noise_mm_1tick/3tick in the data; edge -0.077%, no-harm -0.112%",
+      "date": "2026-12-12"
     }
   ],
   "replications": [
