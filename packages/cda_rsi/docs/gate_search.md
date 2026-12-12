@@ -218,3 +218,32 @@ market order can be: `contracts` 6 scored identically to 5, and the search space
 (G1's best point, `contracts` 9, traded 5).
 
 Latency is not tested: gym-CDA has no order latency setting.
+
+## A predictor without the size tell (2026-12-12, cloud, validation only)
+
+Huan's choice after the stress test: refit the predictor without print-size features, keep the
+gate, then build panel v6. Two pre-registered scratch fits, files in
+[results/refit_sizefree_20261212/](results/refit_sizefree_20261212/). Both drop `large_1`,
+`large_4`, `large_16` and `large_cum` (columns zeroed, weights 0) and run behind the hand gate's
+settings unchanged (threshold 2). The rule: `sanity_gate.decide` (alpha 0.05) on panel v5's
+validation episodes in both the no-tell market (informed orders capped at 10 lots, sizes 1..10) and
+panel v5 as frozen; pass means both.
+
+| Fit | No-tell market | Panel v5 | Primary |
+|---|---|---|---|
+| `single`: 256 episodes, no-tell market | pass, edge +0.213% (p 8e-4), no-harm +0.011% | edge +0.001% (p 0.49) | fail |
+| `mixed`: 256 no-tell + 256 panel v5 | pass, edge +0.147% (p 8e-4), no-harm +0.005% | edge +0.068% (p 0.088) | fail |
+
+Secondary thresholds: `single` passes the no-tell market at 1, 2 and 3 and fails panel v5 at all
+three; `mixed` passes panel v5 only at threshold 3 (+0.084%, p 0.019).
+
+**What this says.** Signed order flow carries the signal without the size tell: in the no-tell
+market a flow-only predictor earns more (+0.21%) than the frozen predictor did with the tell
+(+0.13%). But a flow predictor fitted at one order-size scale does not carry to another. Fitted in
+the no-tell market, its R² on panel v5's rows is -0.88, worse than predicting no move; panel v5's
+20-lot prints make the flow sums about twice as large as anything it was fitted on. Fitted on
+both, it is in between (R² 0.21 and 0.18). The flow features are sums of signed contracts, so their
+scale is the market's order size. A real market's order sizes change by asset and by hour, so the
+next predictor needs flow features that do not depend on size: signed trade counts, or flow divided
+by recent volume. Those are `PublicView` features, which live in the frozen evaluator, so they
+belong in panel v6 with its re-freeze.
