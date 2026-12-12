@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: a predictor without the size tell** (2026-12-12, cloud, validation only). A ridge on
+  flow and book features (no `large_*`) behind the hand gate passes the no-tell market (+0.213%
+  fitted there, +0.147% fitted on both markets) but not panel v5 (+0.001%, +0.068% p 0.088): flow
+  sums scale with order size and do not carry across. Panel v6 needs size-free flow features.
+  [docs/gate_search.md](docs/gate_search.md).
+
 - **Results: stress test of the hand gate** (2026-12-11, cloud, validation only). Robust to
   ±25% settings (9 of 10 pass; `min_prints` 0.9 fails no-harm), five more seed sets (5 of 5) and a
   20 bps taker fee; but with equal-size informed orders it never trades (edge 0; at threshold 0.5
