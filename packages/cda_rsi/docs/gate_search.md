@@ -184,3 +184,37 @@ In the no-harm cells the gate kept it out against `mm_mid` and `meanrev_mid` (ex
 liquidation. The test edge (+0.097%) sits inside the fresh-seed range on validation (+0.068% to
 +0.115%). It is the first candidate to pass a sealed test in this project; A5 + cap 20 lost its
 (version 4) test at -0.0725%. The test split of panel version 5 is now spent for this phase.
+
+## Stress test of the hand gate (2026-12-11, cloud, validation only)
+
+Huan's choice after the sealed test: stress the winner before taking it to real data. The test
+split is spent, so everything here is on validation episodes and is scratch: no ledger entry, no
+evaluator change. Protocol in `prereg.json`, written before any score; script, records summary
+and the scratch size patch in [results/hand_gate_20261211/stress/](results/hand_gate_20261211/stress/).
+
+| Check | Result |
+|---|---|
+| A. Each setting ±25%, one at a time (10 points) | 9 of 10 pass (pre-registered bar: 8, all edge > 0: met). Edge +0.118% to +0.146%. The one failure is `min_prints` 0.9: edge +0.131% but no-harm -0.017% |
+| B. Five more seed sets (salts 101-105, outside the ledger's range) | 5 of 5 pass; edge +0.057% to +0.120% (mean +0.085%), no-harm -0.003% to +0.019% |
+| D. Taker fee 20 bps in every edge market | Passes; edge +0.125% (+0.130% at the panel's fees) |
+| C. No size tell: informed orders capped at 10 lots, sizes drawn 1..10 like the noise traders | **Fails: edge exactly 0.** The seat never trades in a dial market |
+| C, exploratory (not pre-registered): same market, threshold 0.5 | Trades, and loses: edge -0.033% (p 0.99) |
+
+**What this says.** The gate is robust: the result does not hang on one setting, more seeds or
+higher fees. The predictor is not. In panel v5's dial markets the informed trader always prints 20
+lots and noise traders 1 to 10, so any print above 10 is informed, and the frozen ridge model
+leans on that (weights: `large_1` 1.35, `large_4` 1.71, against `flow_*` 0.04 to 0.44). Take
+the size tell away and the model sees nothing it can trade on. The test split has the same tell,
+so the sealed-test pass measures a simulator artefact as much as a skill. The 2026-12-07 size-tell
+check found the edge itself survives equal sizes (a predictor refit on signed flow got +0.10% to
++0.12%), so the cure is a predictor that does not read print size, not a different gate.
+
+**The `min_prints` floor is the sensitive knob, on one side.** Lower (0.9) lets the seat trade in
+quiet markets and no-harm fails; higher (1.5) is safe (+0.013%).
+
+**`contracts` above 5 changes nothing.** With the panel's `mkt_max_size` 10, gym-CDA's market
+order size is `rint(size * 4.5) + 1` with `size` clipped to [0, 1], so 5 contracts is the most a
+market order can be: `contracts` 6 scored identically to 5, and the search space's 6-10 are all 5
+(G1's best point, `contracts` 9, traded 5).
+
+Latency is not tested: gym-CDA has no order latency setting.

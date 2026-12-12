@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: stress test of the hand gate** (2026-12-11, cloud, validation only). Robust to
+  ±25% settings (9 of 10 pass; `min_prints` 0.9 fails no-harm), five more seed sets (5 of 5) and a
+  20 bps taker fee; but with equal-size informed orders it never trades (edge 0; at threshold 0.5
+  it loses 0.033%): the frozen predictor reads the simulator's size tell. Market orders top out at
+  5 contracts at `mkt_max_size` 10. [docs/gate_search.md](docs/gate_search.md).
+
 - **Results: the 2026-12-07 hand gate passes the sealed test split** (2026-12-11, cloud, Huan's
   typed OK). Pre-registered rule (`sanity_gate.decide`, alpha 0.05, no-harm within -0.01%):
   edge +0.0973% vs passive (p 0.017), +0.1303% vs random (p 0.0032), no-harm -0.0021%. Panel
