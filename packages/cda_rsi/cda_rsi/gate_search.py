@@ -14,6 +14,9 @@ sizing are searched on *tuning* episodes, and the official validation episodes a
 The seat is the evaluator's `gated_predictor` (`evaluator/baselines.py`), so every score is an
 official record under the evaluator's digest. Nothing trains.
 
+`tune_sets` (default 1) scores each point on several tuning seed sets and averages them;
+`fitness_margin` (default the panel's) lets the fitness aim inside the no-harm margin (G3).
+
 `run` has three stages, each resumable (a stopped run replays what is on disk and goes on):
 
 1. **search**: CMA-ES over `SPACE` (the unit cube, integers rounded), `popsize` points per
@@ -118,7 +121,17 @@ DEFAULTS: Dict[str, Any] = {
     # The candidate rule, as every L2 search: edge >= min_edge and no-harm >= -margin.
     "min_edge": 0.0003,
     "replicates": 5,
+    # Added for G3 (2026-12-12), after G2's stress test found its no-harm on the margin itself:
+    # score each point on `tune_sets` tuning seed sets (salts tune_salt, tune_salt + 1, ...) and
+    # average them, and let the fitness aim inside the margin (`fitness_margin`, e.g. 5e-5 for
+    # -0.005%; None = the panel's). The holdout and replication rules keep the panel's margin.
+    "tune_sets": 1,
+    "fitness_margin": None,
 }
+
+#: Settings added after G2's plan, and their values then; at these values they stay out of a
+#: plan's settings, so plans written before them still check.
+LEGACY: Dict[str, Any] = {"tune_sets": 1, "fitness_margin": None}
 
 
 # --- the space ------------------------------------------------------------------------------
@@ -150,7 +163,16 @@ def settings(overrides: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
         raise ValueError("tune_salt is 1 or more (0 would be the panel's own seeds)")
     if int(cfg["budget"]) < 1 or int(cfg["popsize"]) < 2:
         raise ValueError("budget >= 1 and popsize >= 2")
+    if int(cfg["tune_sets"]) < 1:
+        raise ValueError("tune_sets is 1 or more")
+    if cfg["fitness_margin"] is not None and float(cfg["fitness_margin"]) < 0:
+        raise ValueError("fitness_margin is a margin (>= 0), or None for the panel's")
     return cfg
+
+
+def tune_salts(cfg: Mapping[str, Any]) -> List[int]:
+    first = int(cfg["tune_salt"])
+    return list(range(first, first + int(cfg["tune_sets"])))
 
 
 def model_path(cfg: Mapping[str, Any]) -> str:
@@ -184,19 +206,20 @@ def plan_record(cfg: Mapping[str, Any], panel: Optional[Dict[str, Any]] = None) 
     body = {
         "version": VERSION,
         "seat": KIND,
-        "settings": dict(cfg),
+        "settings": {k: v for k, v in cfg.items() if k not in LEGACY or v != LEGACY[k]},
         "space": {k: list(v) for k, v in SPACE.items()},
         "start": START,
         "references": REFERENCES,
         "model_sha256": sha256_file(model_path(cfg)),
-        "tuning": (
-            "validation regimes and opponents, base_seed "
-            f"{tune_base_seed(int(panel['protocol']['base_seed']), int(cfg['tune_salt']))} "
-            f"(tune_salt {cfg['tune_salt']}); the official validation seeds are not used"
-        ),
+        "tuning": _tuning_text(cfg, int(panel["protocol"]["base_seed"])),
         "fitness": (
             "edge - penalty * max(0, -margin - no_harm), less idle_penalty when trades per "
             "episode < min_trades"
+        )
+        + (
+            ""
+            if cfg["fitness_margin"] is None
+            else f"; margin here is fitness_margin {cfg['fitness_margin']}, not the panel's"
         ),
         "holdout_rule": (
             "the best searched point (highest fitness, earliest on ties) on the official "
@@ -216,6 +239,22 @@ def plan_record(cfg: Mapping[str, Any], panel: Optional[Dict[str, Any]] = None) 
         json.dumps(body, sort_keys=True, default=str).encode()
     ).hexdigest()
     return body
+
+
+def _tuning_text(cfg: Mapping[str, Any], base_seed: int) -> str:
+    salts = tune_salts(cfg)
+    if len(salts) == 1:
+        return (
+            "validation regimes and opponents, base_seed "
+            f"{tune_base_seed(base_seed, salts[0])} "
+            f"(tune_salt {salts[0]}); the official validation seeds are not used"
+        )
+    seeds = ", ".join(str(tune_base_seed(base_seed, s)) for s in salts)
+    return (
+        f"validation regimes and opponents on {len(salts)} seed sets, base_seeds {seeds} "
+        f"(tune_salt {', '.join(map(str, salts))}), each point the mean of its sets; the "
+        "official validation seeds are not used"
+    )
 
 
 def write_plan(out: str, overrides: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
@@ -264,6 +303,8 @@ def slim(rec: Mapping[str, Any]) -> Dict[str, Any]:
 def objective(res: Mapping[str, Any], cfg: Mapping[str, Any], margin: float) -> Dict:
     from cda_rsi.l0.search import fitness
 
+    if cfg.get("fitness_margin") is not None:
+        margin = float(cfg["fitness_margin"])
     ok = res.get("status") == "ok"
     f = (
         fitness(
@@ -308,6 +349,23 @@ def _append(out: str, row: Mapping[str, Any]) -> None:
         os.fsync(fh.fileno())
 
 
+def _mean_of(results: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+    """One tuning set's result as it is; several averaged (edge, no-harm, trades, score), with
+    each set's result kept under `sets`. Any set not ok makes the point not ok."""
+    if len(results) == 1:
+        return dict(results[0])
+    out = dict(results[0])
+    if any(r.get("status") != "ok" for r in results):
+        out["status"] = next(r.get("status") for r in results if r.get("status") != "ok")
+    else:
+        for k in ("score", "edge", "no_harm", "trades"):
+            vals = [r.get(k) for r in results]
+            out[k] = None if any(v is None for v in vals) else float(np.mean(vals))
+        out["episodes"] = sum(int(r.get("episodes") or 0) for r in results)
+    out["sets"] = [dict(r) for r in results]
+    return out
+
+
 def best(evals: Sequence[Mapping[str, Any]]) -> Optional[Dict[str, Any]]:
     ok = [e for e in evals if e["result"]["feasible"]]
     if not ok:
@@ -320,7 +378,7 @@ def search(
 ) -> List[Dict[str, Any]]:
     import cma
 
-    tuning = tune_panel(panel, int(cfg["tune_salt"]))
+    tunings = [tune_panel(panel, salt) for salt in tune_salts(cfg)]
     done = {(e["gen"], e["i"]): e for e in load_evals(out)}
     budget = int(cfg["budget"])
 
@@ -331,7 +389,11 @@ def search(
             if done[key]["point"] != point:
                 raise SystemExit(f"{out}/{EVALS} g{gen} #{i} holds another point: not a replay")
             return done[key]
-        res = objective(slim(scorer(spec(f"g{gen}m{i}", KIND, point, model), tuning)), cfg, margin)
+        res = objective(
+            _mean_of([slim(scorer(spec(f"g{gen}m{i}", KIND, point, model), t)) for t in tunings]),
+            cfg,
+            margin,
+        )
         row = {"n": len(done), "gen": gen, "i": i, "x": [float(v) for v in x], "point": point}
         row["result"] = res
         _append(out, row)

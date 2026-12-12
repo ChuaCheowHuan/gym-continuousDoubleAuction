@@ -199,3 +199,44 @@ def test_no_replication_after_a_failed_holdout(out):
     s = gs.run(out, scorer=closed, panel=_panel())
     assert s["holdout"]["passed"] is False and s["replication"] is None
     assert "Not run" in gs.report(out)
+
+
+def test_g2_s_shipped_plan_still_checks():
+    """New settings left at their defaults stay out of the plan, so G2's plan still matches."""
+    saved = gs.check_plan(os.path.join(gs.ROOT, "docs", "results", "gate_g2"))
+    assert saved["sha256"].startswith("302c0755")
+    assert "tune_sets" not in saved["settings"] and "fitness_margin" not in saved["settings"]
+
+
+def test_each_point_is_scored_on_every_tuning_set_and_averaged(tmp_path, monkeypatch):
+    monkeypatch.setenv("CDA_RSI_LEDGER", str(tmp_path / "ledger.json"))
+    folder = str(tmp_path / "gate_t2")
+    os.makedirs(folder)
+    plan = gs.write_plan(folder, {"budget": 4, "popsize": 2, "tune_sets": 2})
+    assert plan["settings"]["tune_sets"] == 2 and "tune_salt 1, 2" in plan["tuning"]
+    panel = _panel()
+    scorer = Scorer()
+    evals = gs.search(folder, gs.settings(plan["settings"]), {}, scorer, panel, 1e-4)
+    base = int(panel["protocol"]["base_seed"])
+    sets = {gs.tune_base_seed(base, 1), gs.tune_base_seed(base, 2)}
+    assert len(evals) == 4 and scorer.calls == 8
+    assert {seed for _, seed in scorer.seeds} == sets
+    row = evals[0]
+    one = [
+        gs.slim(_record(gs.spec("g0m0", gs.KIND, row["point"], {}), gs.tune_panel(panel, s)))
+        for s in (1, 2)
+    ]
+    for k in ("edge", "no_harm", "trades"):
+        assert row["result"][k] == pytest.approx(np.mean([r[k] for r in one]))
+    assert [r["edge"] for r in row["result"]["sets"]] == [r["edge"] for r in one]
+
+
+def test_the_fitness_can_aim_inside_the_no_harm_margin():
+    res = {"status": "ok", "edge": 0.0005, "no_harm": -0.00008, "trades": 50.0}
+    cfg = gs.settings({"penalty": 10.0})
+    assert gs.objective(res, cfg, 1e-4)["fitness"] == pytest.approx(0.0005)
+    cfg = gs.settings({"penalty": 10.0, "fitness_margin": 5e-5})
+    # aiming at -0.005%: a point at -0.008% pays 10 x 0.003%
+    assert gs.objective(res, cfg, 1e-4)["fitness"] == pytest.approx(0.0005 - 10 * 3e-5)
+    with pytest.raises(ValueError):
+        gs.settings({"tune_sets": 0})
