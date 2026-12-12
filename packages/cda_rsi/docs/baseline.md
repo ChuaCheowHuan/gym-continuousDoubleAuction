@@ -28,7 +28,17 @@ own prints.
 
 **Features** (`PublicView.FEATURES`): signed large-print volume over 1, 4 and 16 steps and
 since the start; the same for all prints; touch and depth imbalance (5 levels); spread; the
-mid's move since the first step; the share of the episode left.
+mid's move since the first step; the share of the episode left. Since evaluator digest
+`57a4355c` (panel version 6) also two families that do not scale with order size: `count_k`, the
+signed number of other traders' aggressing orders (buys minus sells), and `flow_norm_k`, signed
+volume divided by volume (from -1 to 1), each over 1, 4 and 16 steps and since the start. Volume
+sums such as `flow_k` double when every order doubles; these do not, so a model fitted where
+orders are 1 to 10 lots reads a 1-to-15-lot market the same way.
+
+A model names the features it was fitted on (`model["features"]`), and the predictor reads them
+by name, so a model fitted on a subset (`dataset.fit(..., features=[...])`) runs unchanged, and a
+model naming a feature `PublicView` lacks is refused when the seat is built. Old models list the
+first 15 names in their original order, so they score exactly as before.
 
 ## The dataset and model (`dataset.py`)
 

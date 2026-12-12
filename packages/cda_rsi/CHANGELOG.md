@@ -6,6 +6,16 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Panel version 6** (2026-12-12, Huan's approval of the design; evaluator re-frozen
+  `e3236fbf` -> `57a4355c`, approved by merging). Each dial market also appears with equal-size
+  informed orders (`_u`, gym-CDA's `informed_traders.size_mode` `uniform`, PR 417); two noise
+  markets with a market maker and no informed trader are no-harm; a fresh sealed test (three
+  untrained dial points with sizes 1 to 15, pro-rata with an 8 bps taker fee, a 2-tick noise
+  market; three new opponents). `PublicView` adds `count_k` and `flow_norm_k`, which do not scale
+  with order size; the predictor reads its model's features by name and `dataset.fit` takes a
+  feature subset. Old models score exactly as before. Needs gym-CDA with PR 417.
+  [docs/evaluator.md](docs/evaluator.md), [docs/baseline.md](docs/baseline.md).
+
 - **Results: a predictor without the size tell** (2026-12-12, cloud, validation only). A ridge on
   flow and book features (no `large_*`) behind the hand gate passes the no-tell market (+0.213%
   fitted there, +0.147% fitted on both markets) but not panel v5 (+0.001%, +0.068% p 0.088): flow

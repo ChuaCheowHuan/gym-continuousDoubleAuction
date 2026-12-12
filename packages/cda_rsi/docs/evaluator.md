@@ -54,8 +54,32 @@ league snapshots, each in a split.
 
 | Split | Opponents | Regimes |
 |---|---|---|
-| **validation** (the loop sees these scores) | `random`, `mm_tight` (market maker, 1 tick), `momentum_fast` (8 steps, 2 ticks), `meanrev_fast` (16-step mean, 2 ticks) | edge: `dial_settlement`, `dial_batch`, `dial_taker_10bps`, `dial_high_price`; no-harm: `base` (FIFO, sequential, no fees), `batch_clearing`, `taker_10bps`, `exo_replay_btc` |
-| **test** (sealed) | `mm_mid` (market maker, 2 ticks), `momentum_mid` (16 steps, 3 ticks), `meanrev_mid` (32-step mean, 3 ticks) | edge: `dial_holdout`, `dial_lag8_vol3`, `dial_batch_rebate`; no-harm: `pro_rata_taker_5bps`, `pro_rata_batch_rebate` |
+| **validation** (the loop sees these scores) | `random`, `mm_tight` (market maker, 1 tick), `momentum_fast` (8 steps, 2 ticks), `meanrev_fast` (16-step mean, 2 ticks) | edge: `dial_settlement`, `dial_batch`, `dial_taker_10bps`, `dial_high_price` and each again with `_u` (equal-size informed orders); no-harm: `base` (FIFO, sequential, no fees), `batch_clearing`, `taker_10bps`, `exo_replay_btc`, `noise_mm_1tick`, `noise_mm_3tick` |
+| **test** (sealed) | `mm_4tick` (market maker, 4 ticks), `momentum_24` (24 steps, 3 ticks), `meanrev_48` (48-step mean, 3 ticks) | edge: `dial_lag6_vol25`, `dial_taker_15bps`, `dial_batch_v6`; no-harm: `pro_rata_taker_8bps`, `noise_mm_2tick` |
+
+**Panel version 6** (approved by Huan 2026-12-12, [design](https://claude.ai/artifact/DxoSLQaDnHE3ChBGymAfXc)).
+Version 5's dial markets named the informed trader by print size: it sends 20 lots (the maker's
+level) and the noise traders 1 to 10. The version 5 predictor leaned on that, and the hand gate,
+which passed version 5's sealed test, never trades once sizes are equal; a predictor refitted on
+signed flow alone earns there but does not carry across order-size scales
+([gate_search.md](gate_search.md), PRs 100 and 101). Version 6 makes three changes:
+
+- **Equal-size informed orders.** Each dial market appears twice: as in version 5, and as `_u`
+  with gym-CDA's `informed_traders.size_mode` `uniform` and `max_size` 10, so the informed trader
+  draws its size from 1 to 10 like a noise trader (gym-CDA PR 417). A seat that reads print size
+  loses half its edge cells.
+- **Noise markets as no-harm.** `noise_mm_1tick` and `noise_mm_3tick` have the noise traders and
+  a market maker (1 or 3 ticks from the centre) but no informed trader: there is flow and a
+  normal-looking book with nothing to find, so the spread no longer names the market and a seat
+  has to sit out flow that carries nothing. They value at the book, not at the fundamental.
+- **A fresh sealed test.** New regime names and opponents. The edge cells are three untrained
+  dial points (lag 6 with volatility 2.5 and jumps 20; a 15 bps taker fee; batch clearing) in
+  which informed and noise traders both draw sizes from 1 to 15, a scale no validation market
+  has. The no-harm cells are pro-rata matching with an 8 bps taker fee and a noise market with a
+  2-tick maker.
+
+The evaluator's `PublicView` gains flow features that do not scale with order size (below).
+Version 5 scores are not comparable with version 6; the ledger counts arms per panel version.
 
 **The dial markets** (panel version 5, approved by Huan 2026-12-06). The edge regimes are
 gym-CDA's exogenous market with the edge turned up: the fundamental moves four times as far
@@ -114,6 +138,9 @@ apply; elsewhere it is still the liquidation value.
 | `exo_replay_btc` | Each step reposts a recorded Hyperliquid BTC book ([replay/](../cda_rsi/evaluator/replay/README.md), 64 five-minute rows) at 1/100 of its price on a 0.01 tick, with the noise traders; settles at the recorded mid. 60 steps, because the sample has 64 rows |
 | `exo_jumpy_lagged` (test, versions 2 to 4) | Jumps three times as often and twice as large; informed traders see the fundamental 4 steps late |
 | `dial_*` (version 5) | `exo_settlement` with `volatility_ticks` 2, `jump_ticks` 16 and informed traders 4 steps late; `dial_lag8_vol3` (test): 1.5, 12 and 8 steps |
+| `dial_*_u` (version 6) | The same, with the informed trader's size drawn from 1 to 10 (`size_mode` `uniform`, `max_size` 10) |
+| `noise_mm_*` (version 6) | gym-CDA's exogenous market with no informed trader: noise traders and one market maker whose touch is 1, 2 or 3 ticks from its centre; valued at the book |
+| version 6 test edge | `dial_lag6_vol25` (2.5, 20, 6 steps), `dial_taker_15bps`, `dial_batch_v6`; informed and noise sizes 1 to 15, informed `uniform` |
 
 The replay file is pinned by `replay_sha256` in the panel, and `panel.env_for` refuses a file
 that differs. A longer recording (the full seven-day file, or your own from the recorder)
@@ -186,7 +213,8 @@ Each re-freeze was a reviewed change, merged with its new `FROZEN.sha256`. The d
 | 2026-12-05 | `c5caa23d` | 4 | Edge and no-harm regimes: four exogenous edge markets (`exo_settlement`, `exo_batch`, `exo_taker_10bps`, `exo_high_price`), the three closed markets and `exo_replay_btc` as no-harm; `role`, `edge_score`, `no_harm_score` and `no_harm_margin` (0.01%) in the record; 8 episodes a cell (approved by Huan). Scores are not comparable with version 3 | #48 |
 | 2026-12-05 | `91dbb076` | 4 | Seats on one side share the final book pro rata, matching gym-CDA 2.8's `liquidation_sharing` (gym-CDA #394, approved by Huan). Panel and episodes unchanged; only seats that end on the same side as another seat, in cells valued at liquidation, score differently. Re-calibrated ([sanity_gate.md](sanity_gate.md)) | #54 |
 | 2026-12-06 | `25f2d3f7` | 5 | The dial markets as edge regimes; a fresh test split (new regimes, new opponents) whose regimes carry roles: edge on held-out dial markets, do-no-harm on pro-rata markets (approved by Huan). Calibrated on the dial-market predictor. Scores are not comparable with version 4 | #57 |
-| 2026-12-11 | `e3236fbf` | 5 | The `gated_predictor` seat (the predictor behind a public sit-out gate, [gate_search.md](gate_search.md)); the tape also counts other traders' aggressing orders per step. Panel and episodes unchanged, existing seats play exactly as before (the 2026-12-10 predictor score is reproduced to the digit), but records cite the new digest (approved by Huan by merging) | this PR |
+| 2026-12-11 | `e3236fbf` | 5 | The `gated_predictor` seat (the predictor behind a public sit-out gate, [gate_search.md](gate_search.md)); the tape also counts other traders' aggressing orders per step. Panel and episodes unchanged, existing seats play exactly as before (the 2026-12-10 predictor score is reproduced to the digit), but records cite the new digest (approved by Huan by merging) | #94 |
+| 2026-12-12 | `57a4355c` | 6 | Panel version 6: each dial market also with equal-size informed orders, two noise markets as no-harm, a fresh sealed test (sizes 1 to 15, new opponents); `PublicView` adds signed counts and volume-normalised flow, and a predictor reads its model's features by name. Needs gym-CDA with `informed_traders.size_mode` (PR 417). On version 5's panel the hand gate re-scores identically to the digit (approved by Huan by merging) | this PR |
 
 Scores made under one digest are not compared with scores made under another; after a re-freeze,
 earlier candidates are rescored (`phase5b rescore` for the Phase 4 archive).
