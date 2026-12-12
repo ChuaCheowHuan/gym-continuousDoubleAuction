@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: G3 does not replicate** (2026-12-12, Huan's PC). Holdout passed (edge +0.0564%,
+  no-harm -0.0066%) but 1 of 5 fresh seed sets pass at alpha 0.0125, each failure on edge vs
+  passive. The no-harm buffer worked (fresh-seed mean -0.0050%); the edge got noisier. Ledger:
+  `gate_g3` fail, k = 4 on panel v6. [docs/gate_search.md](docs/gate_search.md).
+
+
 - **`gate_search`: `tune_sets` and `fitness_margin`; G3 pre-registered** (2026-12-12). A point can
   be scored on several tuning seed sets (averaged), and the fitness can aim inside the no-harm
   margin. Earlier plans still check. G3: C1's model, aim -0.005%, 2 tuning sets, penalty 10.

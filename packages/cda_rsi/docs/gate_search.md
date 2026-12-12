@@ -400,3 +400,36 @@ Pre-registered in [results/gate_g3/](results/gate_g3/): `plan.json` (sha256 `7eb
 
 Everything else is as G2. Every point costs 2 scores, so G3 is about 6 hours on the PC. After a holdout pass, its replications run at the ledger's alpha with G3 counted as panel version 6's fourth arm (alpha 0.0125). On the PC, after this merges and Huan types "start G3", the steps are G2's with `gate_g3`.
 
+## G3 results (2026-12-12, Huan's PC)
+
+**The holdout passed but G3 did not replicate: 1 of 5 fresh seed sets passed.** The report is copied verbatim in [results/gate_g3/report.md](results/gate_g3/report.md); the PC's file is CRLF with sha256 `26afa8c6`, which this copy reproduces with CRLF line ends. Run notes are in [results/gate_g3/summary_relayed.md](results/gate_g3/summary_relayed.md). The ledger records `gate_g3` as a fail with its 5 replications, so panel version 6 now has k = 4 (alpha 0.0125). G2's replications still hold at 0.0125.
+
+**Best point** (generation 7):
+
+| Setting | Value |
+|---|---|
+| threshold | 3.31 |
+| contracts | 5 |
+| cap | 198 |
+| window | 55 |
+| `min_prints` | 1.72 |
+| warm-up | 19 |
+| persistence | 1 |
+| flatten | last 12 steps |
+
+On its 2 tuning sets it scored edge +0.065% and no-harm -0.0051%.
+
+| | Edge | No-harm |
+|---|---|---|
+| Holdout (official validation) | +0.0564% (p 9.6e-04 vs passive, 4.2e-05 vs random) | -0.0066% |
+| Fresh seeds, salts 6 to 10 | +0.019% to +0.055%, mean +0.037% | -0.0034% to -0.0073%, mean -0.0050% |
+
+Every failed replication fails the same test, edge vs passive (p 0.027, 0.083, 0.023 and 0.189 against alpha 0.0125). Random is beaten and no-harm holds on all 5. Salts 7 and 10 also fall under the +0.03% edge bar. At G2's alpha (0.0167) the result would still be 1 of 5.
+
+**What this says:**
+- **The no-harm buffer worked.** G3's fresh-seed no-harm averages -0.0050%, against G2's -0.0088% on its own salts. It stopped the losses in `base`, `batch_clearing` and `taker_10bps`.
+- **It did nothing for `noise_mm_1tick`.** That market costs about -0.026% in every scoring of G2 and G3 alike. The PC's per-market reading of the saved records (post hoc) shows it.
+- **The edge did not grow, and it got noisier.** The mean is about the same as G2's (+0.037% against +0.038%) but more spread out, so the paired test against passive misses on most seed sets.
+- **Where the edge comes from.** It is mostly in the equal-size `_u` markets (+0.026% to +0.095% per scoring). The tell markets give +0.001% to +0.028%, and `dial_batch` is negative on average.
+- **Neither tuned gate is a clean candidate.** G2 sits on the no-harm margin, and G3 has too little edge. The next step is a better signal, not another gate search.
+
