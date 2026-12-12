@@ -433,3 +433,20 @@ Every failed replication fails the same test, edge vs passive (p 0.027, 0.083, 0
 - **Where the edge comes from.** It is mostly in the equal-size `_u` markets (+0.026% to +0.095% per scoring). The tell markets give +0.001% to +0.028%, and `dial_batch` is negative on average.
 - **Neither tuned gate is a clean candidate.** G2 sits on the no-harm margin, and G3 has too little edge. The next step is a better signal, not another gate search.
 
+
+## U1: G2 with a signal-aware unwind (pre-registered 2026-12-12)
+
+Diagnosis (exploratory, cloud, validation only; [u1_20261212/diagnosis/diag.md](results/u1_20261212/diagnosis/diag.md)):
+G2's no-harm loss is mostly inventory sold at the book at the episode's end (noise_mm_1tick:
+marked -0.006%, liquidation -0.026%), while in the dial markets the same held position is
+paid at the fundamental and is part of the edge. A plain longer unwind fixes no-harm but costs
+edge (flatten 32: +0.031% / -0.0015%); caps do not fix it. A signal-aware unwind (keep the
+position while the predictor still backs it by >= 1 tick) kept G2's edge, +0.047%, and cut the
+no-harm loss to -0.0036% (scratch patch, evaluator unchanged).
+
+The seat now takes `hold_ticks` (evaluator `a3113ee5`). U1 = G2's point with `flatten_last` 32
+and `hold_ticks` 1, pre-registered in [u1_20261212/prereg.json](results/u1_20261212/prereg.json)
+before any score under the new digest. Because it was picked on validation, fresh seed sets
+decide: PASS = the validation gate passes with edge >= +0.03% and no-harm >= -0.01%, and all 5
+next ledger salts pass at the ledger alpha (0.05 / 5 = 0.01 with U1). Run:
+`python docs/results/u1_20261212/run_u1.py <out>/u1_unwind 4` (resumable; cloud, ~20 min).

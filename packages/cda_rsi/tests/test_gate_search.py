@@ -201,9 +201,18 @@ def test_no_replication_after_a_failed_holdout(out):
     assert "Not run" in gs.report(out)
 
 
-def test_g2_s_shipped_plan_still_checks():
-    """New settings left at their defaults stay out of the plan, so G2's plan still matches."""
-    saved = gs.check_plan(os.path.join(gs.ROOT, "docs", "results", "gate_g2"))
+def test_g2_s_shipped_plan_still_checks(monkeypatch):
+    """New settings left at their defaults stay out of the plan, so G2's plan still matches.
+
+    G2 ran under evaluator digest 57a4355c; a later re-freeze moves the digest (which rightly
+    makes the plan a new search), so this checks everything but the digest."""
+    folder = os.path.join(gs.ROOT, "docs", "results", "gate_g2")
+    with open(os.path.join(folder, "plan.json")) as fh:
+        digest = json.load(fh)["evaluator_digest"]
+    from cda_rsi.evaluator import freeze
+
+    monkeypatch.setattr(freeze, "digest", lambda _files: digest)
+    saved = gs.check_plan(folder)
     assert saved["sha256"].startswith("302c0755")
     assert "tune_sets" not in saved["settings"] and "fitness_margin" not in saved["settings"]
 
