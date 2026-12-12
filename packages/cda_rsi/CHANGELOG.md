@@ -6,6 +6,10 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Results: U1 fails, 4 of 5** (2026-12-12, cloud). Validation passed (+0.0466% / -0.0036%);
+  fresh salts 11-15 at alpha 0.01: salt 14 misses (p 0.013). No-harm now held on all five
+  (mean -0.0044%); edge on fresh seeds about +0.030%. Ledger `u1_unwind` fail, k = 5 on v6.
+  [docs/gate_search.md](docs/gate_search.md).
 - **Evaluator `a3113ee5`: `gated_predictor` takes `hold_ticks`**, a signal-aware end-of-episode
   unwind (off by default; existing seats play as before). U1 (G2 + flatten 32 + hold 1) is
   pre-registered for fresh-seed scoring, after a diagnosis that G2's no-harm loss is inventory

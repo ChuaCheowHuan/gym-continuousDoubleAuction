@@ -184,9 +184,14 @@ def test_the_shipped_ledger_holds_every_judged_arm():
     # Panel version 6 (evaluator 57a4355c): the size-free candidates C1 and C2 failing no-harm,
     # then G2 (C1's model behind a searched gate) passing and replicating 5 of 5.
     v6 = ledger.arms_on(data, 6)
-    assert [a["arm"] for a in v6] == ["v6_c1", "v6_c2", "gate_g2", "gate_g3"]
-    assert {a["digest"] for a in v6} == {"57a4355c"}
-    assert [a["decision"] for a in v6] == ["fail", "fail", "pass", "fail"]
+    assert [a["arm"] for a in v6] == ["v6_c1", "v6_c2", "gate_g2", "gate_g3", "u1_unwind"]
+    assert [a["digest"] for a in v6] == ["57a4355c"] * 4 + ["a3113ee5"]
+    assert [a["decision"] for a in v6] == ["fail", "fail", "pass", "fail", "fail"]
+    # U1 (G2 + signal-aware unwind, evaluator a3113ee5): 4 of 5 fresh sets at alpha 0.01.
+    u1 = [r for r in data["replications"] if r["arm"] == "u1_unwind"]
+    assert [r["salt"] for r in u1] == [11, 12, 13, 14, 15]
+    assert [r["passed"] for r in u1] == [True, True, True, False, True]
+    assert not ledger.ready(data, "u1_unwind", 6)["ready"]
     # G3's holdout passed but 1 of 5 replications did not meet its plan's all-pass rule.
     g3 = [r for r in data["replications"] if r["arm"] == "gate_g3"]
     assert [r["salt"] for r in g3] == [6, 7, 8, 9, 10]
