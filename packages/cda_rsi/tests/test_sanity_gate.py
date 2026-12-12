@@ -159,6 +159,9 @@ V4_EDGE = ["exo_settlement", "exo_batch", "exo_taker_10bps", "exo_high_price"]
 V4_HARM = ["base", "batch_clearing", "taker_10bps", "exo_replay_btc"]
 #: Panel version 5 (2026-12-06): the edge markets are the dial markets; the no-harm ones stay.
 V5_EDGE = ["dial_settlement", "dial_batch", "dial_taker_10bps", "dial_high_price"]
+#: Panel version 6: each dial market again with equal-size informed orders, and two noise markets.
+V6_EDGE = V5_EDGE + [f"{n}_u" for n in V5_EDGE]
+V6_NOISE = ["noise_mm_1tick", "noise_mm_3tick"]
 
 
 def v4_record(edge, harm, digest="d" * 64, margin=1e-4):
@@ -243,12 +246,12 @@ def test_the_shipped_panel_gives_every_validation_regime_a_role():
     p = panel_mod.load_panel()
     val = panel_mod.regimes(p, "validation")
     roles = {r["name"]: r["role"] for r in val}
-    assert sorted(n for n, ro in roles.items() if ro == "edge") == sorted(V5_EDGE)
-    assert sorted(n for n, ro in roles.items() if ro == "no_harm") == sorted(V4_HARM)
+    assert sorted(n for n, ro in roles.items() if ro == "edge") == sorted(V6_EDGE)
+    assert sorted(n for n, ro in roles.items() if ro == "no_harm") == sorted(V4_HARM + V6_NOISE)
     for r in val:
         exo = bool((r["env"].get("exogenous") or {}).get("enabled"))
         # An edge market has a fundamental to find and pays at it.
-        assert exo == (r["role"] == "edge" or r["name"] == "exo_replay_btc")
+        assert exo == (r["role"] == "edge" or r["name"] in ["exo_replay_btc", *V6_NOISE])
     assert p["protocol"]["no_harm_margin"] == 1e-4 and p["protocol"]["episodes_per_cell"] == 8
 
 

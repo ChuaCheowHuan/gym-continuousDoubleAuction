@@ -59,7 +59,13 @@ def test_shipped_panel_has_exogenous_regimes_in_both_splits():
         exo = [r for r in panel_mod.regimes(p, split) if r["env"].get("exogenous")]
         assert exo, split
         for r in exo:
-            assert r["env"]["terminal_valuation"] == "settlement", r["name"]
+            # A market with an informed trader pays at the fundamental; panel version 6's
+            # noise markets (no informed trader, nothing to find) value at the book.
+            informed = (r["env"]["exogenous"].get("informed_traders") or {}).get("count", 1)
+            if informed:
+                assert r["env"]["terminal_valuation"] == "settlement", r["name"]
+            else:
+                assert r["role"] == "no_harm", r["name"]
 
 
 def test_replay_regime_reads_the_bundled_book_and_checks_its_hash():
