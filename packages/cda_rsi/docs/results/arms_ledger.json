@@ -330,6 +330,17 @@
       "source": "docs/results/gate_g3/report.md",
       "note": "gated predictor with C1's model, CMA-ES 200 evals, 2 tuning sets, fitness aimed at no-harm -0.005% (plan 7eb08ad1); holdout passed (edge +0.0564%, no-harm -0.0066%) but replication 1/5 at alpha 0.0125 fails the plan's all-pass rule, so recorded as fail",
       "date": "2026-12-12"
+    },
+    {
+      "arm": "u1_unwind",
+      "panel_version": 6,
+      "digest": "a3113ee5",
+      "decision": "fail",
+      "edge": 0.0004663648701894472,
+      "seeds": null,
+      "source": "docs/results/u1_20261212/result.json",
+      "note": "G2's point + signal-aware unwind (flatten_last 32, hold_ticks 1), pre-registered in prereg.json; validation gate passed (edge +0.0466%, no-harm -0.0036%) but fresh salts 11-15 4/5 at alpha 0.01 (salt 14 p 0.013 vs passive) fails the all-pass rule; no-harm held on all 5 (-0.0024..-0.0056%)",
+      "date": "2026-12-12"
     }
   ],
   "replications": [
@@ -780,6 +791,166 @@
           "warmup": 19,
           "persist": 1,
           "flatten_last": 12
+        }
+      }
+    },
+    {
+      "arm": "u1_unwind",
+      "panel_version": 6,
+      "salt": 11,
+      "base_seed": 724713137,
+      "arms_tried": 5,
+      "alpha": 0.01,
+      "passed": true,
+      "edge_vs_passive": 0.00040323767745874825,
+      "p_vs_passive": 0.0005575203266516683,
+      "edge_vs_random": 0.0008152218754248593,
+      "p_vs_random": 2.8746079617075604e-06,
+      "no_harm": -5.5033610178768874e-05,
+      "no_harm_held": true,
+      "candidate_ok": true,
+      "digest": "a3113ee5e057a662871f377cf5d6535793184b4b6b98392ef3db033ecad5823b",
+      "candidate": {
+        "name": "u1_unwind",
+        "kind": "gated_predictor",
+        "params": {
+          "threshold": 2.4519,
+          "contracts": 2,
+          "max_position": 140,
+          "gate_window": 8,
+          "min_prints": 1.0771,
+          "warmup": 7,
+          "persist": 2,
+          "flatten_last": 32,
+          "hold_ticks": 1.0
+        }
+      }
+    },
+    {
+      "arm": "u1_unwind",
+      "panel_version": 6,
+      "salt": 12,
+      "base_seed": 1268111371,
+      "arms_tried": 5,
+      "alpha": 0.01,
+      "passed": true,
+      "edge_vs_passive": 0.00026474911314575415,
+      "p_vs_passive": 0.0029551152752536995,
+      "edge_vs_random": 0.000714614594652027,
+      "p_vs_random": 2.0059980463367594e-06,
+      "no_harm": -4.5543934317602175e-05,
+      "no_harm_held": true,
+      "candidate_ok": true,
+      "digest": "a3113ee5e057a662871f377cf5d6535793184b4b6b98392ef3db033ecad5823b",
+      "candidate": {
+        "name": "u1_unwind",
+        "kind": "gated_predictor",
+        "params": {
+          "threshold": 2.4519,
+          "contracts": 2,
+          "max_position": 140,
+          "gate_window": 8,
+          "min_prints": 1.0771,
+          "warmup": 7,
+          "persist": 2,
+          "flatten_last": 32,
+          "hold_ticks": 1.0
+        }
+      }
+    },
+    {
+      "arm": "u1_unwind",
+      "panel_version": 6,
+      "salt": 13,
+      "base_seed": 1321009857,
+      "arms_tried": 5,
+      "alpha": 0.01,
+      "passed": true,
+      "edge_vs_passive": 0.0002688157884762491,
+      "p_vs_passive": 0.001452834365184198,
+      "edge_vs_random": 0.0008525740544199884,
+      "p_vs_random": 1.5109241332526737e-06,
+      "no_harm": -5.60059940894195e-05,
+      "no_harm_held": true,
+      "candidate_ok": true,
+      "digest": "a3113ee5e057a662871f377cf5d6535793184b4b6b98392ef3db033ecad5823b",
+      "candidate": {
+        "name": "u1_unwind",
+        "kind": "gated_predictor",
+        "params": {
+          "threshold": 2.4519,
+          "contracts": 2,
+          "max_position": 140,
+          "gate_window": 8,
+          "min_prints": 1.0771,
+          "warmup": 7,
+          "persist": 2,
+          "flatten_last": 32,
+          "hold_ticks": 1.0
+        }
+      }
+    },
+    {
+      "arm": "u1_unwind",
+      "panel_version": 6,
+      "salt": 14,
+      "base_seed": 1732376550,
+      "arms_tried": 5,
+      "alpha": 0.01,
+      "passed": false,
+      "edge_vs_passive": 0.00029106506091769094,
+      "p_vs_passive": 0.01312061048276053,
+      "edge_vs_random": 0.0005608755279308807,
+      "p_vs_random": 0.00034787544800029397,
+      "no_harm": -3.99770117706624e-05,
+      "no_harm_held": true,
+      "candidate_ok": true,
+      "digest": "a3113ee5e057a662871f377cf5d6535793184b4b6b98392ef3db033ecad5823b",
+      "candidate": {
+        "name": "u1_unwind",
+        "kind": "gated_predictor",
+        "params": {
+          "threshold": 2.4519,
+          "contracts": 2,
+          "max_position": 140,
+          "gate_window": 8,
+          "min_prints": 1.0771,
+          "warmup": 7,
+          "persist": 2,
+          "flatten_last": 32,
+          "hold_ticks": 1.0
+        }
+      }
+    },
+    {
+      "arm": "u1_unwind",
+      "panel_version": 6,
+      "salt": 15,
+      "base_seed": 1574780884,
+      "arms_tried": 5,
+      "alpha": 0.01,
+      "passed": true,
+      "edge_vs_passive": 0.00027828969002642454,
+      "p_vs_passive": 0.003487461449535544,
+      "edge_vs_random": 0.0007978361751171442,
+      "p_vs_random": 4.3607267180293976e-07,
+      "no_harm": -2.3526245706198095e-05,
+      "no_harm_held": true,
+      "candidate_ok": true,
+      "digest": "a3113ee5e057a662871f377cf5d6535793184b4b6b98392ef3db033ecad5823b",
+      "candidate": {
+        "name": "u1_unwind",
+        "kind": "gated_predictor",
+        "params": {
+          "threshold": 2.4519,
+          "contracts": 2,
+          "max_position": 140,
+          "gate_window": 8,
+          "min_prints": 1.0771,
+          "warmup": 7,
+          "persist": 2,
+          "flatten_last": 32,
+          "hold_ticks": 1.0
         }
       }
     }

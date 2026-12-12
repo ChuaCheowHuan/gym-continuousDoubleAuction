@@ -450,3 +450,21 @@ before any score under the new digest. Because it was picked on validation, fres
 decide: PASS = the validation gate passes with edge >= +0.03% and no-harm >= -0.01%, and all 5
 next ledger salts pass at the ledger alpha (0.05 / 5 = 0.01 with U1). Run:
 `python docs/results/u1_20261212/run_u1.py <out>/u1_unwind 4` (resumable; cloud, ~20 min).
+
+## U1 results (2026-12-12, cloud)
+
+FAIL under its pre-registered rule ([u1_20261212/result.json](results/u1_20261212/result.json)).
+Validation gate passed: edge +0.0466%, no-harm -0.0036% (the scratch patch's numbers to the
+digit, so the seat does what the patch did). Fresh salts 11-15 at alpha 0.01:
+
+| salt | passed | edge vs passive | p vs passive | p vs random | no-harm |
+|---|---|---|---|---|---|
+| 11 | yes | +0.0403% | 0.0006 | 3e-6 | -0.0055% |
+| 12 | yes | +0.0265% | 0.0030 | 2e-6 | -0.0046% |
+| 13 | yes | +0.0269% | 0.0015 | 2e-6 | -0.0056% |
+| 14 | no | +0.0291% | 0.0131 | 3e-4 | -0.0040% |
+| 15 | yes | +0.0278% | 0.0035 | 4e-7 | -0.0024% |
+
+The unwind fixed no-harm (all five well inside the margin; mean -0.0044% against G2's pooled
+-0.0090%). What is left is edge: about +0.030% on fresh seeds, so one set in five misses alpha
+0.01. Ledger: `u1_unwind` fail, k = 5 on panel v6 (alpha 0.01); G2 is still ready.
