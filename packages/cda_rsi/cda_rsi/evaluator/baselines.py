@@ -97,7 +97,9 @@ def prints_since(tape, start: int, own_id: Optional[int]) -> List[Tuple[int, flo
 
 
 class Tape:
-    """Per-step flow from the tape: signed volume of all prints and of large prints."""
+    """Per-step flow from the tape: signed volume of all prints and of large prints, the signed
+    count of aggressing orders, and the traded volume (panel version 6: the count and the volume
+    make flow features that do not scale with order size)."""
 
     def __init__(self, large: float = LARGE, keep: int = max(WINDOWS)):
         self.large = float(large)
@@ -107,11 +109,14 @@ class Tape:
     def reset(self) -> None:
         self._tape_id: Optional[int] = None
         self._cursor = 0
-        self.steps: Deque[Tuple[float, float]] = deque(maxlen=self.keep)
+        #: Per step: (signed all, signed large, signed count, traded volume).
+        self.steps: Deque[Tuple[float, float, float, float]] = deque(maxlen=self.keep)
         #: Other traders' aggressing orders read by the last `update`.
         self.last_count = 0
         self.cum_all = 0.0
         self.cum_large = 0.0
+        self.cum_count = 0.0
+        self.cum_volume = 0.0
 
     def update(self, tape, own_id: Optional[int]) -> Tuple[float, float]:
         """Read the prints since the last call; return this step's (signed all, signed large)."""
@@ -122,14 +127,28 @@ class Tape:
         self.last_count = len(prints)
         signed_all = sum(q for _, q in prints)
         signed_large = sum(q for _, q in prints if abs(q) > self.large)
-        self.steps.append((signed_all, signed_large))
+        signed_count = float(sum(1 if q > 0 else -1 for _, q in prints if q != 0))
+        volume = float(sum(abs(q) for _, q in prints))
+        self.steps.append((signed_all, signed_large, signed_count, volume))
         self.cum_all += signed_all
         self.cum_large += signed_large
+        self.cum_count += signed_count
+        self.cum_volume += volume
         return signed_all, signed_large
 
     def window(self, n: int, large: bool) -> float:
         k = 1 if large else 0
         return float(sum(s[k] for s in list(self.steps)[-n:]))
+
+    def count(self, n: int) -> float:
+        """Buy-initiated minus sell-initiated orders over the last `n` steps."""
+        return float(sum(s[2] for s in list(self.steps)[-n:]))
+
+    def flow_norm(self, n: int) -> float:
+        """Signed volume over traded volume in the last `n` steps, in [-1, 1]; 0 if none."""
+        rows = list(self.steps)[-n:]
+        vol = sum(s[3] for s in rows)
+        return float(sum(s[0] for s in rows) / vol) if vol > 0 else 0.0
 
 
 class PublicView:
@@ -145,6 +164,11 @@ class PublicView:
         "spread_ticks",
         "mid_move_ticks",
         "time_left",
+        # Panel version 6: flow that does not scale with order size.
+        *(f"count_{w}" for w in WINDOWS),
+        "count_cum",
+        *(f"flow_norm_{w}" for w in WINDOWS),
+        "flow_norm_cum",
     )
 
     def __init__(self, large: float = LARGE):
@@ -189,6 +213,12 @@ class PublicView:
             else 0.0,
             "mid_move_ticks": (mid - self.first_mid) / tick,
             "time_left": max(0, horizon - int(env.t_step)) / horizon,
+            **{f"count_{w}": self.tape.count(w) for w in WINDOWS},
+            "count_cum": self.tape.cum_count,
+            **{f"flow_norm_{w}": self.tape.flow_norm(w) for w in WINDOWS},
+            "flow_norm_cum": self.tape.cum_all / self.tape.cum_volume
+            if self.tape.cum_volume > 0
+            else 0.0,
         }
         self.last = {
             "features": feats,
@@ -201,9 +231,10 @@ class PublicView:
         }
         return self.last
 
-    def vector(self) -> np.ndarray:
+    def vector(self, names: Optional[Sequence[str]] = None) -> np.ndarray:
+        """The features in `names` order (default `FEATURES`)."""
         f = self.last["features"]
-        return np.array([f[k] for k in self.FEATURES], dtype=np.float64)
+        return np.array([f[k] for k in (names or self.FEATURES)], dtype=np.float64)
 
 
 # --- the seats ----------------------------------------------------------------------------
@@ -307,15 +338,19 @@ class Predictor(_Rule):
             raise ValueError("predictor needs a fitted model (dataset.fit)")
         self.model = model
         self.threshold = float(threshold)
-        if list(model["features"]) != list(PublicView.FEATURES):
-            raise ValueError("the model was fitted on other features than PublicView.FEATURES")
+        # A model names its features; they are read by name, so a model fitted before a
+        # feature was added (panel version 5's, 13 features) plays exactly as it did.
+        self._names = tuple(model["features"])
+        unknown = sorted(set(self._names) - set(PublicView.FEATURES))
+        if unknown:
+            raise ValueError(f"the model uses features PublicView does not have: {unknown}")
         self._mu = np.asarray(model["mu"])
         self._sd = np.asarray(model["sd"])
         self._w = np.asarray(model["w"])
         self._b = float(model["intercept"])
 
     def predict(self) -> float:
-        return float(((self.view.vector() - self._mu) / self._sd) @ self._w + self._b)
+        return float(((self.view.vector(self._names) - self._mu) / self._sd) @ self._w + self._b)
 
     def _want(self, state: Dict[str, Any]) -> int:
         """+1 buy, -1 sell, 0 none: the predicted value against the touch."""

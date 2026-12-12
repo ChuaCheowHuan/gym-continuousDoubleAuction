@@ -81,14 +81,17 @@ def _standardise(X: np.ndarray):
     return mu, sd
 
 
-def ridge(X: np.ndarray, y: np.ndarray, lam: float) -> Dict[str, Any]:
-    """Ridge on standardised features; the intercept is not penalised."""
+def ridge(
+    X: np.ndarray, y: np.ndarray, lam: float, names: Optional[Sequence[str]] = None
+) -> Dict[str, Any]:
+    """Ridge on standardised features (`X`'s columns are `names`, default every feature);
+    the intercept is not penalised."""
     mu, sd = _standardise(X)
     A = (X - mu) / sd
     ym = float(y.mean())
     w = np.linalg.solve(A.T @ A + lam * np.eye(A.shape[1]), A.T @ (y - ym))
     return {
-        "features": list(PublicView.FEATURES),
+        "features": list(names or PublicView.FEATURES),
         "mu": mu.tolist(),
         "sd": sd.tolist(),
         "w": w.tolist(),
@@ -110,17 +113,31 @@ def r2(y: np.ndarray, pred: np.ndarray) -> Optional[float]:
     return float(1.0 - ((y - pred) ** 2).sum() / ss)
 
 
-def fit(data: Dict[str, Dict[str, Any]], lambdas: Sequence[float] = LAMBDAS) -> Dict[str, Any]:
-    """The penalty with the best validation R²; the model refitted on train, scored on test."""
+def columns(data: Dict[str, Dict[str, Any]], names: Sequence[str]) -> Dict[str, Dict[str, Any]]:
+    """`data` with only the feature columns `names`, in that order."""
+    idx = [PublicView.FEATURES.index(n) for n in names]
+    return {k: dict(v, X=np.asarray(v["X"])[:, idx]) for k, v in data.items()}
+
+
+def fit(
+    data: Dict[str, Dict[str, Any]],
+    lambdas: Sequence[float] = LAMBDAS,
+    features: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """The penalty with the best validation R²; the model refitted on train, scored on test.
+    `features` picks a subset of `PublicView.FEATURES` (default all); the model names them."""
+    names = list(features or PublicView.FEATURES)
+    if features is not None:
+        data = columns(data, names)
     tr, va, te = data["train"], data["validation"], data["test"]
     if len(tr["y"]) < 2:
         raise ValueError("the training split has no rows (no exogenous episodes?)")
     trials = []
     for lam in lambdas:
-        m = ridge(tr["X"], tr["y"], lam)
+        m = ridge(tr["X"], tr["y"], lam, names)
         trials.append({"lambda": float(lam), "validation_r2": r2(va["y"], predict(m, va["X"]))})
     best = max(trials, key=lambda t: -np.inf if t["validation_r2"] is None else t["validation_r2"])
-    model = ridge(tr["X"], tr["y"], best["lambda"])
+    model = ridge(tr["X"], tr["y"], best["lambda"], names)
     model["report"] = {
         "trials": trials,
         "train_r2": r2(tr["y"], predict(model, tr["X"])),
@@ -129,7 +146,7 @@ def fit(data: Dict[str, Dict[str, Any]], lambdas: Sequence[float] = LAMBDAS) -> 
         "rows": {k: int(len(data[k]["y"])) for k in SPLITS},
         "target_sd_ticks": float(np.concatenate([data[k]["y"] for k in SPLITS]).std()),
         "phase1_obs_r2": -0.56,
-        "weights": dict(zip(PublicView.FEATURES, model["w"])),
+        "weights": dict(zip(names, model["w"])),
     }
     return model
 
