@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **`gate_search`: `tune_sets` and `fitness_margin`; G3 pre-registered** (2026-12-12). A point can
+  be scored on several tuning seed sets (averaged), and the fitness can aim inside the no-harm
+  margin. Earlier plans still check. G3: C1's model, aim -0.005%, 2 tuning sets, penalty 10.
+  [docs/gate_search.md](docs/gate_search.md).
+
 - **Results: G2 passes and replicates** (2026-12-12, Huan's PC). C1's size-free model behind a
   CMA-ES-tuned gate: holdout edge +0.0466% (p 6e-4), no-harm -0.0084%; 5 of 5 fresh seed sets
   pass at alpha 0.0167. The first size-free candidate to pass panel v6 validation; `ledger ready
