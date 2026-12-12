@@ -1,0 +1,46 @@
+{
+ "written": "2026-12-12T01:16:26.468916+00:00",
+ "digest": "57a4355cd99f4d6d32d436962a2f91ccd9d4e579b3f095952a500fdefe1c8cfd",
+ "params": {
+  "contracts": 5,
+  "threshold": 2.0,
+  "gate_window": 32,
+  "min_prints": 1.2,
+  "warmup": 16
+ },
+ "features": [
+  "count_1",
+  "count_4",
+  "count_16",
+  "count_cum",
+  "flow_norm_1",
+  "flow_norm_4",
+  "flow_norm_16",
+  "flow_norm_cum",
+  "touch_imbalance",
+  "depth_imbalance",
+  "spread_ticks",
+  "mid_move_ticks",
+  "time_left"
+ ],
+ "markets": [
+  [
+   "dial_settlement",
+   7200000
+  ],
+  [
+   "dial_settlement_u",
+   7300000
+  ],
+  [
+   "noise_mm_1tick",
+   7400000
+  ],
+  [
+   "noise_mm_3tick",
+   7500000
+  ]
+ ],
+ "episodes_per_market": 256,
+ "protocol": "Panel v6, candidate C2: C1's size-free predictor refitted with noise-only markets in its data\n(pre-registered before running). C1 (v6_c1_20261212) failed no-harm: it traded noise flow in\nnoise_mm_1tick (-0.28%) and noise_mm_3tick (-0.14%). Here the fit also sees those markets (fresh\nrecorder seeds, not the panel's), where flow predicts nothing, so its weights shrink where flow\ncarries no information. Everything else as C1.\n\n- Seat: gated_predictor with the 7 Dec hand gate settings unchanged (threshold 2, contracts 5,\n  max_position 200, gate_window 32, min_prints 1.2, warmup 16, persist 1, flatten_last 0).\n- Model: ridge (dataset.fit, its lambdas) on SIZE-FREE features only: count_1/4/16/cum,\n  flow_norm_1/4/16/cum, touch_imbalance, depth_imbalance, spread_ticks, mid_move_ticks, time_left.\n  No large_* and no flow_* (signed-volume sums scale with order size).\n- Data: 256 recorder episodes each in v6's dial_settlement (seeds from 7,200,000),\n  dial_settlement_u (7,300,000), noise_mm_1tick (7,400,000) and noise_mm_3tick (7,500,000),\n  splits concatenated. Validation-split markets only; the test split is not touched.\n- Primary rule: sanity_gate.decide on panel v6 VALIDATION (alpha 0.05, Holm over passive and\n  random, no-harm margin -0.01%) passes AND edge >= +0.03%. Baselines: v6_baselines_20261212.\n- Exploratory, not part of the rule: thresholds 1 and 3; edge in tell vs _u cells.\n- If it passes: ledger add (panel v6, k=2), replicate on 5 fresh salts, sealed test only on\n  Huan's typed OK.\nResumable: the model and each score are cached. usage: python c1.py [WORKERS]\n"
+}
