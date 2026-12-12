@@ -111,6 +111,7 @@ class TestConfig:
             ({"noise_traders": {"count": -1}}, "count"),
             ({"market_makers": {"levels": 0}}, "levels"),
             ({"informed_traders": {"max_position": 0}}, "max_position"),
+            ({"informed_traders": {"size_mode": "lognormal"}}, "size_mode"),
             ({"fundamental": {"process": "replay"}}, "replay.path"),
             ({"replay": {"start": "middle"}}, "start"),
             ({"enabled": "yes"}, "enabled"),
@@ -226,6 +227,41 @@ class TestBackgroundTraders:
                     informed += pnl - Decimal(env.start_cash[seat.trader.ID])
         assert np.mean(corr) > 0.5
         assert informed > 0
+
+
+def _informed_sizes(size_mode, seeds=range(4), steps=128):
+    """Every informed trade's size, and the fundamental path, with the agents passing."""
+    sizes, paths = [], []
+    for seed in seeds:
+        env = _env({"informed_traders": {"max_size": 10, "size_mode": size_mode}}, max_step=steps)
+        env.reset(seed=seed)
+        seat = next(s for s in env.exogenous.seats if s.kind == "informed_traders")
+        last, path = 0, []
+        for _ in range(steps):
+            path.append(env.step(_passive(env))[4]["agent_0"]["fundamental"])
+            pos = int(seat.trader.acc.net_position)
+            if pos != last:
+                sizes.append(abs(pos - last))
+            last = pos
+        paths.append(path)
+    return sizes, paths
+
+
+class TestInformedSize:
+    def test_max_sends_the_cap_when_the_touch_allows(self):
+        sizes, _ = _informed_sizes("max")
+        # The market makers' levels hold 20 a side, so a 10-lot cap is always filled whole.
+        assert sizes and set(sizes) == {10}
+
+    def test_uniform_draws_sizes_like_a_noise_trader(self):
+        sizes, _ = _informed_sizes("uniform")
+        assert sizes and min(sizes) >= 1 and max(sizes) <= 10
+        assert len(set(sizes)) >= 5
+
+    def test_uniform_leaves_the_fundamental_and_other_draws_alone(self):
+        _, a = _informed_sizes("max")
+        _, b = _informed_sizes("uniform")
+        assert a == b
 
 
 class TestSettlement:

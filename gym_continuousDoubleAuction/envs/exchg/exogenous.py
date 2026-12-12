@@ -39,6 +39,7 @@ PROCESSES = ("ou_jump", "replay")
 REPLAY_STARTS = ("random", "first")
 #: The background trader kinds, in the order their IDs are assigned.
 KINDS = ("market_makers", "informed_traders", "noise_traders")
+SIZE_MODES = ("max", "uniform")
 
 
 def _plain(value: Any) -> Any:
@@ -103,6 +104,11 @@ def validate(cfg: Mapping[str, Any]) -> None:
     _number("exogenous.informed_traders.signal_noise_ticks", inf["signal_noise_ticks"], 0)
     _number("exogenous.informed_traders.threshold_ticks", inf["threshold_ticks"], 0)
     _count("exogenous.informed_traders.max_size", inf["max_size"], 1)
+    if inf["size_mode"] not in SIZE_MODES:
+        raise ValueError(
+            f"exogenous.informed_traders.size_mode must be one of {SIZE_MODES}; "
+            f"got {inf['size_mode']!r}."
+        )
     _count("exogenous.informed_traders.max_position", inf["max_position"], 1)
     mm = cfg["market_makers"]
     _count("exogenous.market_makers.levels", mm["levels"], 1)
@@ -237,6 +243,7 @@ class ExogenousMarket:
             else None
         )
         self.rng = np.random.default_rng(0)
+        self.size_rng = np.random.default_rng(0)
         self.anchor = 0.0
         self.path: List[float] = []
         self.row0 = 0
@@ -289,7 +296,11 @@ class ExogenousMarket:
 
     def reset(self, env: Any) -> None:
         """Start an episode: seed, draw the replay start, set the anchor, post the quotes."""
-        self.rng = np.random.default_rng(int(env.np_random.integers(2**63)))
+        seed = int(env.np_random.integers(2**63))
+        self.rng = np.random.default_rng(seed)
+        # Informed sizes under size_mode "uniform" come from their own stream, so the
+        # fundamental and the other traders draw exactly what they draw under "max".
+        self.size_rng = np.random.default_rng([seed, 1])
         if self.frames is not None:
             n = len(self.frames)
             horizon = int(env.episode_horizon)
@@ -395,14 +406,17 @@ class ExogenousMarket:
         position = int(trader.acc.net_position)
         bid, ask = env.LOB.get_best_bid(), env.LOB.get_best_ask()
         edge = cfg["threshold_ticks"] * tick
+        want = cfg["max_size"]
+        if cfg["size_mode"] == "uniform":
+            want = int(self.size_rng.integers(1, cfg["max_size"] + 1))
         if ask is not None and signal - float(ask) >= edge:
             room = cfg["max_position"] - position
-            size = min(cfg["max_size"], room, int(env.LOB.asks.get_price_list(ask).volume))
+            size = min(want, room, int(env.LOB.asks.get_price_list(ask).volume))
             if size >= 1:
                 return [_market(trader, "bid", size)]
         if bid is not None and float(bid) - signal >= edge:
             room = cfg["max_position"] + position
-            size = min(cfg["max_size"], room, int(env.LOB.bids.get_price_list(bid).volume))
+            size = min(want, room, int(env.LOB.bids.get_price_list(bid).volume))
             if size >= 1:
                 return [_market(trader, "ask", size)]
         return []
