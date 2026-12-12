@@ -93,7 +93,7 @@ def test_test_split_is_sealed(tmp_path, monkeypatch):
     rec = score_mod.score(
         {"name": "idle", "kind": "idle"}, "test", unseal_test="unit test", panel=small_panel()
     )
-    assert {c["opponent"] for c in rec["cells"]} == {"mm_mid", "momentum_mid", "meanrev_mid"}
+    assert {c["opponent"] for c in rec["cells"]} == {"mm_4tick", "momentum_24", "meanrev_48"}
     (line,) = (tmp_path / "log.jsonl").read_text().splitlines()
     assert json.loads(line)["reason"] == "unit test"
 
@@ -455,38 +455,57 @@ def test_a_trained_module_scores():  # pragma: no cover - needs a training run
 # --- panel version 5 (2026-12-06) ----------------------------------------------------------
 
 
-def test_v5_edge_markets_are_the_dial_markets():
-    # The edge turned up: the fundamental moves four times as far and the informed traders see
-    # it 4 steps late, so a public predictor can trade it (the 2026-12-06 predictor check).
+def test_v6_edge_markets_are_the_dial_markets_with_and_without_the_size_tell():
+    # Version 5's four dial markets as they were (the informed trader sends 20 lots), and each
+    # again with sizes drawn 1 to 10 like a noise trader (the 2026-12-11 stress test).
     p = panel_mod.load_panel()
-    assert p["version"] == 5
+    assert p["version"] == 6
     edge = [r for r in panel_mod.regimes(p, "validation") if r["role"] == "edge"]
     assert [r["name"] for r in edge][0] == "dial_settlement"
-    for r in edge:
+    tell = {r["name"]: r for r in edge if not r["name"].endswith("_u")}
+    drawn = {r["name"][:-2]: r for r in edge if r["name"].endswith("_u")}
+    assert len(tell) == 4 and set(drawn) == set(tell)
+    for name, r in tell.items():
         exo = r["env"]["exogenous"]
         assert exo["enabled"] and r["env"]["terminal_valuation"] == "settlement"
         assert exo["fundamental"] == {"volatility_ticks": 2.0, "jump_ticks": 16.0}
         assert exo["informed_traders"] == {"lag_steps": 4}
+        twin = json.loads(json.dumps(drawn[name]["env"]))
+        assert twin["exogenous"]["informed_traders"] == {
+            "lag_steps": 4,
+            "size_mode": "uniform",
+            "max_size": 10,
+        }
+        twin["exogenous"]["informed_traders"] = {"lag_steps": 4}
+        assert twin == r["env"]
 
 
-def test_v5_test_split_is_fresh_and_every_test_regime_has_a_role():
-    # Huan, 2026-12-06: a test pass needs an edge on held-out dial markets and no harm in the
-    # markets with a rule validation never uses (pro-rata matching).
+def test_v6_test_split_is_fresh_and_every_test_regime_has_a_role():
+    # Huan approved panel version 6 (2026-12-12): a sealed test no arm has seen, with a size
+    # scale (1 to 15 for informed and noise traders) validation never uses.
     p = panel_mod.load_panel()
     val, test = panel_mod.regimes(p, "validation"), panel_mod.regimes(p, "test")
     assert {r["name"] for r in val}.isdisjoint(r["name"] for r in test)  # new cell seeds
+    v5 = json.load(open(os.path.join(os.path.dirname(__file__), "fixtures", "panel_v5.json")))
+    spent = {r["name"] for r in v5["regimes"] if r["split"] == "test"}
+    assert spent.isdisjoint(r["name"] for r in test)
     val_opps = {o["name"] for o in panel_mod.opponent_specs(p, "validation")}
     test_opps = {o["name"] for o in panel_mod.opponent_specs(p, "test")}
     assert test_opps and val_opps.isdisjoint(test_opps)
-    # The opponents A5 met on the spent test split are gone.
-    assert test_opps.isdisjoint({"mm_wide", "momentum_slow", "meanrev_slow"})
+    # The opponents of the spent version 4 and version 5 test splits are gone.
+    used = {"mm_wide", "momentum_slow", "meanrev_slow", "mm_mid", "momentum_mid", "meanrev_mid"}
+    assert test_opps.isdisjoint(used)
     roles = {r["name"]: r.get("role") for r in test}
     assert set(roles.values()) == {"edge", "no_harm"}
     for r in test:
-        exo = bool((r["env"].get("exogenous") or {}).get("enabled"))
-        assert exo == (r["role"] == "edge")
-        if r["role"] == "no_harm":
-            assert r["env"]["matching_rule"] == "pro_rata"
+        exo = r["env"].get("exogenous") or {}
+        if r["role"] == "edge":
+            assert exo["informed_traders"]["size_mode"] == "uniform"
+            assert exo["informed_traders"]["max_size"] == exo["noise_traders"]["max_size"] == 15
+        else:
+            pro_rata = r["env"].get("matching_rule") == "pro_rata"
+            noise_only = exo.get("enabled") and exo["informed_traders"]["count"] == 0
+            assert pro_rata or noise_only, r["name"]
     assert all(r["env"].get("matching_rule", "fifo") != "pro_rata" for r in val)
 
 
@@ -501,5 +520,5 @@ def test_a_test_split_record_carries_the_test_roles(tmp_path, monkeypatch):
         check_freeze=False,
     )
     roles = {c["regime"]: c["role"] for c in rec["cells"]}
-    assert roles["dial_holdout"] == "edge" and roles["pro_rata_taker_5bps"] == "no_harm"
+    assert roles["dial_lag6_vol25"] == "edge" and roles["pro_rata_taker_8bps"] == "no_harm"
     assert rec["edge_score"] == 0.0 and rec["no_harm_score"] == 0.0

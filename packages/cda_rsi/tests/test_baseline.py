@@ -115,6 +115,76 @@ def test_prints_are_grouped_per_aggressing_order_and_own_prints_dropped():
     assert t.update(deque([rec(1, "bid", 1)]), own_id=None) == (1.0, 0.0)
 
 
+def test_count_and_normalised_flow_do_not_scale_with_order_size():
+    # Panel version 6: the same orders at twice the size double the flow features and leave the
+    # signed count and the volume-normalised flow as they were.
+    def rec(who, side, qty):
+        return {"quantity": qty, "init_party": {"ID": who, "side": side}}
+
+    def run(k):
+        t = public.Tape(large=100)
+        steps = [
+            [(7, "bid", 4), (3, "ask", 2)],
+            [(9, "bid", 6)],
+            [],
+            [(3, "ask", 4), (5, "ask", 1)],
+        ]
+        tape = deque()
+        for orders in steps:
+            tape.extend(rec(w, side, q * k) for w, side, q in orders)
+            t.update(tape, own_id=None)
+        return t
+
+    one, two = run(1), run(2)
+    assert one.count(1) == -2.0 and one.count(4) == -1.0 and one.cum_count == -1.0
+    assert one.flow_norm(4) == pytest.approx((4 - 2 + 6 - 4 - 1) / (4 + 2 + 6 + 4 + 1))
+    assert one.flow_norm(2) == pytest.approx(-1.0) and public.Tape().flow_norm(4) == 0.0
+    for n in (1, 2, 4):
+        assert two.window(n, large=False) == 2 * one.window(n, large=False)
+        assert two.count(n) == one.count(n)
+        assert two.flow_norm(n) == pytest.approx(one.flow_norm(n))
+
+
+def test_a_predictor_reads_its_model_s_features_by_name():
+    # A model fitted before panel version 6's features (13 of them) plays exactly as it did:
+    # the prediction is its own features' standardised dot product, whatever else PublicView has.
+    names = list(public.PublicView.FEATURES[:13])
+    assert "count_1" in public.PublicView.FEATURES and "count_1" not in names
+    rng = np.random.default_rng(0)
+    m = {
+        "features": names,
+        "mu": rng.normal(size=13).tolist(),
+        "sd": (1 + rng.random(13)).tolist(),
+        "w": rng.normal(size=13).tolist(),
+        "intercept": 0.25,
+    }
+    seat = rules.Predictor(model=m)
+    feats = {k: float(i) for i, k in enumerate(public.PublicView.FEATURES)}
+    seat.view.last = {"features": feats}
+    x = np.array([feats[k] for k in names])
+    want = float(((x - np.array(m["mu"])) / np.array(m["sd"])) @ np.array(m["w"]) + 0.25)
+    assert seat.predict() == pytest.approx(want, abs=0)
+    with pytest.raises(ValueError, match="count_9"):
+        rules.Predictor(model=dict(m, features=names[:-1] + ["count_9"]))
+
+
+def test_a_model_can_be_fitted_on_a_subset_of_the_features():
+    rng = np.random.default_rng(3)
+    width = len(public.PublicView.FEATURES)
+    i, j = public.PublicView.FEATURES.index("count_4"), public.PublicView.FEATURES.index("flow_4")
+
+    def split(n):
+        X = rng.normal(size=(n, width))
+        return {"X": X, "y": 2.0 * X[:, i] - X[:, j] + 0.01 * rng.normal(size=n)}
+
+    data = {"train": split(400), "validation": split(200), "test": split(200)}
+    m = dataset.fit(data, features=["count_4", "flow_4", "time_left"])
+    assert m["features"] == ["count_4", "flow_4", "time_left"] and len(m["w"]) == 3
+    w = m["report"]["weights"]
+    assert w["count_4"] > 1.5 and w["flow_4"] < -0.7 and abs(w["time_left"]) < 0.1
+    assert m["report"]["test_r2"] > 0.99
+
+
 @pytest.mark.parametrize("cfg", [{}, {"mkt_max_size": 10, "limit_size_multiple": 2}])
 def test_contracts_round_trip_through_the_size_action(cfg):
     env = make_env(dict(episodes.exo_env(8), **cfg))
@@ -228,8 +298,17 @@ def test_dataset_round_trips_and_a_predictor_refuses_other_features(tmp_path, mo
     assert np.array_equal(back["train"]["y"], data["train"]["y"])
     with pytest.raises(ValueError, match="features"):
         rules.Predictor(model=dict(model, features=["mid"]))
+    with pytest.raises(ValueError, match="other features"):
+        dataset.load(_rewrite_features(tmp_path / "d.npz", tmp_path / "e.npz"))
     with pytest.raises(ValueError, match="fitted model"):
         rules.Predictor()
+
+
+def _rewrite_features(src, dst):
+    z = dict(np.load(src))
+    z["features"] = z["features"][:-1]
+    np.savez_compressed(dst, **z)
+    return dst
 
 
 def _small_panel(max_step=16):

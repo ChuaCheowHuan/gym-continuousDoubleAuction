@@ -39,8 +39,14 @@ def test_samples_and_perturbations_stay_in_the_space_and_repeat():
     assert set(S.D9_POINT) == set(S.SPACE)
 
 
-def test_curriculum_weights_split_the_markets_and_seat_the_bots(tmp_path):
+V5_PANEL = os.path.join(os.path.dirname(__file__), "fixtures", "panel_v5.json")
+
+
+def test_curriculum_weights_split_the_markets_and_seat_the_bots(tmp_path, monkeypatch):
+    # D9 and the L2 searches were built on panel version 5's seven validation markets.
     from cda_rsi.l0 import config
+
+    monkeypatch.setattr(panel_mod, "load_panel", lambda *a, **k: json.load(open(V5_PANEL)))
 
     over = config.build_overrides("D9", str(tmp_path))
     st = json.load(open(over["extension_settings"]["rsi_curriculum"]["state_file"]))
@@ -445,7 +451,8 @@ def test_a_plan_is_written_once_and_a_changed_plan_is_refused(tmp_path):
     out = str(tmp_path / "s")
     assert S.main(["plan", "--out", out, "--methods", "ppo", "--set", "population=4"]) == 0
     plan = json.load(open(os.path.join(out, S.PLAN)))
-    assert plan["settings"]["population"] == 4 and plan["panel_version"] == 5
+    assert plan["settings"]["population"] == 4
+    assert plan["panel_version"] == panel_mod.load_panel()["version"]
     from cda_rsi.evaluator import freeze
 
     assert plan["evaluator_digest"] == freeze.digest(freeze.current())

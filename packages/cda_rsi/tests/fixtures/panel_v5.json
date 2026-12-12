@@ -1,0 +1,60 @@
+{
+  "_note": "The frozen evaluator's panel: who a candidate plays, in which markets, under which protocol. Part of the frozen tree: editing it changes FROZEN.sha256, and scoring refuses until a human re-freezes (docs/evaluator.md). 'split' is 'validation' (the loop sees these scores) or 'test' (sealed: touched once per phase, plan section 9).",
+  "version": 5,
+  "protocol": {
+    "_note": "env is passed to gym-CDA's env; keys it does not list fall back to gym-CDA config/env_defaults.json at the pinned commit. It matches the training run's observation-shaping keys (init_cash, tick, n_hist, book_mode, a fixed 512-step horizon) so a candidate sees the observation it was trained on. The candidate takes one of num_agents seats, rotating with the episode; the other seats are the opponent. noise_seats more seats are uniformly random traders, unscored: gym-CDA has no exogenous flow until Phase 1, and without them the scripted rules never trade with each other. Two, because one alone cannot trade with itself (self-match prevention), so the price would move only when the candidate trades.",
+    "env": {
+      "init_cash": 1000000,
+      "tick_size": 1,
+      "max_step": 512,
+      "episode_length_mode": "fixed",
+      "n_hist": 4,
+      "book_mode": "grid",
+      "initial_price_min": 10,
+      "initial_price_max": 100,
+      "liquidation": "market_adl",
+      "mkt_max_size": 10,
+      "limit_size_multiple": 2,
+      "trade_history": 16
+    },
+    "_note_sizes_and_tape": "Approvals 2 and 3 of the 2026-12-04 priorities plan (Huan, 2026-12-04). mkt_max_size 10 and limit_size_multiple 2 are the L0 arms' training sizes: the size action is a fraction of mkt_max_size, so at gym-CDA's defaults (100, 10) a policy trained at 10 was scored sending orders up to ten times larger, about 500 contracts against 20 a level. Every seat plays at these sizes, the league snapshots included. trade_history 16 shows the newest 16 prints (gym-CDA's recent-trade block: signed size, distance from mid, age), a plain tape rather than hand-built order-flow features, which would lean on the simulator's informed-versus-noise size gap. A module trained with fewer prints or none reads the newest prints it knows (opponents.fit_observation), so the league snapshots and every earlier checkpoint still play. Scores before this re-freeze (digest 88bf31f6 and earlier) were made at the default sizes with no tape and are not comparable with later ones.",
+    "num_agents": 4,
+    "noise_seats": 2,
+    "episodes_per_cell": 8,
+    "_note_episodes_per_cell": "8 since panel version 4 (2026-12-05): 4 episodes put each seat in play once, and a public market maker's edge over passive separated only at about p 0.002; at 8 it separates at p 1e-4 on two seed sets (docs/evaluator.md).",
+    "base_seed": 20261130,
+    "deterministic": false,
+    "_note_liquidation_haircut": "The score is NAV with the final position valued at what it fetches against the final book (play.liquidation_value), not at the mark: a trained league was found piling up longs of thousands of contracts in a thin book and marking them at a mid it moved, a profit no one could collect (docs/phase0.md). Contracts the visible book cannot absorb are valued at the deepest visible price moved this fraction against the holder.",
+    "liquidation_haircut": 0.5,
+    "no_harm_margin": 0.0001,
+    "_note_no_harm_margin": "Panel version 4 (Huan, 2026-12-05). A candidate passes the do-no-harm check when its mean over the `no_harm` cells is at most this much below passive (0.01% of the starting cash): about a tenth of what a random trader loses there. The sanity gate reads it from the score record."
+  },
+  "opponents": [
+    {"name": "random", "kind": "random", "split": "validation"},
+    {"name": "mm_tight", "kind": "market_maker", "params": {"half_spread": 1, "size": 0.02, "max_inventory": 50, "refresh_every": 8}, "split": "validation"},
+    {"name": "momentum_fast", "kind": "momentum", "params": {"lookback": 8, "threshold": 2, "size": 0.1, "max_inventory": 60}, "split": "validation"},
+    {"name": "meanrev_fast", "kind": "mean_reversion", "params": {"window": 16, "threshold": 2, "size": 0.02, "max_inventory": 60}, "split": "validation"},
+    {"name": "mm_mid", "kind": "market_maker", "params": {"half_spread": 2, "size": 0.03, "max_inventory": 80, "refresh_every": 12}, "split": "test"},
+    {"name": "momentum_mid", "kind": "momentum", "params": {"lookback": 16, "threshold": 3, "size": 0.15, "max_inventory": 100}, "split": "test"},
+    {"name": "meanrev_mid", "kind": "mean_reversion", "params": {"window": 32, "threshold": 3, "size": 0.04, "max_inventory": 100}, "split": "test"}
+  ],
+  "regimes": [
+    {"name": "dial_settlement", "role": "edge", "env": {"exogenous": {"enabled": true, "fundamental": {"volatility_ticks": 2.0, "jump_ticks": 16.0}, "informed_traders": {"lag_steps": 4}}, "terminal_valuation": "settlement"}, "split": "validation"},
+    {"name": "dial_batch", "role": "edge", "env": {"exogenous": {"enabled": true, "fundamental": {"volatility_ticks": 2.0, "jump_ticks": 16.0}, "informed_traders": {"lag_steps": 4}}, "terminal_valuation": "settlement", "step_clearing": "batch"}, "split": "validation"},
+    {"name": "dial_taker_10bps", "role": "edge", "env": {"exogenous": {"enabled": true, "fundamental": {"volatility_ticks": 2.0, "jump_ticks": 16.0}, "informed_traders": {"lag_steps": 4}}, "terminal_valuation": "settlement", "maker_fee_bps": 0, "taker_fee_bps": 10}, "split": "validation"},
+    {"name": "dial_high_price", "role": "edge", "env": {"exogenous": {"enabled": true, "fundamental": {"volatility_ticks": 2.0, "jump_ticks": 16.0}, "informed_traders": {"lag_steps": 4}}, "terminal_valuation": "settlement", "initial_price_min": 40}, "split": "validation"},
+    {"name": "base", "role": "no_harm", "env": {}, "split": "validation"},
+    {"name": "batch_clearing", "role": "no_harm", "env": {"step_clearing": "batch"}, "split": "validation"},
+    {"name": "taker_10bps", "role": "no_harm", "env": {"maker_fee_bps": 0, "taker_fee_bps": 10}, "split": "validation"},
+    {"name": "exo_replay_btc", "role": "no_harm", "env": {"max_step": 60, "tick_size": 0.01, "initial_price_min": 0.01, "terminal_valuation": "settlement", "exogenous": {"enabled": true, "fundamental": {"process": "replay"}, "informed_traders": {"count": 0}, "market_makers": {"count": 0}, "replay": {"path": "replay/btc_hyperliquid_2026-02-15_5m.csv", "price_scale": 0.01, "size_scale": 100}}}, "replay_sha256": "c7f8affac736595131bb7a05069e7f3f403a4b528c85ab581eeee8c72b17a299", "split": "validation"},
+    {"name": "dial_holdout", "role": "edge", "env": {"exogenous": {"enabled": true, "fundamental": {"volatility_ticks": 2.0, "jump_ticks": 16.0}, "informed_traders": {"lag_steps": 4}}, "terminal_valuation": "settlement"}, "split": "test"},
+    {"name": "dial_lag8_vol3", "role": "edge", "env": {"exogenous": {"enabled": true, "fundamental": {"volatility_ticks": 1.5, "jump_ticks": 12.0}, "informed_traders": {"lag_steps": 8}}, "terminal_valuation": "settlement"}, "split": "test"},
+    {"name": "dial_batch_rebate", "role": "edge", "env": {"exogenous": {"enabled": true, "fundamental": {"volatility_ticks": 2.0, "jump_ticks": 16.0}, "informed_traders": {"lag_steps": 4}}, "terminal_valuation": "settlement", "step_clearing": "batch", "maker_fee_bps": -1, "taker_fee_bps": 5}, "split": "test"},
+    {"name": "pro_rata_taker_5bps", "role": "no_harm", "env": {"matching_rule": "pro_rata", "maker_fee_bps": 0, "taker_fee_bps": 5}, "split": "test"},
+    {"name": "pro_rata_batch_rebate", "role": "no_harm", "env": {"matching_rule": "pro_rata", "step_clearing": "batch", "maker_fee_bps": -1, "taker_fee_bps": 3}, "split": "test"}
+  ],
+  "_note_exogenous_regimes": "Version 2 (2026-11-30) adds gym-CDA's exogenous market (gym-CDA docs/31, cda_rsi docs/phase1.md): a hidden fundamental, background noise and informed traders and a market maker, and terminal_valuation settlement, which pays the final position at the fundamental, so liquidation_haircut does not apply there (play.final_nav). exo_replay_btc reposts each step a recorded Hyperliquid BTC book (replay/, 64 five-minute rows, CC-BY-4.0, pinned by replay_sha256) at 1/100 of its price on a 0.01 tick, and settles at the recorded mid; it runs 60 steps because the sample holds 64 rows. The protocol's noise_seats stay in every regime, so the seat layout does not change between regimes.",
+  "snapshots": [],
+  "_note_dial_markets": "Panel version 5 (Huan, 2026-12-06; docs/evaluator.md). The `dial_` regimes are gym-CDA's exogenous market with the edge turned up: the fundamental moves four times as far (volatility 2 ticks a step, jumps 16 ticks) and the informed traders see it 4 steps late. In the version 4 exogenous market a seat that read the hidden fundamental earned only +0.006% to +0.013%, because the informed traders (no lag) priced the mispricing to within about a tick and the spread is 2 ticks; in `dial_settlement` it earns about +0.22%, and a ridge model of the mispricing on public book and tape features earns about +0.12% (the 2026-12-06 dial sweep and predictor check, docs/results/panel_v5_20261206/). The test split is new: its regime names give new cell seeds, its opponents are new parameter points (mm_mid, momentum_mid, meanrev_mid), `dial_holdout` is the training market on those seeds, `dial_lag8_vol3` an untrained point of the dial, `dial_batch_rebate` an untrained fee schedule, and the two `pro_rata_` markets a matching rule no validation market has.",
+  "_note_roles": "Panel version 4 (Huan, 2026-12-05). A validation regime's `role` is `edge` or `no_harm`. Edge regimes carry information (the exogenous market: a hidden fundamental, informed and noise traders, settlement), so a skilled seat can earn there: the sanity gate's paired tests run over these cells. No-harm regimes have no fundamental (`base`, `batch_clearing`, `taker_10bps`) or pay nothing to anyone (`exo_replay_btc`, 60 steps, no informed traders): passive is close to optimal there, so the gate only asks that a candidate not lose more than `no_harm_margin`. Under version 3 every regime counted alike and even the oracle could not pass (docs/evaluator.md). Version 5 (Huan, 2026-12-06): test regimes carry roles too. A sealed-test pass needs an edge on the test edge cells (held-out dial markets) and no loss beyond `no_harm_margin` on the test no_harm cells (pro-rata matching, a rule no validation market uses), the same two checks the sanity gate makes on validation."
+}
