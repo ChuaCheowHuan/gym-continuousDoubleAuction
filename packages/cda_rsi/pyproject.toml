@@ -10,13 +10,14 @@ readme = "README.md"
 requires-python = ">=3.12"
 # gym-CDA (2.8 or later, below 3) is not required by name: nobody holds it on PyPI, so pip would
 # fetch whatever is uploaded under it (#33, gym-CDA #400). Install it from a checkout first
-# (docs/development.md), or take the `gymcda` extra, the gym-CDA 2.8.0 commit. The evaluator
-# records the gym-CDA version and commit it scored under, so a score is tied to one simulator.
+# (docs/development.md), or take the `gymcda` extra: the gym-CDA commit that merged PR 417
+# (`informed_traders.size_mode`, which panel version 6 needs). The evaluator records the gym-CDA
+# version and commit it scored under, so a score is tied to one simulator.
 dependencies = ["numpy", "scipy"]
 
 [project.optional-dependencies]
 gymcda = [
-    "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@21d7c3bcb4cbdc54fc70ffb111b71d55ad64ed2f",
+    "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@cf807c34e7f72adeef11000df376616e4fb665e1",
 ]
 live = ["websockets>=13"]
 # Phase 6 V2/V3 and Phase 7: an IBKR paper account through IB Gateway (optional).
