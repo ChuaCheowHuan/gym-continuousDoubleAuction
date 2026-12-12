@@ -275,3 +275,34 @@ cells are v5's dial markets; the `_u` cells are the same markets with equal-size
 
 Ledger: `v6_c1` and `v6_c2`, both fail. Panel version 6 has k = 2.
 
+## G2: the gate for C1 (Huan's request, 2026-12-12)
+
+G2 is G1's search, unchanged in code, run with C1's size-free model on panel version 6.
+
+Pre-registered in [results/gate_g2/](results/gate_g2/): `plan.json` (sha256 `302c0755`, evaluator `57a4355c`, model `v6_20261212/c1/model_c1.json` sha256 `038b9036`) and `queue.json`.
+
+What changes from G1:
+- **The model:** C1's size-free model in place of panel v5's.
+- **The no-harm penalty is 10, not 2.** G1's best point missed no-harm by 0.0011% because penalty 2 let the search sit on the margin. C1 fails only on no-harm, so the search must treat it as a wall.
+- **The seed** is 20261214.
+
+Everything else is as G1: the space (the cap from 5 to 200), the start at the hand gate, budget 200, population 10, tune salt 1, min trades 5, idle penalty 0.0005, and 5 replicates. After a holdout pass, the replications run at the ledger's alpha for panel version 6, with G2 counted as its third arm (alpha 0.0167).
+
+**Cloud smoke test** (budget 2, population 2):
+- The search, holdout and report all ran.
+- The `hand_gate_7dec` reference reproduced C1's record exactly: +0.0849% edge, -0.0780% no-harm.
+- The best of the 2 points (`min_prints` 2.6, 2 contracts) held no-harm to -0.006% but its edge was +0.020%, so the holdout failed as expected.
+- One score took about 80 s on 4 cloud cores, so G2 is about 3 to 4 hours on the PC.
+
+On the PC, after this merges and Huan types "start G2", the commands are G1's with `gate_g2`:
+
+```
+git -C rsi_src\cda_rsi pull
+mkdir rsi_runs\out\gate_g2
+copy rsi_src\cda_rsi\docs\results\gate_g2\plan.json rsi_runs\out\gate_g2\
+copy rsi_src\cda_rsi\docs\results\gate_g2\queue.json rsi_runs\out\gate_g2\
+python -m cda_rsi.runner run rsi_runs\out\gate_g2\queue.json
+```
+
+Run it under the "RSI runner" and "RSI watchdog" tasks (headless, relaunched every 10 minutes).
+

@@ -6,6 +6,11 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **G2 pre-registered** (2026-12-12): the gate search for C1's size-free model on panel v6,
+  no-harm penalty 10 (G1: 2), seed 20261214; plan and queue in `docs/results/gate_g2/`. Cloud
+  smoke run passed end to end. Runs on the PC on Huan's typed go.
+  [docs/gate_search.md](docs/gate_search.md).
+
 - **Results: panel v6 baselines and size-free candidates C1, C2** (2026-12-12, cloud, validation
   only). C1 (size-free ridge behind the hand gate) earns +0.085% edge, +0.144% with equal-size
   informed orders, but fails no-harm (-0.078%, lost in the noise markets); C2 (refitted with noise
