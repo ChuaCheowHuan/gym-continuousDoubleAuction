@@ -3293,7 +3293,7 @@ the `cu129` index. `torchvision` and `torchaudio`, which nothing imports, are no
 names the index. The images have not been built here (no Docker, no GPU): #379
 ([17](17_changelog.md) §133).
 
-### From the 2026-12-01 review (fixed 2026-12-05)
+### From the 2026-12-01 review (fixed 2026-12-05 and 2026-12-06)
 
 #### A failed re-save deleted the checkpoint it was replacing (#390)
 
@@ -3338,6 +3338,21 @@ still closing, in proportion to what each has left, its owner left out; in #392'
 closes 5 at 99 and 5 at 99 x 0.5. The key `liquidation_sharing` (`"pro_rata"` default,
 `"independent"` the old valuation) covers both `terminal_valuation` and `step_valuation`.
 `test_liquidation_sharing.py` ([17](17_changelog.md) §132).
+
+#### CI fetched torch with `--extra-index-url` (#393, #397)
+
+The rest of #396: the CI workflow's torch line now uses `--index-url` as well, so no install path
+lets PyPI serve a same-named package in torch's place. The edit needed a token with the
+`workflow` scope, so Huan applied it by hand on 2026-12-05 (#397).
+
+#### The extensions depended on an unregistered PyPI name (#400)
+
+Every extension listed `gym_continuousDoubleAuction` in its `dependencies`, a name nobody has
+registered on PyPI, so whoever registered it first would have had code installed by a `pip
+install` of any extension. Huan chose (2026-12-05) to drop it from the extensions'
+`dependencies` and offer a `gymcda` extra that installs this repository from GitHub at a pinned
+commit, with an import-time version check in each package (`_gym_cda.py`): cda_cbp #46,
+cda_disco_rl #51, cda_jepa #43, cda_rsi #53. Nothing is required by that name any more.
 
 ### From a cda_rsi run on Windows (fixed 2026-12-10)
 
