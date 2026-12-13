@@ -184,6 +184,22 @@ the recorder never touches the checkout or `rsi_venv` a training run is using.
 
 Six feeds take roughly 6 to 18 GB a month (the estimate above), and well under one CPU core.
 
+### Status (2026-12-13)
+
+Not yet run against a real exchange (the cloud cannot reach one, and the PC has not started it).
+Huan's choice of 2026-12-11 for the first run: Coinbase and Kraken only, Binance left out (its
+terms for users in Singapore), seven days, with the PC kept awake:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\register_recorder.ps1 -Out C:\Users\User\cda_data\raw `
+    -Feed "coinbase:BTC-USD,coinbase:ETH-USD,kraken:BTC/USD,kraken:ETH/USD"
+```
+
+On 2026-12-12 Huan put real data aside for now, so the recorder waits for his go. The IBKR
+recorder for futures and equities is a separate repository,
+[orderflow_rec](https://github.com/ChuaCheowHuan/orderflow_rec); its sessions would reach
+cda_rsi through one converter each (`market/convert.py`, `calibrate/series.py`), not built yet.
+
 ## The source interface
 
 [sources.py](../cda_rsi/live/sources.py) defines `MarketDataSource` (anything that yields

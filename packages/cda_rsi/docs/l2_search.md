@@ -282,6 +282,35 @@ Neither search made a candidate. The reports are [results/l2_search_s4/report.md
 
 **Runs:** S4 took 3 h 54 min; its search process crashed once on a race in the state write, and the runner resumed it (fixed in cda_rsi PR 92). S4c took 5 h 26 min, including a 1 h 40 min stop: a trainer crashed natively and left a lock that gym-CDA's Windows liveness check could not clear (gym-CDA #414, fixed in PR 415). The PC now clears stale locks before each start, and a second task restarts a runner that is marked running but is not. The test split was not unsealed.
 
+### Inside the PPO networks (13 Dec 2026, Huan's PC, read-only)
+
+Huan asked whether broken weights explained the RL failures. The PC session inspected S4c
+generation 8 member 1, a collapsed S2 member, D9 (seed 0, `policy_0`, iteration 392) and D10
+(seed 2, iteration 489), with D5 as the reference; nothing was trained or changed. Notes:
+[weights_inspect_20261213/summary.md](results/weights_inspect_20261213/summary.md) (the scripts
+and outputs stay on the PC in `rsi_runs\out\weights_inspect`).
+
+- **The weights are healthy:** no NaN or inf, largest |w| 0.32, norms moved 32% to 102% from
+  initialisation, no dead units, at most 0.4% saturated, no rank collapse.
+- **The signal gets in, and D9 learned part of it.** A ridge probe on the second hidden layer
+  predicts the next move as well as the raw observation (R² about 0.25). The raw buy-minus-sell
+  logits correlate with the next move at +0.42 (D5), +0.25 (D9), +0.14 (S4c), +0.09 (S2) and
+  about 0 (D10). In D9's actions a constant lean to buying (P(buy) 0.73, P(sell) 0.04) cuts that
+  to +0.08.
+- **Two failure modes:** never trading (S2 passes 99.9% of steps; all 12 of S4's modules about
+  100%) and betting one way (D10 buys on 92% of steps, about 1,200 lots; 4 of S4c's 12 modules
+  lean to buying, several S3 modules never sell).
+- **Setup problems:** the position enters the observation as tanh(pos / 1500), so 20 lots read
+  0.013; the logged entropy (7.36) is summed over the action heads and hid S2's collapse; the
+  value head explains about 5% of the variance of fresh returns (0.74 to 0.97 in training logs),
+  since settlement dominates the reward; no observation normalisation, and 77 to 96 of the 281
+  features are constant.
+
+Suggested for the next RL arm (not built): buy/sell mirror symmetry, a smaller action set such as
+a target position, a position scale of about 50 to 100, and per-iteration logs of the trade
+head's entropy, P(buy), P(sell) and the logit-to-move correlation, stopping early if that stays
+below 0.1.
+
 ## Known weaknesses
 
 The guide lists them in full. In short: the in-search scores suffer from the winner's curse

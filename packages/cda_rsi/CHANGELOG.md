@@ -6,6 +6,13 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Docs: where the work stands** (2026-12-13). README "Where it stands", plan §7.3 (results of
+  every line of work so far and the open choices) and §12's later decisions; the PPO network
+  inspection in [docs/l2_search.md](docs/l2_search.md) and the U2 refit check in
+  [docs/gate_search.md](docs/gate_search.md), with their notes under `docs/results/`; the
+  recorder's status; CLAUDE.md and the judge skill on panel version 6 (`a3113ee5`). Phase pages'
+  "not run yet" lines in the README now say what ran.
+
 - **Results: U1 fails, 4 of 5** (2026-12-12, cloud). Validation passed (+0.0466% / -0.0036%);
   fresh salts 11-15 at alpha 0.01: salt 14 misses (p 0.013). No-harm now held on all five
   (mean -0.0044%); edge on fresh seeds about +0.030%. Ledger `u1_unwind` fail, k = 5 on v6.

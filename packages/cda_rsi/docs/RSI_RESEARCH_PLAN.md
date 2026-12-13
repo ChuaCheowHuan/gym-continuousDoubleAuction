@@ -1,6 +1,7 @@
 # Research plan: recursive self-improvement for order-book trading agents
 
-Status: draft for review, 2026-11-30; five more loops added 2026-12-01 (§7.1). Goal: a working
+Status: draft for review, 2026-11-30; five more loops added 2026-12-01 (§7.1); order of work
+2026-12-04 (§7.2); where the work stands on 2026-12-13 (§7.3), later decisions (§12). Goal: a working
 (paper-traded) trading system and personal research. Scope: training in simulation, validated on
 live market data in shadow and paper mode (§11). Real-money trading is out of scope for now (§12).
 
@@ -357,6 +358,51 @@ order-flow features. Scores from earlier digests are not compared with later one
 baselines are re-scored when their runs happen. Approval 1 was given on 2026-12-04 as well: the
 baselines are evaluator seats (`evaluator/baselines.py`, digest `4b997b77`), so their scores are
 official; the oracle's record is marked as reading hidden state and never passes the gate.
+
+All seven rows have since been built and, where they had runs, run; §7.3 has the results.
+
+### 7.3 Where the work stands (2026-12-13)
+
+The detailed results are in the pages named in each row; this is the short version. Every
+score below is the frozen evaluator's liquidation-value score in the panel version named, judged
+by the sanity gate ([sanity_gate.md](sanity_gate.md)): an edge in the edge (dial) markets against
+passive and random, and no worse than -0.01% in the no-harm markets. The arms ledger
+([seed_plan.md](seed_plan.md)) counts every judged arm per panel version and sets the
+fresh-seed replication alpha (0.05 / k).
+
+| Line of work | Panel (digest) | Result |
+|---|---|---|
+| Hand-designed L0 arms A1 to A5 ([l0.md](l0.md)) | 3 and 4 | All fail but A5 with a 20-lot cap, which passed version 4's validation (+0.0078%, p 0.019) and then failed its sealed test (-0.0725%) |
+| Dial-market arms D0 to D10 ([l0.md](l0.md)) | 5 (`25f2d3f7`) | All fail. D5 (predictor clone + RL + an end-of-episode charge) keeps a real edge (+0.091%) but loses on no-harm; the from-scratch D6 to D10 never hold edge and no-harm together, and D10's edge was size |
+| L2 population searches S1 to S4c ([l2_search.md](l2_search.md)) | 5 | No candidate in five searches (about 9 of 35 to 40 PC hours spent at S2's end). Closest: S4c, edge +0.0292% with no-harm passed (bar +0.03%). Populations collapse to not trading or lean one way |
+| Gated predictor: G1 and the 2026-12-07 hand gate ([gate_search.md](gate_search.md)) | 5 (`e3236fbf`) | G1 misses no-harm by 0.0011%. The hand gate replicates 4 of 5 and **passes the sealed test** (edge +0.097%, p 0.017; no-harm -0.002%), the project's first. Version 5's test split is spent. The stress test then shows the edge rests on the simulator's size tell |
+| Size-free predictor and panel version 6 ([gate_search.md](gate_search.md), [evaluator.md](evaluator.md)) | 6 (`57a4355c`, `a3113ee5`) | C1 and C2 fail no-harm; G2 (gate tuned for C1) passes and replicates 5 of 5 but sits on the no-harm margin under stress (pooled -0.0090%); G3 replicates 1 of 5; U1 (G2 + signal-aware unwind) fixes no-harm (-0.004%) and replicates 4 of 5, edge about +0.03%. A stronger refit adds no edge. `ledger ready gate_g2` holds; version 6's sealed test is unopened |
+| Phases 2, 3b, 5b, 5c ([phase2.md](phase2.md), [phase3b.md](phase3b.md), [phase5b.md](phase5b.md), [phase5c.md](phase5c.md)) | 2 (`7aae8b36`) | Ran once, 2026-12-02: no curriculum beats the fixed league, no architecture beats the MLP, 6 gap findings, an overlay at +0.04% on validation. All ran before L0 could pass, so they tuned noise |
+| Phases 1b, 3, 4, 6, 6b, 7, LLM agents ([llm_agents.md](llm_agents.md)) | | Built and tested on fakes or smoke runs only. Phase 4's real LLMs are locked; live runs are on hold |
+
+What this says so far:
+
+- **A public edge exists in the simulator, and simple tools find it.** A ridge predictor of the
+  next move from size-free order flow, behind a gate that sits out quiet markets and an unwind
+  that keeps a position only while the signal backs it, earns about +0.03% to +0.05% per
+  episode on fresh seeds (the oracle that reads the fundamental: about +0.37%).
+- **PPO has not learned it alone.** A read-only inspection of S2, S4c, D9 and D10 networks
+  (2026-12-13, [l2_search.md](l2_search.md)) found healthy weights; the signal reaches the
+  hidden layers and D9's raw buy-minus-sell logits follow it (+0.25, D5 +0.42), but a constant
+  buy lean or a safe pass swamps it in the actions. Setup problems: the position enters as
+  tanh(pos / 1500), so 20 lots read 0.013; the logged entropy is summed over heads and hid S2's
+  collapse; the value head explains about 5% of fresh returns.
+- **The simulator had shortcuts.** Market makers quote a fixed 2-tick spread (a tell for market
+  type) and informed orders were larger than noise (the size tell behind the version 5 pass).
+  Version 6 closes the second; the first stays a known risk for transfer.
+
+Open choices (Huan's, card of 2026-12-12): residual RL on top of a frozen U1, with U1 as the
+control (recommended); behaviour cloning of U1 then RL with a KL anchor; RL from scratch with a
+training-only reward at the fundamental and a signal-aware end charge; opening version 6's
+sealed test for G2; harder simulated markets. Fixes suggested for any next RL arm: buy/sell
+mirror symmetry, a target-position action, a position scale of about 50 to 100, and per-iteration
+logs of trade-head entropy, P(buy), P(sell) and the logit-to-move correlation with an early stop.
+Real recorded data is set aside for now (2026-12-12).
 
 #### 7.1.1 Architecture search (P3b, RQ8)
 
@@ -831,6 +877,20 @@ no redesign. Nothing in this plan trades real money.
    yet.
 4. **Real money:** not for now.
 5. **Goal:** a working trading system (paper-traded, P7) and personal exploration.
+
+Decisions since, all Huan's:
+
+| Date | Decision |
+|---|---|
+| 2026-11-30 | Live runs (IBKR, shadow trading, the paper month) on hold until he says |
+| 2026-12-01 | Long runs go on his PC through a Remote Control session; since 2026-12-09 every measurement run, PC or cloud, must resume by itself after any interruption ([runner.md](runner.md)) |
+| 2026-12-04 | Approvals 1 to 3: baselines are official evaluator seats; the panel plays the training order sizes; the observation carries a plain trade tape, not hand-built order-flow features |
+| 2026-12-05 | Pro-rata sharing of the final book between seats on one side (gym-CDA 2.8) |
+| 2026-12-06 | Panel version 5 (dial markets, fresh sealed test). L3 / Phase 4 is discretionary: only after L0 to L2 are done and it is needed, with his approval, run through Claude Code threads rather than API calls |
+| 2026-12-07 | LLM trading agents as opponents and candidates, all three modes, local LLM first ([llm_agents.md](llm_agents.md)); real LLMs locked until isolation is set |
+| 2026-12-09 | The next L2 search RL only (no predictor warm start), then a search from D5 if it finds nothing; levels need not run in order. Co-evolving the evaluator (Red Queen) kept in view, not now |
+| 2026-12-11 | After S1 to S4c: the predictor with a CMA-ES-tuned sit-out gate; the sealed test opened once for the hand gate. First recorder run: Coinbase and Kraken only |
+| 2026-12-12 | Panel version 6 (size-free features, equal-size informed twins, fresh sealed test); G2, G3, U1; real recorded data set aside for now |
 
 ## 13. Risks
 
