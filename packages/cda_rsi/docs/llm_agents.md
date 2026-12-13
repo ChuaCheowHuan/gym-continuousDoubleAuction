@@ -6,7 +6,8 @@ Plan: the LLM agents plan (2026-12-07) and the project guide; Huan's decisions: 
 run on a local model, each configurable for evaluation, training or both; mode 3 bots are written
 only by Claude Code threads, never by a local model; no API call without Huan's OK.
 
-Nothing here changes the frozen evaluator (digest `25f2d3f7`) or the panel. Training opponents
+Nothing here changed the frozen evaluator (digest `25f2d3f7` when M1 and M2 were built; the
+digest has since moved for other reasons, now `a3113ee5`) or the panel. Training opponents
 need no evaluator change; official candidate scores wait for milestone M6 (the evaluator learns
 the external seat kind, one re-freeze Huan approves). Until then candidates get **unofficial**
 scores (`harness.py`), never used to accept anything.
@@ -139,3 +140,17 @@ opponent seats of any arm, for milestone M3 (an arm with the bots against the sa
 M0 (benchmark a 4B and an 8B local model) needs the PC's GPU after D5; M3 (a D arm trained
 with the bots against the same arm without, and unofficial scores of each bot) needs PC runs; M4
 and M5 run modes 2 and 1 on the local model; M6 is the evaluator change.
+
+**Mode 3 rounds** (Huan approved, 2026-12-07). Bots are written only in a Claude Code thread,
+never on a timer. The first batch was made once (21 bots, vetted); a D arm trained against them
+must improve no-harm before any further round. Later rounds run only on a trigger (a new
+candidate passes the gate, or a new panel version), about once per training round, and each
+round needs Huan's OK first.
+
+**Still open for Huan** (the plan's recommendations in brackets): the OS isolation backend for
+bot seats on the PC [WSL2, else Docker; `docs/isolation.md`]; the local model for overnight
+mode 1 [a 4B model]; the size-tell ablation with the informed trader's `max_size` 10 [report
+only]; when M6 re-freezes the evaluator [only after a bot or LLM seat passes on unofficial
+scores]; LLM bots in a panel [a later panel version: version 6 went live on 2026-12-12 without
+them]. Phase 4 (real LLMs as the improver) stays locked until L0 to L2 are done and Huan
+approves.

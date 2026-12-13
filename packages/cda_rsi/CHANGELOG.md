@@ -6,6 +6,10 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Docs: what the design docs said that the repo did not** (2026-12-13). Panel version 6's
+  unbuilt champion rule and its five decisions in [docs/evaluator.md](docs/evaluator.md); the
+  gate design's link and remaining risks in [docs/gate_search.md](docs/gate_search.md); the mode 3
+  round rule and the LLM plan's open decisions in [docs/llm_agents.md](docs/llm_agents.md).
 - **Docs: where the work stands** (2026-12-13). README "Where it stands", plan §7.3 (results of
   every line of work so far and the open choices) and §12's later decisions; the PPO network
   inspection in [docs/l2_search.md](docs/l2_search.md) and the U2 refit check in

@@ -2,7 +2,10 @@
 
 `python -m cda_rsi.gate_search plan|run|report`, in [gate_search.py](../cda_rsi/gate_search.py).
 Built on 2026-12-11 after Huan chose "Predictor + ES-tuned gate" over a fifth PPO search; the
-design is the Claude Doc "Design: predictor + ES-tuned gate".
+design is the Claude Doc ["Design: predictor + ES-tuned gate"](https://claude.ai/artifact/Qu2b9sWAfQVAVayiaBn93U).
+Its risks still stand: the activity tell (fewer aggressing orders when no one is informed) is a
+simulator property that a busy, uninformed real market may not share, and this is not RL; the
+design names residual RL on the gated seat as the natural next learner.
 
 ## Why
 
