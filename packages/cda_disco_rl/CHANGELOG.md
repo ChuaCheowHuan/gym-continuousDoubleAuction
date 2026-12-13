@@ -2,6 +2,8 @@
 
 ## 0.2.0 (unreleased)
 
+- **README: how cda_rsi used this package, and the Ray 2.57.2 test that depends on the random
+  stream (#53)** (docs only).
 - **The MoE stats of an extra pass go through gym-CDA's public helper (#26).** `policy_prediction`
   and `disco103` imported gym-CDA's private `moe_learner._collect`. They now call
   `_gym_cda.discard_moe_stats`, which uses gym-CDA's `discard_moe_stats` (gym-CDA #413) and falls

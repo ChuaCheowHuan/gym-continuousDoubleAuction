@@ -77,6 +77,17 @@ A resume must enable the same extension with the same settings as the checkpoint
 anything else, and refuses to restore a checkpoint that used `discorl` where this package is not
 installed.
 
+## Use in cda_rsi
+
+[cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) offers this package as the `ppo_discorl` method
+in its learning-method menu (Phase 3's default and the L2 population search). In the first L2
+search (S1, 2026-12-09) one member ended on PPO + DiscoRL; S2 to S4c searched PPO and PPO with
+Continual Backprop only, and none of the five searches found a candidate
+([cda_rsi docs/l2_search.md](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/l2_search.md)).
+`disco103` waits until an L0 agent passes cda_rsi's gate. On gym-CDA's Ray 2.57.2 (2026-12-11)
+one test, `test_cbp_targets.py`'s `test_it_catches_up_over_the_next_steps`, fails in the full
+suite but passes alone: its gap depends on the random stream (#53, open).
+
 ## Documentation
 
 [docs/](docs/README.md) covers the architecture, the components, every setting, the comparison
