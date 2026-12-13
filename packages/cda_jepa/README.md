@@ -96,6 +96,16 @@ to install; 2.7 is what the `gymcda` extra installs, #23). gym-CDA finds the enc
 `gym_cda.encoders` entry point. [docs/development.md](docs/development.md) lists what this
 package uses from gym-CDA.
 
+## Use in cda_rsi
+
+[cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) lists `jepa` among the encoders its Phase 3b
+architecture search can draw (only when this package is installed, `--pretrained DIR` to start
+from a pretrained encoder), but its one run at size (2026-12-02) searched the MLP, transformer,
+MoE transformer and its own `lob_cnn`, and no architecture beat the MLP. For learning from the
+simulator cda_rsi uses an auxiliary head with the mispricing as its label instead, and keeps JEPA
+for recorded books, where no label exists; it has not run JEPA in a measured run yet
+([cda_rsi plan](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/RSI_RESEARCH_PLAN.md)).
+
 ## License
 
 This package's own code is MIT, the same as gym-CDA, from which it came. The I-JEPA and LeJEPA

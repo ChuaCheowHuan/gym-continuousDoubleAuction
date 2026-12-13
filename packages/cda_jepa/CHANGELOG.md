@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **README: how cda_rsi uses this package so far** (docs only): listed in its architecture
+  search, not yet in a measured run.
 - **gym-CDA 2.7 is the floor (#23).** `_gym_cda.MINIMUM` was 2.2, which still shipped
   gym-CDA's own `jepa` and which CI never tested. 2.7 is what the `gymcda` extra installs. The
   2.2-only test fixture (`_jepa_ext`, `GYM_CDA_HAS_JEPA`) is gone; `conftest.JEPA` is `"jepa"`.
