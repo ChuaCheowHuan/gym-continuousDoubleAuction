@@ -81,6 +81,16 @@ signed flow alone earns there but does not carry across order-size scales
 The evaluator's `PublicView` gains flow features that do not scale with order size (below).
 Version 5 scores are not comparable with version 6; the ledger counts arms per panel version.
 
+Two parts of the design are not built. The **champion rule** (the first version 6 candidate
+that passes validation and its fresh-seed replication becomes the incumbent, and later
+candidates must also beat it on the same episodes, paired, one-sided, alpha 0.05) has no code
+yet: G2 is `ledger ready` but has not been opened on the sealed test, so no incumbent exists.
+And the design's fifth decision, the market-order cap (at `mkt_max_size` 10 a market order is
+at most 5 contracts), was filed as gym-CDA #418 and left as it is, so version 6 stays comparable
+with training. Huan took the design's five recommended options on 2026-12-12 (build as
+written, keep the size tell in half the edge cells, vary market-maker spreads in no-harm cells,
+sizes 1 to 15 in the test, file #418).
+
 **The dial markets** (panel version 5, approved by Huan 2026-12-06). The edge regimes are
 gym-CDA's exogenous market with the edge turned up: the fundamental moves four times as far
 (`volatility_ticks` 2, `jump_ticks` 16) and the informed traders see it 4 steps late
