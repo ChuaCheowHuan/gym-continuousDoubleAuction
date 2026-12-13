@@ -6,6 +6,14 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Phase A and stage 1 of the pure-RL roadmap** (2026-12-13, built, not run). Five gym-CDA
+  extensions in `cda_rsi/l0/`: `rsi_fundreward` (reward at the fundamental every step with the
+  ramped order charge Huan chose), `rsi_takeonly` (pass / market buy / market sell only),
+  `rsi_posscale` (position in lots and time left as inputs), `rsi_mirror` (buy/sell mirror loss)
+  and `rsi_headlog` (what the policy leans toward, logged per iteration). `cda_rsi/stage1.py`
+  runs the reward check, arms `S1` and control `S1c` in the dial market at lag 16 against idle
+  seats, the stop rule, the evaluation and the report; plan and queue in
+  `docs/results/stage1_20261213/`. [docs/stage1.md](docs/stage1.md).
 - **Docs: what the design docs said that the repo did not** (2026-12-13). Panel version 6's
   unbuilt champion rule and its five decisions in [docs/evaluator.md](docs/evaluator.md); the
   gate design's link and remaining risks in [docs/gate_search.md](docs/gate_search.md); the mode 3

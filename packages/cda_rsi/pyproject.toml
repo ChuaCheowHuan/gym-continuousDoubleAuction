@@ -48,6 +48,7 @@ cda-rsi-shadow = "cda_rsi.live.shadow_run:main"
 cda-rsi-paper-check = "cda_rsi.live.paper_check:main"
 cda-rsi-phase7 = "cda_rsi.phase7:main"
 cda-rsi-llm = "cda_rsi.llm_agents.__main__:main"
+cda-rsi-stage1 = "cda_rsi.stage1:main"
 
 # The Phase 2 curriculum as a gym-CDA extension (gym-CDA docs/30): enabled per run by phase2.
 [project.entry-points."gym_cda.extensions"]
@@ -64,6 +65,11 @@ rsi_flow = "cda_rsi.l0.flow:EXTENSION"
 rsi_selfsup = "cda_rsi.l0.selfsup:EXTENSION"
 rsi_poslimit = "cda_rsi.l0.poslimit:EXTENSION"
 rsi_privileged = "cda_rsi.l0.privileged:EXTENSION"
+rsi_fundreward = "cda_rsi.l0.fundreward:EXTENSION"
+rsi_takeonly = "cda_rsi.l0.takeonly:EXTENSION"
+rsi_posscale = "cda_rsi.l0.posscale:EXTENSION"
+rsi_mirror = "cda_rsi.l0.mirror:EXTENSION"
+rsi_headlog = "cda_rsi.l0.headlog:EXTENSION"
 
 # Phase 3b's DeepLOB-style encoder, selectable as `encoder_type: "lob_cnn"` (gym-CDA docs/30).
 [project.entry-points."gym_cda.encoders"]
