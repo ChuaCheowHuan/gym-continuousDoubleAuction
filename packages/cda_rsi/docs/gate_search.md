@@ -468,3 +468,17 @@ digit, so the seat does what the patch did). Fresh salts 11-15 at alpha 0.01:
 The unwind fixed no-harm (all five well inside the margin; mean -0.0044% against G2's pooled
 -0.0090%). What is left is edge: about +0.030% on fresh seeds, so one set in five misses alpha
 0.01. Ledger: `u1_unwind` fail, k = 5 on panel v6 (alpha 0.01); G2 is still ready.
+
+## A stronger predictor for U2? (2026-12-12, cloud, exploratory, validation only)
+
+Huan's next choice after U1 was a stronger predictor, then U2 if a refit won. Ridge refits on
+fresh recorder episodes from all eight version 6 dial markets (128 each; the test split untouched)
+raised the held-out R² from 0.20 (C1) to 0.21 (all markets, C1's 13 features) and 0.23 (plus 20
+products and squares of the flow terms, through a scratch patch since the seat's predictor is
+linear). At U1's settings none of them earned more: on three scratch salted seed sets (201 to
+203, never used for a choice) C1 averaged +0.040% edge, the all-market refit +0.034% and the
+interaction refit +0.040%, no-harm about -0.003% to -0.005% for all. The trades come from the
+confident tail, which C1 already gets right, and the refits trade less at the same threshold.
+U2 was not pre-registered. Pooling U1's eight fresh seed sets (salts 11 to 15 and 201 to 203):
+edge about +0.034%, no-harm about -0.004%, every set positive. Notes:
+[refit_u2_20261212/refit.md](results/refit_u2_20261212/refit.md).

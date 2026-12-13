@@ -1,8 +1,8 @@
 # CLAUDE.md
 
 cda_rsi: recursive self-improvement research for order-book trading agents on
-gym-continuousDoubleAuction. The plan is `docs/RSI_RESEARCH_PLAN.md`; Phase 0's results are
-`docs/phase0.md`; layout and tests are in `docs/development.md`.
+gym-continuousDoubleAuction. The plan is `docs/RSI_RESEARCH_PLAN.md`, and its §7.3 says where the
+work stands; layout and tests are in `docs/development.md`.
 
 ## Rules
 
@@ -12,7 +12,9 @@ gym-continuousDoubleAuction. The plan is `docs/RSI_RESEARCH_PLAN.md`; Phase 0's 
    (proposers, candidates) never writes to it. `ruff format` changes hashes too.
 2. **Never accept a change on training return or on the marked NAV.** Use the evaluator's
    `score` (liquidation value) and `stats.accept` with the seed count from the noise floor.
-3. **The test split is sealed.** Use `--unseal-test` once per phase, at its gate.
+3. **The test split is sealed.** Use `--unseal-test` once per panel version, only after
+   `python -m cda_rsi.ledger ready --arm X` holds and only on Huan's typed OK. Version 5's split
+   was spent on the hand gate (2026-12-11); version 6's is unopened.
 4. **Run `python -m pytest -q`**, then `ruff format --check .` and
    `python -m pyflakes cda_rsi tests`. Install: `docs/development.md`.
 5. **No real-money trading**, and nothing in the loop places orders. The recorder only reads
@@ -35,9 +37,21 @@ gym-continuousDoubleAuction. The plan is `docs/RSI_RESEARCH_PLAN.md`; Phase 0's 
   'exogenous={"enabled": true}' --set terminal_valuation=settlement` (gym-CDA's trainer itself
   takes a `--config` file, not `--set`).
 
+- Current panel: version 6, evaluator digest `a3113ee5` (history in `docs/evaluator.md`). Every
+  judged arm goes in the ledger (`docs/results/arms_ledger.json`, `python -m cda_rsi.ledger add`);
+  the fresh-seed replication alpha is 0.05 / k for the panel's arms (k 5 on version 6).
+- A candidate passes on edge in the dial markets AND no-harm (no worse than -0.01%) in the
+  no-information markets. The usual way to fail no-harm is inventory sold at the book at the
+  episode's end; check trades and lots per market type, and check any edge with equal-size
+  informed orders (the `_u` cells) and at a position cap, since the simulator had a size tell.
+- Huan's standing rules: long runs go on his PC (Remote Control, started by a message he types,
+  not a card) and must resume by themselves after any interruption (`docs/runner.md`); live runs
+  are on hold; L3 / Phase 4 real LLMs stay locked until L0 to L2 are done and he approves, and
+  then run through Claude Code threads, not API calls.
+
 ## Skills
 
 Project skills are in `.claude/skills/`: `rsi-new-experiment` (design, pre-register and build an
 arm or search), `rsi-pc-run` (run it on the PC with auto-resume) and `rsi-judge-and-record`
-(judge it against the v5 gate and record it). The copies here are the source of truth: change a
+(judge it against the current panel's gate and record it). The copies here are the source of truth: change a
 skill in this repository, then re-save it to the account if you use it there.
