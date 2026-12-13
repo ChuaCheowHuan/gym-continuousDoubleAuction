@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **README: compatibility with Ray 2.57.2 and how cda_rsi used this package** (docs only). The
+  suite passed on gym-CDA's Ray 2.57.2; cda_rsi's L2 searches ran `ppo_cbp` (S1's best member,
+  no candidate).
 - **`count_rule: "nature"` caps its counter at one pending unit (#26, #18).** It spends at most
   one unit per layer per step, so whenever `|eligible| · ρ > 1` the counter grew without bound.
   Nothing changes at the shipped `1e-4`. `arxiv` and `lop` keep their surplus and spend it as
