@@ -61,7 +61,7 @@ flowchart LR
 | `discorl` | `cda-discorl`, [cda_disco_rl](https://github.com/ChuaCheowHuan/cda_disco_rl) | Learning mechanisms from *Discovering state-of-the-art reinforcement learning algorithms* (Oh et al., 2025), on [disco_rl](https://github.com/ChuaCheowHuan/disco_rl) | §7 |
 | `cbp` | `cda-cbp`, [cda_cbp](https://github.com/ChuaCheowHuan/cda_cbp) | Continual Backprop (Dohare et al., 2024), on [loss-of-plasticity](https://github.com/ChuaCheowHuan/loss-of-plasticity) | §8 |
 | `jepa` | `cda-jepa`, [cda_jepa](https://github.com/ChuaCheowHuan/cda_jepa) | The `jepa` encoder: an auxiliary JEPA loss, an action-conditioned world model and an offline pretrainer, on [ijepa](https://github.com/ChuaCheowHuan/ijepa) and [lejepa](https://github.com/ChuaCheowHuan/lejepa) | §9 |
-| `rsi_curriculum`, `rsi_learned_rule`, `rsi_evolved`, `rsi_lob_cnn` | `cda-rsi`, [cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) | The extensions a research loop enables in its own runs: a curriculum env wrapper, a learned policy objective, an evolved candidate's hooks and the `lob_cnn` encoder. Not meant to be enabled by hand | §10 |
+| `rsi_curriculum`, `rsi_learned_rule`, `rsi_evolved`, `rsi_lob_cnn`, and nine `rsi_*` L0 parts | `cda-rsi`, [cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) | The extensions a research loop enables in its own runs: a curriculum env wrapper, a learned policy objective, an evolved candidate's hooks, the `lob_cnn` encoder, and the training parts of its L0 arms and L2 search (auxiliary heads, charges, a KL anchor, a position limit, a privileged critic). Not meant to be enabled by hand | §10 |
 
 The first three are general extensions. `cda_rsi` is a research package whose extensions serve its
 own loops (§10).
@@ -390,9 +390,28 @@ for the runs they start:
 | `rsi_learned_rule` | `learner_mixin`: PPO's policy term replaced by a weighted sum of six surrogate features, the weights meta-trained | Phase 3 |
 | `rsi_evolved` | the hooks one generated candidate file defines (training overrides, reward, observation, Learner and module mixins), checked by a guard before it runs | Phase 4 |
 | `rsi_lob_cnn` | provides the `lob_cnn` encoder (`gym_cda.encoders` entry point), a DeepLOB-style convolution over the book grid | Phase 3b |
+| `rsi_mispricing` | `env_wrapper`, `learner_mixin`, `module_mixin`: an auxiliary head predicting the mispricing (expected settlement value minus the mid), labelled from the hidden fundamental in training only | L0 arm X1 |
+| `rsi_anchor` | `learner_mixin`: a KL penalty that keeps PPO near a cloned rule (optionally only in markets with a fundamental) | L0 arms D3 to D5; the L2 search from D5 |
+| `rsi_flatten` | `env_wrapper`: a training charge on inventory held in the last steps of an episode in a market with nothing to settle | L0 arms D5 to D10 |
+| `rsi_selfsup` | `env_wrapper`, `learner_mixin`, `module_mixin`: a self-supervised head predicting future mid moves and flow from the book | L0 arm D6 |
+| `rsi_activity` | `module_mixin`: how busy the market is, read from the trade tape the policy already sees | L0 arm D7 |
+| `rsi_quiet` | `env_wrapper`: a training charge on positions held while the market is quiet | L0 arm D7q |
+| `rsi_flow` | `module_mixin`: order-flow features with a 16-step memory inside the module | L0 arm D8 |
+| `rsi_poslimit` | `env_wrapper`: a hard position limit on the trained seats in training, the same as the evaluator's overlay | the L2 search |
+| `rsi_privileged` | `env_wrapper`, `learner_mixin`, `module_mixin`: a critic that also sees the hidden fundamental in training; the playing policy does not | the L2 search |
 
-It also relies on two keys of this repository: `exogenous` ([31](31_exogenous_market.md)) for a
-market with a hidden fundamental and background traders, and `algorithm`
-([32](32_algorithms.md)) for its comparison of learning methods. Its documentation starts at its
+It also relies on keys of this repository: `exogenous` ([31](31_exogenous_market.md)) for a
+market with a hidden fundamental and background traders (its `informed_traders.size_mode`
+`uniform` gives cda_rsi's panel version 6 its equal-size informed twins), `algorithm`
+([32](32_algorithms.md)) for its comparison of learning methods, `trade_history` for the trade
+tape in the observation, `terminal_valuation` and `liquidation_sharing` for how its frozen
+evaluator values a position left at the end.
+
+What it has found so far (2026-12-13; its README's "Where it stands" keeps this current): a
+public edge exists in the exogenous dial markets, and a ridge predictor of the next move behind
+a sit-out gate earns it (one such candidate passed a sealed test, though on a size tell the
+simulator then lost); PPO agents trained here, by hand-designed arms or by population-based
+search, have not yet earned it alone. They tend to stop trading or lean one way, and to lose
+in the markets without information by holding inventory to the end. Its documentation starts at its
 [README](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/README.md) and
 [plan](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/RSI_RESEARCH_PLAN.md).

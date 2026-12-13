@@ -25,8 +25,10 @@ do-nothing strategy, and the reward scale disabled PPO's critic. All three are f
 the observation-pipeline and action-path defects found after them.
 
 What is open is small and mostly a matter of choice: four review items that need a decision
-rather than a patch, a handful of remainders recorded when their findings were closed, and the
-next steps the three perspective reviews name.
+rather than a patch, the action-size decision cda_rsi's gate search raised (#418), building the
+hardened Docker images (#379), a handful of remainders recorded when their findings were closed,
+and the next steps the three perspective reviews name. All five findings of the 2026-12-01
+review are fixed ([29](29_fixed_issues.md)). As of 2026-12-13.
 
 ```mermaid
 mindmap
@@ -36,16 +38,10 @@ mindmap
       R-11 what obs and action mean in the episode record
       R-18 per-agent probe corpus - refused for scoring
       R-19 stream switches agent only on termination
-    Decision from the 2026-11-08 review
-      pin python_requires to 3.12, or support 3.13
     Hardening from the 2026-11-09 review
-      Docker images run as root and are unpinned
-    From the 2026-12-01 review
-      a resumed save can delete the good checkpoint
-      init_weights_from failure leaves actors running
-      liquidation value counts the book once per holder
-      torch fetched with an extra index
-      package name unregistered on PyPI
+      hardened Docker images not yet built on a GPU host
+    From cda_rsi's gated predictor
+      largest order is about half of mkt_max_size
     Remainders of fixed findings
       grad_clip unset
       no agent identity in the observation
@@ -92,15 +88,11 @@ versioned tools, and the ML image moved to CUDA 12.9 because `cu128` has no torc
 What is open is building and running them, which needs Docker and a GPU: #379 (`req_human`).
 The rest of the review found nothing: see [17](17_changelog.md) §118.
 
-### Open from the 2026-12-01 review
-
-Five findings, each reproduced on `321104d` ([17](17_changelog.md) §125). None corrupts the
-ledger; #400 is the only one above `S4-minor`. #390, #391 and #392 are fixed ([29](29_fixed_issues.md)).
+### Open from cda_rsi's gated-predictor search (2026-12-12)
 
 | Issue | Finding | Who |
 |---|---|---|
-| [#393](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/393) | CI and the install docs fetch torch with `--extra-index-url`, the dependency-confusion surface #377 found in the ML image. The docs are fixed (#396, [29](29_fixed_issues.md)); the workflow needs the `workflow` scope (#397) | `req_human` |
-| [#400](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/400) | The distribution name `gym_continuousDoubleAuction` is not registered on PyPI, and every extension depends on it by that name, so whoever registers it first gets code installed by a `pip install` of an extension (found by the cda_disco_rl review). `S3-moderate`. Registering it needs the owner's PyPI account | `req_human` |
+| [#418](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/418) | With the default `size_high` 1.0 the largest market order is `rint((mkt_max_size - min_size) / 2) + min_size`, about half of `mkt_max_size` (5 of 10 at cda_rsi's panel settings), and the same for limit orders; `config/tunable_constants.json` says so, but consumers read `mkt_max_size` as a maximum (cda_rsi's gate search drew `contracts` 6 to 10, which all played as 5). Options: `size_high` 2.0 at the next action-layout version, re-document and expose the effective maximum (recommended, moves no policy), or round half up. `S3-moderate` | `req_human` |
 
 ---
 

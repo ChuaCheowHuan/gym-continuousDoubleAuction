@@ -33,7 +33,7 @@ The concrete artefact is four layers:
    hybrid-action SAC are on the algorithm menu ([32](32_algorithms.md))
    ([`train/`](../gym_continuousDoubleAuction/train/)).
 
-This is version 2 of a 2020 project, modernized for Gymnasium and Ray 2.56.
+This is version 2 of a 2020 project, modernized for Gymnasium and Ray 2.56 (now 2.57.2).
 
 ---
 

@@ -5105,3 +5105,16 @@ trading, and the observation carried order flow only as per-frame sums.
   predictor leaned on that and its stress test failed without it (cda_rsi PRs 100, 101); Huan
   approved panel v6, which needs the setting. [31](31_exogenous_market.md).
 - **Tests**: `test_exogenous.py` 37 to 41. Unit total 2,227, integration 140, suite 2,367.
+
+## 138. Docs: cda_rsi's extensions and results, the open register (2026-12-13)
+
+- **[30](30_extensions.md) §10** lists all thirteen `rsi_*` extensions cda_rsi registers (nine
+  added for its L0 arms and L2 search since 2026-12-04: `rsi_mispricing`, `rsi_anchor`,
+  `rsi_flatten`, `rsi_selfsup`, `rsi_activity`, `rsi_quiet`, `rsi_flow`, `rsi_poslimit`,
+  `rsi_privileged`), the keys of this repository it relies on, and a short note of what it has
+  found so far.
+- **[15](15_findings_and_recommendations.md)**: the 2026-12-01 review is closed (#393 and #400
+  moved to [29](29_fixed_issues.md)); the python pin decision is gone from the mind map (fixed,
+  §131); #418 (the largest order is about half of `mkt_max_size`) is the new open decision.
+- **[01](01_overview.md)** names Ray 2.57.2 as the current version.
+- Docs only; no code, config or test changed.
