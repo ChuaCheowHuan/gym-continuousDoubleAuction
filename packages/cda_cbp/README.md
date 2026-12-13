@@ -88,6 +88,19 @@ to install): 2.1.0 reads the heads other
 extensions declare in `extra_trunk_heads`, and imports an installed extension only for a run that
 enables it. [docs/development.md](docs/development.md) lists what this package uses from gym-CDA.
 CI tests against the ref in [.github/workflows/cda_cbp.yml](.github/workflows/cda_cbp.yml).
+On 2026-12-11 the suite passed (216 tests) on gym-CDA's move to Ray 2.57.2 (gym-CDA PR 416).
+
+## Use in cda_rsi
+
+[cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) offers this package as the `ppo_cbp` method in
+its learning-method menu (Phase 3's default and the L2 population search). In the first L2 search
+(S1, 2026-12-09) the population moved to PPO with Continual Backprop (4 of 6 members) and the
+best full score was PPO + CBP with a privileged critic: edge +0.014% against the +0.03% bar, so
+no candidate. The next searches kept PPO and PPO + CBP; S3's population moved back to plain PPO,
+and none of the five searches found a candidate with either method. These runs say little yet
+about plasticity itself: the failures were the policy collapsing to not trading or to one side,
+and a read-only look at the trained networks (2026-12-13) found no dead or saturated units
+([cda_rsi docs/l2_search.md](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/l2_search.md)).
 
 ## License
 
