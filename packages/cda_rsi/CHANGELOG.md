@@ -6,6 +6,10 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Stage 1 result** (2026-12-13, run on the PC): did not pass, 0 of 3 S1 seeds (2 needed),
+  0 of 3 S1c. S1 trades and leans the way the mid moves (lean-move 0.22-0.27) but does not hold
+  toward the mispricing (pos-gap about 0); evaluation returns -0.002% to -0.091%.
+  [docs/stage1.md](docs/stage1.md#results).
 - **Phase A and stage 1 of the pure-RL roadmap** (2026-12-13, built, not run). Five gym-CDA
   extensions in `cda_rsi/l0/`: `rsi_fundreward` (reward at the fundamental every step with the
   ramped order charge Huan chose), `rsi_takeonly` (pass / market buy / market sell only),
