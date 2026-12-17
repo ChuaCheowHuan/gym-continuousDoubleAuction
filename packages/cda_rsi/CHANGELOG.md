@@ -6,6 +6,12 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **cda_rsi has CI.** `.github/workflows/cda_rsi.yml` runs the rule-4 checks on Linux against the
+  gym-CDA of the commit under test, with cda_jepa, cda_cbp and cda_disco_rl installed from it, when
+  this package, one of those, `.gitmodules` or gym-CDA's own code changes. `tests/test_ci.py`
+  checks it. Its first run found that `test_bwrap_stops_the_23_escape_end_to_end`
+  checked a write inside the sandbox, which succeeds when the mounted sources sit under the home
+  directory; it now checks that the host's home and /tmp are untouched.
 - **The PC runs from the gym-CDA checkout and its `.venv`.** `rsi_src`, `rsi_venv` and `rsi_runs` are
   retired: `run_queue.ps1`, `register_task.ps1` and `queue.example.json` default to
   `gym-continuousDoubleAuction\.venv` and `packages\cda_rsi`, outputs go to `gym_CDA\runs`, and

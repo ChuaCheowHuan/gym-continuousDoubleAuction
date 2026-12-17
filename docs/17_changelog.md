@@ -5172,3 +5172,19 @@ trading, and the observation carried order flow only as per-frame sums.
   `~/.cache/gym-cda-local-ci` with `--prune`, so a branch deleted from the checkout leaves the
   clone too; before, the clone kept every branch it had ever fetched. A new test in
   `test_local_ci.py` checks it on a throwaway repository (unit suite 2,245, suite 2,385; code size in [14](14_perspective_ai_engineer.md) 124,238 lines).
+
+## 143. The packages are tested against the gym-CDA beside them; cda_rsi gets CI (2026-12-17)
+
+- **Each package's workflow also runs when gym-CDA's own code changes** (`gym_continuousDoubleAuction/`,
+  `config/`, `setup.py`, `pyproject.toml`, `MANIFEST.in`), **and installs gym-CDA from the commit
+  under test** (`GYM_CDA_REF` `tree`, `pip install ../..`), so a gym-CDA change that breaks a
+  package fails its own pull request instead of waiting for someone to edit the package. cda_jepa
+  tests `tree` where it tested `master`; cda_cbp runs `tree` beside its pinned 2.7.0; cda_disco_rl
+  runs `tree` beside its `v2.3.0` gate, in place of the non-blocking `master` job. Every job gates.
+- **`cda_rsi.yml`** runs cda_rsi's rule-4 checks (pytest, ruff format, pyflakes) on Linux against
+  the commit's gym-CDA, with cda_jepa, cda_cbp and cda_disco_rl installed from it; cda_rsi had no
+  CI before. Its `tests/test_ci.py` checks the workflow.
+- `scripts/local_ci.py` follows: a gym-CDA change runs every package locally too.
+- `test_ci_configuration.py` checks that every package has a workflow wired this way (19 tests),
+  `test_local_ci.py` the new trigger (23): unit suite 2,259, suite 2,399;
+  [14](14_perspective_ai_engineer.md)'s code size 124,323 lines.
