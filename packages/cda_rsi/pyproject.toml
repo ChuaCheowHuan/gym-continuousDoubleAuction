@@ -24,7 +24,7 @@ live = ["websockets>=13"]
 ibkr = ["ib_async>=1.0"]
 # Phase 1b: the simulator calibration's CMA-ES search.
 calibrate = ["cma>=3.3"]
-dev = ["pytest", "ruff==0.17.4", "pyflakes", "websockets>=13", "cma>=3.3"]
+dev = ["pytest", "ruff==0.17.4", "pyflakes==4.1.0", "websockets>=13", "cma>=3.3"]
 
 [project.scripts]
 cda-rsi-eval = "cda_rsi.evaluator.cli:main"

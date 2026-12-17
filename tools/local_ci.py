@@ -50,7 +50,8 @@ GYM_CDA_GIT = (
     "gym_continuousDoubleAuction @ "
     "git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@{ref}"
 )
-TORCH = ["torch==2.13.0", "--index-url", "https://download.pytorch.org/whl/cpu"]
+# CPU torch at the version requirements-lock.txt pins (read from the commit under test).
+TORCH = ["{torch}", "--index-url", "https://download.pytorch.org/whl/cpu"]
 PIP = ["{py}", "-m", "pip", "install"]
 
 Step = Union[Sequence[str], Callable[["Area", Path, Path], None]]
@@ -178,7 +179,7 @@ AREAS: dict[str, Area] = {
                 "packages/cda_jepa/third_party/ijepa",
                 "packages/cda_jepa/third_party/lejepa",
             ),
-            ci_ref="master",
+            ci_ref=None,  # the workflow tests the gym-CDA of the commit only
             install=[
                 PIP + ["--upgrade", "pip"],
                 PIP + TORCH,
@@ -223,7 +224,7 @@ AREAS: dict[str, Area] = {
             ci_ref="v2.3.0",
             install=[
                 PIP + ["--upgrade", "pip"],
-                PIP + ["ruff==0.17.4", "pyflakes"],
+                PIP + ["ruff==0.17.4", "pyflakes==4.1.0"],
                 PIP + TORCH,
                 PIP + ["{gym_cda}"],
                 PIP + [".[test]"],
@@ -368,6 +369,14 @@ def env_python(env_dir: Path) -> Path:
     return env_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
+def torch_requirement(src: Path) -> str:
+    """The `torch==X` line of the lock file in `src`: the one place torch is pinned."""
+    for line in (src / "requirements-lock.txt").read_text().splitlines():
+        if line.startswith("torch=="):
+            return line.strip()
+    raise StepFailed(f"no torch== line in {src / 'requirements-lock.txt'}")
+
+
 def expand(argv: Sequence[str], py: Path, gym_cda: list[str]) -> list[str]:
     out: list[str] = []
     for a in argv:
@@ -419,7 +428,8 @@ def ensure_env(
         venv.create(env_dir, with_pip=True)
     if skip_install:
         return py
-    key = hashlib.sha256(repr((area.install, gym_cda, sys.version_info[:2])).encode())
+    torch = torch_requirement(src)
+    key = hashlib.sha256(repr((area.install, gym_cda, torch, sys.version_info[:2])).encode())
     for f in area.stamp_files:
         p = src / f
         key.update(p.read_bytes() if p.exists() else b"")
@@ -428,6 +438,7 @@ def ensure_env(
         return py
     print(f"installing {area.name}'s dependencies (the first run is slow: torch) ...", flush=True)
     for argv in area.install:
+        argv = [torch if a == "{torch}" else a for a in argv]
         sh(expand(argv, py, gym_cda), cwd=src / area.workdir, py=py)
     stamp.write_text(key.hexdigest())
     return py

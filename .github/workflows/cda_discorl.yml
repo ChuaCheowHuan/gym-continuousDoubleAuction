@@ -80,14 +80,14 @@ jobs:
         # nothing else checks it (#21). Pinned with the Python version's tools,
         # so a formatter release does not fail an unchanged tree.
         run: |
-          pip install ruff==0.17.4 pyflakes
+          pip install ruff==0.17.4 pyflakes==4.1.0
           ruff format --check .
           pyflakes cda_discorl tests
 
       - name: Install gym-CDA (CPU torch) and cda_discorl
         run: |
           python -m pip install --upgrade pip
-          pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu          
+          pip install "$(grep '^torch==' ../../requirements-lock.txt)" --index-url https://download.pytorch.org/whl/cpu          
           if [ "$GYM_CDA_REF" = tree ]; then
             pip install ../..   # gym-CDA from the commit under test
           else

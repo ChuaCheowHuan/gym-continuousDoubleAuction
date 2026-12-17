@@ -139,7 +139,7 @@ setup(
             "pytest>=8",
             "hypothesis>=6.100",
             "pytest-cov>=5",
-            "mypy>=1.10",
+            "mypy==2.4.1",  # the version cda_cbp pins; one venv holds one mypy
             "ruff==0.17.4",
         ],
     },

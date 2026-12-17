@@ -40,10 +40,11 @@ PACKAGE_EXTRAS = {
     "cda_rsi": "dev,live,calibrate",
 }
 
-# torch build -> (default version, index). cpu is what requirements-lock.txt and CI use; cu132 is
-# the CUDA build verified on the GPU PC (2026-12-17). --torch-version overrides the version.
+# torch build -> (default version, index). cpu takes the version requirements-lock.txt pins (the
+# one place torch is pinned, as on CI); cu132 is the CUDA build verified on the GPU PC
+# (2026-12-17). --torch-version overrides either.
 TORCH = {
-    "cpu": ("2.13.0", "https://download.pytorch.org/whl/cpu"),
+    "cpu": (None, "https://download.pytorch.org/whl/cpu"),
     "cu132": ("2.15.0", "https://download.pytorch.org/whl/cu132"),
 }
 
@@ -70,8 +71,19 @@ def lock_without_torch(text: str) -> str:
     )
 
 
-def torch_install(py: Path, variant: str, version: Optional[str]) -> list[str]:
+def lock_torch(lock: Path) -> str:
+    """The version requirements-lock.txt pins torch to."""
+    for line in lock.read_text().splitlines():
+        if line.startswith("torch=="):
+            return line.strip().split("==", 1)[1]
+    sys.exit(f"no torch== line in {lock}")
+
+
+def torch_install(
+    py: Path, variant: str, version: Optional[str], lock: Path = ROOT / "requirements-lock.txt"
+) -> list[str]:
     default, index = TORCH[variant]
+    default = default or lock_torch(lock)
     return [str(py), "-m", "pip", "install", f"torch=={version or default}", "--index-url", index]
 
 
