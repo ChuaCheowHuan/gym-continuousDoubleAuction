@@ -6,7 +6,8 @@ Areas and what triggers them (as the workflows' `paths` filters do):
   cda_jepa      packages/cda_jepa/, its workflow, .gitmodules      .github/workflows/cda_jepa.yml
   cda_cbp       packages/cda_cbp/ or cda_jepa/, workflow, .gitmodules  .github/workflows/cda_cbp.yml
   cda_disco_rl  packages/cda_disco_rl/, its workflow, .gitmodules  .github/workflows/cda_discorl.yml
-  cda_rsi       packages/cda_rsi/   (no workflow: the checks of its CLAUDE.md rule 4)
+  cda_rsi       packages/cda_rsi/, the three packages it installs, .gitmodules
+                (no workflow: the checks of its CLAUDE.md rule 4)
 
 What is tested is the commit being pushed (HEAD for a manual run), checked out with its
 submodules in a clone under ~/.cache/gym-cda-local-ci/src (LOCAL_CI_HOME overrides), so
@@ -225,19 +226,36 @@ AREAS: dict[str, Area] = {
         Area(
             name="cda_rsi",
             workdir="packages/cda_rsi",
-            triggers=_pkg("cda_rsi"),
+            # it offers jepa, ppo_cbp and ppo_discorl, so its tests install all three packages
+            triggers=_pkg(
+                "cda_rsi",
+                "packages/cda_jepa/",
+                "packages/cda_cbp/",
+                "packages/cda_disco_rl/",
+                ".gitmodules",
+            ),
+            submodules=(
+                "packages/cda_cbp/third_party/loss-of-plasticity",
+                "packages/cda_disco_rl/third_party/disco_rl",
+            ),
             install=[
                 PIP + ["--upgrade", "pip"],
                 PIP + TORCH,
                 PIP + ["{gym_cda}"],
                 PIP + ["-e", ".[dev]"],
+                PIP + ["../cda_jepa", "../cda_cbp", "../cda_disco_rl"],
             ],
             steps=[
                 ("Tests", ["{py}", "-m", "pytest", "-q"]),
                 ("Format", ["{py}", "-m", "ruff", "format", "--check", "."]),
                 ("Pyflakes", ["{py}", "-m", "pyflakes", "cda_rsi", "tests"]),
             ],
-            stamp_files=("packages/cda_rsi/pyproject.toml",),
+            stamp_files=(
+                "packages/cda_rsi/pyproject.toml",
+                "packages/cda_jepa/pyproject.toml",
+                "packages/cda_cbp/pyproject.toml",
+                "packages/cda_disco_rl/pyproject.toml",
+            ),
         ),
     ]
 }
