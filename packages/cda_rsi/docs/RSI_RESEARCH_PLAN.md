@@ -343,7 +343,7 @@ P4, P5c and P6b's `build`, and the work runs in this order (the priorities plan 
 | 3 | Faster simulator: parallel sampling first, code only where a profile points | `l0/speed.py` | preset and profiler built, not benchmarked |
 | 4 | Seed counts: a stopping rule fixed before the runs | `cda_rsi/seedplan.py` ([seed_plan.md](seed_plan.md)) | built |
 | 5 | The mispricing as an auxiliary target in the sim (JEPA kept for real books) | `l0/mispricing.py` | built, not run |
-| 6 | orderflow_rec converters for IBKR recordings | | waits for the subscription and recordings |
+| 6 | orderflow_rec converters for IBKR recordings | `market/convert.py` (`orderflow`; [recorder.md](recorder.md)) | book converter built, tested on orderflow_rec's synthetic sessions; the calibration series and real recordings wait for the subscription |
 | 7 | Tidy-ups: P3b into P3, P6b into P1b, P5b as maintenance, a smaller default L2 menu | this section; `phase3.DEFAULT_ARMS` | done |
 
 The L2 menu's default (`phase3` without `--arms`) is now `ppo`, `ppo_cbp`, `ppo_discorl` and
