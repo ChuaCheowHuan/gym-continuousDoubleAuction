@@ -97,12 +97,13 @@ This package relies on gym-CDA for:
   parameters (#15, #21 option 3, #22). A second optimizer or param group raises instead of being
   silently bypassed.
 
-The gym-CDA ref CI tests against is `GYM_CDA_REF` in the repository root's
-`.github/workflows/cda_cbp.yml`, pinned to
-a commit (`1e35ea0`, gym-CDA 2.7.0, the commit the `gymcda` extra installs) so a green run is
-reproducible. cda-jepa needs no pin:
+The test job in the repository root's `.github/workflows/cda_cbp.yml` runs twice, as a matrix over
+`GYM_CDA_REF`: `tree`, the gym-CDA of the commit under test (`pip install ../..`), and a commit
+pinned (`1e35ea0`, gym-CDA 2.7.0, the commit the `gymcda` extra installs) so a green run is
+reproducible. Both gate, and the workflow also runs when gym-CDA's own code changes, so a gym-CDA
+change that breaks this package fails its own pull request. cda-jepa needs no pin:
 CI installs `packages/cda_jepa` from the commit under test. A weekly scheduled run overrides the
-gym-CDA pin to `master`, so upstream drift is still caught without turning PRs red. To move the
+pinned job to `master`, so upstream drift is still caught without turning PRs red. To move the
 pin: run the test suite against the new commit, then replace the SHA in the workflow and note the
 new one here. The lint/type gate is a separate CI job
 (`ruff format --check .`, `python -m pyflakes cda_cbp tests`) plus `mypy cda_cbp/cbp.py` in the

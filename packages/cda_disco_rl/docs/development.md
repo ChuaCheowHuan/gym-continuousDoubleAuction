@@ -52,13 +52,16 @@ Style: `ruff format .` (line length 100) and `pyflakes cda_discorl tests`. CI ru
 ## 3. CI
 
 The workflow is [`.github/workflows/cda_discorl.yml`](../../../.github/workflows/cda_discorl.yml), at the
-repository root. It runs on pushes to `master` and on pull requests that change `packages/cda_disco_rl`: it checks formatting and pyflakes, installs CPU
+repository root. It runs on pushes to `master` and on pull requests that change `packages/cda_disco_rl` or gym-CDA's
+own code: it checks formatting and pyflakes, installs CPU
 PyTorch, gym-CDA at `GYM_CDA_REF` and this package, then runs the tests. After the checkout it fetches the
 `third_party/disco_rl` submodule, or the build finds no `disco_rl`.
 
-The job runs twice, as a matrix over `GYM_CDA_REF`: the tag `v2.3.0` is the gate, and `master`
-runs beside it with `continue-on-error`, so a break upstream shows here without failing the
-build (#20). A manual run can test another ref with the `gym_cda_ref` input.
+The job runs twice, as a matrix over `GYM_CDA_REF`: the tag `v2.3.0`, what a release is tested
+against, and `tree`, the gym-CDA of the commit under test (`pip install ../..`). Both gate. `tree`
+replaced the non-blocking `master` job of #20: in one repository it is the newest gym-CDA, and a
+break there is the change's to fix. A manual run can test another ref with the `gym_cda_ref`
+input.
 
 The repository's `.github/dependabot.yml` keeps the workflow's action pins current, weekly. `tests/test_ci.py`
 checks the token is read-only, every action is pinned to a commit SHA, every job has

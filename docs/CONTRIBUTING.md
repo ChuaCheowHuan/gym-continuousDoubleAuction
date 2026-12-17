@@ -69,7 +69,7 @@ git config core.hooksPath .githooks
 ```
 
 It runs `scripts/local_ci.py`: gym-CDA's CI steps on every push, and a package's when the push
-changes it, on the pushed commit, in WSL on Windows ([10_testing.md](10_testing.md) §7).
+changes it or gym-CDA's own code, on the pushed commit, in WSL on Windows ([10_testing.md](10_testing.md) §7).
 `python scripts/local_ci.py --list` shows what a run would cover; `git push --no-verify` skips it
 once.
 

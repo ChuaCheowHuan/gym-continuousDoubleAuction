@@ -83,9 +83,10 @@ A test belongs here when it fails if this package's code is wrong. Behaviour tha
 
 ## CI
 
-`.github/workflows/cda_jepa.yml`, at the repository root, runs when `packages/cda_jepa` changes. It
-fetches this package's two submodules, installs gym-CDA at `GYM_CDA_REF`
-(default `master`) and runs the tests. The job token is read-only, and each action is pinned to a
+`.github/workflows/cda_jepa.yml`, at the repository root, runs when `packages/cda_jepa` or gym-CDA's own code changes. It
+fetches this package's two submodules, installs gym-CDA at `GYM_CDA_REF` (default `tree`: the
+gym-CDA of the commit under test, `pip install ../..`; a manual run can name another ref) and runs
+the tests. The job token is read-only, and each action is pinned to a
 commit SHA that Dependabot updates. The ruff steps wait on a workflow edit by the owner
 ([#18](../../../docs/history/cda_jepa/ISSUE-18.md)); `ruff` is pinned in the `test`
 extra so they can run.
