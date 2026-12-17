@@ -1,0 +1,92 @@
+"""scripts/local_ci.py: the pre-push check runs the CI of what a push changes.
+
+gym-CDA's own suite runs on every push, as `tests.yml` does. A package runs when its folder,
+its workflow or `.gitmodules` changes, as its workflow's `paths` filter does; cda_cbp also runs
+when cda_jepa changes (its tests install it), and cda_rsi, which has no workflow, runs when its
+folder changes. On Windows the checks run in WSL, which is Linux like the CI runners.
+"""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts" / "local_ci.py"
+
+
+@pytest.fixture(scope="module")
+def local_ci():
+    spec = importlib.util.spec_from_file_location("local_ci", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look the module up while it loads
+    try:
+        spec.loader.exec_module(module)  # importing must not run anything
+    finally:
+        del sys.modules[spec.name]
+    return module
+
+
+def test_gym_cda_runs_on_every_push(local_ci):
+    assert local_ci.areas_for([]) == ["gym-cda"]
+    assert local_ci.areas_for(["README.md"]) == ["gym-cda"]
+
+
+@pytest.mark.parametrize(
+    "path, area",
+    [
+        ("packages/cda_jepa/cda_jepa/encoder.py", "cda_jepa"),
+        ("packages/cda_cbp/cda_cbp/cbp.py", "cda_cbp"),
+        ("packages/cda_disco_rl/cda_discorl/__init__.py", "cda_disco_rl"),
+        ("packages/cda_rsi/cda_rsi/runner.py", "cda_rsi"),
+        (".github/workflows/cda_jepa.yml", "cda_jepa"),
+        (".github/workflows/cda_cbp.yml", "cda_cbp"),
+        (".github/workflows/cda_discorl.yml", "cda_disco_rl"),
+    ],
+)
+def test_a_package_runs_when_its_files_or_workflow_change(local_ci, path, area):
+    # a cda_jepa change also runs cda_cbp (test_cda_cbp_runs_when_cda_jepa_changes)
+    assert local_ci.areas_for([path])[:2] == ["gym-cda", area]
+
+
+def test_a_submodule_change_runs_every_package_with_submodules(local_ci):
+    assert local_ci.areas_for([".gitmodules"]) == ["gym-cda", "cda_jepa", "cda_cbp", "cda_disco_rl"]
+
+
+def test_cda_cbp_runs_when_cda_jepa_changes(local_ci):
+    """cda_cbp's tests install packages/cda_jepa from the same checkout."""
+    assert local_ci.areas_for(["packages/cda_jepa/README.md"]) == ["gym-cda", "cda_jepa", "cda_cbp"]
+
+
+def test_a_prefix_is_not_a_folder(local_ci):
+    assert local_ci.areas_for(["packages/cda_rsi_notes.md"]) == ["gym-cda"]
+
+
+def test_the_hook_input_skips_deleted_refs(local_ci):
+    zero = "0" * 40
+    text = (
+        f"refs/heads/a {'1' * 40} refs/heads/a {'2' * 40}\n"
+        f"(delete) {zero} refs/heads/b {'3' * 40}\n"
+        f"refs/heads/c {'4' * 40} refs/heads/c {zero}\n"
+    )
+    assert local_ci.parse_hook_input(text) == [("1" * 40, "2" * 40), ("4" * 40, None)]
+
+
+def test_a_push_that_only_deletes_tests_nothing(local_ci):
+    assert local_ci.parse_hook_input(f"(delete) {'0' * 40} refs/heads/b {'3' * 40}\n") == []
+
+
+def test_windows_hands_the_run_to_wsl(local_ci):
+    argv = local_ci.wsl_command("Ubuntu", "/mnt/c/repo", ["cda_rsi"], ["--ci-pins"])
+    assert argv[:4] == ["wsl.exe", "-d", "Ubuntu", "--cd"]
+    assert argv[4] == "/mnt/c/repo"
+    assert argv[5:] == [
+        "--",
+        "python3.12",
+        "scripts/local_ci.py",
+        "--native",
+        "--only",
+        "cda_rsi",
+        "--ci-pins",
+    ]
