@@ -5188,3 +5188,17 @@ trading, and the observation carried order flow only as per-frame sums.
 - `test_ci_configuration.py` checks that every package has a workflow wired this way (19 tests),
   `test_local_ci.py` the new trigger (23): unit suite 2,259, suite 2,399;
   [14](14_perspective_ai_engineer.md)'s code size 124,323 lines.
+
+## 144. One command for the whole dev environment (2026-12-17)
+
+- **`scripts/dev_env.py`** builds (or updates) `.venv` with gym-CDA and every package under
+  `packages/`, all editable: the four fork submodules checked out LF, torch (`--torch cpu`, 2.13.0
+  as the lock file and CI, or `cu132`, 2.15.0 as on the GPU PC), `requirements-lock.txt` without its
+  torch line, then gym-CDA `[dev,plot]` and each package with its extras in one pip call. It then
+  checks that every package imports from the checkout, `pip check` and cda_rsi's evaluator freeze.
+  pip runs with `PIP_NO_CACHE_DIR` and git with `core.autocrlf=false`, the two fixes the PC's
+  first build needed. A fresh CPU build took under four minutes and passed its checks.
+- [CONTRIBUTING](CONTRIBUTING.md) §1 starts from it; cda_rsi's `docs/runner.md` calls it instead
+  of a twelve-line PowerShell recipe.
+- `test_dev_env.py` (6 tests): unit suite 2,265, suite 2,405;
+  [14](14_perspective_ai_engineer.md)'s code size 124,385 lines across 553 files.

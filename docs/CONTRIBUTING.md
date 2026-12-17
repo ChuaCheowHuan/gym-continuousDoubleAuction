@@ -10,7 +10,23 @@ wasted on work that will not be merged.
 
 ## 1. Set up
 
-Python 3.12 is the only version CI tests.
+Python 3.12 is the only version CI tests. One venv holds gym-CDA and every package under
+`packages/`, all editable:
+
+```bash
+python3.12 scripts/dev_env.py                 # .venv, CPU torch as on CI
+python3.12 scripts/dev_env.py --torch cu132   # or the CUDA build (Windows: py -3.12 ...)
+source .venv/bin/activate                     # Windows: .venv\Scripts\Activate.ps1
+```
+
+`scripts/dev_env.py` checks out the four fork submodules, installs torch, `requirements-lock.txt`,
+gym-CDA with its `dev` and `plot` extras and each package with its own, then checks that every
+package imports from the checkout, `pip check` and cda_rsi's evaluator freeze. Run it again to
+update the venv; `--recreate` starts from an empty one and `--check-only` only checks. On
+Windows, run `git config core.autocrlf false` before checking out: the evaluator's freeze check
+hashes file bytes, so a CRLF checkout refuses to score.
+
+For gym-CDA alone:
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate

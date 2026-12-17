@@ -70,22 +70,14 @@ The checkout must have `core.autocrlf=false`: the evaluator's freeze check hashe
 so a CRLF checkout refuses to score. The venv, once, from the checkout (PowerShell):
 
 ```powershell
-git config core.autocrlf false; git submodule update --init
-py -3.12 -m venv .venv
-$env:PIP_NO_CACHE_DIR = "1"   # pip hangs writing its cache on this PC; the env var reaches its build step too
-.venv\Scripts\python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
-# the lock file without its torch line, then every package editable
-(Get-Content requirements-lock.txt) -notmatch '^torch==' | Set-Content lock_no_torch.txt
-$env:GIT_CONFIG_COUNT = "1"; $env:GIT_CONFIG_KEY_0 = "core.autocrlf"; $env:GIT_CONFIG_VALUE_0 = "false"
-.venv\Scripts\python -m pip install -r lock_no_torch.txt -e ".[plot]" -e "packages/cda_jepa[test,lejepa]" `
-    -e "packages/cda_cbp[dev]" -e "packages/cda_disco_rl[test]" -e "packages/cda_rsi[dev,live,calibrate]" `
-    pytest hypothesis pytest-cov mypy==2.4.1 ruff==0.17.4 pyflakes==4.1.0
-Remove-Item lock_no_torch.txt
+git config core.autocrlf false
+py -3.12 scripts/dev_env.py --torch cu132
 ```
 
-The `GIT_CONFIG_*` variables keep the `lejepa` extra's git checkout LF, as cda_jepa's byte check
-expects. Check with `python -m cda_rsi.evaluator.freeze` (it prints the digest). To move a queue
-onto the runner:
+[scripts/dev_env.py](../../../scripts/dev_env.py) builds `.venv` with gym-CDA and all four
+packages, editable, and checks it, the evaluator digest included; `--check-only` checks it again
+later. It turns pip's cache off (pip hung writing it on this PC) and keeps the `lejepa` extra's
+git checkout LF, as cda_jepa's byte check expects. To move a queue onto the runner:
 
 1. Wait until nothing is running (the queue's `state\run.log` says `ALL_DONE`, or stop it).
 2. `git pull` the checkout. After a new entry point, `pip install -e packages/cda_rsi --no-deps`

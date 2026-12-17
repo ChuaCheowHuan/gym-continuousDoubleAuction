@@ -17,7 +17,7 @@ average.
 
 | Signal | Measurement |
 |---|---|
-| Python code | 124,323 lines across 552 Python files, the four packages under `packages/` included |
+| Python code | 124,385 lines across 553 Python files, the four packages under `packages/` included |
 | Tests | Unit and integration suites, all passing; the per-file inventory and totals are in [10](10_testing.md) |
 | CI | GitHub Actions on Python 3.12: a `test` job (unit → random smoke run → RLlib integration) and a `packaging` job that installs the built wheel into a clean venv |
 | Logging | `logging_setup`: levelled, worker-attributed, a rotating run log; a test fails the build on a bare `print` in `envs/` or `train/` |
