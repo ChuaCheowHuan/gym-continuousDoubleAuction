@@ -2,6 +2,9 @@
 
 ## 0.2.0 (unreleased)
 
+- **`tests/test_ci.py` keeps only the job-timeout check.** The read-only token, the SHA-pinned
+  actions and Dependabot are checked once, for every workflow, by gym-CDA's
+  `test_ci_configuration.py`; the three copies here are removed (123 tests).
 - **CI pins pyflakes (4.1.0)** and installs torch at the version gym-CDA's lock file pins.
 - **CI tests against the gym-CDA beside it.** `.github/workflows/cda_discorl.yml` now also runs when gym-CDA's own code changes, and tests against the gym-CDA of the commit under test (`tree`, `pip install ../..`), beside the `v2.3.0` gate; both gate, and `tree` replaces the non-blocking `master` job (#20).
 - **This package lives in gym-CDA's repository, under `packages/cda_disco_rl`** (gym-CDA PR

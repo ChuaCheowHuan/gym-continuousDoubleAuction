@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **`tests/test_docs.py` reads the docs as UTF-8.** It used the platform's encoding, so on
+  Windows (cp1252) the settings-table and link tests failed with `UnicodeDecodeError` on five
+  files. This workflow's read-only token and SHA pins are checked by gym-CDA's
+  `test_ci_configuration.py` (gym-CDA's changelog, §147).
 - **CI tests against the gym-CDA beside it as well as the pin.** `.github/workflows/cda_cbp.yml` now also runs when gym-CDA's own code changes, and tests against the gym-CDA of the commit under test (`tree`, `pip install ../..`), beside the pinned 2.7.0; both gate.
 - **`lop`'s `AdamGnT` is used as it is; `CBPAdamGnT` is gone.** It subclassed `AdamGnT` with a
   copy of its `step`, changed only to cache the two beta scalars per param group (#16, #24). `lop`

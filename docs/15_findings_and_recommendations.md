@@ -25,10 +25,12 @@ do-nothing strategy, and the reward scale disabled PPO's critic. All three are f
 the observation-pipeline and action-path defects found after them.
 
 What is open is small and mostly a matter of choice: four review items that need a decision
-rather than a patch, the action-size decision cda_rsi's gate search raised (#418), building the
-hardened Docker images (#379), a handful of remainders recorded when their findings were closed,
-and the next steps the three perspective reviews name. All five findings of the 2026-12-01
-review are fixed ([29](29_fixed_issues.md)). As of 2026-12-13.
+rather than a patch, the action-size decision cda_rsi's gate search raised (#418, split into
+#434 and #435), building the hardened Docker images (#379), three findings of the 2026-12-18
+review (#432, a guard bypass in cda_rsi; #433, CI job timeouts; #436, a leaked temp directory), a
+handful of remainders recorded when their findings were closed, and the next steps the three
+perspective reviews name. All five findings of the 2026-12-01 review are fixed
+([29](29_fixed_issues.md)). As of 2026-12-18.
 
 ```mermaid
 mindmap
@@ -42,6 +44,10 @@ mindmap
       hardened Docker images not yet built on a GPU host
     From cda_rsi's gated predictor
       largest order is about half of mkt_max_size
+    From the 2026-12-18 review
+      numpy.testing escapes cda_rsi's code guards
+      three workflows have no job timeout
+      MirrorAdapter leaks its temp directory
     Remainders of fixed findings
       grad_clip unset
       no agent identity in the observation
@@ -92,7 +98,15 @@ The rest of the review found nothing: see [17](17_changelog.md) §118.
 
 | Issue | Finding | Who |
 |---|---|---|
-| [#418](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/418) | With the default `size_high` 1.0 the largest market order is `rint((mkt_max_size - min_size) / 2) + min_size`, about half of `mkt_max_size` (5 of 10 at cda_rsi's panel settings), and the same for limit orders; `config/tunable_constants.json` says so, but consumers read `mkt_max_size` as a maximum (cda_rsi's gate search drew `contracts` 6 to 10, which all played as 5). Options: `size_high` 2.0 at the next action-layout version, re-document and expose the effective maximum (recommended, moves no policy), or round half up. `S3-moderate` | `req_human` |
+| [#418](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/418) | With the default `size_high` 1.0 the largest market order is `rint((mkt_max_size - min_size) / 2) + min_size`, about half of `mkt_max_size` (5 of 10 at cda_rsi's panel settings), and the same for limit orders; `config/tunable_constants.json` says so, but consumers read `mkt_max_size` as a maximum (cda_rsi's gate search drew `contracts` 6 to 10, which all played as 5). Options: `size_high` 2.0 at the next action-layout version, re-document and expose the effective maximum (recommended, moves no policy), or round half up. `S3-moderate`. Split on 2026-12-18 into the decision ([#434](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/434)) and the change that follows it ([#435](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/435), blocked on #434) | `req_human` (#434), `agent` (#435) |
+
+### Open from the 2026-12-18 review
+
+| Issue | Finding | Who |
+|---|---|---|
+| [#432](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/432) | **[verified]** cda_rsi's source guards (`evolve/guard.py`, `llm_agents/botguard.py`) accept `numpy.testing`, and `numpy.testing.runstring` is a plain `exec`: one import runs any code past both. Mode-3 bots default to the `process` backend, where the guard is the only wall. No real-LLM run is live. `S2-major`, `security` | `agent` |
+| [#433](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/433) | `tests.yml`, `cda_cbp.yml` and `cda_jepa.yml` set no job `timeout-minutes`, so a hung job runs for GitHub's six-hour default. `S4-minor` | `agent` (the push needs the `workflow` scope) |
+| [#436](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/436) | **[verified]** cda_rsi's `MirrorAdapter` never removes the temp directory it makes, so every shadow run, replay and test run leaves a `cda-rsi-mirror-*` folder (in the working tree where the temp directory is not writable). `S4-minor` | `agent` |
 
 ---
 
