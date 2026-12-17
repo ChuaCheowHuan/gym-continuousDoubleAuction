@@ -75,7 +75,7 @@ Each was documented or guarded instead. The 14 that were fixed are in
 | R-19 ([#189](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/189)) | **Documented** ([17](17_changelog.md) §87). Low impact: the stream switches agent only when the lead agent terminates (0.3% of rows at low cash), and every target is a public-book quantity. Written down in `docs/23`. Was: The rollout and Parquet probe corpora switch agent mid-episode |
 
 R-12 (Continual Backprop with `num_learners > 1`, refused rather than synchronised) left with
-Continual Backprop: CBP is now the [cda-cbp](https://github.com/ChuaCheowHuan/cda_cbp) package,
+Continual Backprop: CBP is now the [cda-cbp](../packages/cda_cbp/) package,
 whose own validation refuses that combination, and synchronising the choice across learners is
 work for that package ([#182](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/182))
 ([30](30_extensions.md) §8, [17](17_changelog.md) §100).

@@ -1121,9 +1121,9 @@ documents its own:
 
 | Prefix | Package | Reference |
 |---|---|---|
-| `cbp_` | cda-cbp | [docs/metrics.md](https://github.com/ChuaCheowHuan/cda_cbp/blob/main/docs/metrics.md). Read `cbp_replacements` and `cbp_mature_unit_frac` first: a CBP that never fires logs what a working one logs |
-| `discorl_` | cda-discorl | [docs/components.md](https://github.com/ChuaCheowHuan/cda_disco_rl/blob/main/docs/components.md) |
-| `jepa_` | cda-jepa | [docs/metrics.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/metrics.md). Read `jepa_latent_std` first: a collapsed encoder has a prediction loss of zero |
+| `cbp_` | cda-cbp | [docs/metrics.md](../packages/cda_cbp/docs/metrics.md). Read `cbp_replacements` and `cbp_mature_unit_frac` first: a CBP that never fires logs what a working one logs |
+| `discorl_` | cda-discorl | [docs/components.md](../packages/cda_disco_rl/docs/components.md) |
+| `jepa_` | cda-jepa | [docs/metrics.md](../packages/cda_jepa/docs/metrics.md). Read `jepa_latent_std` first: a collapsed encoder has a prediction loss of zero |
 
 `cbp_batch_effective_rank` is measured on the training minibatch, which the policy chooses, so it
 falls as an agent's behaviour narrows with the network unchanged. For a statement about the network,

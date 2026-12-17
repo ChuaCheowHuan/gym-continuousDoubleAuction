@@ -58,10 +58,10 @@ flowchart LR
 
 | Name | Package and repository | What it adds | Section |
 |---|---|---|---|
-| `discorl` | `cda-discorl`, [cda_disco_rl](https://github.com/ChuaCheowHuan/cda_disco_rl) | Learning mechanisms from *Discovering state-of-the-art reinforcement learning algorithms* (Oh et al., 2025), on [disco_rl](https://github.com/ChuaCheowHuan/disco_rl) | §7 |
-| `cbp` | `cda-cbp`, [cda_cbp](https://github.com/ChuaCheowHuan/cda_cbp) | Continual Backprop (Dohare et al., 2024), on [loss-of-plasticity](https://github.com/ChuaCheowHuan/loss-of-plasticity) | §8 |
-| `jepa` | `cda-jepa`, [cda_jepa](https://github.com/ChuaCheowHuan/cda_jepa) | The `jepa` encoder: an auxiliary JEPA loss, an action-conditioned world model and an offline pretrainer, on [ijepa](https://github.com/ChuaCheowHuan/ijepa) and [lejepa](https://github.com/ChuaCheowHuan/lejepa) | §9 |
-| `rsi_curriculum`, `rsi_learned_rule`, `rsi_evolved`, `rsi_lob_cnn`, and nine `rsi_*` L0 parts | `cda-rsi`, [cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) | The extensions a research loop enables in its own runs: a curriculum env wrapper, a learned policy objective, an evolved candidate's hooks, the `lob_cnn` encoder, and the training parts of its L0 arms and L2 search (auxiliary heads, charges, a KL anchor, a position limit, a privileged critic). Not meant to be enabled by hand | §10 |
+| `discorl` | `cda-discorl`, [cda_disco_rl](../packages/cda_disco_rl/) | Learning mechanisms from *Discovering state-of-the-art reinforcement learning algorithms* (Oh et al., 2025), on [disco_rl](https://github.com/ChuaCheowHuan/disco_rl) | §7 |
+| `cbp` | `cda-cbp`, [cda_cbp](../packages/cda_cbp/) | Continual Backprop (Dohare et al., 2024), on [loss-of-plasticity](https://github.com/ChuaCheowHuan/loss-of-plasticity) | §8 |
+| `jepa` | `cda-jepa`, [cda_jepa](../packages/cda_jepa/) | The `jepa` encoder: an auxiliary JEPA loss, an action-conditioned world model and an offline pretrainer, on [ijepa](https://github.com/ChuaCheowHuan/ijepa) and [lejepa](https://github.com/ChuaCheowHuan/lejepa) | §9 |
+| `rsi_curriculum`, `rsi_learned_rule`, `rsi_evolved`, `rsi_lob_cnn`, and nine `rsi_*` L0 parts | `cda-rsi`, [cda_rsi](../packages/cda_rsi/) | The extensions a research loop enables in its own runs: a curriculum env wrapper, a learned policy objective, an evolved candidate's hooks, the `lob_cnn` encoder, and the training parts of its L0 arms and L2 search (auxiliary heads, charges, a KL anchor, a position limit, a privileged critic). Not meant to be enabled by hand | §10 |
 
 The first three are general extensions. `cda_rsi` is a research package whose extensions serve its
 own loops (§10).
@@ -243,22 +243,26 @@ The `cda-discorl` package imports what DeepMind's `disco_rl` provides (the Disco
 weights, the debiased moving average, the published settings) and keeps local only what has to be
 torch. Its own documentation covers each component, every setting, the metrics it logs and the
 comparison against PPO:
-[README](https://github.com/ChuaCheowHuan/cda_disco_rl/blob/main/README.md),
-[components](https://github.com/ChuaCheowHuan/cda_disco_rl/blob/main/docs/components.md),
-[configuration](https://github.com/ChuaCheowHuan/cda_disco_rl/blob/main/docs/configuration.md),
-[findings](https://github.com/ChuaCheowHuan/cda_disco_rl/blob/main/docs/findings.md).
+[README](../packages/cda_disco_rl/README.md),
+[components](../packages/cda_disco_rl/docs/components.md),
+[configuration](../packages/cda_disco_rl/docs/configuration.md),
+[findings](../packages/cda_disco_rl/docs/findings.md).
 
 ### 7.1 Install
 
-Install this repository first, then the package:
+The package is in this repository, under `packages/cda_disco_rl`. Install this repository first,
+then the package from the same checkout:
 
 ```bash
 pip install -e .
-pip install "git+https://github.com/ChuaCheowHuan/cda_disco_rl"
+git submodule update --init packages/cda_disco_rl/third_party/disco_rl
+pip install -e packages/cda_disco_rl
 ```
 
-pip fetches the submodule, so the second line also installs `disco_rl` and its JAX stack (JAX
-runs on the CPU, beside PyTorch). A run that does not enable `discorl` never imports it or JAX
+The submodule is the pinned `disco_rl` fork, so the last line also installs `disco_rl` and its JAX
+stack (JAX runs on the CPU, beside PyTorch). Without a checkout,
+`pip install "git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_disco_rl"` does the same (pip fetches the
+submodules itself). A run that does not enable `discorl` never imports it or JAX
 (§1).
 
 ### 7.2 Enable it for a run
@@ -315,9 +319,14 @@ example does not use:
   `heads` (`pi`, `vf`). An undeclared head keeps reading a replaced unit with the old unit's
   weights ([29](29_fixed_issues.md#from-30--extensions), #338).
 
+From a checkout (the package is in `packages/cda_cbp`; its `lop` code is a submodule):
+
 ```bash
-pip install "git+https://github.com/ChuaCheowHuan/cda_cbp"
+git submodule update --init packages/cda_cbp/third_party/loss-of-plasticity
+pip install -e packages/cda_cbp
 ```
+
+Without one: `pip install "git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_cbp"`.
 
 ```json
 "extensions_enabled": ["cbp"],
@@ -325,12 +334,12 @@ pip install "git+https://github.com/ChuaCheowHuan/cda_cbp"
 ```
 
 The package documents the method and what was measured
-([continual_backprop.md](https://github.com/ChuaCheowHuan/cda_cbp/blob/main/docs/continual_backprop.md),
+([continual_backprop.md](../packages/cda_cbp/docs/continual_backprop.md),
 which keeps the section numbers of this repository's former doc 25), every setting
-([settings.md](https://github.com/ChuaCheowHuan/cda_cbp/blob/main/docs/settings.md)), the `cbp_*`
-metrics ([metrics.md](https://github.com/ChuaCheowHuan/cda_cbp/blob/main/docs/metrics.md)) and how
+([settings.md](../packages/cda_cbp/docs/settings.md)), the `cbp_*`
+metrics ([metrics.md](../packages/cda_cbp/docs/metrics.md)) and how
 to move a config or resume a checkpoint from the built-in version
-([migration.md](https://github.com/ChuaCheowHuan/cda_cbp/blob/main/docs/migration.md)).
+([migration.md](../packages/cda_cbp/docs/migration.md)).
 
 What stayed here:
 
@@ -353,9 +362,13 @@ The `jepa` encoder is the example of §3.1: an encoder, its module and Learner c
 action-conditioned world model that asks for `Columns.NEXT_OBS`, all registered from the package
 through the `gym_cda.encoders` entry point.
 
+From a checkout (the package is in `packages/cda_jepa`):
+
 ```bash
-pip install "git+https://github.com/ChuaCheowHuan/cda_jepa"
+pip install -e packages/cda_jepa
 ```
+
+Without one: `pip install "git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_jepa"`.
 
 ```json
 "extensions_enabled": ["jepa"],
@@ -364,7 +377,7 @@ pip install "git+https://github.com/ChuaCheowHuan/cda_jepa"
 ```
 
 The package documents the research note
-([jepa.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/jepa.md), which keeps the
+([jepa.md](../packages/cda_jepa/docs/jepa.md), which keeps the
 section numbers of this repository's former doc 22), its settings, metrics, offline pretraining
 (`python -m cda_jepa.pretrain`) and the migration from the built-in version.
 
@@ -379,7 +392,7 @@ What stayed here, so nothing written before the move breaks:
 
 ## 10. cda_rsi
 
-[cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) studies recursive self-improvement on this
+[cda_rsi](../packages/cda_rsi/) studies recursive self-improvement on this
 market: a frozen evaluator, then loops that change the curriculum, the learner, the network and the
 code. It is not an extension to enable by hand; its loops write the config that enables these
 for the runs they start:
@@ -413,5 +426,5 @@ a sit-out gate earns it (one such candidate passed a sealed test, though on a si
 simulator then lost); PPO agents trained here, by hand-designed arms or by population-based
 search, have not yet earned it alone. They tend to stop trading or lean one way, and to lose
 in the markets without information by holding inventory to the end. Its documentation starts at its
-[README](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/README.md) and
-[plan](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/RSI_RESEARCH_PLAN.md).
+[README](../packages/cda_rsi/README.md) and
+[plan](../packages/cda_rsi/docs/RSI_RESEARCH_PLAN.md).

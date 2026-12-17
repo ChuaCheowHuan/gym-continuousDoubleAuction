@@ -117,7 +117,7 @@ Groups and what they own ([18](18_configuration.md) §1 and §5):
 | `rollouts`, `learner` | where sampling and learning run | `num_env_runners`, `sample_timeout_s`, `num_gpus_per_learner` |
 | `ppo`, `optimizer` | the update | `lr`, `num_epochs`, `fcnet_hiddens`, `adam_betas` |
 | `encoder` | which network encodes the observation | `encoder_type`, `encoder_specs`, `pretrained_encoder_path` |
-| `extensions` | installed add-ons such as Continual Backprop ([cda-cbp](https://github.com/ChuaCheowHuan/cda_cbp)), none by default | `extensions_enabled`, `extension_settings` |
+| `extensions` | installed add-ons such as Continual Backprop ([cda-cbp](../packages/cda_cbp/)), none by default | `extensions_enabled`, `extension_settings` |
 | `league_self_play` | champion promotion and the episode record | `std_dev_multiplier`, `episode_data_dir`, `strict_nav_check` |
 | `run` | iterations, checkpoints, logging, seed | `num_iters`, `chkpt_freq`, `log_base_dir`, `run_id`, `is_restore`, `seed` |
 
@@ -364,7 +364,7 @@ python -m gym_continuousDoubleAuction.train.probe --pretrained pretrained/jepa \
 
 `--pretrained-encoder` defaults to `cda_probe.pretrained_encoder` (`jepa`). The pretrainer's flags,
 defaults and what to watch while it runs are cda-jepa's
-([docs/pretraining.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/pretraining.md)).
+([docs/pretraining.md](../packages/cda_jepa/docs/pretraining.md)).
 
 **Comparing encoders** is one command, the protocol of [18](18_configuration.md) §5.5: every
 (encoder, seed) is a separate run with the seed pinned, the final checkpoint is probed against one
@@ -471,7 +471,7 @@ applied inside the module, so nothing extra is needed for it.
 | `iter N trained on no samples` | remote runners did not deliver the batch in `sample_timeout_s` | raise `--sample-timeout`, or lower `--max-step` / `num_episodes_per_iter` ([09](09_distributed_training.md) §5, [18](18_configuration.md) §5.1) |
 | `Cannot restore: the configuration changes the shape of the problem` | a structural key differs from the checkpoint | revert the key, or start fresh in a new `--log-base-dir` |
 | `Cannot restore: these keys are read when the Learner class is chosen` | `adam_*`, `extensions_enabled` or an `ext.<name>.*` setting changed alongside `--restore` | same: fresh run. For a checkpoint trained with Continual Backprop, enable `cbp` with the settings it used ([30](30_extensions.md) §8) |
-| `This checkpoint was trained with Continual Backprop ... Install the cda-cbp package` | resuming a CBP checkpoint without the package | `pip install git+https://github.com/ChuaCheowHuan/cda_cbp`, then enable `cbp` ([30](30_extensions.md) §8) |
+| `This checkpoint was trained with Continual Backprop ... Install the cda-cbp package` | resuming a CBP checkpoint without the package | `pip install -e packages/cda_cbp` from the checkout (after `git submodule update --init packages/cda_cbp/third_party/loss-of-plasticity`), then enable `cbp` ([30](30_extensions.md) §8) |
 | `it was trained with extension(s) <name> <version>, which are not installed here` | `--restore` or `train.evaluate` on a checkpoint whose run enabled an extension this install lacks | install that package (the version recorded is the one it ran), or start a fresh run ([30](30_extensions.md) §5) |
 | `... Continual Backprop moved out of gym-continuousDoubleAuction into the cda-cbp package` | a config or `--set` still names a `cbp_*` key | move it to `extension_settings.cbp` without the prefix ([30](30_extensions.md) §8) |
 | `NavConservationError` stops the run | the ledger created or destroyed cash | a bug, not a tuning problem: keep the run directory and the episode Parquet, open an issue with `run.log`'s `NAV conservation VIOLATED` block |

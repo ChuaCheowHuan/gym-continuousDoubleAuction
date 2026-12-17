@@ -3,11 +3,11 @@
 `train/probe/` scores what an observation encoder has learned to represent, **without going
 through the reward**, and §10 measures a network's effective rank on a fixed corpus. It is the
 implementation of Proposal A in the JEPA research note (cda-jepa's
-[docs/jepa.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/jepa.md) §4.1).
+[docs/jepa.md](../packages/cda_jepa/docs/jepa.md) §4.1).
 
 Offline JEPA pretraining, once Part 2 of this page (§11 to §18, and before that its own page
 `24_pretraining.md`), is the cda-jepa package's
-[docs/pretraining.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/pretraining.md),
+[docs/pretraining.md](../packages/cda_jepa/docs/pretraining.md),
 with the same section numbers. What stayed here reads its output: the pretrained-weights format
 (`train/model/encoders/pretrained.py`, [30](30_extensions.md) §3.1) and the probe's `--pretrained`
 flag (§2).
@@ -312,7 +312,7 @@ describes the corpus and not the thing you wanted to compare.
 Because it is only a statement about the network if the inputs hold still, and this harness is
 the only place in the repository where they do.
 
-Continual Backprop's Learner mixin (the `cbp` extension in [cda-cbp](https://github.com/ChuaCheowHuan/cda_cbp)) reports the same quantity on whatever minibatch training produced. In a
+Continual Backprop's Learner mixin (the `cbp` extension in [cda-cbp](../packages/cda_cbp/)) reports the same quantity on whatever minibatch training produced. In a
 supervised setting that would be equivalent. Here the policy chooses its own inputs, and under
 S1-3 the reward makes passivity the joint optimum — so a converging agent visits an ever narrower
 set of book states and the rank of its activations falls with the network unchanged.
@@ -338,5 +338,5 @@ checkpoints (`--checkpoint`), not the training-time metric across a run.
 ## Part 2: offline JEPA pretraining
 
 Moved to cda-jepa's
-[docs/pretraining.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/pretraining.md),
+[docs/pretraining.md](../packages/cda_jepa/docs/pretraining.md),
 with its section numbers (§11 to §18) unchanged.
