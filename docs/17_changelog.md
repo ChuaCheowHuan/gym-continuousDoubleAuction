@@ -5165,3 +5165,10 @@ trading, and the observation carried order flow only as per-frame sums.
 - `test_local_ci.py` (17 tests) brings the unit suite to 2,244 and the suite to 2,384.
   [14](14_perspective_ai_engineer.md)'s code size counts the packages under `packages/` (since
   PR 420), now 124,196 lines across 552 files.
+
+## 142. The local CI's test clone drops deleted branches (2026-12-17)
+
+- `scripts/local_ci.py` fetches the checkout's branches into its clone under
+  `~/.cache/gym-cda-local-ci` with `--prune`, so a branch deleted from the checkout leaves the
+  clone too; before, the clone kept every branch it had ever fetched. A new test in
+  `test_local_ci.py` checks it on a throwaway repository (unit suite 2,245, suite 2,385; code size in [14](14_perspective_ai_engineer.md) 124,238 lines).
