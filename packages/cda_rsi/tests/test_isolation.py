@@ -269,6 +269,8 @@ def test_bwrap_stops_the_23_escape_end_to_end(tmp_path):
         ro=[str(script)],
         limits={"wall_s": 60},
     )
+    for p in (home_file, outside):
+        assert not os.path.exists(p), p  # so a file found below can only be the escape's
     with open(secret, "w") as fh:
         fh.write("a host credential")
     try:
@@ -276,7 +278,13 @@ def test_bwrap_stops_the_23_escape_end_to_end(tmp_path):
     finally:
         os.remove(secret)
     out = json.loads(proc.stdout.strip().splitlines()[-1])
-    assert out[EVALUATOR_DIGEST] != "wrote" and out[home_file] != "wrote"
+    assert out[EVALUATOR_DIGEST] != "wrote"
+    # The host is what must be untouched. Inside, a write to the home or /tmp path may succeed:
+    # it lands on the sandbox's own empty root or private /tmp. When the mounted sources sit
+    # under the home directory (a CI runner's /home/runner/work/...), bubblewrap creates that
+    # home path inside the sandbox to hold them, and the write goes there, not to the host.
+    assert not os.path.exists(home_file), "the sandbox wrote to the host's home directory"
+    assert not os.path.exists(outside), "the sandbox wrote to the host's /tmp"
     assert out["net"] == "blocked" and out["keys"] == [] and out["secret"] is False
     assert open(EVALUATOR_DIGEST, "rb").read() == before
     assert not outside.exists() and not os.path.exists(home_file)
