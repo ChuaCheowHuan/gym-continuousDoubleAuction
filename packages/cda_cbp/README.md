@@ -34,13 +34,13 @@ gym-CDA is not on PyPI, so this package does not require it by name (pip would f
 someone uploads under that name). The `gymcda` extra installs gym-CDA 2.7.0 from its repository:
 
 ```bash
-pip install "cda-cbp[gymcda] @ git+https://github.com/ChuaCheowHuan/cda_cbp"
+pip install "cda-cbp[gymcda] @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_cbp"
 ```
 
 With gym-CDA already installed (an editable checkout, say), leave the extra out so pip keeps it:
 
 ```bash
-pip install "git+https://github.com/ChuaCheowHuan/cda_cbp"
+pip install "git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_cbp"
 ```
 
 pip fetches the `lop` submodule (the authors' code, below) itself. Installing changes no run.
@@ -87,12 +87,12 @@ Needs gym-CDA 2.1 or later, below 3 (`cda_cbp/_gym_cda.py` checks this on import
 to install): 2.1.0 reads the heads other
 extensions declare in `extra_trunk_heads`, and imports an installed extension only for a run that
 enables it. [docs/development.md](docs/development.md) lists what this package uses from gym-CDA.
-CI tests against the ref in [.github/workflows/cda_cbp.yml](.github/workflows/cda_cbp.yml).
+CI tests against the ref in [.github/workflows/cda_cbp.yml](../../.github/workflows/cda_cbp.yml), at the repository root.
 On 2026-12-11 the suite passed (216 tests) on gym-CDA's move to Ray 2.57.2 (gym-CDA PR 416).
 
 ## Use in cda_rsi
 
-[cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) offers this package as the `ppo_cbp` method in
+[cda_rsi](../cda_rsi/) offers this package as the `ppo_cbp` method in
 its learning-method menu (Phase 3's default and the L2 population search). In the first L2 search
 (S1, 2026-12-09) the population moved to PPO with Continual Backprop (4 of 6 members) and the
 best full score was PPO + CBP with a privileged critic: edge +0.014% against the +0.03% bar, so
@@ -100,7 +100,7 @@ no candidate. The next searches kept PPO and PPO + CBP; S3's population moved ba
 and none of the five searches found a candidate with either method. These runs say little yet
 about plasticity itself: the failures were the policy collapsing to not trading or to one side,
 and a read-only look at the trained networks (2026-12-13) found no dead or saturated units
-([cda_rsi docs/l2_search.md](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/l2_search.md)).
+([cda_rsi docs/l2_search.md](../cda_rsi/docs/l2_search.md)).
 
 ## License
 

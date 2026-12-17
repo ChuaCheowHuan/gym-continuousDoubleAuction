@@ -34,7 +34,7 @@ gym-CDA is not on PyPI, so this package does not require it by name (pip would f
 someone uploads under that name). The `gymcda` extra installs gym-CDA 2.7.0 from its repository:
 
 ```bash
-pip install "cda-jepa[gymcda] @ git+https://github.com/ChuaCheowHuan/cda_jepa"
+pip install "cda-jepa[gymcda] @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_jepa"
 ```
 
 With gym-CDA already installed (an editable checkout, say), leave out `[gymcda]` so pip keeps it.
@@ -98,13 +98,13 @@ package uses from gym-CDA.
 
 ## Use in cda_rsi
 
-[cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) lists `jepa` among the encoders its Phase 3b
+[cda_rsi](../cda_rsi/) lists `jepa` among the encoders its Phase 3b
 architecture search can draw (only when this package is installed, `--pretrained DIR` to start
 from a pretrained encoder), but its one run at size (2026-12-02) searched the MLP, transformer,
 MoE transformer and its own `lob_cnn`, and no architecture beat the MLP. For learning from the
 simulator cda_rsi uses an auxiliary head with the mispricing as its label instead, and keeps JEPA
 for recorded books, where no label exists; it has not run JEPA in a measured run yet
-([cda_rsi plan](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/RSI_RESEARCH_PLAN.md)).
+([cda_rsi plan](../cda_rsi/docs/RSI_RESEARCH_PLAN.md)).
 
 ## License
 

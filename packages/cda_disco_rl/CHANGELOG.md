@@ -2,6 +2,10 @@
 
 ## 0.2.0 (unreleased)
 
+- **This package lives in gym-CDA's repository, under `packages/cda_disco_rl`** (gym-CDA PR
+  420), with its history. The install commands name `git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_disco_rl`;
+  CI is gym-CDA's `.github/workflows/cda_discorl.yml`, and `tests/test_ci.py` reads it and
+  Dependabot's config at the repository root. The disco_rl fork and its pin are unchanged.
 - **README: how cda_rsi used this package, and the Ray 2.57.2 test that depends on the random
   stream (#53)** (docs only).
 - **The MoE stats of an extra pass go through gym-CDA's public helper (#26).** `policy_prediction`

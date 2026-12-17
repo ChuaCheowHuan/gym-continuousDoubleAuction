@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **This package lives in gym-CDA's repository, under `packages/cda_jepa`** (gym-CDA PR 420),
+  with its history. The install commands name `git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_jepa`;
+  CI is gym-CDA's `.github/workflows/cda_jepa.yml`, and `tests/test_ci.py` reads it and
+  Dependabot's config at the repository root.
 - **README: how cda_rsi uses this package so far** (docs only): listed in its architecture
   search, not yet in a measured run.
 - **gym-CDA 2.7 is the floor (#23).** `_gym_cda.MINIMUM` was 2.2, which still shipped

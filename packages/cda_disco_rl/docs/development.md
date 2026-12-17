@@ -15,7 +15,7 @@ pip install -e '.[test]'
 `@<ref>` to take `master`. Clone this repository with `--recurse-submodules` (§4) before the
 editable install.
 
-`pip install "cda-cbp @ git+https://github.com/ChuaCheowHuan/cda_cbp"` adds the tests that measure
+`pip install "cda-cbp @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_cbp"` adds the tests that measure
 a Continual Backprop reset against the target copies (`test_cbp_targets.py`); without it those
 six tests skip and the rest of the suite runs unchanged.
 
@@ -51,16 +51,16 @@ Style: `ruff format .` (line length 100) and `pyflakes cda_discorl tests`. CI ru
 
 ## 3. CI
 
-The workflow is [`.github/workflows/cda_discorl.yml`](../.github/workflows/cda_discorl.yml). It
-runs on pushes to `main` and on pull requests: it checks formatting and pyflakes, installs CPU
-PyTorch, gym-CDA at `GYM_CDA_REF` and this package, then runs the tests. Its checkout needs `submodules: true`, or
-the build finds no `disco_rl`.
+The workflow is [`.github/workflows/cda_discorl.yml`](../../../.github/workflows/cda_discorl.yml), at the
+repository root. It runs on pushes to `master` and on pull requests that change `packages/cda_disco_rl`: it checks formatting and pyflakes, installs CPU
+PyTorch, gym-CDA at `GYM_CDA_REF` and this package, then runs the tests. After the checkout it fetches the
+`third_party/disco_rl` submodule, or the build finds no `disco_rl`.
 
 The job runs twice, as a matrix over `GYM_CDA_REF`: the tag `v2.3.0` is the gate, and `master`
 runs beside it with `continue-on-error`, so a break upstream shows here without failing the
 build (#20). A manual run can test another ref with the `gym_cda_ref` input.
 
-`.github/dependabot.yml` keeps the workflow's action pins current, weekly. `tests/test_ci.py`
+The repository's `.github/dependabot.yml` keeps the workflow's action pins current, weekly. `tests/test_ci.py`
 checks the token is read-only, every action is pinned to a commit SHA, every job has
 `timeout-minutes`, and Dependabot covers `github-actions` (#36, #37).
 

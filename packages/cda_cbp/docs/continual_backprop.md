@@ -12,7 +12,7 @@ reinitialization of low-utility hidden units — have anything to offer a league
 trainer whose opponents change under it by construction?**
 
 The answer is a qualified yes, and the qualification is different from the one in
-[cda-jepa's docs/jepa.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/jepa.md). JEPA was a good fit for *this observation* and a
+[cda-jepa's docs/jepa.md](../../cda_jepa/docs/jepa.md). JEPA was a good fit for *this observation* and a
 poor fit for *this reward*. Continual Backprop is a good fit for *this training regime* and,
 now that it has been measured in it, is a fix for a problem this system does not yet have: at
 ~20,000 optimiser steps the effect is not detectable (§3.3).
@@ -263,7 +263,7 @@ for every encoder.
 
 ### 2.3 The budget this project needs is the regime where plasticity loss appears
 
-[cda-jepa's docs/jepa.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/jepa.md) §2.3 records the gap: the default budget is ~262k env steps
+[cda-jepa's docs/jepa.md](../../cda_jepa/docs/jepa.md) §2.3 records the gap: the default budget is ~262k env steps
 (`num_iters: 16`) against a realistic need of 10⁷–10⁸. Plasticity loss is a *long-run* failure. It
 does not show up in 16 iterations, and it is precisely what degrades a run that has been scaled up
 to the length this project knows it needs.
@@ -481,7 +481,7 @@ there is nothing here yet for the mechanism to fix, and switching it on would be
 patient who is not ill.
 
 Shipping the mechanism before measuring the disease would have been backwards, which is the
-mistake [cda-jepa's docs/jepa.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/jepa.md) avoided by putting a pure instrument first. §4.1 did the
+mistake [cda-jepa's docs/jepa.md](../../cda_jepa/docs/jepa.md) avoided by putting a pure instrument first. §4.1 did the
 same — and §3.8 is what happened when the instrument itself turned out to need one.
 
 ### 3.4 "Unit" is unambiguous in some places in this codebase and not in others
@@ -760,7 +760,7 @@ Effort: **M**. Risk: **contained** — the off-by-default path resolves to the s
 ### 4.3 Proposal C — CBP during offline pretraining
 
 cda-jepa's offline pretrainer trains a JEPA encoder on observations alone before any PPO run
-([its docs/pretraining.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/pretraining.md)). That loop has **no PPO ratio at all**, so §3.1's constraint vanishes and
+([its docs/pretraining.md](../../cda_jepa/docs/pretraining.md)). That loop has **no PPO ratio at all**, so §3.1's constraint vanishes and
 replacement can run as often as the algorithm wants. It is also the cleanest possible test of the
 mechanism: a supervised-style objective with a well-defined loss, where "did plasticity degrade"
 has an unambiguous answer.

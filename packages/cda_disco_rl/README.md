@@ -30,7 +30,7 @@ gym-CDA is not on PyPI, so this package does not require it by name (pip would f
 someone uploads under that name). The `gymcda` extra installs gym-CDA 2.7.0 from its repository:
 
 ```bash
-pip install "cda-discorl[gymcda] @ git+https://github.com/ChuaCheowHuan/cda_disco_rl"
+pip install "cda-discorl[gymcda] @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_disco_rl"
 ```
 
 With gym-CDA already installed (an editable checkout, say), leave out `[gymcda]` so pip keeps it.
@@ -38,8 +38,8 @@ pip fetches the submodule, so this also installs `disco_rl` (as a top-level pack
 with the Disco103 weights), JAX, Haiku and rlax. From a clone, fetch it yourself:
 
 ```bash
-git clone --recurse-submodules https://github.com/ChuaCheowHuan/cda_disco_rl
-pip install -e cda_disco_rl   # or: git submodule update --init, in an existing clone
+git clone --recurse-submodules https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction
+pip install -e gym-continuousDoubleAuction/packages/cda_disco_rl   # or: git submodule update --init, in an existing clone
 ```
 
 JAX runs on the CPU here, beside PyTorch; it needs no GPU.
@@ -79,11 +79,11 @@ installed.
 
 ## Use in cda_rsi
 
-[cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) offers this package as the `ppo_discorl` method
+[cda_rsi](../cda_rsi/) offers this package as the `ppo_discorl` method
 in its learning-method menu (Phase 3's default and the L2 population search). In the first L2
 search (S1, 2026-12-09) one member ended on PPO + DiscoRL; S2 to S4c searched PPO and PPO with
 Continual Backprop only, and none of the five searches found a candidate
-([cda_rsi docs/l2_search.md](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/l2_search.md)).
+([cda_rsi docs/l2_search.md](../cda_rsi/docs/l2_search.md)).
 `disco103` waits until an L0 agent passes cda_rsi's gate. On gym-CDA's Ray 2.57.2 (2026-12-11)
 one test, `test_cbp_targets.py`'s `test_it_catches_up_over_the_next_steps`, fails in the full
 suite but passes alone: its gap depends on the random stream (#53, open).

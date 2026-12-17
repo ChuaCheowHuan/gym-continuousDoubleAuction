@@ -15,7 +15,7 @@ DISTRIBUTION = "gym_continuousDoubleAuction"
 #: supported (cda_jepa #23).
 MINIMUM = (2, 7)
 BELOW = (3, 0)
-INSTALL = 'pip install "cda-jepa[gymcda] @ git+https://github.com/ChuaCheowHuan/cda_jepa"'
+INSTALL = 'pip install "cda-jepa[gymcda] @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_jepa"'
 
 
 def check(installed: str | None = None) -> str:
