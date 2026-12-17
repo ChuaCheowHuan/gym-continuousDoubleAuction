@@ -887,7 +887,7 @@ Related work, for the alternatives §1.2 compares against:
 ## Review findings (R-12 to R-14)
 
 R-12, R-13 and R-14 are fixed ([R-13/R-14](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/master/docs/29_fixed_issues.md#from-the-2026-10-07-review));
-R-12's fix is [#31](https://github.com/ChuaCheowHuan/cda_cbp/issues/31).
+R-12's fix is [#31](../../../docs/history/cda_cbp/ISSUE-31.md).
 
 - **Several learners.** Replacing with `num_learners > 1` used to be refused (R-12, #182).
   Averaged gradients keep several learners identical, but a replacement is a direct overwrite

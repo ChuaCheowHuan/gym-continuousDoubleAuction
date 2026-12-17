@@ -1,0 +1,95 @@
+THIRD-PARTY NOTICES
+
+This repository is MIT-licensed (LICENSE), except where noted below. It contains
+or ships code from the following public projects. Upstream licence files are kept
+in place; this file lists them in one place.
+
+1. OrderBook (Ash Booth; maintained at https://github.com/dyn4mik3/OrderBook)
+   Licence: MIT. Copyright (c) 2012 Ash Booth.
+   Used in: gym_continuousDoubleAuction/envs/orderbook/ (order.py, orderlist.py,
+   ordertree.py, orderbook.py), adapted. The licence text is reproduced at the end
+   of this file because the repository has no other copy of it.
+
+2. I-JEPA (Meta Platforms, Inc. and affiliates)
+   Upstream: https://github.com/facebookresearch/ijepa
+   Fork used: https://github.com/ChuaCheowHuan/ijepa
+   Licence: Creative Commons Attribution-NonCommercial 4.0 International.
+   Used in: packages/cda_jepa/third_party/ijepa (git submodule, shipped unchanged).
+   Licence file: packages/cda_jepa/third_party/ijepa/LICENSE. See also packages/cda_jepa/NOTICE.
+   CC BY-NC 4.0 does not permit commercial use of that code.
+
+3. LeJEPA
+   Upstream: https://github.com/rbalestr-lab/lejepa
+   Fork used: https://github.com/ChuaCheowHuan/lejepa
+   Licence: Creative Commons Attribution-NonCommercial 4.0 International.
+   Used in: packages/cda_jepa/third_party/lejepa (git submodule, shipped unchanged).
+   Licence file: packages/cda_jepa/third_party/lejepa/LICENSE. See also packages/cda_jepa/NOTICE.
+   CC BY-NC 4.0 does not permit commercial use of that code.
+
+4. loss-of-plasticity (Shibhansh Dohare)
+   Upstream: https://github.com/shibhansh/loss-of-plasticity
+   Fork used: https://github.com/ChuaCheowHuan/loss-of-plasticity
+   Licence: MIT. Copyright (c) 2024 Shibhansh Dohare.
+   Used in: packages/cda_cbp/third_party/loss-of-plasticity (git submodule, imported as
+   `lop`, not copied). Licence file: packages/cda_cbp/third_party/loss-of-plasticity/LICENSE.
+
+5. disco_rl (DeepMind Technologies Limited)
+   Upstream: https://github.com/google-deepmind/disco_rl
+   Fork used: https://github.com/ChuaCheowHuan/disco_rl (pinned by commit)
+   Licence: Apache License 2.0. Copyright 2025 DeepMind Technologies Limited.
+   Used in: packages/cda_disco_rl/third_party/disco_rl (git submodule, shipped unchanged as
+   the top-level `disco_rl` package of cda-discorl). packages/cda_disco_rl/ itself is
+   Apache-2.0 (packages/cda_disco_rl/LICENSE) and ports mechanisms from disco_rl in
+   PyTorch; see packages/cda_disco_rl/NOTICE. Licence file:
+   packages/cda_disco_rl/third_party/disco_rl/LICENSE.
+
+Submodules are not stored in this repository; `git submodule update --init`
+fetches them at the pinned commits listed in .gitmodules and the tree.
+
+Per-folder licences: packages/cda_jepa/ and packages/cda_cbp/ are MIT (their LICENSE files);
+packages/cda_disco_rl/ is Apache-2.0; packages/cda_rsi/ has no licence file of its own.
+
+------------------------------------------------------------------------------
+OrderBook licence text (item 1)
+------------------------------------------------------------------------------
+
+The MIT License (MIT)
+Copyright (c) 2012 Ash Booth
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Copyright (c) 2013 - Michael Nguyen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

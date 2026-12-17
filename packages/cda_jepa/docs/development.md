@@ -84,5 +84,5 @@ A test belongs here when it fails if this package's code is wrong. Behaviour tha
 `.github/workflows/cda_jepa.yml` checks out the submodules, installs gym-CDA at `GYM_CDA_REF`
 (default `master`) and runs the tests. The job token is read-only, and each action is pinned to a
 commit SHA that Dependabot updates. The ruff steps wait on a workflow edit by the owner
-([#18](https://github.com/ChuaCheowHuan/cda_jepa/issues/18)); `ruff` is pinned in the `test`
+([#18](../../../docs/history/cda_jepa/ISSUE-18.md)); `ruff` is pinned in the `test`
 extra so they can run.
