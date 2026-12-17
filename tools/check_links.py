@@ -8,6 +8,7 @@ Prints one `file:line problem target` per broken link; exits 1 if any.
 import os
 import re
 import sys
+from pathlib import Path
 
 ROOT = (
     os.path.abspath(sys.argv[1])
@@ -72,7 +73,7 @@ def main():
                     dest = (
                         f if not path else os.path.normpath(os.path.join(os.path.dirname(f), path))
                     )
-                    rel = os.path.relpath(f, ROOT)
+                    rel = Path(os.path.relpath(f, ROOT)).as_posix()  # the same output on every OS
                     if not os.path.exists(dest):
                         broken.append(f"{rel}:{i} missing {target}")
                     elif frag and dest.endswith(".md") and frag not in anchors(dest):

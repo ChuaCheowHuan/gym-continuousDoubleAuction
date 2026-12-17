@@ -6,7 +6,14 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
-- **docs/runner.md builds the PC's venv with `scripts/dev_env.py --torch cu132`** (gym-CDA's
+- **The two cloning tests in `tests/test_l0.py` seed torch before building their module.** Its initial
+  weights came from torch's global generator, so they depended on the tests that ran first, and
+  `test_cloning_learns_where_a_limit_order_sits` failed about one run in nine (23 of 200 unseeded
+  inits ended at or below its 0.9 threshold; CI hit 0.852). Seeded, it scores 0.917 on Linux and
+  Windows.
+- **pyflakes is pinned (4.1.0)** in the `dev` extra and in CI, as in cda_cbp, so a pyflakes release
+  cannot change what lint reports; CI installs torch at the version gym-CDA's lock file pins.
+- **docs/runner.md builds the PC's venv with `tools/dev_env.py --torch cu132`** (gym-CDA's
   one-venv script) instead of a twelve-line PowerShell recipe.
 - **cda_rsi has CI.** `.github/workflows/cda_rsi.yml` runs the rule-4 checks on Linux against the
   gym-CDA of the commit under test, with cda_jepa, cda_cbp and cda_disco_rl installed from it, when

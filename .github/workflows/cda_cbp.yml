@@ -106,7 +106,7 @@ jobs:
         # checkout, so it is always the cda-jepa of the commit under test.
         run: |
           python -m pip install --upgrade pip
-          pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu          
+          pip install "$(grep '^torch==' ../../requirements-lock.txt)" --index-url https://download.pytorch.org/whl/cpu          
           if [ "$GYM_CDA_REF" = tree ]; then
             pip install ../..   # gym-CDA from the commit under test
           else

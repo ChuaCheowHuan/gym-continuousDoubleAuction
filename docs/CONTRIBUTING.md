@@ -14,12 +14,12 @@ Python 3.12 is the only version CI tests. One venv holds gym-CDA and every packa
 `packages/`, all editable:
 
 ```bash
-python3.12 scripts/dev_env.py                 # .venv, CPU torch as on CI
-python3.12 scripts/dev_env.py --torch cu132   # or the CUDA build (Windows: py -3.12 ...)
+python3.12 tools/dev_env.py                 # .venv, CPU torch as on CI
+python3.12 tools/dev_env.py --torch cu132   # or the CUDA build (Windows: py -3.12 ...)
 source .venv/bin/activate                     # Windows: .venv\Scripts\Activate.ps1
 ```
 
-`scripts/dev_env.py` checks out the four fork submodules, installs torch, `requirements-lock.txt`,
+`tools/dev_env.py` checks out the four fork submodules, installs torch, `requirements-lock.txt`,
 gym-CDA with its `dev` and `plot` extras and each package with its own, then checks that every
 package imports from the checkout, `pip check` and cda_rsi's evaluator freeze. Run it again to
 update the venv; `--recreate` starts from an empty one and `--check-only` only checks. On
@@ -84,12 +84,31 @@ To run all of this before every push, enable the repository's pre-push hook once
 git config core.hooksPath .githooks
 ```
 
-It runs `scripts/local_ci.py`: gym-CDA's CI steps on every push, and a package's when the push
+It runs `tools/local_ci.py`: gym-CDA's CI steps on every push, and a package's when the push
 changes it or gym-CDA's own code, on the pushed commit, in WSL on Windows ([10_testing.md](10_testing.md) §7).
-`python scripts/local_ci.py --list` shows what a run would cover; `git push --no-verify` skips it
+`python tools/local_ci.py --list` shows what a run would cover; `git push --no-verify` skips it
 once.
 
 What CI runs, job by job, is in [10_testing.md](10_testing.md).
+
+### Pins
+
+Each pinned version has one value. Where a file can read it from one place, it does; where it
+cannot (a package's extras, a workflow step), the copy is kept and `test_pins.py` fails when the
+copies disagree. To move a pin, change it where it is set, run `pytest
+gym_continuousDoubleAuction/test/test_pins.py`, and change each copy it names.
+
+| Pin | Set in | Also, kept equal by `test_pins.py` |
+|---|---|---|
+| torch (CPU, CI and the lock) | `requirements-lock.txt` | read by every workflow, `tools/local_ci.py` and `tools/dev_env.py --torch cpu`; copied in `docker/ml/dockerfile_ray_torch` |
+| torch (CUDA, the GPU PC) | `tools/dev_env.py` (`TORCH["cu132"]`) | none |
+| ruff | `setup.py` (`dev`) | the packages' extras, the workflows' lint steps, `tools/local_ci.py` |
+| pyflakes | `packages/cda_cbp/pyproject.toml` (`dev`) | `cda_rsi`'s `dev` extra, the workflows' lint steps, `tools/local_ci.py` |
+| mypy | `setup.py` (`dev`) | `cda_cbp`'s `dev` extra |
+| gym-CDA ref a package's CI pins | its workflow's `gym_cda_ref` matrix | `tools/local_ci.py` (`--ci-pins`); cda_cbp's `gymcda` extra |
+
+The packages' `gymcda` extras pin gym-CDA by commit: 2.7.0 (`1e35ea0`) for cda_jepa, cda_cbp and
+cda_disco_rl, and `cf807c3` for cda_rsi, which needs `informed_traders.size_mode` (gym-CDA PR 417).
 
 ## 4. Documentation
 

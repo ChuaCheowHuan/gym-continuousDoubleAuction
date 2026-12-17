@@ -1,4 +1,4 @@
-"""scripts/dev_env.py: one venv with gym-CDA and every package under packages/, editable.
+"""tools/dev_env.py: one venv with gym-CDA and every package under packages/, editable.
 
 The plan (which pip commands, with which settings) is pure, so it is checked here without
 installing anything; CONTRIBUTING §1 and cda_rsi's docs/runner.md say how it is run.
@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "dev_env.py"
+SCRIPT = ROOT / "tools" / "dev_env.py"
 
 
 @pytest.fixture(scope="module")

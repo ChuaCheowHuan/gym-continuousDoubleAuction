@@ -71,10 +71,10 @@ so a CRLF checkout refuses to score. The venv, once, from the checkout (PowerShe
 
 ```powershell
 git config core.autocrlf false
-py -3.12 scripts/dev_env.py --torch cu132
+py -3.12 tools/dev_env.py --torch cu132
 ```
 
-[scripts/dev_env.py](../../../scripts/dev_env.py) builds `.venv` with gym-CDA and all four
+[tools/dev_env.py](../../../tools/dev_env.py) builds `.venv` with gym-CDA and all four
 packages, editable, and checks it, the evaluator digest included; `--check-only` checks it again
 later. It turns pip's cache off (pip hung writing it on this PC) and keeps the `lejepa` extra's
 git checkout LF, as cda_jepa's byte check expects. To move a queue onto the runner:

@@ -23,8 +23,12 @@ from typing import Iterator, Optional
 
 try:
     import fcntl
-except ImportError:  # pragma: no cover - Windows has no fcntl; the takeover is then unserialised
+except ImportError:  # pragma: no cover - Windows has no fcntl: the guard uses msvcrt there
     fcntl = None  # type: ignore[assignment]
+try:
+    import msvcrt
+except ImportError:  # pragma: no cover - POSIX
+    msvcrt = None  # type: ignore[assignment]
 
 from gym_continuousDoubleAuction.logging_setup import get_logger
 
@@ -147,18 +151,35 @@ class RunLock:
 
         Without it two runs that read the same stale lock both pass the check, the first
         removes it and creates its own, and the second removes that one and creates its own:
-        both hold the folder. The OS drops the `flock` if its holder dies, so the guard itself
+        both hold the folder. On POSIX the guard is an `flock`; on Windows, which has no
+        `fcntl`, a byte-range lock on the same file (`msvcrt.locking`), so the takeover is
+        serialised there too. The OS drops either lock if its holder dies, so the guard itself
         cannot go stale.
         """
-        if fcntl is None:  # pragma: no cover
+        if fcntl is not None:
+            with open(self._guard_path, "a") as fh:
+                fcntl.flock(fh, fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(fh, fcntl.LOCK_UN)
+            return
+        if msvcrt is None:  # pragma: no cover - neither: nothing to serialise with
             yield
             return
-        with open(self._guard_path, "a") as fh:
-            fcntl.flock(fh, fcntl.LOCK_EX)
+        with open(self._guard_path, "a+") as fh:  # pragma: no cover - Windows only
+            fh.seek(0)
+            while True:  # wait for the lock, as `flock` does (LK_LOCK gives up after 10 s)
+                try:
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    time.sleep(0.05)
             try:
                 yield
             finally:
-                fcntl.flock(fh, fcntl.LOCK_UN)
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
 
     # ---- the API ----
 

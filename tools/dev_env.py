@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Build (or update) one venv with gym-CDA and every package under packages/, all editable.
 
-    python3.12 scripts/dev_env.py                  # .venv, CPU torch (as the lock file and CI)
-    py -3.12 scripts/dev_env.py --torch cu132      # the CUDA build used on the GPU PC
-    python scripts/dev_env.py --recreate           # start from an empty venv
-    python scripts/dev_env.py --check-only         # verify an existing venv, install nothing
+    python3.12 tools/dev_env.py                  # .venv, CPU torch (as the lock file and CI)
+    py -3.12 tools/dev_env.py --torch cu132      # the CUDA build used on the GPU PC
+    python tools/dev_env.py --recreate           # start from an empty venv
+    python tools/dev_env.py --check-only         # verify an existing venv, install nothing
 
 It checks out the four fork submodules (LF, so they are byte-identical to the forks), creates
 the venv with this interpreter (Python 3.12), installs torch, the lock file without its torch
@@ -40,10 +40,11 @@ PACKAGE_EXTRAS = {
     "cda_rsi": "dev,live,calibrate",
 }
 
-# torch build -> (default version, index). cpu is what requirements-lock.txt and CI use; cu132 is
-# the CUDA build verified on the GPU PC (2026-12-17). --torch-version overrides the version.
+# torch build -> (default version, index). cpu takes the version requirements-lock.txt pins (the
+# one place torch is pinned, as on CI); cu132 is the CUDA build verified on the GPU PC
+# (2026-12-17). --torch-version overrides either.
 TORCH = {
-    "cpu": ("2.13.0", "https://download.pytorch.org/whl/cpu"),
+    "cpu": (None, "https://download.pytorch.org/whl/cpu"),
     "cu132": ("2.15.0", "https://download.pytorch.org/whl/cu132"),
 }
 
@@ -70,8 +71,19 @@ def lock_without_torch(text: str) -> str:
     )
 
 
-def torch_install(py: Path, variant: str, version: Optional[str]) -> list[str]:
+def lock_torch(lock: Path) -> str:
+    """The version requirements-lock.txt pins torch to."""
+    for line in lock.read_text().splitlines():
+        if line.startswith("torch=="):
+            return line.strip().split("==", 1)[1]
+    sys.exit(f"no torch== line in {lock}")
+
+
+def torch_install(
+    py: Path, variant: str, version: Optional[str], lock: Path = ROOT / "requirements-lock.txt"
+) -> list[str]:
     default, index = TORCH[variant]
+    default = default or lock_torch(lock)
     return [str(py), "-m", "pip", "install", f"torch=={version or default}", "--index-url", index]
 
 

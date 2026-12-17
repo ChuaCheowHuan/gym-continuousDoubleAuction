@@ -12,6 +12,7 @@ most 2 CPUs with 1 GPU, at least 1 CPU with 0 GPUs.
 
 import dataclasses
 import json
+import os
 import shutil
 
 import pytest
@@ -186,7 +187,8 @@ class TestApply:
         )
         cfg = runtime.apply(TrainConfig(), runtime.resolve(platform="local", use_gpu=False))
         assert cfg.log_base_dir == "/tmp/cda_results"
-        assert cfg.checkpoint_dir == "/tmp/cda_results/chkpt"
+        # checkpoint_dir is os.path.abspath(join(log_base_dir, "chkpt")): C:\tmp\... on Windows
+        assert cfg.checkpoint_dir == os.path.abspath(os.path.join("/tmp/cda_results", "chkpt"))
         assert cfg.episode_data_dir == "/tmp/cda_eps"
 
     def test_null_roots_leave_the_configured_paths_alone(self, no_cuda):
