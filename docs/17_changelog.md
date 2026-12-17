@@ -5136,3 +5136,12 @@ trading, and the observation carried order flow only as per-frame sums.
 - **The packages' CI runs here.** `.github/workflows/cda_jepa.yml`, `cda_cbp.yml` and
   `cda_discorl.yml` moved from `packages/*/.github/` (where GitHub never runs them) to the root,
   each limited to changes under its package; the root `dependabot.yml` keeps their action pins.
+
+## 140. One venv for gym-CDA and the four packages; cda_rsi's PC tooling follows (2026-12-17)
+
+- **`dev` installs ruff 0.17.4** (was 0.17.1), the version cda_jepa, cda_cbp, cda_disco_rl and
+  cda_rsi pin, so one venv with all of them holds one ruff. `ruff format --check .` is unchanged.
+- **cda_rsi runs on the PC from this checkout.** Its Windows scripts and docs name the checkout's
+  `.venv`, `packages\cda_rsi` and `gym_CDA\runs` instead of the retired `rsi_venv`, `rsi_src` and
+  `rsi_runs`; its `docs/runner.md` says how that venv is built, and the run watchdog that ran on
+  the PC is now `packages/cda_rsi/scripts/windows/rsi_watchdog.py`, with a test.

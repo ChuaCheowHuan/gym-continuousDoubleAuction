@@ -140,7 +140,7 @@ setup(
             "hypothesis>=6.100",
             "pytest-cov>=5",
             "mypy>=1.10",
-            "ruff==0.17.1",
+            "ruff==0.17.4",
         ],
     },
 )

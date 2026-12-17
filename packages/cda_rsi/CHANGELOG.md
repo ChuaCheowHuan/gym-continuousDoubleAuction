@@ -6,6 +6,13 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **The PC runs from the gym-CDA checkout and its `.venv`.** `rsi_src`, `rsi_venv` and `rsi_runs` are
+  retired: `run_queue.ps1`, `register_task.ps1` and `queue.example.json` default to
+  `gym-continuousDoubleAuction\.venv` and `packages\cda_rsi`, outputs go to `gym_CDA\runs`, and
+  docs/runner.md says how the venv (gym-CDA and all four packages) is built. The run watchdog that
+  ran on the PC since 2026-12-10 is `scripts/windows/rsi_watchdog.py` (with
+  `register_watchdog.ps1` and `tests/test_watchdog.py`). The development install takes cda_rsi from
+  `packages/cda_rsi` and clones with `core.autocrlf=false`, which the evaluator's byte check needs.
 - **This package lives in gym-CDA's repository, under `packages/cda_rsi`** (gym-CDA PR 420),
   with its history. The install commands name `git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_rsi`,
   links to the other packages are relative, and the recorder clones gym-CDA and runs from
