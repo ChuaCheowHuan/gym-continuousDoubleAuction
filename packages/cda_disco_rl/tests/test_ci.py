@@ -4,7 +4,10 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKFLOW = ROOT / ".github" / "workflows" / "cda_discorl.yml"
+# The package lives in gym-CDA's repository under packages/cda_disco_rl; GitHub runs workflows
+# and reads Dependabot's config only from the repository root.
+REPO = ROOT.parent.parent
+WORKFLOW = REPO / ".github" / "workflows" / "cda_discorl.yml"
 
 
 def test_the_token_is_read_only():
@@ -29,5 +32,5 @@ def test_every_job_has_a_timeout():
 
 
 def test_dependabot_keeps_the_pins_current():
-    config = (ROOT / ".github" / "dependabot.yml").read_text()
+    config = (REPO / ".github" / "dependabot.yml").read_text()
     assert 'package-ecosystem: "github-actions"' in config

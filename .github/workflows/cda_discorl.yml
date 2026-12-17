@@ -5,8 +5,16 @@ name: cda_discorl
 
 on:
   push:
-    branches: [main]
+    branches: [master]
+    paths:
+      - "packages/cda_disco_rl/**"
+      - ".github/workflows/cda_discorl.yml"
+      - ".gitmodules"
   pull_request:
+    paths:
+      - "packages/cda_disco_rl/**"
+      - ".github/workflows/cda_discorl.yml"
+      - ".gitmodules"
   workflow_dispatch:
     inputs:
       gym_cda_ref:
@@ -16,6 +24,11 @@ on:
 # The job only reads the repository; a default token would carry more scope.
 permissions:
   contents: read
+
+# The package lives in packages/cda_disco_rl; every `run:` step starts there.
+defaults:
+  run:
+    working-directory: packages/cda_disco_rl
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -40,10 +53,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # DeepMind's disco_rl (the ChuaCheowHuan/disco_rl fork), pinned and
-          # shipped unchanged as the top-level package `disco_rl`.
-          submodules: true
+
+      - name: Fetch this package's submodules
+        # DeepMind's disco_rl (the ChuaCheowHuan/disco_rl fork), pinned and
+        # shipped unchanged as the top-level package `disco_rl`.
+        run: git submodule update --init third_party/disco_rl
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

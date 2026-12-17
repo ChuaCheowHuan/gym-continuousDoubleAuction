@@ -5,8 +5,16 @@ name: cda_cbp
 
 on:
   push:
-    branches: [main]
+    branches: [master]
+    paths:
+      - "packages/cda_cbp/**"
+      - ".github/workflows/cda_cbp.yml"
+      - ".gitmodules"
   pull_request:
+    paths:
+      - "packages/cda_cbp/**"
+      - ".github/workflows/cda_cbp.yml"
+      - ".gitmodules"
   workflow_dispatch:
     inputs:
       gym_cda_ref:
@@ -22,9 +30,14 @@ permissions:
 
 env:
   # Pinned to a commit, so a green run is reproducible and an upstream change
-  # cannot turn main red with no commit here. The scheduled run and the
+  # cannot turn master red with no commit here. The scheduled run and the
   # workflow_dispatch input override it; docs/development.md says how to move it.
   GYM_CDA_REF: ${{ inputs.gym_cda_ref || (github.event_name == 'schedule' && 'master' || '3ae05e01317b9c65d97ce7eb4832696478415438') }}
+
+# The package lives in packages/cda_cbp; every `run:` step starts there.
+defaults:
+  run:
+    working-directory: packages/cda_cbp
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -37,9 +50,10 @@ jobs:
     steps:
       # Pinned by SHA; Dependabot keeps the pins current (.github/dependabot.yml).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The authors' loss-of-plasticity code, shipped unchanged as `lop`.
-          submodules: true
+
+      - name: Fetch this package's submodules
+        # The authors' loss-of-plasticity code, shipped unchanged as `lop`.
+        run: git submodule update --init third_party/loss-of-plasticity
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -61,9 +75,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The authors' loss-of-plasticity code, shipped unchanged as `lop`.
-          submodules: true
+
+      - name: Fetch this package's submodules
+        # The authors' loss-of-plasticity code, shipped unchanged as `lop`.
+        run: git submodule update --init third_party/loss-of-plasticity
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -77,9 +92,11 @@ jobs:
           pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@${GYM_CDA_REF}"
           pip install -e ".[test,dev]"
 
-      - name: Track cda-jepa's main branch (scheduled drift check)
+      # cda-jepa lives in this repository (packages/cda_jepa). The scheduled run tests against
+      # this checkout's copy, master, instead of the pin in pyproject.toml.
+      - name: Track cda-jepa on master (scheduled drift check)
         if: github.event_name == 'schedule'
-        run: pip install --force-reinstall --no-deps "cda-jepa @ git+https://github.com/ChuaCheowHuan/cda_jepa@main"
+        run: pip install --force-reinstall --no-deps ../cda_jepa
       - name: Types
         run: mypy cda_cbp/cbp.py
 
