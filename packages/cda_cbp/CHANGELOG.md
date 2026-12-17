@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **`lop`'s `AdamGnT` is used as it is; `CBPAdamGnT` is gone.** It subclassed `AdamGnT` with a
+  copy of its `step`, changed only to cache the two beta scalars per param group (#16, #24). `lop`
+  code is called from here, never copied in, so the Learner registers `lop.utils.AdamGnT` itself
+  and `cda_cbp/optim.py` and `tests/test_adam_gnt_optim.py` are removed. The maths and the
+  optimiser state are unchanged, so checkpoints load as before; #24's saving (two scalar
+  allocations per parameter per step, visible only on a GPU learner) goes. `tests/test_lop.py`
+  checks that no class here extends a `lop` class.
 - **This package lives in gym-CDA's repository, under `packages/cda_cbp`** (gym-CDA PR 420),
   with its history. The install commands name `git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_cbp`;
   CI is gym-CDA's `.github/workflows/cda_cbp.yml`.

@@ -59,14 +59,13 @@ third_party/loss-of-plasticity checkout <sha>`, commit the submodule, and let CI
 | `test_cbp_recurrent.py` | CBP on an LSTM core under `scope: "recurrent"` |
 | `test_wiring.py` | A real gym-CDA `Algorithm`: composition over the encoder's Learner and outermost, real updates, metrics-only, checkpoint state (including the RNG and update counter), a real save and restore, and the resume guards |
 | `test_lop_reference.py` | Step by step against the authors' `lop.algos.gnt.GnT` on the same network, data and `AdamGnT`: the same units replaced, ages, utility ranking, network and Adam state (timestep included) |
-| `test_adam_gnt_optim.py` | `CBPAdamGnT` matches `AdamGnT` step by step, and builds its beta scalars once per param group rather than once per parameter |
 | `test_extension.py` | The package as gym-CDA sees it: discovery, defaults (and the two legacy ones), validation through `TrainConfig`, legacy settings; gym-CDA is never required by name, and the import check refuses a missing or out-of-range gym-CDA (#44) |
 | `test_algorithms.py` | gym-CDA's `algorithm` menu (2.4 and later): CBP declares every entry except those in `NOT_DECLARED` (SAC), which gym-CDA refuses, and one real APPO and one real IMPALA iteration compose its Learner, attach only the trainable modules' four layers (not APPO's target copies) and replace units |
-| `test_lop.py` | The `lop` modules used import, are the pinned submodule's files unchanged, and `lop.envs` is not installed |
+| `test_lop.py` | The `lop` modules used import, are the pinned submodule's files unchanged, `lop.envs` is not installed, and no class here extends a `lop` class (its code is called, never copied in) |
 | `test_count_rule.py` | The `arxiv` counter grows by `n_l · ρ` and `lop`'s by the eligible count, both replace every whole unit it holds, a missing `count_rule` means `nature` (whose one-per-step cap is in `test_cbp.py`), `nature`'s counter holds at most one pending unit (#26), and the init bound is `lop`'s `get_layer_bound` |
 | `test_extra_heads.py` | Heads another extension declares in `extra_trunk_heads` are consumers of the trunk's last layer, on MLP and LSTM trunks, and a replacement zeroes the unit in each |
 | `test_adam_gnt.py` | `AdamGnT`'s per-weight timestep is reset with the moments for exactly the replaced slices, torch Adam is left alone, a missing `optimizer` means `torch_adam`, and a real `Algorithm` builds the optimiser asked for |
-| `test_optimizer_ownership.py` | The base registers exactly one default torch Adam; CBP replaces it with `CBPAdamGnT`, and a base that registers a second optimizer is refused (#22) |
+| `test_optimizer_ownership.py` | The base registers exactly one default torch Adam; CBP replaces it with the authors' `AdamGnT` itself, and a base that registers a second optimizer is refused (#22) |
 | `test_docs.py` | The settings table matches `DEFAULTS`, and every relative link resolves |
 
 The tests that build an `Algorithm` share one Ray session (`ray_session` in `tests/conftest.py`),
@@ -94,7 +93,7 @@ This package relies on gym-CDA for:
   `get_optimizers_for_module`, plus the optimizer registry (`_module_optimizers`,
   `_named_optimizers`, `_optimizer_parameters`, `_optimizer_lr_schedules`). A replacing run with
   `optimizer: "adam_gnt"` lets the base register first, requires exactly one default
-  `torch.optim.Adam` with one param group, removes it and registers `CBPAdamGnT` over the same
+  `torch.optim.Adam` with one param group, removes it and registers `lop`'s `AdamGnT` over the same
   parameters (#15, #21 option 3, #22). A second optimizer or param group raises instead of being
   silently bypassed.
 
