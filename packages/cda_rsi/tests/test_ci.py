@@ -1,7 +1,8 @@
-"""cda_rsi's CI workflow: read-only, pinned, bounded, and run with what the package offers.
+"""cda_rsi's CI workflow: bounded, and run with what the package offers.
 
 The workflow is the repository root's `.github/workflows/cda_rsi.yml` (GitHub runs workflows
-and reads Dependabot's config only from the root of gym-CDA's repository).
+only from the root of gym-CDA's repository). Its read-only token and SHA-pinned actions are
+checked for every workflow by gym-CDA's `test_ci_configuration.py`.
 """
 
 import re
@@ -10,20 +11,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 REPO = ROOT.parent.parent
 WORKFLOW = REPO / ".github" / "workflows" / "cda_rsi.yml"
-
-
-def test_the_token_is_read_only():
-    text = WORKFLOW.read_text()
-    assert re.search(r"^permissions:\s*\n\s+contents:\s*read\s*$", text, flags=re.M)
-
-
-def test_every_action_is_pinned_to_a_commit():
-    """A movable tag lets the action's owner change what CI runs."""
-    uses = re.findall(r"^\s*-\s*uses:\s*(\S+)(?:\s+#.*)?$", WORKFLOW.read_text(), flags=re.M)
-    assert uses
-    for action in uses:
-        ref = action.rsplit("@", 1)[-1]
-        assert re.fullmatch(r"[0-9a-f]{40}", ref), action
 
 
 def test_every_job_has_a_timeout():
@@ -47,8 +34,3 @@ def test_it_runs_the_checks_of_rule_4():
     assert "python -m pytest -q" in text
     assert "ruff format --check ." in text
     assert "pyflakes cda_rsi tests" in text
-
-
-def test_dependabot_keeps_the_pins_current():
-    config = (REPO / ".github" / "dependabot.yml").read_text()
-    assert 'package-ecosystem: "github-actions"' in config
