@@ -91,6 +91,25 @@ once.
 
 What CI runs, job by job, is in [10_testing.md](10_testing.md).
 
+### Pins
+
+Each pinned version has one value. Where a file can read it from one place, it does; where it
+cannot (a package's extras, a workflow step), the copy is kept and `test_pins.py` fails when the
+copies disagree. To move a pin, change it where it is set, run `pytest
+gym_continuousDoubleAuction/test/test_pins.py`, and change each copy it names.
+
+| Pin | Set in | Also, kept equal by `test_pins.py` |
+|---|---|---|
+| torch (CPU, CI and the lock) | `requirements-lock.txt` | read by every workflow, `tools/local_ci.py` and `tools/dev_env.py --torch cpu`; copied in `docker/ml/dockerfile_ray_torch` |
+| torch (CUDA, the GPU PC) | `tools/dev_env.py` (`TORCH["cu132"]`) | none |
+| ruff | `setup.py` (`dev`) | the packages' extras, the workflows' lint steps, `tools/local_ci.py` |
+| pyflakes | `packages/cda_cbp/pyproject.toml` (`dev`) | `cda_rsi`'s `dev` extra, the workflows' lint steps, `tools/local_ci.py` |
+| mypy | `setup.py` (`dev`) | `cda_cbp`'s `dev` extra |
+| gym-CDA ref a package's CI pins | its workflow's `gym_cda_ref` matrix | `tools/local_ci.py` (`--ci-pins`); cda_cbp's `gymcda` extra |
+
+The packages' `gymcda` extras pin gym-CDA by commit: 2.7.0 (`1e35ea0`) for cda_jepa, cda_cbp and
+cda_disco_rl, and `cf807c3` for cda_rsi, which needs `informed_traders.size_mode` (gym-CDA PR 417).
+
 ## 4. Documentation
 
 Everything except `README.md` lives in `docs/`; its [index](map.md) says which document owns

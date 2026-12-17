@@ -6,6 +6,8 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **pyflakes is pinned (4.1.0)** in the `dev` extra and in CI, as in cda_cbp, so a pyflakes release
+  cannot change what lint reports; CI installs torch at the version gym-CDA's lock file pins.
 - **docs/runner.md builds the PC's venv with `tools/dev_env.py --torch cu132`** (gym-CDA's
   one-venv script) instead of a twelve-line PowerShell recipe.
 - **cda_rsi has CI.** `.github/workflows/cda_rsi.yml` runs the rule-4 checks on Linux against the

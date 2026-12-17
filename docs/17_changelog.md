@@ -5202,3 +5202,24 @@ trading, and the observation carried order flow only as per-frame sums.
   of a twelve-line PowerShell recipe.
 - `test_dev_env.py` (6 tests): unit suite 2,265, suite 2,405;
   [14](14_perspective_ai_engineer.md)'s code size 124,385 lines across 553 files.
+
+## 145. The suite passes natively on Windows; pins in one place; tools/ only (2026-12-17)
+
+- **A stale-lock takeover is serialised on Windows too.** `run_lock`'s guard was an
+  `fcntl.flock`, which Windows does not have, so there it did nothing and two runs that found
+  the same stale lock could both take it over (the race #296 closed on POSIX). On Windows it now
+  takes a byte-range lock on the same guard file (`msvcrt.locking`), waiting as `flock` does.
+  `TestTwoRunsFindingTheSameStaleLock` failed on Windows and passes now.
+- **Three tests passed only on POSIX.** `tools/check_links.py` printed `docs\CONTRIBUTING.md` on
+  Windows; it prints repo-relative paths with `/` everywhere now. `test_an_absolute_root_is_respected`
+  and `test_output_roots_are_applied` expected `/content/...` and `/tmp/...` back from paths that are
+  made absolute with `os.path.abspath` on purpose (`C:\content\...` on Windows); they expect
+  `abspath`'s result now. With these four, the unit suite has no Windows-only failures.
+- **`tools/` is the one tooling folder:** `scripts/local_ci.py` and `scripts/dev_env.py` moved
+  there (with their history), and `test_lint` now covers them.
+- **Pins** ([CONTRIBUTING](CONTRIBUTING.md) §3): torch is pinned only in `requirements-lock.txt`,
+  which the workflows and `tools/` read; pyflakes is pinned (4.1.0) wherever it is installed;
+  gym-CDA's `dev` extra pins mypy 2.4.1, as cda_cbp does; cda_jepa's local `--ci-pins` ref is the
+  commit's own gym-CDA, as its workflow. `test_pins.py` (9 tests) keeps every copy equal: unit
+  suite 2,274, suite 2,414; [14](14_perspective_ai_engineer.md)'s code size 124,817 lines across
+  556 files.
