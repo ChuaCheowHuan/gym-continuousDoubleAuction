@@ -10,11 +10,23 @@ on:
       - "packages/cda_disco_rl/**"
       - ".github/workflows/cda_discorl.yml"
       - ".gitmodules"
+      # gym-CDA's own code: the package is tested against the gym-CDA beside it
+      - "gym_continuousDoubleAuction/**"
+      - "config/**"
+      - "setup.py"
+      - "pyproject.toml"
+      - "MANIFEST.in"
   pull_request:
     paths:
       - "packages/cda_disco_rl/**"
       - ".github/workflows/cda_discorl.yml"
       - ".gitmodules"
+      # gym-CDA's own code: the package is tested against the gym-CDA beside it
+      - "gym_continuousDoubleAuction/**"
+      - "config/**"
+      - "setup.py"
+      - "pyproject.toml"
+      - "MANIFEST.in"
   workflow_dispatch:
     inputs:
       gym_cda_ref:
@@ -41,11 +53,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The pinned tag is the gate: it is what a release is tested against.
-        # master runs alongside it, so a break there shows up here rather than
-        # in a user's run; it is not required to pass (#20).
-        gym_cda_ref: ["v2.3.0", "master"]
-    continue-on-error: ${{ matrix.gym_cda_ref == 'master' }}
+        # The pinned tag is what a release is tested against. tree is the gym-CDA of this
+        # commit: in one repository it is the newest gym-CDA, and a break there is this
+        # change's to fix, so it gates too (it replaced the non-blocking master job of #20).
+        gym_cda_ref: ["v2.3.0", "tree"]
     env:
       # The gym-CDA ref carrying the extension point this package needs. A
       # `workflow_dispatch` run can name another one.
@@ -77,7 +88,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu          
-          pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@${GYM_CDA_REF}"
+          if [ "$GYM_CDA_REF" = tree ]; then
+            pip install ../..   # gym-CDA from the commit under test
+          else
+            pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@${GYM_CDA_REF}"
+          fi
           pip install ".[test]"
 
       - name: Tests, including one real training iteration

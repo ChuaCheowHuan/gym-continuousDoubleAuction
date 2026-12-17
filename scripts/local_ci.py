@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run the CI of what a push changes, locally, before it is pushed (.githooks/pre-push).
 
-Areas and what triggers them (as the workflows' `paths` filters do):
+Areas and what triggers them (as the workflows' `paths` filters do; a change to gym-CDA's own
+code, setup.py, pyproject.toml, MANIFEST.in or config/, runs every package too):
   gym-cda       every push                                         .github/workflows/tests.yml
   cda_jepa      packages/cda_jepa/, its workflow, .gitmodules      .github/workflows/cda_jepa.yml
   cda_cbp       packages/cda_cbp/ or cda_jepa/, workflow, .gitmodules  .github/workflows/cda_cbp.yml
@@ -113,8 +114,19 @@ def packaging(area: Area, py: Path, src: Path) -> None:
         sh([str(cpy), "-c", CLEAN_ENV_CHECK], cwd=elsewhere)
 
 
+# gym-CDA's own code: every package is tested against the gym-CDA beside it, so a change here
+# runs every package, as each package's workflow does.
+GYM_CDA_PATHS = (
+    "gym_continuousDoubleAuction/",
+    "config/",
+    "setup.py",
+    "pyproject.toml",
+    "MANIFEST.in",
+)
+
+
 def _pkg(name: str, *extra: str) -> tuple[str, ...]:
-    return (f"packages/{name}/",) + extra
+    return (f"packages/{name}/",) + extra + GYM_CDA_PATHS
 
 
 AREAS: dict[str, Area] = {
