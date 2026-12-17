@@ -6,7 +6,7 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
-- **docs/runner.md builds the PC's venv with `scripts/dev_env.py --torch cu132`** (gym-CDA's
+- **docs/runner.md builds the PC's venv with `tools/dev_env.py --torch cu132`** (gym-CDA's
   one-venv script) instead of a twelve-line PowerShell recipe.
 - **cda_rsi has CI.** `.github/workflows/cda_rsi.yml` runs the rule-4 checks on Linux against the
   gym-CDA of the commit under test, with cda_jepa, cda_cbp and cda_disco_rl installed from it, when

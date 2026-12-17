@@ -20,11 +20,11 @@ On Windows the checks run in WSL (LOCAL_CI_WSL_DISTRO, default Ubuntu), which is
 CI runners, so Windows-only failures (POSIX paths, Linux sandboxing) do not block a push.
 --native runs them on this machine instead.
 
-    python scripts/local_ci.py              # what HEAD changes since origin/master
-    python scripts/local_ci.py --all        # every area
-    python scripts/local_ci.py --only cda_rsi cda_cbp
-    python scripts/local_ci.py --list       # show the areas, run nothing
-    python scripts/local_ci.py --reinstall  # rebuild the environments first
+    python tools/local_ci.py              # what HEAD changes since origin/master
+    python tools/local_ci.py --all        # every area
+    python tools/local_ci.py --only cda_rsi cda_cbp
+    python tools/local_ci.py --list       # show the areas, run nothing
+    python tools/local_ci.py --reinstall  # rebuild the environments first
 
 Bypass for one push: `git push --no-verify` or SKIP_LOCAL_CI=1.
 """
@@ -303,7 +303,7 @@ def parse_hook_input(text: str) -> list[tuple[str, Optional[str]]]:
 def wsl_command(
     distro: str, wsl_root: str, areas: Sequence[str], extra: Sequence[str]
 ) -> list[str]:
-    head = ["wsl.exe", "-d", distro, "--cd", wsl_root, "--", "python3.12", "scripts/local_ci.py"]
+    head = ["wsl.exe", "-d", distro, "--cd", wsl_root, "--", "python3.12", "tools/local_ci.py"]
     return head + ["--native", "--only", *areas, *extra]
 
 

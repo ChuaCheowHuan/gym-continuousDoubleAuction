@@ -1,4 +1,4 @@
-"""scripts/local_ci.py: the pre-push check runs the CI of what a push changes.
+"""tools/local_ci.py: the pre-push check runs the CI of what a push changes.
 
 gym-CDA's own suite runs on every push, as `tests.yml` does. A package runs when its folder,
 its workflow or `.gitmodules` changes, as its workflow's `paths` filter does; cda_cbp also runs
@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "local_ci.py"
+SCRIPT = ROOT / "tools" / "local_ci.py"
 
 
 @pytest.fixture(scope="module")
@@ -130,7 +130,7 @@ def test_windows_hands_the_run_to_wsl(local_ci):
     assert argv[5:] == [
         "--",
         "python3.12",
-        "scripts/local_ci.py",
+        "tools/local_ci.py",
         "--native",
         "--only",
         "cda_rsi",

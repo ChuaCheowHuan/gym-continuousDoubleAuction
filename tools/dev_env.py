@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Build (or update) one venv with gym-CDA and every package under packages/, all editable.
 
-    python3.12 scripts/dev_env.py                  # .venv, CPU torch (as the lock file and CI)
-    py -3.12 scripts/dev_env.py --torch cu132      # the CUDA build used on the GPU PC
-    python scripts/dev_env.py --recreate           # start from an empty venv
-    python scripts/dev_env.py --check-only         # verify an existing venv, install nothing
+    python3.12 tools/dev_env.py                  # .venv, CPU torch (as the lock file and CI)
+    py -3.12 tools/dev_env.py --torch cu132      # the CUDA build used on the GPU PC
+    python tools/dev_env.py --recreate           # start from an empty venv
+    python tools/dev_env.py --check-only         # verify an existing venv, install nothing
 
 It checks out the four fork submodules (LF, so they are byte-identical to the forks), creates
 the venv with this interpreter (Python 3.12), installs torch, the lock file without its torch

@@ -14,7 +14,7 @@ pip install -e 'gym-continuousDoubleAuction/packages/cda_rsi[dev]'  # [calibrate
 
 Clone with `core.autocrlf=false` (or set it in an existing clone and check out again): the
 evaluator's freeze check hashes its files' bytes, so a CRLF checkout on Windows refuses to score.
-One venv with gym-CDA and all four packages: `python3.12 scripts/dev_env.py` from the
+One venv with gym-CDA and all four packages: `python3.12 tools/dev_env.py` from the
 repository root (`--torch cu132` on the PC, [runner.md](runner.md)).
 
 The evaluator needs gym-CDA 2.6 or later (the `trade_history` key its protocol sets, gym-CDA
