@@ -6,6 +6,10 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **This package lives in gym-CDA's repository, under `packages/cda_rsi`** (gym-CDA PR 420),
+  with its history. The install commands name `git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_rsi`,
+  links to the other packages are relative, and the recorder clones gym-CDA and runs from
+  `packages/cda_rsi`.
 - **Phase A and stage 1 of the pure-RL roadmap** (2026-12-13, built, not run). Five gym-CDA
   extensions in `cda_rsi/l0/`: `rsi_fundreward` (reward at the fundamental every step with the
   ramped order charge Huan chose), `rsi_takeonly` (pass / market buy / market sell only),

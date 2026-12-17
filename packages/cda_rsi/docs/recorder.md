@@ -141,8 +141,8 @@ the recorder never touches the checkout or `rsi_venv` a training run is using.
 
    ```powershell
    cd C:\Users\User\Documents\Code\GitHub\gym_CDA
-   git clone https://github.com/ChuaCheowHuan/cda_rsi cda_rsi_rec
-   cd cda_rsi_rec
+   git clone https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction cda_rsi_rec
+   cd cda_rsi_rec\packages\cda_rsi
    py -3.12 -m venv rec_venv
    rec_venv\Scripts\python -m pip install -e ".[live]"
    ```

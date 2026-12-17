@@ -12,20 +12,22 @@ tests/                       pytest; `python -m pytest -q`
 CLAUDE.md, .claude/skills/   rules and skills for coding agents working here
 third_party/ijepa            I-JEPA, a git submodule, installed unchanged as `src`
 third_party/lejepa           LeJEPA, a git submodule; installed only by the `lejepa` extra
-.github/workflows/cda_jepa.yml  CI
+../../.github/workflows/cda_jepa.yml  CI, at the repository root (it runs when packages/cda_jepa changes)
 ```
 
 ## Install for development
 
-gym-CDA is not on PyPI and is not a requirement by name (gym-CDA #400). Install it first (CPU
+gym-CDA is not on PyPI and is not a requirement by name (gym-CDA #400). This package lives in
+gym-CDA's repository, under `packages/cda_jepa`, so install gym-CDA from that same clone first (CPU
 torch is enough), then this package without the `gymcda` extra, which would replace that checkout
 with the pinned commit:
 
 ```bash
 pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
-pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction"
-git clone --recurse-submodules https://github.com/ChuaCheowHuan/cda_jepa
-cd cda_jepa
+git clone --recurse-submodules https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction
+cd gym-continuousDoubleAuction
+pip install -e .
+cd packages/cda_jepa
 pip install -e ".[test]"
 python -m pytest -q
 ruff check . && ruff format --check .
@@ -81,7 +83,8 @@ A test belongs here when it fails if this package's code is wrong. Behaviour tha
 
 ## CI
 
-`.github/workflows/cda_jepa.yml` checks out the submodules, installs gym-CDA at `GYM_CDA_REF`
+`.github/workflows/cda_jepa.yml`, at the repository root, runs when `packages/cda_jepa` changes. It
+fetches this package's two submodules, installs gym-CDA at `GYM_CDA_REF`
 (default `master`) and runs the tests. The job token is read-only, and each action is pinned to a
 commit SHA that Dependabot updates. The ruff steps wait on a workflow edit by the owner
 ([#18](../../../docs/history/cda_jepa/ISSUE-18.md)); `ruff` is pinned in the `test`

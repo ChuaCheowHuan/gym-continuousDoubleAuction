@@ -9,22 +9,24 @@ cda_cbp/cbp.py        the algorithm; imports no RLlib, so the formulas test with
 cda_cbp/learner.py    CBPLearnerMixin: hooks, apply_gradients, metrics, get/set_state
 tests/                pytest; `python -m pytest -q`
 third_party/loss-of-plasticity  the authors' code, a git submodule, installed unchanged as `lop`
-.github/workflows/cda_cbp.yml  CI
+../../.github/workflows/cda_cbp.yml  CI, at the repository root (it runs when packages/cda_cbp changes)
 .claude/skills/                 agent skills (below)
 CLAUDE.md                       rules for agents working here
 ```
 
 ## Install for development
 
-gym-CDA is not on PyPI and is not a requirement by name (gym-CDA #400). Install it first (CPU
+gym-CDA is not on PyPI and is not a requirement by name (gym-CDA #400). This package lives in
+gym-CDA's repository, under `packages/cda_cbp`, so install gym-CDA from that same clone first (CPU
 torch is enough), then this package without the `gymcda` extra, which would replace that checkout
 with the pinned commit:
 
 ```bash
 pip install torch==2.13.0 --extra-index-url https://download.pytorch.org/whl/cpu
-pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction"
-git clone --recurse-submodules https://github.com/ChuaCheowHuan/cda_cbp
-cd cda_cbp
+git clone --recurse-submodules https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction
+cd gym-continuousDoubleAuction
+pip install -e .
+cd packages/cda_cbp
 pip install -e ".[test,dev]"
 python -m pytest -q        # about a minute on CPU
 ruff format --check . && python -m pyflakes cda_cbp tests && mypy cda_cbp/cbp.py
@@ -42,7 +44,7 @@ packages nothing (it has no `lop/__init__.py`, so `find_packages()` finds no pac
 dependency on it would install no code. It is therefore a git submodule pinned to one commit, and
 `pyproject.toml` maps the top-level package `lop` onto it: `lop`, `lop.utils` and `lop.algos` are
 installed byte for byte, and `lop.envs` and the experiment scripts (gym 0.23, mujoco) are not.
-`pip install git+https://github.com/ChuaCheowHuan/cda_cbp` fetches the submodule itself.
+`pip install git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_cbp` fetches the submodule itself.
 
 To move to a newer commit of it: `git -C third_party/loss-of-plasticity fetch && git -C
 third_party/loss-of-plasticity checkout <sha>`, commit the submodule, and let CI run.
@@ -94,10 +96,11 @@ This package relies on gym-CDA for:
   parameters (#15, #21 option 3, #22). A second optimizer or param group raises instead of being
   silently bypassed.
 
-The gym-CDA ref CI tests against is `GYM_CDA_REF` in `.github/workflows/cda_cbp.yml`, pinned to
+The gym-CDA ref CI tests against is `GYM_CDA_REF` in the repository root's
+`.github/workflows/cda_cbp.yml`, pinned to
 a commit (`3ae05e0` at the time of writing) so a green run is reproducible. The `test` extra pins
 cda-jepa to a commit for the same reason. A weekly scheduled run overrides both to gym-CDA
-`master` and cda-jepa `main`, so upstream drift is still caught without turning PRs red. To move a
+`master` and the cda-jepa in this checkout (`packages/cda_jepa` on `master`), so upstream drift is still caught without turning PRs red. To move a
 pin: run the test suite against the new commit, then replace the SHA in the workflow (or in
 `pyproject.toml` for cda-jepa) and note the new one here. The lint/type gate is a separate CI job
 (`ruff format --check .`, `python -m pyflakes cda_cbp tests`) plus `mypy cda_cbp/cbp.py` in the

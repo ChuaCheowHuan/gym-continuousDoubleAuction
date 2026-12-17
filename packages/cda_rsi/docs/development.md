@@ -18,7 +18,7 @@ gym-CDA PR #408). The evaluator's shared-book valuation is checked against gym-C
 `terminal_navs` (`liquidation_sharing`, gym-CDA #394). pip checks none of these: gym-CDA is not a
 requirement by name, because nobody holds the name on PyPI and pip would fetch whatever is
 uploaded under it (#33, gym-CDA #400). Without a checkout,
-`pip install "cda_rsi[gymcda] @ git+https://github.com/ChuaCheowHuan/cda_rsi"` installs gym-CDA
+`pip install "cda_rsi[gymcda] @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_rsi"` installs gym-CDA
 at the commit that merged its PR 417 (`informed_traders.size_mode`, which panel version 6 needs)
 from its repository; with one, leave the extra out so pip keeps it.
 

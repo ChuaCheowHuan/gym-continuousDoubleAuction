@@ -13,7 +13,7 @@ DISTRIBUTION = "gym_continuousDoubleAuction"
 #: Lowest (major, minor) this package runs on, and the first it does not.
 MINIMUM = (2, 1)
 BELOW = (3, 0)
-INSTALL = 'pip install "cda-discorl[gymcda] @ git+https://github.com/ChuaCheowHuan/cda_disco_rl"'
+INSTALL = 'pip install "cda-discorl[gymcda] @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_disco_rl"'
 
 
 def check(installed: str | None = None) -> str:

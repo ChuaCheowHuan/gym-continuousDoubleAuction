@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **This package lives in gym-CDA's repository, under `packages/cda_cbp`** (gym-CDA PR 420),
+  with its history. The install commands name `git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_cbp`;
+  CI is gym-CDA's `.github/workflows/cda_cbp.yml`, and its scheduled drift check installs
+  cda-jepa from the same checkout. The `test` extra still pins cda-jepa in the former cda_jepa
+  repository (see the comment in `pyproject.toml`).
 - **README: compatibility with Ray 2.57.2 and how cda_rsi used this package** (docs only). The
   suite passed on gym-CDA's Ray 2.57.2; cda_rsi's L2 searches ran `ppo_cbp` (S1's best member,
   no candidate).

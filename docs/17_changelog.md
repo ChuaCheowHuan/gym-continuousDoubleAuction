@@ -5118,3 +5118,21 @@ trading, and the observation carried order flow only as per-frame sums.
   §131); #418 (the largest order is about half of `mkt_max_size`) is the new open decision.
 - **[01](01_overview.md)** names Ray 2.57.2 as the current version.
 - Docs only; no code, config or test changed.
+
+## 139. The extension packages move into this repository (2026-12-17)
+
+- **PR 420** merged cda_jepa, cda_cbp, cda_disco_rl and cda_rsi into `packages/<name>/`, each
+  with its full commit history (rewritten with `git filter-repo`; the old-to-new commit maps and
+  every issue and PR of the four repositories are in `docs/history/`). The submodules are
+  declared in the top-level `.gitmodules`, and the forks they point at are unchanged.
+  `docs/history` is excluded from ruff, so `ruff format --check .` leaves the exported
+  discussions alone.
+- **Install text and links follow the code.** The messages that name a package
+  (`MOVED_ENCODERS`, the CBP and JEPA checkpoint guards, `TrainConfig`) give
+  `git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/<name>`;
+  [30](30_extensions.md) §7-9 and [26](26_runbook.md) install from the checkout
+  (`pip install -e packages/<name>`); links to the packages' docs are relative.
+  `test_jepa_moved` checks the new URL.
+- **The packages' CI runs here.** `.github/workflows/cda_jepa.yml`, `cda_cbp.yml` and
+  `cda_discorl.yml` moved from `packages/*/.github/` (where GitHub never runs them) to the root,
+  each limited to changes under its package; the root `dependabot.yml` keeps their action pins.

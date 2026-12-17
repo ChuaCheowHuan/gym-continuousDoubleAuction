@@ -57,7 +57,7 @@ def moved_cbp_keys_message(keys) -> str:
     """What to tell someone whose config still carries `keys` from MOVED_CBP_KEYS."""
     return (
         f"{sorted(keys)}: Continual Backprop moved out of gym-continuousDoubleAuction into the "
-        "cda-cbp package (https://github.com/ChuaCheowHuan/cda_cbp). Install it, list \"cbp\" "
+        "cda-cbp package (https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/tree/master/packages/cda_cbp). Install it, list \"cbp\" "
         "in extensions_enabled and set its options under extension_settings.cbp, without the "
         "cbp_ prefix (docs/25)."
     )

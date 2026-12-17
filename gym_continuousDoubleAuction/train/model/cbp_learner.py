@@ -25,7 +25,7 @@ __all__ = ["TunedAdamMixin"]
 MISSING_PACKAGE = (
     "This checkpoint was trained with Continual Backprop, which is no longer part of "
     "gym-continuousDoubleAuction. Install the cda-cbp package "
-    "(pip install git+https://github.com/ChuaCheowHuan/cda_cbp) to resume it."
+    "(pip install git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_cbp) to resume it."
 )
 
 

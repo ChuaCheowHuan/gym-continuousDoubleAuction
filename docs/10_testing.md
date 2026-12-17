@@ -905,7 +905,7 @@ The claims that only hold once a real `Algorithm` exists.
 `TestTheBuiltInEncodersNeedNoClassesOfTheirOwn` pins that every encoder shipped here resolves to
 the default module and Learner classes, and `TestTheNextObsConnectorIsConditional` that none asks
 for `Columns.NEXT_OBS`. The JEPA classes that used to sit here moved with the encoder to
-[cda-jepa](https://github.com/ChuaCheowHuan/cda_jepa)'s `tests/test_wiring.py`.
+[cda-jepa](../packages/cda_jepa/)'s `tests/test_wiring.py`.
 
 Two of these were written *because* the unit tests could not have caught what they found.
 `test_the_fingerprint_survives_a_champion_snapshot` pins a live bug: `add_module` normalises every
@@ -981,8 +981,8 @@ collapse. The `Effective rank` row of §6.5.1 pins both.
 ### 6.6 The extensions that moved out
 
 Continual Backprop and the `jepa` encoder were built in until they moved to
-[cda-cbp](https://github.com/ChuaCheowHuan/cda_cbp) and
-[cda-jepa](https://github.com/ChuaCheowHuan/cda_jepa) ([30](30_extensions.md) §8–9), and their
+[cda-cbp](../packages/cda_cbp/) and
+[cda-jepa](../packages/cda_jepa/) ([30](30_extensions.md) §8–9), and their
 tests moved with them; each package runs them against this repository. Their history, including
 the bugs they found, is in [17](17_changelog.md) and [29](29_fixed_issues.md).
 

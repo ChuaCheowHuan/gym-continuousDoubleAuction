@@ -662,7 +662,7 @@ not escrowed. The alternative, a liquidity margin call, was not built. `test_ove
 
 ### S2-16 · An open position is paid at the mark, however little the book would pay for it **[verified, fixed]**
 
-_Found by the cda_rsi Phase 0 evaluator ([cda_rsi docs/phase0.md](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/phase0.md))._
+_Found by the cda_rsi Phase 0 evaluator ([cda_rsi docs/phase0.md](../packages/cda_rsi/docs/phase0.md))._
 
 An episode ends with every account marked at the mark, and nothing closes what is still open, so
 the reward pays for a position at a price no one bid. A 4-agent PPO league at 512-step episodes
@@ -687,7 +687,7 @@ valuation charges exactly the part the book cannot absorb. `test_terminal_valuat
 
 ### S2-17 · Training's NAV check left out the exogenous market's background traders **[verified, fixed]**
 
-_Found by the cda_rsi Phase 1 noise-floor run ([cda_rsi docs/phase1.md](https://github.com/ChuaCheowHuan/cda_rsi/blob/main/docs/phase1.md))._
+_Found by the cda_rsi Phase 1 noise-floor run ([cda_rsi docs/phase1.md](../packages/cda_rsi/docs/phase1.md))._
 
 With `exogenous.enabled` the agents trade with background accounts ([31](31_exogenous_market.md)
 §2), so cash moves between the league and those accounts and only the sum over every account is

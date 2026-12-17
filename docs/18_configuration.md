@@ -976,8 +976,8 @@ The `jepa` encoder comes from the cda-jepa package ([30](30_extensions.md) §9).
 selected like the others plus `"jepa"` in `extensions_enabled`, and its block under
 `encoder_specs.jepa` overrides the package's defaults; with no block it runs on them. Its keys
 (`mask_axis`, `mask_ratio`, the predictor, `ema_decay`, the loss weights, `world_model`) and what
-to watch (`jepa_latent_std`) are cda-jepa's [docs/settings.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/settings.md) and
-[docs/metrics.md](https://github.com/ChuaCheowHuan/cda_jepa/blob/main/docs/metrics.md).
+to watch (`jepa_latent_std`) are cda-jepa's [docs/settings.md](../packages/cda_jepa/docs/settings.md) and
+[docs/metrics.md](../packages/cda_jepa/docs/metrics.md).
 
 ---
 

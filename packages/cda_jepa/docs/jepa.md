@@ -386,7 +386,7 @@ learner_class_path=…)`. Nothing else declares either, so every previously regi
 resolves to exactly the classes it resolved to before — which is what made this additive.
 
 **With Continual Backprop on.** CBP (now the `cbp` extension in the
-[cda-cbp](https://github.com/ChuaCheowHuan/cda_cbp) package, its [docs/continual_backprop.md](https://github.com/ChuaCheowHuan/cda_cbp/blob/main/docs/continual_backprop.md)) does
+[cda-cbp](../../cda_cbp/) package, its [docs/continual_backprop.md](../../cda_cbp/docs/continual_backprop.md)) does
 not take the encoder's Learner slot; like any extension it composes over whatever
 `learner_class_for` returned ([30](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/master/docs/30_extensions.md) §3), so `jepa` plus CBP still takes the
 latent-prediction loss from `CDAJEPALearner`. CBP replaces units only in layers gradient descent

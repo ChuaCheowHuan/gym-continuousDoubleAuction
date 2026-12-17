@@ -116,7 +116,7 @@ ENCODER_ENTRY_POINT_GROUP = "gym_cda.encoders"
 #: Asking for one without the package installed names the package rather than
 #: listing what is available, since the config is not wrong - it is a version older.
 MOVED_ENCODERS = {
-    "jepa": "cda-jepa (pip install git+https://github.com/ChuaCheowHuan/cda_jepa)",
+    "jepa": "cda-jepa (pip install git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_jepa)",
 }
 
 #: Spec keys applied to the top-level model config rather than to the encoder,
