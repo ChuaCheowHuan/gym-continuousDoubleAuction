@@ -379,6 +379,7 @@ def prepare_source(commit: str, areas: Sequence[str]) -> Path:
         "fetch",
         "--no-tags",
         "--force",
+        "--prune",  # a branch deleted here goes from the clone too
         "--quiet",
         str(ROOT),
         "+refs/heads/*:refs/local/heads/*",
