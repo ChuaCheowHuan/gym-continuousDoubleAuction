@@ -6,6 +6,8 @@ original issue numbers.
 
 import re
 
+import pytest
+
 
 from pathlib import Path
 
@@ -142,3 +144,53 @@ class TestPythonVersionIsPinnedToWhatCiTests:
         assert 'python_requires=">=3.12,<3.13"' in setup
         workflow = Path(".github/workflows/tests.yml").read_text(encoding="utf-8")
         assert set(re.findall(r'python-version:\s*"([\d.]+)"', workflow)) == {"3.12"}
+
+
+# The packages under packages/ and their workflows. gym-CDA's own code is what they are built on.
+PACKAGE_WORKFLOWS = {
+    "cda_jepa": "cda_jepa.yml",
+    "cda_cbp": "cda_cbp.yml",
+    "cda_disco_rl": "cda_discorl.yml",
+    "cda_rsi": "cda_rsi.yml",
+}
+GYM_CDA_PATHS = [
+    "gym_continuousDoubleAuction/**",
+    "config/**",
+    "setup.py",
+    "pyproject.toml",
+    "MANIFEST.in",
+]
+
+
+def _workflow(name):
+    import yaml
+
+    data = yaml.safe_load(Path(".github/workflows", name).read_text(encoding="utf-8"))
+    return data, data.get("on", data.get(True))  # YAML 1.1 reads the bare key `on` as True
+
+
+class TestEveryPackageIsTestedAgainstTheGymCdaBesideIt:
+    """A package's CI installs gym-CDA from the commit under test and runs when gym-CDA's own
+    code changes, so a change to gym-CDA that breaks a package fails its own pull request
+    rather than waiting for someone to edit the package."""
+
+    def test_every_package_has_a_workflow(self):
+        packages = sorted(
+            p.name for p in Path("packages").iterdir() if (p / "pyproject.toml").exists()
+        )
+        assert packages == sorted(PACKAGE_WORKFLOWS)
+        for name in PACKAGE_WORKFLOWS.values():
+            assert Path(".github/workflows", name).exists(), name
+
+    @pytest.mark.parametrize("package", sorted(PACKAGE_WORKFLOWS))
+    def test_it_runs_when_the_package_or_gym_cda_changes(self, package):
+        _, on = _workflow(PACKAGE_WORKFLOWS[package])
+        for event in ("push", "pull_request"):
+            paths = on[event]["paths"]
+            assert f"packages/{package}/**" in paths, (package, event)
+            assert [p for p in GYM_CDA_PATHS if p not in paths] == [], (package, event)
+
+    @pytest.mark.parametrize("package", sorted(PACKAGE_WORKFLOWS))
+    def test_it_installs_gym_cda_from_the_commit_under_test(self, package):
+        text = Path(".github/workflows", PACKAGE_WORKFLOWS[package]).read_text(encoding="utf-8")
+        assert "pip install ../.." in text, package

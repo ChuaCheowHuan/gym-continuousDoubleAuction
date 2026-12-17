@@ -51,6 +51,27 @@ def test_a_package_runs_when_its_files_or_workflow_change(local_ci, path, area):
     assert local_ci.areas_for([path])[:2] == ["gym-cda", area]
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py",
+        "config/train_config.json",
+        "setup.py",
+        "pyproject.toml",
+        "MANIFEST.in",
+    ],
+)
+def test_a_gym_cda_change_runs_every_package(local_ci, path):
+    """Each package is tested against the gym-CDA beside it, as its workflow is."""
+    assert local_ci.areas_for([path]) == [
+        "gym-cda",
+        "cda_jepa",
+        "cda_cbp",
+        "cda_disco_rl",
+        "cda_rsi",
+    ]
+
+
 def test_a_submodule_change_runs_every_package_with_submodules(local_ci):
     assert local_ci.areas_for([".gitmodules"]) == [
         "gym-cda",
