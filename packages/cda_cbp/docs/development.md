@@ -28,6 +28,7 @@ cd gym-continuousDoubleAuction
 pip install -e .
 cd packages/cda_cbp
 pip install -e ".[test,dev]"
+pip install -e ../cda_jepa # the `jepa` encoder the jepa tests use
 python -m pytest -q        # about a minute on CPU
 ruff format --check . && python -m pyflakes cda_cbp tests && mypy cda_cbp/cbp.py
 ```
@@ -73,7 +74,8 @@ and the classes that only read a replacing run share one (`firing_run` in `test_
 one should do the same rather than start its own Ray or build an identical `Algorithm`.
 
 The `jepa` cases need a `jepa` encoder: gym-CDA's own (2.2 and earlier) or cda-jepa's, which
-`.[test]` installs. Without one they skip (`requires_jepa` in `tests/conftest.py`).
+is `packages/cda_jepa` in the same checkout (`pip install -e ../cda_jepa`; CI installs it the same
+way). Without one they skip (`requires_jepa` in `tests/conftest.py`).
 
 ## The gym-CDA contract
 
@@ -98,11 +100,11 @@ This package relies on gym-CDA for:
 
 The gym-CDA ref CI tests against is `GYM_CDA_REF` in the repository root's
 `.github/workflows/cda_cbp.yml`, pinned to
-a commit (`3ae05e0` at the time of writing) so a green run is reproducible. The `test` extra pins
-cda-jepa to a commit for the same reason. A weekly scheduled run overrides both to gym-CDA
-`master` and the cda-jepa in this checkout (`packages/cda_jepa` on `master`), so upstream drift is still caught without turning PRs red. To move a
-pin: run the test suite against the new commit, then replace the SHA in the workflow (or in
-`pyproject.toml` for cda-jepa) and note the new one here. The lint/type gate is a separate CI job
+a commit (`3ae05e0` at the time of writing) so a green run is reproducible. cda-jepa needs no pin:
+CI installs `packages/cda_jepa` from the commit under test. A weekly scheduled run overrides the
+gym-CDA pin to `master`, so upstream drift is still caught without turning PRs red. To move the
+pin: run the test suite against the new commit, then replace the SHA in the workflow and note the
+new one here. The lint/type gate is a separate CI job
 (`ruff format --check .`, `python -m pyflakes cda_cbp tests`) plus `mypy cda_cbp/cbp.py` in the
 test job; `.[dev]` installs all three locally. The linters are pinned (`ruff==0.17.4`,
 `pyflakes==4.1.0`, `mypy==2.4.1`) in both the `dev` extra and the workflow, so a new release cannot
