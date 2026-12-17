@@ -1,0 +1,94 @@
+{
+  "state": "state",
+  "cwd": ".",
+  "env": {
+    "OMP_NUM_THREADS": "1"
+  },
+  "defaults": {
+    "stall_s": 1800,
+    "retries": 5,
+    "backoff_s": 120,
+    "poll_s": 30
+  },
+  "steps": [
+    {
+      "name": "reward_check",
+      "cmd": [
+        "{python}",
+        "-m",
+        "cda_rsi.stage1",
+        "reward-check",
+        "--out",
+        ".",
+        "--workers",
+        "6"
+      ]
+    },
+    {
+      "name": "train_S1",
+      "cmd": [
+        "{python}",
+        "-m",
+        "cda_rsi.stage1",
+        "train",
+        "--out",
+        ".",
+        "--arm",
+        "S1",
+        "--parallel",
+        "3"
+      ],
+      "watch": [
+        "S1/*/seed*/progress.jsonl",
+        "S1/*/episodes/*.jsonl",
+        "S1/*/chkpt/*",
+        "S1/*/train.log"
+      ]
+    },
+    {
+      "name": "train_S1c",
+      "cmd": [
+        "{python}",
+        "-m",
+        "cda_rsi.stage1",
+        "train",
+        "--out",
+        ".",
+        "--arm",
+        "S1c",
+        "--parallel",
+        "3"
+      ],
+      "watch": [
+        "S1c/*/seed*/progress.jsonl",
+        "S1c/*/episodes/*.jsonl",
+        "S1c/*/chkpt/*",
+        "S1c/*/train.log"
+      ]
+    },
+    {
+      "name": "evaluate",
+      "cmd": [
+        "{python}",
+        "-m",
+        "cda_rsi.stage1",
+        "evaluate",
+        "--out",
+        ".",
+        "--workers",
+        "6"
+      ]
+    },
+    {
+      "name": "report",
+      "cmd": [
+        "{python}",
+        "-m",
+        "cda_rsi.stage1",
+        "report",
+        "--out",
+        "."
+      ]
+    }
+  ]
+}

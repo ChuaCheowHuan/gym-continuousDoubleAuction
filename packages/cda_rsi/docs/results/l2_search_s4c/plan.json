@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "base_arm": "D9",
+  "settings": {
+    "population": 6,
+    "generations": 10,
+    "steps_per_gen": 102400,
+    "chunk_iters": 25,
+    "parallel": 3,
+    "truncation": 0.3333333333333333,
+    "resample": 0.1,
+    "perturb_factor": 1.2,
+    "screen_episodes": 2,
+    "full_top": 2,
+    "archive": 0,
+    "max_position": 50,
+    "penalty": 2.0,
+    "min_trades": 5.0,
+    "idle_penalty": 0.0005,
+    "min_edge": 0.0003,
+    "base_seed": 20261212,
+    "speed": true,
+    "cores": null,
+    "start_from": null,
+    "start_sha256": null,
+    "base_arm": "D9",
+    "warm_module": null,
+    "warm_digest": null,
+    "anchor_off_gen": null,
+    "paired_with": "../l2_s4"
+  },
+  "space": {
+    "method": {
+      "choice": [
+        "ppo",
+        "ppo_cbp"
+      ]
+    },
+    "privileged": {
+      "choice": [
+        false,
+        true
+      ]
+    },
+    "lr": {
+      "log": [
+        1e-05,
+        0.0002
+      ]
+    },
+    "entropy_coeff": {
+      "log": [
+        0.001,
+        0.03
+      ]
+    },
+    "flatten_coeff": {
+      "log": [
+        0.01,
+        0.3
+      ]
+    },
+    "flatten_window": {
+      "choice": [
+        32,
+        64,
+        128,
+        256
+      ]
+    },
+    "bots_share": {
+      "uniform": [
+        0.4,
+        1.0
+      ]
+    },
+    "no_info_weight": {
+      "uniform": [
+        0.2,
+        0.6
+      ]
+    }
+  },
+  "start_points": {
+    "member0": {
+      "method": "ppo",
+      "privileged": false,
+      "lr": 5e-05,
+      "entropy_coeff": 0.01,
+      "flatten_coeff": 0.02,
+      "flatten_window": 64,
+      "bots_share": 0.8,
+      "no_info_weight": 0.42857142857142855
+    },
+    "member1": {
+      "method": "ppo",
+      "privileged": true,
+      "lr": 5e-05,
+      "entropy_coeff": 0.01,
+      "flatten_coeff": 0.02,
+      "flatten_window": 64,
+      "bots_share": 0.8,
+      "no_info_weight": 0.42857142857142855
+    }
+  },
+  "fitness": "per module: edge - penalty * max(0, -margin - no_harm), less idle_penalty when trades per episode < min_trades; run: mean of modules",
+  "candidate_rule": "two full scores in a row with edge >= min_edge and no_harm >= -margin",
+  "stop_rule": "one run of each search of the pair, within what is left of the 35-40 PC hours; a D5 candidate (anchor off, checked) shows the clone's head start was needed only if its from-scratch twin, with the same settings and seed, makes none",
+  "evaluator_digest": "25f2d3f76920f044d77f23fc1f050e4b779dd720f9268757a57ce7e44f5b632b",
+  "panel_version": 5,
+  "no_harm_margin": 0.0001,
+  "sha256": "3573701941c9fe4d2c70a27163e840d8464f8e7a8cdb7c014066c9925d38d873",
+  "written": "2026-12-10 08:08:50 UTC"
+}

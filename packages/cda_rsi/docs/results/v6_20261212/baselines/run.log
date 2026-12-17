@@ -1,0 +1,8 @@
+scored passive
+scored random
+scored oracle
+scored large_print
+scored hand_gate_v5model
+DONE oracle passed False edge 0.003670200077717671 no_harm -0.001473533694944764
+DONE large_print passed False edge 0.000398832529274659 no_harm -4.945651041666982e-06
+DONE hand_gate_v5model passed True edge 0.0006512818534100284 no_harm 3.2123935089503615e-05

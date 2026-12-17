@@ -1,0 +1,16 @@
+{
+ "written": "2026-12-11T14:26:38.592791+00:00",
+ "digest": "e3236fbfef1f7d1672ca5464a980e8bd0fdc727e287dc47f2eab0bf20258c8f9",
+ "arm": "hand_gate_7dec",
+ "kind": "gated_predictor",
+ "params": {
+  "contracts": 5,
+  "threshold": 2.0,
+  "gate_window": 32,
+  "min_prints": 1.2,
+  "warmup": 16
+ },
+ "model_sha256": "472890ac2caf8db7dedb7a631f71f478cbf04fb29ada05c9ebc718e0ec28bae0",
+ "reason": "hand_gate_7dec: single sealed test-split use, typed OK by Huan 2026-12-11 14:25 UTC after ledger ready (validation pass + 4/5 fresh-seed replications, cda_rsi PR 98)",
+ "protocol": "ONE-TIME sealed test-split score of the 7 Dec hand gate (Huan typed \"Unseal for the hand gate\",\n2026-12-11 14:25 UTC, after `ledger ready --arm hand_gate_7dec` returned READY).\n\nProtocol (fixed before any test-split episode runs; written to prereg.json first):\n- Candidate: gated_predictor with gate_search.REFERENCES[\"hand_gate_7dec\"] params (threshold 2,\n  contracts 5, max_position 200, gate_window 32, min_prints 1.2, warmup 16, persist 1,\n  flatten_last 0) and the frozen panel v5 model.json. No tuning, nothing changed.\n- Baselines passive and random scored on the test split too (same cells and seeds).\n- Primary decision: `sanity_gate.decide(candidate, {passive, random})` at its default alpha\n  0.05 (Holm over the two baselines) -- the rule it passed on validation, unchanged:\n  beats passive and random on the edge cells AND no-harm >= -0.01% on the no-harm cells.\n- Secondary (reported, not deciding): edge >= +0.03% (the gate search's min_edge); per-cell rows.\n- Resumable: each record is cached as a file; a saved record is never re-scored.\nusage: python test.py [WORKERS]\n"
+}

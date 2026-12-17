@@ -1,0 +1,98 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cda-rsi"
+version = "0.1.0"
+description = "Recursive self-improvement research for order-book trading agents on gym-continuousDoubleAuction."
+readme = "README.md"
+requires-python = ">=3.12"
+# gym-CDA (2.8 or later, below 3) is not required by name: nobody holds it on PyPI, so pip would
+# fetch whatever is uploaded under it (#33, gym-CDA #400). Install it from a checkout first
+# (docs/development.md), or take the `gymcda` extra: the gym-CDA commit that merged PR 417
+# (`informed_traders.size_mode`, which panel version 6 needs). The evaluator records the gym-CDA
+# version and commit it scored under, so a score is tied to one simulator.
+dependencies = ["numpy", "scipy"]
+
+[project.optional-dependencies]
+gymcda = [
+    "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@cf807c34e7f72adeef11000df376616e4fb665e1",
+]
+live = ["websockets>=13"]
+# Phase 6 V2/V3 and Phase 7: an IBKR paper account through IB Gateway (optional).
+ibkr = ["ib_async>=1.0"]
+# Phase 1b: the simulator calibration's CMA-ES search.
+calibrate = ["cma>=3.3"]
+dev = ["pytest", "ruff==0.17.4", "pyflakes", "websockets>=13", "cma>=3.3"]
+
+[project.scripts]
+cda-rsi-eval = "cda_rsi.evaluator.cli:main"
+cda-rsi-noise = "cda_rsi.noise_floor:main"
+cda-rsi-sanity-gate = "cda_rsi.sanity_gate:main"
+cda-rsi-record = "cda_rsi.live.recorder:main"
+cda-rsi-phase1 = "cda_rsi.phase1:main"
+cda-rsi-baseline = "cda_rsi.baseline.__main__:main"
+cda-rsi-l0 = "cda_rsi.l0.__main__:main"
+cda-rsi-seedplan = "cda_rsi.seedplan:main"
+cda-rsi-calibrate = "cda_rsi.calibrate.cli:main"
+cda-rsi-phase2 = "cda_rsi.phase2:main"
+cda-rsi-phase3 = "cda_rsi.phase3:main"
+cda-rsi-phase3b = "cda_rsi.phase3b:main"
+cda-rsi-phase4 = "cda_rsi.phase4:main"
+cda-rsi-phase5 = "cda_rsi.phase5:main"
+cda-rsi-phase5b = "cda_rsi.phase5b:main"
+cda-rsi-phase5c = "cda_rsi.phase5c:main"
+cda-rsi-phase6b = "cda_rsi.phase6b:main"
+cda-rsi-shadow = "cda_rsi.live.shadow_run:main"
+cda-rsi-paper-check = "cda_rsi.live.paper_check:main"
+cda-rsi-phase7 = "cda_rsi.phase7:main"
+cda-rsi-llm = "cda_rsi.llm_agents.__main__:main"
+cda-rsi-stage1 = "cda_rsi.stage1:main"
+
+# The Phase 2 curriculum as a gym-CDA extension (gym-CDA docs/30): enabled per run by phase2.
+[project.entry-points."gym_cda.extensions"]
+rsi_curriculum = "cda_rsi.curriculum.extension:EXTENSION"
+rsi_learned_rule = "cda_rsi.learner.learned_rule:EXTENSION"
+rsi_evolved = "cda_rsi.evolve.candidate:EXTENSION"
+rsi_lob_cnn = "cda_rsi.learner.lob_cnn:EXTENSION"
+rsi_mispricing = "cda_rsi.l0.mispricing:EXTENSION"
+rsi_anchor = "cda_rsi.l0.anchor:EXTENSION"
+rsi_flatten = "cda_rsi.l0.flatten:EXTENSION"
+rsi_activity = "cda_rsi.l0.activity:EXTENSION"
+rsi_quiet = "cda_rsi.l0.quiet:EXTENSION"
+rsi_flow = "cda_rsi.l0.flow:EXTENSION"
+rsi_selfsup = "cda_rsi.l0.selfsup:EXTENSION"
+rsi_poslimit = "cda_rsi.l0.poslimit:EXTENSION"
+rsi_privileged = "cda_rsi.l0.privileged:EXTENSION"
+rsi_fundreward = "cda_rsi.l0.fundreward:EXTENSION"
+rsi_takeonly = "cda_rsi.l0.takeonly:EXTENSION"
+rsi_posscale = "cda_rsi.l0.posscale:EXTENSION"
+rsi_mirror = "cda_rsi.l0.mirror:EXTENSION"
+rsi_headlog = "cda_rsi.l0.headlog:EXTENSION"
+
+# Phase 3b's DeepLOB-style encoder, selectable as `encoder_type: "lob_cnn"` (gym-CDA docs/30).
+[project.entry-points."gym_cda.encoders"]
+lob_cnn = "cda_rsi.learner.lob_cnn"
+
+[tool.setuptools.packages.find]
+include = ["cda_rsi*"]
+
+[tool.setuptools.package-data]
+"cda_rsi.evaluator" = ["*.json", "FROZEN.sha256", "replay/*.csv", "replay/*.md"]
+"cda_rsi.live" = ["*.json", "registry/*.md"]
+"cda_rsi.evolve" = ["*.json"]
+"cda_rsi.system" = ["*.md"]
+"cda_rsi.market" = ["samples/*.csv", "samples/*.md"]
+"cda_rsi.stress" = ["cases/*.json", "cases/*.md"]
+"cda_rsi.llm_agents" = ["bots/*.py", "bots/manifest.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: trains or rolls many episodes (deselect with -m 'not slow')"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.format]
+quote-style = "preserve"

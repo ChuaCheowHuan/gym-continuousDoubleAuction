@@ -1,0 +1,339 @@
+{
+ "digest": "25f2d3f76920f044d77f23fc1f050e4b779dd720f9268757a57ce7e44f5b632b",
+ "baselines": {
+  "passive": 0.0,
+  "random": -0.00038820984318471534
+ },
+ "references": {
+  "predictor": {
+   "name": "predictor",
+   "params": {
+    "contracts": 5,
+    "threshold": 2.0
+   },
+   "edge_score": 0.0013525951128088,
+   "digest": "25f2d3f76920f044d77f23fc1f050e4b779dd720f9268757a57ce7e44f5b632b",
+   "path": "docs\\results\\panel_v5_20261206\\calibration.json"
+  },
+  "oracle": {
+   "name": "oracle(contracts=6,threshold=1.0)",
+   "params": {
+    "contracts": 6,
+    "threshold": 1.0
+   },
+   "edge_score": 0.003467584628279372,
+   "digest": "25f2d3f76920f044d77f23fc1f050e4b779dd720f9268757a57ce7e44f5b632b",
+   "path": "docs\\results\\panel_v5_20261206\\score_oracle.json"
+  }
+ },
+ "control": "D2",
+ "arms": [
+  {
+   "name": "D2",
+   "path": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\rsi_runs\\out\\p_20261206\\l0\\D2\\curve",
+   "records": [
+    {
+     "seed": "seed0",
+     "score": 0.00036429935517698185,
+     "gate_passed": true,
+     "iteration": 489,
+     "env_steps": 1001472,
+     "modules": {
+      "policy_0": 3.433391982267494e-06,
+      "policy_1": 0.0007251653183716962
+     },
+     "overall": 3.9470924936577605e-05,
+     "no_harm": -0.00028535750530382664,
+     "rows_passed": 1,
+     "rows": 6,
+     "passed_at": [
+      "489/policy_1"
+     ]
+    },
+    {
+     "seed": "seed1",
+     "score": 0.00015981124986290935,
+     "gate_passed": true,
+     "iteration": 489,
+     "env_steps": 1001472,
+     "modules": {
+      "policy_0": 0.00042291470599875266,
+      "policy_1": -0.00010329220627293397
+     },
+     "overall": 2.681909159176255e-05,
+     "no_harm": -0.0001061730666793842,
+     "rows_passed": 2,
+     "rows": 6,
+     "passed_at": [
+      "441/policy_0",
+      "489/policy_0"
+     ]
+    },
+    {
+     "seed": "seed2",
+     "score": 0.00019327112061064827,
+     "gate_passed": true,
+     "iteration": 489,
+     "env_steps": 1001472,
+     "modules": {
+      "policy_0": 0.00022935492129991323,
+      "policy_1": 0.0001571873199213833
+     },
+     "overall": 4.5756537174698014e-05,
+     "no_harm": -0.00010175804626125227,
+     "rows_passed": 1,
+     "rows": 6,
+     "passed_at": [
+      "489/policy_0"
+     ]
+    }
+   ],
+   "seedplan": {
+    "decision": "incomplete",
+    "looks": [
+     {
+      "seeds": 3,
+      "mean": 0.00023912724188351314,
+      "sd": 0.00010968561527100338,
+      "gate_passes": 3,
+      "gate_needed": 2,
+      "p_t": 0.03176155773110194,
+      "p_wilcoxon": 0.125,
+      "p_bootstrap": 9.999000099990002e-05,
+      "alpha": 0.0,
+      "decision": "more",
+      "next_seeds": 5
+     }
+    ],
+    "seeds_needed": 5
+   },
+   "vs": {
+    "predictor": {
+     "level": 0.0013525951128088,
+     "mean_diff": -0.001113467870925287,
+     "above": 0,
+     "seeds": 3,
+     "p_t": 0.9983904970405034
+    },
+    "oracle": {
+     "level": 0.003467584628279372,
+     "mean_diff": -0.0032284573863958586,
+     "above": 0,
+     "seeds": 3,
+     "p_t": 0.9998077318156724
+    }
+   }
+  },
+  {
+   "name": "D3",
+   "path": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\rsi_runs\\out\\p_20261206\\l0\\D3\\curve",
+   "records": [
+    {
+     "seed": "seed0",
+     "score": 0.000938535323231371,
+     "gate_passed": false,
+     "iteration": 489,
+     "env_steps": 1001472,
+     "modules": {
+      "policy_0": 0.0006898352510096556,
+      "policy_1": 0.0011872353954530863
+     },
+     "overall": 4.034920370473772e-05,
+     "no_harm": -0.0008578369158218957,
+     "rows_passed": 0,
+     "rows": 6,
+     "passed_at": []
+    },
+    {
+     "seed": "seed1",
+     "score": 0.0009932310886903366,
+     "gate_passed": false,
+     "iteration": 489,
+     "env_steps": 1001472,
+     "modules": {
+      "policy_0": 0.0009342747511112129,
+      "policy_1": 0.00105218742626946
+     },
+     "overall": 6.90743686682663e-05,
+     "no_harm": -0.000855082351353804,
+     "rows_passed": 0,
+     "rows": 6,
+     "passed_at": []
+    },
+    {
+     "seed": "seed2",
+     "score": 0.001008991267163527,
+     "gate_passed": false,
+     "iteration": 489,
+     "env_steps": 1001472,
+     "modules": {
+      "policy_0": 0.0009441539600602692,
+      "policy_1": 0.001073828574266785
+     },
+     "overall": 0.00010378273009532772,
+     "no_harm": -0.0008014258069728717,
+     "rows_passed": 0,
+     "rows": 6,
+     "passed_at": []
+    }
+   ],
+   "seedplan": {
+    "decision": "fail",
+    "looks": [
+     {
+      "seeds": 3,
+      "mean": 0.0009802525596950783,
+      "sd": 3.697758334455282e-05,
+      "gate_passes": 0,
+      "gate_needed": 2,
+      "p_t": 0.0002369959722508807,
+      "p_wilcoxon": 0.125,
+      "p_bootstrap": 9.999000099990002e-05,
+      "alpha": 0.0,
+      "decision": "fail",
+      "next_seeds": null
+     }
+    ],
+    "seeds_used": 3
+   },
+   "vs": {
+    "predictor": {
+     "level": 0.0013525951128088,
+     "mean_diff": -0.00037234255311372166,
+     "above": 0,
+     "seeds": 3,
+     "p_t": 0.9983642940122615
+    },
+    "oracle": {
+     "level": 0.003467584628279372,
+     "mean_diff": -0.0024873320685842937,
+     "above": 0,
+     "seeds": 3,
+     "p_t": 0.999963169274624
+    }
+   },
+   "paired": {
+    "control": "D2",
+    "seeds": [
+     "seed0",
+     "seed1",
+     "seed2"
+    ],
+    "diffs": [
+     0.0005742359680543892,
+     0.0008334198388274272,
+     0.0008157201465528788
+    ],
+    "mean_diff": 0.0007411253178115652,
+    "wins": 3,
+    "p_t": 0.006243313343557224
+   }
+  },
+  {
+   "name": "D4",
+   "path": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\rsi_runs\\out\\p_20261206\\l0\\D4\\curve",
+   "records": [
+    {
+     "seed": "seed0",
+     "score": 0.001012554645093022,
+     "gate_passed": false,
+     "iteration": 489,
+     "env_steps": 1001472,
+     "modules": {
+      "policy_0": 0.0009710960692043546,
+      "policy_1": 0.0010540132209816892
+     },
+     "overall": 0.00025323228596733503,
+     "no_harm": -0.000506090073158352,
+     "rows_passed": 0,
+     "rows": 6,
+     "passed_at": []
+    },
+    {
+     "seed": "seed1",
+     "score": 0.0008862160608356794,
+     "gate_passed": false,
+     "iteration": 489,
+     "env_steps": 1001472,
+     "modules": {
+      "policy_0": 0.0007693577315171606,
+      "policy_1": 0.001003074390154198
+     },
+     "overall": 0.00018556380579416308,
+     "no_harm": -0.0005150884492473533,
+     "rows_passed": 0,
+     "rows": 6,
+     "passed_at": []
+    },
+    {
+     "seed": "seed2",
+     "score": 0.0010797403828981674,
+     "gate_passed": false,
+     "iteration": 489,
+     "env_steps": 1001472,
+     "modules": {
+      "policy_0": 0.001126789864990913,
+      "policy_1": 0.0010326909008054217
+     },
+     "overall": 0.0003283594377786401,
+     "no_harm": -0.00042302150734088717,
+     "rows_passed": 0,
+     "rows": 6,
+     "passed_at": []
+    }
+   ],
+   "seedplan": {
+    "decision": "fail",
+    "looks": [
+     {
+      "seeds": 3,
+      "mean": 0.0009928370296089562,
+      "sd": 9.825733599950437e-05,
+      "gate_passes": 0,
+      "gate_needed": 2,
+      "p_t": 0.0016244349208493717,
+      "p_wilcoxon": 0.125,
+      "p_bootstrap": 9.999000099990002e-05,
+      "alpha": 0.0,
+      "decision": "fail",
+      "next_seeds": null
+     }
+    ],
+    "seeds_used": 3
+   },
+   "vs": {
+    "predictor": {
+     "level": 0.0013525951128088,
+     "mean_diff": -0.00035975808319984367,
+     "above": 0,
+     "seeds": 3,
+     "p_t": 0.9880128081458637
+    },
+    "oracle": {
+     "level": 0.003467584628279372,
+     "mean_diff": -0.0024747475986704156,
+     "above": 0,
+     "seeds": 3,
+     "p_t": 0.9997374725323214
+    }
+   },
+   "paired": {
+    "control": "D2",
+    "seeds": [
+     "seed0",
+     "seed1",
+     "seed2"
+    ],
+    "diffs": [
+     0.0006482552899160401,
+     0.00072640481097277,
+     0.0008864692622875192
+    ],
+    "mean_diff": 0.000753709787725443,
+    "wins": 3,
+    "p_t": 0.004270826635806061
+   }
+  }
+ ],
+ "utc": "2026-12-06T14:51:02Z"
+}

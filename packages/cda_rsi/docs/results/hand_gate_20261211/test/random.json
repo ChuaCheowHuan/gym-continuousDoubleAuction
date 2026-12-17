@@ -1,0 +1,158 @@
+{
+ "evaluator": {
+  "digest": "e3236fbfef1f7d1672ca5464a980e8bd0fdc727e287dc47f2eab0bf20258c8f9",
+  "panel_version": 5,
+  "gym_cda": {
+   "version": "2.8.0",
+   "commit": "3366878f075dd7256adbfeda5f0741949a14528c"
+  }
+ },
+ "candidate": {
+  "name": "random",
+  "kind": "random"
+ },
+ "split": "test",
+ "status": "ok",
+ "score": -0.0010761236875475888,
+ "score_sem": 0.0002446457489178044,
+ "marked_score": -0.0003236105900000005,
+ "edge_score": -0.0003292739690541073,
+ "no_harm_score": -0.002196398265287811,
+ "no_harm_margin": 0.0001,
+ "reads_hidden_state": false,
+ "cells": [
+  {
+   "opponent": "mm_mid",
+   "regime": "dial_holdout",
+   "role": "edge",
+   "return_mean": -0.0003164746040975733,
+   "return_sem": 0.0007070499042033106,
+   "marked_return_mean": -5.875000000000002e-05
+  },
+  {
+   "opponent": "mm_mid",
+   "regime": "dial_lag8_vol3",
+   "role": "edge",
+   "return_mean": -0.0006433657472094056,
+   "return_sem": 0.00022326035689890792,
+   "marked_return_mean": -0.000582625
+  },
+  {
+   "opponent": "mm_mid",
+   "regime": "dial_batch_rebate",
+   "role": "edge",
+   "return_mean": 0.00022459363060012394,
+   "return_sem": 0.0007797307248657957,
+   "marked_return_mean": -5.3718600000007485e-05
+  },
+  {
+   "opponent": "mm_mid",
+   "regime": "pro_rata_taker_5bps",
+   "role": "no_harm",
+   "return_mean": -0.0034845888630345287,
+   "return_sem": 0.0015761451444555364,
+   "marked_return_mean": -0.0005338711250000197
+  },
+  {
+   "opponent": "mm_mid",
+   "regime": "pro_rata_batch_rebate",
+   "role": "no_harm",
+   "return_mean": -0.001275015622612191,
+   "return_sem": 0.00044333765638080114,
+   "marked_return_mean": -0.0003010323124999995
+  },
+  {
+   "opponent": "momentum_mid",
+   "regime": "dial_holdout",
+   "role": "edge",
+   "return_mean": -0.0007088281111222604,
+   "return_sem": 0.00029539936257843685,
+   "marked_return_mean": -0.0005278125000000001
+  },
+  {
+   "opponent": "momentum_mid",
+   "regime": "dial_lag8_vol3",
+   "role": "edge",
+   "return_mean": -0.000522352666387058,
+   "return_sem": 0.00048189496575845044,
+   "marked_return_mean": -0.0007811875000000001
+  },
+  {
+   "opponent": "momentum_mid",
+   "regime": "dial_batch_rebate",
+   "role": "edge",
+   "return_mean": -6.185130739759192e-05,
+   "return_sem": 0.0003935543021077511,
+   "marked_return_mean": -0.00023214543750001759
+  },
+  {
+   "opponent": "momentum_mid",
+   "regime": "pro_rata_taker_5bps",
+   "role": "no_harm",
+   "return_mean": -0.002050923370642675,
+   "return_sem": 0.0016281385582032572,
+   "marked_return_mean": 0.000402104562500026
+  },
+  {
+   "opponent": "momentum_mid",
+   "regime": "pro_rata_batch_rebate",
+   "role": "no_harm",
+   "return_mean": -0.003459071704163638,
+   "return_sem": 0.002180929814073132,
+   "marked_return_mean": -7.060987499993808e-06
+  },
+  {
+   "opponent": "meanrev_mid",
+   "regime": "dial_holdout",
+   "role": "edge",
+   "return_mean": -0.0005451881084518973,
+   "return_sem": 0.0002069858779440123,
+   "marked_return_mean": -0.0006891250000000001
+  },
+  {
+   "opponent": "meanrev_mid",
+   "regime": "dial_lag8_vol3",
+   "role": "edge",
+   "return_mean": -0.0003332334843345161,
+   "return_sem": 0.0002116142622671,
+   "marked_return_mean": -0.00029875
+  },
+  {
+   "opponent": "meanrev_mid",
+   "regime": "dial_batch_rebate",
+   "role": "edge",
+   "return_mean": -5.676532308678732e-05,
+   "return_sem": 0.000709576325895019,
+   "marked_return_mean": -0.00011243143749999583
+  },
+  {
+   "opponent": "meanrev_mid",
+   "regime": "pro_rata_taker_5bps",
+   "role": "no_harm",
+   "return_mean": -0.0011309395419973442,
+   "return_sem": 0.00029533709039890896,
+   "marked_return_mean": -0.0005101888749999926
+  },
+  {
+   "opponent": "meanrev_mid",
+   "regime": "pro_rata_batch_rebate",
+   "role": "no_harm",
+   "return_mean": -0.0017778504892764905,
+   "return_sem": 0.0004278720614786049,
+   "marked_return_mean": -0.0005675646375000069
+  }
+ ],
+ "invariant_hits": {
+  "nav": 0,
+  "cash": 0,
+  "crossed": 0,
+  "raised": 0
+ },
+ "activity": {
+  "pass_fraction": 0.11023763020833334,
+  "rejection_fraction": 0.0,
+  "unmatched_fraction": 0.311962890625,
+  "maker_share": 0.2405963325587064,
+  "trades": 221.9
+ }
+}

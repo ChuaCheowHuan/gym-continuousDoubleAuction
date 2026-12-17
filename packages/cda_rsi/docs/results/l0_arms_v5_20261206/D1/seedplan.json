@@ -1,0 +1,19 @@
+{
+ "decision": "incomplete",
+ "looks": [
+  {
+   "seeds": 3,
+   "mean": 4.549598686101369e-05,
+   "sd": 3.759541427416399e-05,
+   "gate_passes": 1,
+   "gate_needed": 2,
+   "p_t": 0.08551963658860756,
+   "p_wilcoxon": 0.125,
+   "p_bootstrap": 9.999000099990002e-05,
+   "alpha": 0.0,
+   "decision": "more",
+   "next_seeds": 5
+  }
+ ],
+ "seeds_needed": 5
+}
