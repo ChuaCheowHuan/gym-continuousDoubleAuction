@@ -1,0 +1,19 @@
+#!/bin/sh
+# pre-push: run the CI of what this push changes, locally (scripts/local_ci.py).
+# Enable once per clone:  git config core.hooksPath .githooks
+# Skip one push:          git push --no-verify     (or SKIP_LOCAL_CI=1 git push)
+
+[ -n "$SKIP_LOCAL_CI" ] && exit 0
+
+refs=$(cat)
+[ -n "$refs" ] || exit 0
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+if command -v py >/dev/null 2>&1; then
+    printf '%s\n' "$refs" | py -3.12 scripts/local_ci.py --hook
+elif command -v python3.12 >/dev/null 2>&1; then
+    printf '%s\n' "$refs" | python3.12 scripts/local_ci.py --hook
+else
+    printf '%s\n' "$refs" | python3 scripts/local_ci.py --hook
+fi

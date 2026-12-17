@@ -5145,3 +5145,23 @@ trading, and the observation carried order flow only as per-frame sums.
   `.venv`, `packages\cda_rsi` and `gym_CDA\runs` instead of the retired `rsi_venv`, `rsi_src` and
   `rsi_runs`; its `docs/runner.md` says how that venv is built, and the run watchdog that ran on
   the PC is now `packages/cda_rsi/scripts/windows/rsi_watchdog.py`, with a test.
+
+## 141. Local CI for the whole repository (2026-12-17)
+
+- **`scripts/local_ci.py` and `.githooks/pre-push` are in the repository** (they were untracked
+  copies in one checkout, one per former repository). Before a push, the hook runs the CI of what
+  the push changes: gym-CDA's `test` and `packaging` jobs on every push, and each package's
+  workflow steps when its folder, its workflow or `.gitmodules` changes. cda_cbp also runs when
+  cda_jepa changes. cda_rsi, which has no workflow, runs its rule-4 checks with the packages it
+  offers as methods installed. [10](10_testing.md) §7 and [CONTRIBUTING](CONTRIBUTING.md) §3 say
+  how to enable and use it.
+- **It tests the pushed commit in a clone outside the checkout, and in WSL on Windows**, which is
+  Linux like the runners. Natively on Windows, gym-CDA has 4 tests that assume POSIX paths or
+  Linux locking, and cda_rsi has 7 that need Linux sandboxing; in WSL all five areas pass. Run
+  from the Windows checkout through `/mnt/c`, `test_instantiating_one_is_cheap` was too slow
+  (83 ms against 12 ms), which is why the run uses its own clone.
+- **cda_rsi's `test_watchdog`** read the default runs folder (a Windows path) with `os.path`,
+  which fails on Linux; it reads it with `ntpath` now.
+- `test_local_ci.py` (17 tests) brings the unit suite to 2,244 and the suite to 2,384.
+  [14](14_perspective_ai_engineer.md)'s code size counts the packages under `packages/` (since
+  PR 420), now 124,196 lines across 552 files.

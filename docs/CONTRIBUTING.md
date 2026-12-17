@@ -62,6 +62,17 @@ The push credential used by the hosted review sessions has no `workflow` scope, 
 `.github/workflows/` from one of those is rejected on push ([17](17_changelog.md) §37). Make
 workflow edits from a local checkout.
 
+To run all of this before every push, enable the repository's pre-push hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+It runs `scripts/local_ci.py`: gym-CDA's CI steps on every push, and a package's when the push
+changes it, on the pushed commit, in WSL on Windows ([10_testing.md](10_testing.md) §7).
+`python scripts/local_ci.py --list` shows what a run would cover; `git push --no-verify` skips it
+once.
+
 What CI runs, job by job, is in [10_testing.md](10_testing.md).
 
 ## 4. Documentation
