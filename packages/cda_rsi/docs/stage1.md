@@ -148,4 +148,51 @@ Commands:
 
 ## Results
 
-Not run yet.
+Run on Huan's PC, 2026-12-13, 07:53 to 10:23 UTC (2 h 30 min), one runner start with no
+queue restart. Three seeds (S1 seeds 0, 2 and S1c seed 2) each hit a Windows file lock on a
+checkpoint once and resumed by themselves. Report: [report.md](results/stage1_20261213/report.md).
+
+**Stage 1 did not pass.** S1 passed 0 of 3 seeds (2 needed); S1c passed 0 of 3. The reward
+check passed (oracle > idle p 5.9e-7, idle > random p 5.5e-8), as in the cloud.
+
+| Arm | Seed | Steps | Entropy | Lean-move | Pos-gap | Eval trades | Eval return | p | Train return | Ramp |
+|---|---|---|---|---|---|---|---|---|---|---|
+| S1 | 0 | 1,077,248 | 0.812 | **0.242** | 0.001 | 417.2 | -0.0194% | 0.524 | +0.841% | 0.81 |
+| S1 | 1 | 1,003,520 | 0.937 | **0.273** | -0.015 | 358.8 | -0.0016% | 0.504 | +0.113% | 0.72 |
+| S1 | 2 | 1,003,520 | 0.921 | **0.221** | 0.036 | 350.5 | -0.0906% | 0.794 | +0.076% | 0.52 |
+| S1c | 0 | 1,003,520 | 0.653 | -0.075 | 0.060 | 20.9 | -0.0135% | 0.915 | -0.005% | 0.26 |
+| S1c | 1 | 1,003,520 | 0.461 | 0.052 | 0.099 | 24.6 | -0.0063% | 0.653 | +0.004% | 0.30 |
+| S1c | 2 | 1,019,904 | 0.945 | -0.028 | 0.063 | 46.0 | -0.0389% | 0.869 | +0.096% | 0.63 |
+
+Train return is `train_fund_return`, the mean settled return of the last 100 episode rows
+(50 episodes, both trained seats). Ramp is the mean order-charge level over the same rows.
+
+**What it shows.**
+
+- The Phase A fixes did what they were for: S1 no longer collapses to passing (350-420 trades an
+  episode, entropy about 0.9) and it leans the way the mid moves next (lean-move 0.22-0.27, bar
+  0.2). The control, with the D arms' reward and action set, does neither.
+- The lean is real, not the agent's own price impact: an uninformed taker that holds a random
+  lean (cloud, 24 episodes, stage 1's market, 3 idle seats) scores lean-move -0.03 and loses
+  0.33% over 283 trades. S1 makes more trades and ends near 0, so its short-term skill about
+  pays its spread.
+- It does not hold the position the mispricing calls for (pos-gap about 0, bar 0.2). The PC
+  report has S1 seed 0 ending evaluation episodes about 1,000 lots short on average, so
+  position size swamps a small edge.
+- Training and evaluation measure the same thing: both are the settled return with no order
+  charge, both sample actions, both use the 512-step stage 1 market. The differences are the
+  sample (50 training episodes against 128 evaluation episodes per seed) and the seats (training
+  always has both trained modules in the market; evaluation puts one module alone, in seat 0,
+  with 3 idle seats).
+- The training return is probably carried by a few large episodes (inference, not checked): a
+  steady +0.84% would hold the ramp at 1.0 within one episode of each restart, and it averaged
+  0.81. Each 100k-step chunk restart sets the ramp back to a quarter, which also pulls the
+  average down, but only for a few episodes per chunk.
+
+**Open checks.** (1) A read-only read of the episode logs on the PC: median, mean without the
+top 5 and maximum position over the last 100 rows, to confirm or rule out the large-episode
+reading. (2) If that does not explain the gap, evaluate both modules together with 2 idle seats,
+as they trained (about 3 minutes on the PC). (3) A position limit or position charge, so the
+agent has to trade in and out rather than pile up one side (a new arm, pre-registered first).
+
+Not in the ledger yet: `ledger add` needs the PC's report files.
