@@ -3,7 +3,7 @@
 gym-CDA's own suite runs on every push, as `tests.yml` does. A package runs when its folder,
 its workflow or `.gitmodules` changes, as its workflow's `paths` filter does; cda_cbp also runs
 when cda_jepa changes (its tests install it), and cda_rsi, which has no workflow, runs when its
-folder changes. On Windows the checks run in WSL, which is Linux like the CI runners.
+folder, a package it uses (cda_jepa, cda_cbp, cda_disco_rl) or `.gitmodules` changes. On Windows the checks run in WSL, which is Linux like the CI runners.
 """
 
 import importlib.util
@@ -51,12 +51,36 @@ def test_a_package_runs_when_its_files_or_workflow_change(local_ci, path, area):
 
 
 def test_a_submodule_change_runs_every_package_with_submodules(local_ci):
-    assert local_ci.areas_for([".gitmodules"]) == ["gym-cda", "cda_jepa", "cda_cbp", "cda_disco_rl"]
+    assert local_ci.areas_for([".gitmodules"]) == [
+        "gym-cda",
+        "cda_jepa",
+        "cda_cbp",
+        "cda_disco_rl",
+        "cda_rsi",
+    ]
 
 
 def test_cda_cbp_runs_when_cda_jepa_changes(local_ci):
     """cda_cbp's tests install packages/cda_jepa from the same checkout."""
-    assert local_ci.areas_for(["packages/cda_jepa/README.md"]) == ["gym-cda", "cda_jepa", "cda_cbp"]
+    assert local_ci.areas_for(["packages/cda_jepa/README.md"])[:3] == [
+        "gym-cda",
+        "cda_jepa",
+        "cda_cbp",
+    ]
+
+
+@pytest.mark.parametrize(
+    "path, package",
+    [
+        ("packages/cda_jepa/cda_jepa/encoder.py", "cda_jepa"),
+        ("packages/cda_cbp/cda_cbp/cbp.py", "cda_cbp"),
+        ("packages/cda_disco_rl/cda_discorl/__init__.py", "cda_disco_rl"),
+    ],
+)
+def test_cda_rsi_runs_when_a_package_it_uses_changes(local_ci, path, package):
+    """cda_rsi offers jepa, ppo_cbp and ppo_discorl, so its tests install all three."""
+    areas = local_ci.areas_for([path])
+    assert package in areas and areas[-1] == "cda_rsi"
 
 
 def test_a_prefix_is_not_a_folder(local_ci):
