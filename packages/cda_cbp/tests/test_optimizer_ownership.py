@@ -15,7 +15,7 @@ import torch.nn as nn
 from ray.rllib.core.learner.learner import DEFAULT_OPTIMIZER
 
 from cda_cbp.learner import CBPLearnerMixin
-from cda_cbp.optim import CBPAdamGnT
+from lop.utils.AdamGnT import AdamGnT
 
 
 def _learner_config():
@@ -95,7 +95,7 @@ def test_the_default_optimizer_is_replaced_with_cbp_adam_gnt():
     assert len(registered) == 1
     name, optimizer = registered[0]
     assert name == DEFAULT_OPTIMIZER
-    assert type(optimizer) is CBPAdamGnT
+    assert type(optimizer) is AdamGnT
     assert set(learner._optimizer_parameters) == {optimizer}
 
 
