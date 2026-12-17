@@ -197,8 +197,15 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\register_recorder.ps1 -
 
 On 2026-12-12 Huan put real data aside for now, so the recorder waits for his go. The IBKR
 recorder for futures and equities is a separate repository,
-[orderflow_rec](https://github.com/ChuaCheowHuan/orderflow_rec); its sessions would reach
-cda_rsi through one converter each (`market/convert.py`, `calibrate/series.py`), not built yet.
+[orderflow_rec](https://github.com/ChuaCheowHuan/orderflow_rec), kept independent: it runs as
+its own process against TWS, and cda_rsi installs it (the `orderflow` extra, pinned to a commit)
+only to read the session folders it saves. `python -m cda_rsi.market.convert orderflow
+SESSION_DIR OUT.csv` turns one symbol's day into gym-CDA's replay format through orderflow_rec's
+own reader (`iter_book_states`), so its reconnect and dropped-edit rules apply unchanged: a book
+is labelled at the end of its bucket, held while no edit arrives, and nothing is sampled from a
+reset to the next book. A session still recording or with unrecovered crash journals is refused
+unless `--allow-incomplete`. The calibration series from its trades (`calibrate/series.py`) is
+not built yet.
 
 ## The source interface
 

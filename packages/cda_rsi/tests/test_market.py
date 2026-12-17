@@ -209,3 +209,78 @@ class TestAnyVenue:
         assert convert.main(args) == 0
         assert "wrote 1 rows" in capsys.readouterr().out
         assert out.read_text().splitlines()[1].startswith(str(S) + ",1.0")
+
+
+class TestOrderflowRec:
+    """IBKR depth saved by orderflow_rec: its reader's book states, sampled on a grid."""
+
+    B, A = [(100.0, 1.0)], [(101.0, 2.0)]
+
+    def _rows(self, states, bucket=1.0, levels=10):
+        return [(s.t, s.bids, s.asks) for s in convert.sample_book_states(states, bucket, levels)]
+
+    def test_a_book_is_labelled_at_its_bucket_end_and_held_while_unchanged(self):
+        # Buckets 10 and 13 carried updates; 11 to 13 had none, so the bucket-10 book holds.
+        states = [(10.0, self.B, self.A), (13.0, [(99.0, 1.0)], self.A)]
+        rows = self._rows(states)
+        assert [t for t, _, _ in rows] == [str(k * S) for k in (11, 12, 13, 14)]
+        assert [b for _, b, _ in rows] == [self.B, self.B, self.B, [(99.0, 1.0)]]
+
+    def test_a_reset_leaves_a_gap_until_the_next_book(self):
+        states = [(10.0, self.B, self.A), (12.5, (), ()), (15.0, self.B, self.A)]
+        # 11 and 12 known; 13 to 15 unknown (the reset at 12.5); 16 from the bucket-15 book.
+        assert [t for t, _, _ in self._rows(states)] == [str(k * S) for k in (11, 12, 16)]
+
+    def test_a_reset_inside_the_open_bucket_drops_that_bucket(self):
+        # orderflow_rec yields the open bucket's book first, then the reset inside it: at the
+        # bucket's end (11) the book was already unknown.
+        states = [(9.0, self.B, self.A), (10.0, self.B, self.A), (10.4, (), ())]
+        assert [t for t, _, _ in self._rows(states)] == [str(10 * S)]
+
+    def test_a_crossed_book_is_not_sampled_and_levels_are_cut(self):
+        deep = [(100.0, 1.0), (99.0, 1.0), (98.0, 1.0)]
+        states = [(10.0, deep, self.A), (11.0, [(101.5, 1.0)], self.A), (12.0, deep, self.A)]
+        rows = self._rows(states, levels=2)
+        assert [t for t, _, _ in rows] == [str(11 * S), str(13 * S)]
+        assert rows[0][1] == deep[:2]
+
+    def test_a_sub_second_grid(self):
+        states = [(1.5, self.B, self.A), (2.0, self.B, [(100.5, 1.0)])]
+        rows = self._rows(states, bucket=0.5)
+        assert [t for t, _, _ in rows] == [str(2 * S), str(int(2.5 * S))]
+
+    def test_a_session_saved_by_orderflow_rec_converts(self, tmp_path, capsys):
+        pytest.importorskip("orderflow_rec")
+        pytest.importorskip("ib_async")  # orderflow_rec's replay writes through its IBKR types
+        import subprocess
+        import sys
+
+        root = tmp_path / "ofr"
+        subprocess.run(
+            [sys.executable, "-m", "orderflow_rec", "replay", "--rate", "2000",
+             "--duration", "2", "--root", str(root)],
+            cwd=tmp_path, check=True, capture_output=True, timeout=120,
+        )  # fmt: skip
+        (session,) = [p.parent for p in root.rglob("session.json")]
+        out = tmp_path / "o.csv"
+        assert convert.main(["orderflow", str(session), str(out), "--interval", "0.5"]) == 0
+        n = int(capsys.readouterr().out.split()[1])
+        assert n >= 2
+
+        import pandas as pd
+        from orderflow_rec.reader import load_session
+
+        df = pd.read_csv(out)
+        ts = df["timestamp"].astype("int64")
+        assert (ts.diff().dropna() > 0).all() and (ts % int(0.5 * S) == 0).all()
+        assert (df["bid_px_1"] < df["ask_px_1"]).all()
+        depth = load_session(session).depth["recv_ns"]
+        assert ts.iloc[0] > depth.min() and ts.iloc[-1] <= depth.max() + int(0.5 * S)
+
+    def test_an_unrecovered_session_is_refused(self, tmp_path):
+        pytest.importorskip("orderflow_rec")
+        session = tmp_path / "2026-12-18" / "MES"
+        session.mkdir(parents=True)
+        (session / ".depth.journal.jsonl").write_text('{"seq": 1}\n')
+        with pytest.raises(ValueError, match="recover"):
+            convert.from_orderflow_session(str(session))

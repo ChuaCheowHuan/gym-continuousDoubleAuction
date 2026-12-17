@@ -5223,3 +5223,20 @@ trading, and the observation carried order flow only as per-frame sums.
   commit's own gym-CDA, as its workflow. `test_pins.py` (9 tests) keeps every copy equal: unit
   suite 2,274, suite 2,414; [14](14_perspective_ai_engineer.md)'s code size 124,817 lines across
   556 files.
+
+## 146. cda_rsi converts orderflow_rec's IBKR sessions to the replay format (2026-12-18)
+
+- **orderflow_rec stays independent.** It records IBKR depth as its own process; cda_rsi installs
+  it through a new `orderflow` extra pinned to a commit (`4648cd0`), only to read the session
+  folders it saves ([recorder.md](../packages/cda_rsi/docs/recorder.md)).
+- **`python -m cda_rsi.market.convert orderflow SESSION_DIR OUT.csv`**: one symbol's day through
+  orderflow_rec's own reader (`iter_book_states`), sampled on a grid of `--interval` seconds by
+  `sample_book_states`. A book is labelled at its bucket's end (no row holds a later edit), held
+  while no edit arrives, and nothing is sampled from a reset (reconnect, new run, dropped edits)
+  to the next book; crossed books are left out. A session still recording or with unrecovered
+  journals is refused unless `--allow-incomplete`. The calibration series from its trades is not
+  built yet (plan priority 6).
+- **Tests:** seven in `test_market.py` (`TestOrderflowRec`): five on the sampling, one converting
+  a session made by orderflow_rec's `replay` (skipped without `orderflow_rec` and `ib_async`) and
+  one refusing an unrecovered session. [14](14_perspective_ai_engineer.md)'s code size is 125,019
+  lines across 556 files; gym-CDA's unit and suite totals are unchanged (2,274 and 2,414).

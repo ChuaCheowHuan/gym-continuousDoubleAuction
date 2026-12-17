@@ -22,6 +22,11 @@ gymcda = [
 live = ["websockets>=13"]
 # Phase 6 V2/V3 and Phase 7: an IBKR paper account through IB Gateway (optional).
 ibkr = ["ib_async>=1.0"]
+# IBKR depth recorded by orderflow_rec, a separate repository, pinned to a commit; read by
+# `cda_rsi.market.convert orderflow`. Bump the pin on purpose.
+orderflow = [
+    "orderflow_rec @ git+https://github.com/ChuaCheowHuan/orderflow_rec@4648cd0d6fb93bf7d3d70e0cdf3944d5f62179c0",
+]
 # Phase 1b: the simulator calibration's CMA-ES search.
 calibrate = ["cma>=3.3"]
 dev = ["pytest", "ruff==0.17.4", "pyflakes==4.1.0", "websockets>=13", "cma>=3.3"]
