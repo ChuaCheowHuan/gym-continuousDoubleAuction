@@ -17,7 +17,7 @@ the package this raises, naming it.
 MISSING_PACKAGE = (
     "This checkpoint was trained with the jepa encoder, which is no longer part of "
     "gym-continuousDoubleAuction. Install the cda-jepa package "
-    "(pip install git+https://github.com/ChuaCheowHuan/cda_jepa) to resume it."
+    "(pip install git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_jepa) to resume it."
 )
 
 #: The names old checkpoints reference, all served by `cda_jepa.learner`.

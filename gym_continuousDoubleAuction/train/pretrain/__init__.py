@@ -10,6 +10,6 @@ weights without importing the trainer, and weights written before the move load.
 #: What `python -m gym_continuousDoubleAuction.train.pretrain` prints.
 MOVED = (
     "Offline JEPA pretraining moved to the cda-jepa package "
-    "(pip install git+https://github.com/ChuaCheowHuan/cda_jepa). "
+    "(pip install git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_jepa). "
     "Run `python -m cda_jepa.pretrain` with the same flags."
 )
