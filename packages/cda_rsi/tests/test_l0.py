@@ -190,10 +190,14 @@ def test_cloning_learns_where_a_limit_order_sits():
         "price": price,
         "price_offset": np.zeros(len(cat), np.int64),
     }
-    mod = _TinyModule(6)
-    rep = warmstart.clone_into(mod, demos, epochs=30, lr=1e-2)
     import torch
     from ray.rllib.core.columns import Columns
+
+    # The module's initial weights come from torch's global generator; seed it, or they depend on
+    # whichever tests ran first (over 200 unseeded inits, 23 ended at or below 0.9, the lowest 0.843).
+    torch.manual_seed(0)
+    mod = _TinyModule(6)
+    rep = warmstart.clone_into(mod, demos, epochs=30, lr=1e-2)
 
     sl = warmstart._slices(mod.action_space)
     with torch.no_grad():
@@ -209,6 +213,9 @@ def test_cloning_learns_a_rule_that_depends_on_the_observation():
     obs = rng.normal(size=(2000, 6)).astype(np.float32)
     cat = np.where(obs[:, 0] > 0.5, 1, np.where(obs[:, 0] < -0.5, 5, 0))
     demos = {"obs": obs, "category": cat, "size": np.full(len(cat), 0.4, np.float32)}
+    import torch
+
+    torch.manual_seed(0)  # the initial weights, as in the test above
     rep = warmstart.clone_into(_TinyModule(6), demos, epochs=30, lr=1e-2)
     assert rep["final"]["acc"] > rep["majority_acc"] + 0.1
     assert rep["history"][-1]["size_nll"] < rep["history"][0]["size_nll"]
