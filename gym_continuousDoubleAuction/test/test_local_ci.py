@@ -7,6 +7,7 @@ folder, a package it uses (cda_jepa, cda_cbp, cda_disco_rl) or `.gitmodules` cha
 """
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -114,3 +115,43 @@ def test_windows_hands_the_run_to_wsl(local_ci):
         "cda_rsi",
         "--ci-pins",
     ]
+
+
+def test_a_branch_deleted_here_is_pruned_from_the_test_clone(local_ci, tmp_path, monkeypatch):
+    """The clone keeps a copy of every branch it fetches; one deleted here must not linger."""
+
+    def git(*args, cwd):
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=cwd,
+            check=True,
+            capture_output=True,
+        )
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git("init", "-q", "-b", "master", cwd=repo)
+    (repo / "f").write_text("x")
+    git("add", "f", cwd=repo)
+    git("commit", "-q", "-m", "one", cwd=repo)
+    git("branch", "gone", cwd=repo)
+    monkeypatch.setattr(local_ci, "ROOT", repo)
+    monkeypatch.setenv("LOCAL_CI_HOME", str(tmp_path / "home"))
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True
+    ).stdout.strip()
+
+    def local_refs(src):
+        out = subprocess.run(
+            ["git", "for-each-ref", "--format=%(refname)", "refs/local/heads"],
+            cwd=src,
+            capture_output=True,
+            text=True,
+        )
+        return out.stdout.split()
+
+    src = local_ci.prepare_source(head, [])
+    assert "refs/local/heads/gone" in local_refs(src)
+    git("branch", "-D", "gone", cwd=repo)
+    local_ci.prepare_source(head, [])
+    assert local_refs(src) == ["refs/local/heads/master"]
