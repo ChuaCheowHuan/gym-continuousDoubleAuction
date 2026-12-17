@@ -27,7 +27,7 @@ the observation-pipeline and action-path defects found after them.
 What is open is small and mostly a matter of choice: four review items that need a decision
 rather than a patch, the action-size decision cda_rsi's gate search raised (#418, split into
 #434 and #435), building the hardened Docker images (#379), three findings of the 2026-12-18
-review (#432, a guard bypass in cda_rsi; #433, CI job timeouts; #436, a leaked temp directory), a
+review (#432, a guard bypass in cda_rsi; #433, CI job timeouts; #436, a leaked temp directory; #437, the pre-push hook failing from a worktree), a
 handful of remainders recorded when their findings were closed, and the next steps the three
 perspective reviews name. All five findings of the 2026-12-01 review are fixed
 ([29](29_fixed_issues.md)). As of 2026-12-18.
@@ -48,6 +48,7 @@ mindmap
       numpy.testing escapes cda_rsi's code guards
       three workflows have no job timeout
       MirrorAdapter leaks its temp directory
+      pre-push hook fails from a worktree on Windows
     Remainders of fixed findings
       grad_clip unset
       no agent identity in the observation
@@ -107,6 +108,7 @@ The rest of the review found nothing: see [17](17_changelog.md) §118.
 | [#432](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/432) | **[verified]** cda_rsi's source guards (`evolve/guard.py`, `llm_agents/botguard.py`) accept `numpy.testing`, and `numpy.testing.runstring` is a plain `exec`: one import runs any code past both. Mode-3 bots default to the `process` backend, where the guard is the only wall. No real-LLM run is live. `S2-major`, `security` | `agent` |
 | [#433](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/433) | `tests.yml`, `cda_cbp.yml` and `cda_jepa.yml` set no job `timeout-minutes`, so a hung job runs for GitHub's six-hour default. `S4-minor` | `agent` (the push needs the `workflow` scope) |
 | [#436](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/436) | **[verified]** cda_rsi's `MirrorAdapter` never removes the temp directory it makes, so every shadow run, replay and test run leaves a `cda-rsi-mirror-*` folder (in the working tree where the temp directory is not writable). `S4-minor` | `agent` |
+| [#437](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/437) | **[verified]** On Windows the pre-push hook's local CI fails for a push from a `git worktree`: WSL cannot follow the worktree's `gitdir:` line, a `C:/` path, so the push is aborted until `--no-verify`. `S3-moderate` | `agent` |
 
 ---
 

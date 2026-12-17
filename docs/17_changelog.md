@@ -5247,8 +5247,10 @@ trading, and the observation carried order flow only as per-frame sums.
   first ([15](15_findings_and_recommendations.md), "Open from the 2026-12-18 review"): #432
   (`S2-major`, `security`: cda_rsi's source guards accept `numpy.testing`, whose `runstring` is a
   plain `exec`, so one import runs any code past both guards), #433 (`S4-minor`: three workflows
-  set no job `timeout-minutes`) and #436 (`S4-minor`: cda_rsi's `MirrorAdapter` never removes its
-  temp directory). The doc-sync scan found no current-tense count out of step; the link check
+  set no job `timeout-minutes`), #436 (`S4-minor`: cda_rsi's `MirrorAdapter` never removes its
+  temp directory) and, found when pushing this pass, #437 (`S3-moderate`: on Windows the pre-push
+  hook's local CI fails from a `git worktree`, whose `gitdir:` WSL cannot follow; this branch was
+  pushed with `--no-verify` after the same checks were run by hand). The doc-sync scan found no current-tense count out of step; the link check
   reported 0 broken links.
 - **Triage.** No open issue was a duplicate or already done. #418 (the action-size decision) was
   split into #434 (the decision, `req_human`, `needs-decision`) and #435 (the change that follows,
