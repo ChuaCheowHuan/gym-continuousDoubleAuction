@@ -21,8 +21,8 @@ on:
         description: gym-continuousDoubleAuction branch, tag or commit to test against
         required: false
   schedule:
-    # Weekly drift check: tests the upstream default branches rather than the
-    # pins below, so a change there is caught without turning PRs red (#19).
+    # Weekly drift check: tests gym-CDA's master rather than the pin below, so a
+    # change there is caught without turning PRs red (#19).
     - cron: "0 3 * * 1"
 
 permissions:
@@ -32,7 +32,7 @@ env:
   # Pinned to a commit, so a green run is reproducible and an upstream change
   # cannot turn master red with no commit here. The scheduled run and the
   # workflow_dispatch input override it; docs/development.md says how to move it.
-  GYM_CDA_REF: ${{ inputs.gym_cda_ref || (github.event_name == 'schedule' && 'master' || '3ae05e01317b9c65d97ce7eb4832696478415438') }}
+  GYM_CDA_REF: ${{ inputs.gym_cda_ref || (github.event_name == 'schedule' && 'master' || '1e35ea0a1c2c04a2842f42a5ee9353ea35570489') }}
 
 # The package lives in packages/cda_cbp; every `run:` step starts there.
 defaults:
@@ -85,18 +85,16 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Install gym-CDA (CPU torch) and cda_cbp
+      - name: Install gym-CDA (CPU torch), cda_cbp and cda-jepa
+        # cda-jepa (the `jepa` encoder some tests use) is packages/cda_jepa in this
+        # checkout, so it is always the cda-jepa of the commit under test.
         run: |
           python -m pip install --upgrade pip
           pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu          
           pip install "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@${GYM_CDA_REF}"
           pip install -e ".[test,dev]"
+          pip install ../cda_jepa
 
-      # cda-jepa lives in this repository (packages/cda_jepa). The scheduled run tests against
-      # this checkout's copy, master, instead of the pin in pyproject.toml.
-      - name: Track cda-jepa on master (scheduled drift check)
-        if: github.event_name == 'schedule'
-        run: pip install --force-reinstall --no-deps ../cda_jepa
       - name: Types
         run: mypy cda_cbp/cbp.py
 

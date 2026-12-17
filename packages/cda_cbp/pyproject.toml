@@ -21,16 +21,11 @@ gymcda = [
     "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@1e35ea0a1c2c04a2842f42a5ee9353ea35570489",
 ]
 # cda-jepa provides the `jepa` encoder once gym-CDA no longer ships it; the tests that
-# use it skip without it (tests/conftest.py, requires_jepa). Pinned to a commit for
-# the same reason GYM_CDA_REF is (docs/development.md); the scheduled CI run moves
-# gym-CDA to master and cda-jepa to this checkout's packages/cda_jepa. The pin stays on the
-# former cda_jepa repository: the same code in this repository is commit a3bf3c5d, which
-# predates the top-level .gitmodules, so pip's submodule step fails there. Move the pin to
-# a later commit of this repository once the suite passes against it.
-test = [
-    "pytest",
-    "cda-jepa @ git+https://github.com/ChuaCheowHuan/cda_jepa@dab4583c50b11df08ec84632c705afaec6b338fc",
-]
+# use it skip without it (tests/conftest.py, requires_jepa). It is not listed here: it is
+# packages/cda_jepa in the same checkout, installed from there (`pip install ../cda_jepa`,
+# as CI does), so cda_cbp at any commit is tested against cda-jepa at that commit. A bare
+# `cda-jepa` would send pip to PyPI, where nobody holds the name (gym-CDA #400).
+test = ["pytest"]
 dev = ["pytest", "ruff==0.17.4", "pyflakes==4.1.0", "mypy==2.4.1"]
 
 [project.entry-points."gym_cda.extensions"]
