@@ -6,7 +6,9 @@
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["*.ipynb"]
+# docs/history holds the exported issues and PRs of the merged repos, verbatim: the code
+# blocks quoted in them are records of what was posted, not code to format.
+extend-exclude = ["*.ipynb", "docs/history"]
 
 [tool.ruff.lint]
 # `test_lint.py` runs this set over the package, `tools/` and the skill scripts,
