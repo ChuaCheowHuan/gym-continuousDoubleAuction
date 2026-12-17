@@ -36,7 +36,7 @@ positives, unreachable, or already tracked. Never rest a fix or an issue on an u
 
 ## Filing a confirmed finding
 
-Labels, type, body layout and the `agent` / `human` split are in skill `cda-issue-triage`; follow
+Labels, type, body layout and the `agent` / `req_human` split are in skill `cda-issue-triage`; follow
 it rather than a copy here.
 
 ## Guardrails
