@@ -192,7 +192,11 @@ class TestEpisodeRecordPath:
         """`runtime_profiles.json` points `episode_data_root` at the VM's local
         disk on Colab, deliberately off the Drive FUSE mount."""
         cfg = TrainConfig(episode_data_dir="/content/cda_episode_data")
-        assert cfg.episode_data_path.startswith("/content/cda_episode_data/")
+        # `episode_data_path` is made absolute with os.path.abspath (on Windows /content is
+        # C:\content), so the expected root goes through it too.
+        assert cfg.episode_data_path.startswith(
+            os.path.abspath("/content/cda_episode_data") + os.sep
+        )
 
     def test_disabled_stays_disabled(self):
         assert TrainConfig(episode_data_dir=None).episode_data_path is None
