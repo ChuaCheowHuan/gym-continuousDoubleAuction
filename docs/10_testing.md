@@ -169,7 +169,8 @@ Counts re-measured with `--collect-only`.
 | `test_exogenous.py` | 41 | The `exogenous` key: off by default and drawing nothing, the merge and every refused value, the informed trader's `size_mode` (`max` sends the cap, `uniform` draws 1 to `max_size` and leaves every other draw unchanged), background accounts after the agents with the spaces unchanged, NAV conservation on every step under both clearing modes with fees, seeded repeats, the fundamental independent of the agents, the book tracking it and the informed trader profiting, settlement hand-worked for a long and a short, the replay book, its scaling, start and refusals ([31](31_exogenous_market.md)) |
 | `test_algorithms.py` | 36 | The `algorithm` menu ([32](32_algorithms.md)): PPO builds what it did, APPO and IMPALA their own config, Learner and module, APPO's target network masked like the live one, settings reaching the algorithm and nulls keeping RLlib's default, every refused key, the algorithm unrestorable and read from the config class, extensions PPO-only unless they list another, and `init_weights_from` checked |
 | `test_sac.py` | 11 | Hybrid-action SAC ([32](32_algorithms.md) §6) on the env's spaces: heads in the Dict's order and the "auto" entropy target, no masked category ever sampled, the actor's one-hot sample carrying gradients, replayed actions encoded, `_forward_train` giving RLlib's continuous loss its keys with the critic frozen for the actor, target networks, the menu entry, settings split between `.training()` and `.env_runners()` with SAC's learning rates, and the refusals (a non-`mlp` encoder, a key SAC does not take, a single-agent replay buffer) |
-| **unit total** | **2,227** | |
+| `test_local_ci.py` | 17 | `scripts/local_ci.py`, the pre-push local CI (§7): gym-CDA's checks run on every push, a package's when its folder, its workflow or `.gitmodules` changes (cda_cbp also when cda_jepa changes; cda_rsi when its folder or a package it installs changes), a push that only deletes refs runs nothing, and on Windows the run is handed to WSL |
+| **unit total** | **2,244** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -196,7 +197,7 @@ Counts re-measured with `--collect-only`.
 
 ```mermaid
 mindmap
-  root((2,367 tests))
+  root((2,384 tests))
     Simulator
       orderbook 88
         the demo scripts as tests, a shadow model
@@ -1038,6 +1039,26 @@ notice a dependency missing from `install_requires` or a config file missing fro
 ([29](29_fixed_issues.md#s3-6--install_requires-does-not-match-the-imports-verified-fixed) S3-6, S3-18). The job builds the wheel, asserts it
 carries `config/*.json`, installs it into a clean venv, and — from a directory with no checkout in
 it, so the import cannot resolve to the source tree — constructs an env and steps it.
+
+### Local CI before a push
+
+`scripts/local_ci.py`, run by `.githooks/pre-push` once a clone has `git config core.hooksPath
+.githooks`, runs the CI of what a push changes before it leaves the machine. gym-CDA's two jobs
+above run on every push, as `tests.yml` does. Each package under `packages/` runs the steps of its
+own workflow (`cda_jepa.yml`, `cda_cbp.yml`, `cda_discorl.yml`) when its folder, its workflow or
+`.gitmodules` changes, as their `paths` filters do. cda_cbp also runs when cda_jepa changes, since
+its tests install it. cda_rsi has no workflow, and runs the checks of its own CLAUDE.md rule 4
+(pytest, `ruff format --check .`, pyflakes) when its folder, `.gitmodules` or one of the packages
+it offers as methods changes; its environment installs cda_jepa, cda_cbp and cda_disco_rl.
+
+It tests the pushed commit, with its submodules, in a clone under `~/.cache/gym-cda-local-ci`, so
+uncommitted edits are not part of the run. Each area gets its own environment there, with CPU
+torch as on CI. Packages are tested against the gym-CDA of the same commit; `--ci-pins` installs
+the gym-CDA ref each workflow pins instead. On Windows the run is handed to WSL (Ubuntu by
+default, `LOCAL_CI_WSL_DISTRO`), which is Linux like the CI runners, so tests that only fail on
+Windows (POSIX paths, Linux sandboxing) do not block a push; `--native` runs it in place.
+`--list` shows the areas a run would cover; `--only` and `--all` choose them. `git push
+--no-verify` or `SKIP_LOCAL_CI=1` skips it for one push.
 
 ---
 
