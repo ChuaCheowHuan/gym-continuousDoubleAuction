@@ -135,7 +135,7 @@ while logged out. On macOS use a launchd agent with `KeepAlive`.
 The cloud environment cannot reach any exchange, so long recordings run on the PC. Keep the
 recorder apart from the training runs: its own clone and its own small venv (it needs only
 `numpy`, `scipy` and `websockets`, not gym-CDA or torch), so pulling or switching branches for
-the recorder never touches the checkout or `rsi_venv` a training run is using.
+the recorder never touches the checkout or `.venv` a training run is using.
 
 1. Install, once (PowerShell):
 

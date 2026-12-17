@@ -59,16 +59,44 @@ setup with the Phase 3b LSTM rerun as its steps.
 
 ## On the Windows PC
 
-[scripts/windows/](../scripts/windows/) has `run_queue.ps1` (runs the queue with the venv's
-python) and `register_task.ps1` (a logon task with no time limit, restarted by Task Scheduler
-up to 5 times if the runner itself dies; the lock keeps it to one copy). To move a queue onto
-the runner:
+Everything runs from the gym-CDA checkout `gym_CDA\gym-continuousDoubleAuction` and its
+`.venv`; outputs go to `gym_CDA\runs`, outside the repository. [scripts/windows/](../scripts/windows/)
+has `run_queue.ps1` (runs the queue with the venv's python), `register_task.ps1` (a logon task with
+no time limit, restarted by Task Scheduler up to 5 times if the runner itself dies; the lock keeps it
+to one copy) and `register_watchdog.ps1` (every 10 minutes, `rsi_watchdog.py` restarts the run task
+if Task Scheduler says it is Running but no runner process exists, on two checks in a row).
 
-1. Wait until nothing is running (`rsi_runs\run.log` says `ALL_DONE`, or stop it).
-2. Update the LF clone `rsi_src\cda_rsi` to `main` and `pip install -e .` it into `rsi_venv`.
-3. Copy `queue.example.json` to `rsi_runs\queue.json` and edit the steps.
-4. Disable the old task (`Disable-ScheduledTask "RSI run_all"`), then run
-   `register_task.ps1 -Queue ...\rsi_runs\queue.json` and start it
+The checkout must have `core.autocrlf=false`: the evaluator's freeze check hashes its files' bytes,
+so a CRLF checkout refuses to score. The venv, once, from the checkout (PowerShell):
+
+```powershell
+git config core.autocrlf false; git submodule update --init
+py -3.12 -m venv .venv
+$env:PIP_NO_CACHE_DIR = "1"   # pip hangs writing its cache on this PC; the env var reaches its build step too
+.venv\Scripts\python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
+# the lock file without its torch line, then every package editable
+(Get-Content requirements-lock.txt) -notmatch '^torch==' | Set-Content lock_no_torch.txt
+$env:GIT_CONFIG_COUNT = "1"; $env:GIT_CONFIG_KEY_0 = "core.autocrlf"; $env:GIT_CONFIG_VALUE_0 = "false"
+.venv\Scripts\python -m pip install -r lock_no_torch.txt -e ".[plot]" -e "packages/cda_jepa[test,lejepa]" `
+    -e "packages/cda_cbp[dev]" -e "packages/cda_disco_rl[test]" -e "packages/cda_rsi[dev,live,calibrate]" `
+    pytest hypothesis pytest-cov mypy==2.4.1 ruff==0.17.4 pyflakes==4.1.0
+Remove-Item lock_no_torch.txt
+```
+
+The `GIT_CONFIG_*` variables keep the `lejepa` extra's git checkout LF, as cda_jepa's byte check
+expects. Check with `python -m cda_rsi.evaluator.freeze` (it prints the digest). To move a queue
+onto the runner:
+
+1. Wait until nothing is running (the queue's `state\run.log` says `ALL_DONE`, or stop it).
+2. `git pull` the checkout. After a new entry point, `pip install -e packages/cda_rsi --no-deps`
+   into `.venv`.
+3. Copy `queue.example.json` to `gym_CDA\runs\queue.json` and edit the steps.
+4. Run `register_task.ps1 -Queue ...\runs\queue.json` and `register_watchdog.ps1`, then start it
    (`Start-ScheduledTask "RSI runner"`).
-5. Progress: `python -m cda_rsi.runner status rsi_runs\queue.json`, or `rsi_runs\state\run.log`.
-6. After `all_done`: `Unregister-ScheduledTask "RSI runner"`.
+5. Progress: `python -m cda_rsi.runner status ...\runs\queue.json`, or the queue's
+   `state\run.log`; a gate search's numbers so far: `python -m cda_rsi.gate_search report --out OUT` (it rewrites
+   `OUT\report.md` from what is on disk).
+6. After `all_done`: `Unregister-ScheduledTask "RSI runner"` and `Unregister-ScheduledTask "RSI watchdog"`.
+
+A runner that died leaves its checkpoint folder's `.run.lock`; gym-CDA treats a lock whose process
+is gone as stale and takes it over (gym-CDA #414), so a restart needs no manual clean-up.
