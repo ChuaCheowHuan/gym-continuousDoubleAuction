@@ -41,3 +41,27 @@ def test_the_experiment_code_is_not_installed():
     """`lop.envs` needs gym 0.23 and mujoco; nothing here uses it."""
     with pytest.raises(ImportError):
         importlib.import_module("lop.envs")
+
+
+def test_no_class_here_extends_a_lop_class():
+    """lop's code is called, never copied in: a subclass that overrides a lop method
+    (as `CBPAdamGnT` did with `AdamGnT.step`) carries the authors' code here."""
+    import inspect
+    import pkgutil
+
+    import cda_cbp
+
+    lop_classes = [
+        cls
+        for name in USED
+        for _, cls in inspect.getmembers(importlib.import_module(name), inspect.isclass)
+        if cls.__module__ == name
+    ]
+    assert lop_classes
+    found = []
+    for info in pkgutil.iter_modules(cda_cbp.__path__, "cda_cbp."):
+        module = importlib.import_module(info.name)
+        for _, cls in inspect.getmembers(module, inspect.isclass):
+            if cls.__module__ == info.name and issubclass(cls, tuple(lop_classes)):
+                found.append(f"{info.name}.{cls.__name__}")
+    assert found == []

@@ -737,9 +737,9 @@ gym-CDA train/model/optim_learner.py  # independent of CBP
   `set_state` so a resume is correct (§3.5).
 - **Optimiser:** Adam moments zeroed for the replaced slices, and with `optimizer: "adam_gnt"` (the
   default for a new run) the per-weight *timestep* too, as Algorithm 2 specifies. That optimiser is
-  `CBPAdamGnT`, a subclass of the authors' `AdamGnT` from `lop` that keeps the same `step` tensor
-  but builds its two beta scalars once per param group instead of once per parameter per step
-  (#24). Stock `torch.optim.Adam` keeps one scalar `step` per tensor, so under
+  the authors' `AdamGnT`, imported from `lop` and used as it is (it allocates its two beta scalars
+  once per parameter per step; #24's cached-scalar subclass was removed so that no `lop` code is
+  copied here). Stock `torch.optim.Adam` keeps one scalar `step` per tensor, so under
   `optimizer: "torch_adam"` (and every checkpoint from before the setting) the timestep is not
   reset and the new unit's effective step ramps up over ~`1/(1-β₁)` updates instead of being full
   size at once. Documented in `_reset_optimizer_slots`.
