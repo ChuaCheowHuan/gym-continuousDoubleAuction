@@ -86,7 +86,7 @@ class TestAConfigSelectingItNamesThePackage:
     def test_every_moved_encoder_names_where_it_went(self):
         moved = getattr(encoders, "MOVED_ENCODERS", {})
         assert set(moved) == {"jepa"}
-        assert "github.com/ChuaCheowHuan/cda_jepa" in moved["jepa"]
+        assert "gym-continuousDoubleAuction#subdirectory=packages/cda_jepa" in moved["jepa"]
 
 
 class TestNothingOfItShipsHere:
