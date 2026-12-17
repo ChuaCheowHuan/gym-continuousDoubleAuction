@@ -48,8 +48,9 @@ from gym_continuousDoubleAuction.logging_setup import get_logger
 from gym_continuousDoubleAuction.train.extensions import EXTENSIONS_CONFIG_KEY, settings_for
 from gym_continuousDoubleAuction.train.model.optim_learner import adam_settings
 
+from lop.utils.AdamGnT import AdamGnT
+
 from cda_cbp import config as cbp_settings
-from cda_cbp.optim import CBPAdamGnT
 from cda_cbp.cbp import (
     CBPConfig,
     CBPLayerState,
@@ -120,7 +121,8 @@ class CBPLearnerMixin:
     # --- Setup ---------------------------------------------------------------
 
     def configure_optimizers_for_module(self, module_id, config=None) -> None:
-        """`CBPAdamGnT` for a replacing run with `optimizer: "adam_gnt"` (arXiv Algorithm 2).
+        """The authors' `AdamGnT` (from `lop`) for a replacing run with `optimizer: "adam_gnt"`
+        (arXiv Algorithm 2).
 
         Called inside `build` (and again by RLlib on a restore), before
         `_cbp_config` exists, so the settings are read here. Built from
@@ -134,7 +136,7 @@ class CBPLearnerMixin:
         When it does replace, the base is allowed to register first and is then
         checked, rather than silently bypassed (#15, #21 option 3): it must have
         registered exactly the default `torch.optim.Adam` with one param group.
-        That optimizer is removed and `CBPAdamGnT` takes its place over the same
+        That optimizer is removed and `AdamGnT` takes its place over the same
         parameters. A future mixin that adds a second optimizer or param group
         raises here instead of having its work discarded.
         """
@@ -156,7 +158,7 @@ class CBPLearnerMixin:
         params = self.get_parameters(self.module[module_id])
         self.register_optimizer(
             module_id=module_id,
-            optimizer=CBPAdamGnT(params, **adam_settings(lcd)),
+            optimizer=AdamGnT(params, **adam_settings(lcd)),
             params=params,
             lr_or_lr_schedule=config.lr,
         )
