@@ -5,6 +5,7 @@ that read the task state and restart it only run on the Windows PC.
 """
 
 import importlib.util
+import ntpath
 import os
 
 import pytest
@@ -49,4 +50,5 @@ def test_the_defaults_are_the_repository_layout(watchdog):
     assert args.task == "RSI runner"
     assert args.runner_pattern == r"cda_rsi\.runner run"
     assert args.launcher_pattern == r"run_queue\.ps1"
-    assert os.path.basename(os.path.normpath(args.runs)) == "runs"
+    # the default is a Windows path; read it as one on any OS (os.path on Linux would not split it)
+    assert ntpath.basename(ntpath.normpath(args.runs)) == "runs"
