@@ -32,7 +32,7 @@ env:
   # Pinned to a commit, so a green run is reproducible and an upstream change
   # cannot turn master red with no commit here. The scheduled run and the
   # workflow_dispatch input override it; docs/development.md says how to move it.
-  GYM_CDA_REF: ${{ inputs.gym_cda_ref || (github.event_name == 'schedule' && 'master' || '3ae05e01317b9c65d97ce7eb4832696478415438') }}
+  GYM_CDA_REF: ${{ inputs.gym_cda_ref || (github.event_name == 'schedule' && 'master' || '1e35ea0a1c2c04a2842f42a5ee9353ea35570489') }}
 
 # The package lives in packages/cda_cbp; every `run:` step starts there.
 defaults:

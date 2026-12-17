@@ -100,7 +100,8 @@ This package relies on gym-CDA for:
 
 The gym-CDA ref CI tests against is `GYM_CDA_REF` in the repository root's
 `.github/workflows/cda_cbp.yml`, pinned to
-a commit (`3ae05e0` at the time of writing) so a green run is reproducible. cda-jepa needs no pin:
+a commit (`1e35ea0`, gym-CDA 2.7.0, the commit the `gymcda` extra installs) so a green run is
+reproducible. cda-jepa needs no pin:
 CI installs `packages/cda_jepa` from the commit under test. A weekly scheduled run overrides the
 gym-CDA pin to `master`, so upstream drift is still caught without turning PRs red. To move the
 pin: run the test suite against the new commit, then replace the SHA in the workflow and note the

@@ -9,7 +9,8 @@
   lists `cda-jepa @ git+https://github.com/ChuaCheowHuan/cda_jepa@dab4583c` (that repository is
   being retired); CI and docs/development.md install `packages/cda_jepa`, so every commit is
   tested against the cda-jepa beside it. The weekly drift step for cda-jepa is gone: every run
-  now uses the current one.
+  now uses the current one. CI's gym-CDA pin moves from `3ae05e0` (2.3.0) to `1e35ea0` (2.7.0,
+  what the `gymcda` extra installs), because cda-jepa needs gym-CDA 2.7 or later.
 - **README: compatibility with Ray 2.57.2 and how cda_rsi used this package** (docs only). The
   suite passed on gym-CDA's Ray 2.57.2; cda_rsi's L2 searches ran `ppo_cbp` (S1's best member,
   no candidate).
