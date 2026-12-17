@@ -1,10 +1,10 @@
 # Register (or replace) the logon task that starts the run queue after every restart.
-#   powershell -ExecutionPolicy Bypass -File register_task.ps1 -Queue C:\...\rsi_runs\queue.json
+#   powershell -ExecutionPolicy Bypass -File register_task.ps1 -Queue C:\...\gym_CDA\runs\queue.json
 # Remove it when the queue is done:  Unregister-ScheduledTask -TaskName "RSI runner" -Confirm:$false
 param(
     [Parameter(Mandatory = $true)][string]$Queue,
     [string]$TaskName = "RSI runner",
-    [string]$Python = "C:\Users\User\Documents\Code\GitHub\gym_CDA\rsi_venv\Scripts\python.exe"
+    [string]$Python = "C:\Users\User\Documents\Code\GitHub\gym_CDA\gym-continuousDoubleAuction\.venv\Scripts\python.exe"
 )
 $ErrorActionPreference = "Stop"
 $script = Join-Path $PSScriptRoot "run_queue.ps1"
