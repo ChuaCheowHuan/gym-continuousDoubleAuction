@@ -1,0 +1,501 @@
+[
+ {
+  "record": {
+   "evaluator": {
+    "digest": "4b997b77e419b0a80c3c24b1ae5a48c1be0d8cb2b27711999f1f34edf162f546",
+    "panel_version": 3,
+    "gym_cda": {
+     "version": "2.6.0",
+     "commit": "b0b657b0711fb90ea0322ed0519ff31d11b74fe3"
+    }
+   },
+   "candidate": {
+    "name": "predictor(contracts=5,model=<fitted>,threshold=1.0)",
+    "kind": "predictor",
+    "params": {
+     "model": {
+      "features": [
+       "large_1",
+       "large_4",
+       "large_16",
+       "flow_1",
+       "flow_4",
+       "flow_16",
+       "large_cum",
+       "flow_cum",
+       "touch_imbalance",
+       "depth_imbalance",
+       "spread_ticks",
+       "mid_move_ticks",
+       "time_left"
+      ],
+      "mu": [
+       -0.199462890625,
+       -0.8043212890625,
+       -3.17840576171875,
+       -0.090576171875,
+       -0.35418701171875,
+       -1.2801513671875,
+       -44.2548828125,
+       -19.10675048828125,
+       -0.04097164505314718,
+       -0.004601524008263414,
+       2.666015625,
+       1.2392578125,
+       0.5009765625
+      ],
+      "sd": [
+       5.260604496866403,
+       12.628394920954358,
+       32.59188625719835,
+       8.686458686471488,
+       17.5298776283863,
+       36.883879116071334,
+       130.98873354606454,
+       140.10772229265163,
+       0.4084906518110167,
+       0.10654928054834688,
+       0.7024492195211405,
+       4.999927424857806,
+       0.2886745839901645
+      ],
+      "w": [
+       0.21360772107790926,
+       0.4038303210917393,
+       0.5679401133319452,
+       0.09748340163381725,
+       -0.20736023254778282,
+       -0.27848357102859017,
+       0.12252529749672837,
+       0.10632706767713211,
+       0.22873395073998473,
+       -0.09226915458538312,
+       0.029269634962255944,
+       -0.2398186940965413,
+       -0.07457036748898059
+      ],
+      "intercept": -0.13192443221250943,
+      "lambda": 1000.0,
+      "report": {
+       "trials": [
+        {
+         "lambda": 0.01,
+         "validation_r2": 0.4549248575859689
+        },
+        {
+         "lambda": 0.1,
+         "validation_r2": 0.4549260040705114
+        },
+        {
+         "lambda": 1.0,
+         "validation_r2": 0.4549374540790122
+        },
+        {
+         "lambda": 10.0,
+         "validation_r2": 0.4550504817597347
+        },
+        {
+         "lambda": 100.0,
+         "validation_r2": 0.45604400469719164
+        },
+        {
+         "lambda": 1000.0,
+         "validation_r2": 0.4582251176932587
+        }
+       ],
+       "train_r2": 0.4541301404998519,
+       "validation_r2": 0.4582251176932587,
+       "test_r2": 0.4258157226639355,
+       "rows": {
+        "train": 16384,
+        "validation": 8192,
+        "test": 8192
+       },
+       "target_sd_ticks": 1.3575286606842634,
+       "phase1_obs_r2": -0.56,
+       "weights": {
+        "large_1": 0.21360772107790926,
+        "large_4": 0.4038303210917393,
+        "large_16": 0.5679401133319452,
+        "flow_1": 0.09748340163381725,
+        "flow_4": -0.20736023254778282,
+        "flow_16": -0.27848357102859017,
+        "large_cum": 0.12252529749672837,
+        "flow_cum": 0.10632706767713211,
+        "touch_imbalance": 0.22873395073998473,
+        "depth_imbalance": -0.09226915458538312,
+        "spread_ticks": 0.029269634962255944,
+        "mid_move_ticks": -0.2398186940965413,
+        "time_left": -0.07457036748898059
+       }
+      }
+     },
+     "contracts": 5,
+     "threshold": 1.0
+    }
+   },
+   "reads_hidden_state": false,
+   "split": "validation",
+   "status": "ok",
+   "score": -0.0016309015439091683,
+   "score_sem": 0.000472551845011159,
+   "marked_score": 0.0004077787000000011,
+   "episodes": 80,
+   "activity": {
+    "pass_fraction": 0.7863899739583333,
+    "rejection_fraction": 0.0,
+    "unmatched_fraction": 0.0,
+    "maker_share": 0.0,
+    "trades": 53.1125
+   },
+   "invariants": {
+    "ok": true,
+    "hits": {
+     "nav": 0,
+     "cash": 0,
+     "crossed": 0,
+     "raised": 0
+    },
+    "examples": []
+   },
+   "cells": [
+    {
+     "opponent": "random",
+     "regime": "base",
+     "return_n": 4,
+     "return_mean": -0.0016646249999999997,
+     "return_std": 0.006819424259361391,
+     "return_sem": 0.0034097121296806955,
+     "marked_return_mean": 0.00240325,
+     "final_position_mean_abs": 83.25,
+     "pass_fraction": 0.93408203125,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 44.75
+    },
+    {
+     "opponent": "random",
+     "regime": "batch_clearing",
+     "return_n": 4,
+     "return_mean": -0.008779625,
+     "return_std": 0.009286602279404095,
+     "return_sem": 0.0046433011397020475,
+     "marked_return_mean": -0.002277,
+     "final_position_mean_abs": 117.25,
+     "pass_fraction": 0.93994140625,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 46.0
+    },
+    {
+     "opponent": "random",
+     "regime": "taker_10bps",
+     "return_n": 4,
+     "return_mean": -0.003184228124999994,
+     "return_std": 0.004642450279682456,
+     "return_sem": 0.002321225139841228,
+     "marked_return_mean": -0.00017452350000001025,
+     "final_position_mean_abs": 61.75,
+     "pass_fraction": 0.95263671875,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 28.5
+    },
+    {
+     "opponent": "random",
+     "regime": "exo_settlement",
+     "return_n": 4,
+     "return_mean": 0.00022277190840578985,
+     "return_std": 0.0003010734645788458,
+     "return_sem": 0.0001505367322894229,
+     "marked_return_mean": 0.000189875,
+     "final_position_mean_abs": 30.0,
+     "pass_fraction": 0.9814453125,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 11.0
+    },
+    {
+     "opponent": "random",
+     "regime": "exo_replay_btc",
+     "return_n": 4,
+     "return_mean": 0.0010209474999999801,
+     "return_std": 0.00016214796044047695,
+     "return_sem": 8.107398022023848e-05,
+     "marked_return_mean": 0.0010202912499999801,
+     "final_position_mean_abs": 80.0,
+     "pass_fraction": 0.125,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 57.0
+    },
+    {
+     "opponent": "mm_tight",
+     "regime": "base",
+     "return_n": 4,
+     "return_mean": -0.0053,
+     "return_std": 0.00303640061037187,
+     "return_sem": 0.001518200305185935,
+     "marked_return_mean": -0.000896,
+     "final_position_mean_abs": 96.0,
+     "pass_fraction": 0.95654296875,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 76.5
+    },
+    {
+     "opponent": "mm_tight",
+     "regime": "batch_clearing",
+     "return_n": 4,
+     "return_mean": -0.006176375,
+     "return_std": 0.004366012890784909,
+     "return_sem": 0.0021830064453924546,
+     "marked_return_mean": -0.00044137500000000004,
+     "final_position_mean_abs": 119.75,
+     "pass_fraction": 0.95068359375,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 87.5
+    },
+    {
+     "opponent": "mm_tight",
+     "regime": "taker_10bps",
+     "return_n": 4,
+     "return_mean": -0.0060624652499999794,
+     "return_std": 0.005176554989136674,
+     "return_sem": 0.002588277494568337,
+     "marked_return_mean": -0.0004745897499999846,
+     "final_position_mean_abs": 135.5,
+     "pass_fraction": 0.9375,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 105.5
+    },
+    {
+     "opponent": "mm_tight",
+     "regime": "exo_settlement",
+     "return_n": 4,
+     "return_mean": 0.0001663692345575837,
+     "return_std": 0.00019144587010918617,
+     "return_sem": 9.572293505459308e-05,
+     "marked_return_mean": 0.00018925000000000002,
+     "final_position_mean_abs": 48.75,
+     "pass_fraction": 0.97314453125,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 27.75
+    },
+    {
+     "opponent": "mm_tight",
+     "regime": "exo_replay_btc",
+     "return_n": 4,
+     "return_mean": 0.0011858274999999847,
+     "return_std": 8.107296862496345e-05,
+     "return_sem": 4.053648431248173e-05,
+     "marked_return_mean": 0.0011855487499999873,
+     "final_position_mean_abs": 92.0,
+     "pass_fraction": 0.075,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 61.25
+    },
+    {
+     "opponent": "momentum_fast",
+     "regime": "base",
+     "return_n": 4,
+     "return_mean": -0.00040574999999999997,
+     "return_std": 0.0034285253754347514,
+     "return_sem": 0.0017142626877173757,
+     "marked_return_mean": 0.0020145,
+     "final_position_mean_abs": 59.0,
+     "pass_fraction": 0.947265625,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 31.25
+    },
+    {
+     "opponent": "momentum_fast",
+     "regime": "batch_clearing",
+     "return_n": 4,
+     "return_mean": 0.000754,
+     "return_std": 0.0007402832791123499,
+     "return_sem": 0.00037014163955617494,
+     "marked_return_mean": 0.001997,
+     "final_position_mean_abs": 37.75,
+     "pass_fraction": 0.96826171875,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 35.5
+    },
+    {
+     "opponent": "momentum_fast",
+     "regime": "taker_10bps",
+     "return_n": 4,
+     "return_mean": -0.0025917176249999905,
+     "return_std": 0.005434744123616455,
+     "return_sem": 0.0027173720618082274,
+     "marked_return_mean": 0.0015759310000000113,
+     "final_position_mean_abs": 76.0,
+     "pass_fraction": 0.9462890625,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 28.25
+    },
+    {
+     "opponent": "momentum_fast",
+     "regime": "exo_settlement",
+     "return_n": 4,
+     "return_mean": 2.977647544658976e-05,
+     "return_std": 0.00010986734391156688,
+     "return_sem": 5.493367195578344e-05,
+     "marked_return_mean": 3.3125000000000006e-05,
+     "final_position_mean_abs": 8.75,
+     "pass_fraction": 0.99072265625,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 5.25
+    },
+    {
+     "opponent": "momentum_fast",
+     "regime": "exo_replay_btc",
+     "return_n": 4,
+     "return_mean": 0.0011386600000000036,
+     "return_std": 2.1438501580080828e-05,
+     "return_sem": 1.0719250790040414e-05,
+     "marked_return_mean": 0.001138507500000007,
+     "final_position_mean_abs": 92.0,
+     "pass_fraction": 0.1,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 57.5
+    },
+    {
+     "opponent": "meanrev_fast",
+     "regime": "base",
+     "return_n": 4,
+     "return_mean": -0.00081625,
+     "return_std": 0.0007838707907982455,
+     "return_sem": 0.0003919353953991227,
+     "marked_return_mean": -0.00033375,
+     "final_position_mean_abs": 32.75,
+     "pass_fraction": 0.95068359375,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 83.25
+    },
+    {
+     "opponent": "meanrev_fast",
+     "regime": "batch_clearing",
+     "return_n": 4,
+     "return_mean": -0.002034,
+     "return_std": 0.001648878608832884,
+     "return_sem": 0.000824439304416442,
+     "marked_return_mean": -8.625000000000001e-05,
+     "final_position_mean_abs": 46.5,
+     "pass_fraction": 0.94580078125,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 90.25
+    },
+    {
+     "opponent": "meanrev_fast",
+     "regime": "taker_10bps",
+     "return_n": 4,
+     "return_mean": -0.0008940676249999668,
+     "return_std": 0.002348799535266343,
+     "return_sem": 0.0011743997676331715,
+     "marked_return_mean": 0.0003233937500000175,
+     "final_position_mean_abs": 39.75,
+     "pass_fraction": 0.92578125,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 118.75
+    },
+    {
+     "opponent": "meanrev_fast",
+     "regime": "exo_settlement",
+     "return_n": 4,
+     "return_mean": -0.00016281112159340408,
+     "return_std": 0.00017800171675280916,
+     "return_sem": 8.900085837640458e-05,
+     "marked_return_mean": -0.000167,
+     "final_position_mean_abs": 12.5,
+     "pass_fraction": 0.9853515625,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 9.75
+    },
+    {
+     "opponent": "meanrev_fast",
+     "regime": "exo_replay_btc",
+     "return_n": 4,
+     "return_mean": 0.0009355312500000291,
+     "return_std": 0.0002717386612591202,
+     "return_sem": 0.0001358693306295601,
+     "marked_return_mean": 0.000935390000000014,
+     "final_position_mean_abs": 48.25,
+     "pass_fraction": 0.14166666666666666,
+     "rejection_fraction": 0.0,
+     "unmatched_fraction": 0.0,
+     "maker_share": 0.0,
+     "trades": 56.75
+    }
+   ],
+   "wall_time_s": 11.991968631744385
+  },
+  "decision": {
+   "passed": false,
+   "candidate_ok": true,
+   "reads_hidden_state": false,
+   "alpha": 0.05,
+   "tests": {
+    "passive": {
+     "diff": -0.001630901543909169,
+     "wins": 8,
+     "cells": 20,
+     "p": 0.9898561804613774,
+     "separated": false,
+     "beaten": false
+    },
+    "random": {
+     "diff": -0.00037405424178065146,
+     "wins": 11,
+     "cells": 20,
+     "p": 0.7761320651010715,
+     "separated": false,
+     "beaten": false
+    }
+   },
+   "score": -0.0016309015439091683,
+   "baseline_scores": {
+    "passive": 0.0,
+    "random": -0.0012568473021285173
+   },
+   "exo_score": 0.0005671340933520695,
+   "baseline_exo_scores": {
+    "passive": 0.0,
+    "random": -0.0003168518178212944
+   },
+   "digest": "4b997b77e419b0a80c3c24b1ae5a48c1be0d8cb2b27711999f1f34edf162f546"
+  }
+ }
+]

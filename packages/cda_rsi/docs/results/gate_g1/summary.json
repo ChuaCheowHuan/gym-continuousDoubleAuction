@@ -1,0 +1,139 @@
+{
+  "plan_sha256": "0b19d33e279bac98314da148ed5b7f710d71f89923c803d8bf572562becc5e21",
+  "evaluations": 200,
+  "best": {
+    "n": 187,
+    "gen": 18,
+    "i": 7,
+    "x": [
+      0.20957042195878,
+      0.8703534530750439,
+      0.5220761482074658,
+      0.295505229500635,
+      0.3487564996835265,
+      0.99102861192273,
+      0.13549156835731124,
+      0.00035280465971876293
+    ],
+    "point": {
+      "threshold": 1.2335,
+      "contracts": 9,
+      "max_position": 107,
+      "gate_window": 25,
+      "min_prints": 1.0463,
+      "warmup": 32,
+      "persist": 1,
+      "flatten_last": 0
+    },
+    "result": {
+      "status": "ok",
+      "score": 0.0004058955003067991,
+      "edge": 0.0009284907143984037,
+      "no_harm": -0.00011669971378480566,
+      "trades": 86.48828125,
+      "episodes": 256,
+      "digest": "e3236fbfef1f7d1672ca5464a980e8bd0fdc727e287dc47f2eab0bf20258c8f9",
+      "fitness": 0.0008950912868287925,
+      "feasible": true
+    }
+  },
+  "holdout": {
+    "point": {
+      "threshold": 1.2335,
+      "contracts": 9,
+      "max_position": 107,
+      "gate_window": 25,
+      "min_prints": 1.0463,
+      "warmup": 32,
+      "persist": 1,
+      "flatten_last": 0
+    },
+    "search_fitness": 0.0008950912868287925,
+    "edge": 0.0011808685377307703,
+    "no_harm": -0.00011125277239631211,
+    "gate": {
+      "passed": false,
+      "candidate_ok": true,
+      "reads_hidden_state": false,
+      "alpha": 0.05,
+      "tests": {
+        "passive": {
+          "diff": 0.0011808685377307703,
+          "wins": 16,
+          "cells": 16,
+          "p": 7.27139001096105e-05,
+          "separated": true,
+          "beaten": true
+        },
+        "random": {
+          "diff": 0.0015690783809154856,
+          "wins": 14,
+          "cells": 16,
+          "p": 8.692427609889845e-05,
+          "separated": true,
+          "beaten": true
+        }
+      },
+      "no_harm": {
+        "cells": 16,
+        "diff": -0.00011125277239631211,
+        "margin": 0.0001,
+        "held": false
+      },
+      "score": 0.0005348078826672291,
+      "baseline_scores": {
+        "passive": 0.0,
+        "random": -0.0009623930255155419
+      },
+      "edge_score": 0.0011808685377307703,
+      "baseline_edge_scores": {
+        "passive": 0.0,
+        "random": -0.00038820984318471534
+      },
+      "exo_score": 0.00039790234374999635,
+      "baseline_exo_scores": {
+        "passive": 0.0,
+        "random": -7.263437499997964e-06
+      },
+      "digest": "e3236fbfef1f7d1672ca5464a980e8bd0fdc727e287dc47f2eab0bf20258c8f9"
+    },
+    "candidate_rule": false,
+    "passed": false,
+    "references": {
+      "predictor_10dec": {
+        "params": {
+          "contracts": 5,
+          "threshold": 2.0
+        },
+        "edge": 0.0013525951128088,
+        "no_harm": -0.001938206414927853
+      },
+      "hand_gate_7dec": {
+        "params": {
+          "contracts": 5,
+          "threshold": 2.0,
+          "gate_window": 32,
+          "min_prints": 1.2,
+          "warmup": 16
+        },
+        "edge": 0.0013023775515349154,
+        "no_harm": 4.81859026342554e-05
+      },
+      "best_gate_open": {
+        "params": {
+          "threshold": 1.2335,
+          "contracts": 9,
+          "max_position": 107,
+          "gate_window": 25,
+          "min_prints": 0.0,
+          "warmup": 0,
+          "persist": 1,
+          "flatten_last": 0
+        },
+        "edge": 0.0011624706456024932,
+        "no_harm": -0.0024441574631182466
+      }
+    }
+  },
+  "replication": null
+}

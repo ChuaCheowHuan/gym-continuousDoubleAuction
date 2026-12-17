@@ -1,0 +1,158 @@
+{
+ "evaluator": {
+  "digest": "e3236fbfef1f7d1672ca5464a980e8bd0fdc727e287dc47f2eab0bf20258c8f9",
+  "panel_version": 5,
+  "gym_cda": {
+   "version": "2.8.0",
+   "commit": "3366878f075dd7256adbfeda5f0741949a14528c"
+  }
+ },
+ "candidate": {
+  "name": "passive",
+  "kind": "idle"
+ },
+ "split": "test",
+ "status": "ok",
+ "score": 0.0,
+ "score_sem": 0.0,
+ "marked_score": 0.0,
+ "edge_score": 0.0,
+ "no_harm_score": 0.0,
+ "no_harm_margin": 0.0001,
+ "reads_hidden_state": false,
+ "cells": [
+  {
+   "opponent": "mm_mid",
+   "regime": "dial_holdout",
+   "role": "edge",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "mm_mid",
+   "regime": "dial_lag8_vol3",
+   "role": "edge",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "mm_mid",
+   "regime": "dial_batch_rebate",
+   "role": "edge",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "mm_mid",
+   "regime": "pro_rata_taker_5bps",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "mm_mid",
+   "regime": "pro_rata_batch_rebate",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "momentum_mid",
+   "regime": "dial_holdout",
+   "role": "edge",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "momentum_mid",
+   "regime": "dial_lag8_vol3",
+   "role": "edge",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "momentum_mid",
+   "regime": "dial_batch_rebate",
+   "role": "edge",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "momentum_mid",
+   "regime": "pro_rata_taker_5bps",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "momentum_mid",
+   "regime": "pro_rata_batch_rebate",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "meanrev_mid",
+   "regime": "dial_holdout",
+   "role": "edge",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "meanrev_mid",
+   "regime": "dial_lag8_vol3",
+   "role": "edge",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "meanrev_mid",
+   "regime": "dial_batch_rebate",
+   "role": "edge",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "meanrev_mid",
+   "regime": "pro_rata_taker_5bps",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "meanrev_mid",
+   "regime": "pro_rata_batch_rebate",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  }
+ ],
+ "invariant_hits": {
+  "nav": 0,
+  "cash": 0,
+  "crossed": 0,
+  "raised": 0
+ },
+ "activity": {
+  "pass_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "unmatched_fraction": 0.0,
+  "maker_share": null,
+  "trades": 0.0
+ }
+}

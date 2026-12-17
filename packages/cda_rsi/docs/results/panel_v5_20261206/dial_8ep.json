@@ -1,0 +1,1181 @@
+{
+ "episodes_per_cell": 8,
+ "settings": {
+  "noinf_v1": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 0.5,
+      "jump_ticks": 4.0
+     },
+     "informed_traders": {
+      "count": 0,
+      "lag_steps": 0,
+      "signal_noise_ticks": 0.5
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.023532050737856483,
+     "sem_pct": 0.017719104441701706,
+     "p_gt0": 0.09207898569701335,
+     "cells": {
+      "random": 0.0753,
+      "mm_tight": 0.0168,
+      "momentum_fast": 0.0274,
+      "meanrev_fast": -0.0254
+     },
+     "pos": 129.5,
+     "trades": 121.1
+    },
+    "oracle_t2": {
+     "pct": 0.03833380781793639,
+     "sem_pct": 0.016623741041084848,
+     "p_gt0": 0.010556222097923142,
+     "cells": {
+      "random": 0.0915,
+      "mm_tight": 0.0267,
+      "momentum_fast": 0.0433,
+      "meanrev_fast": -0.0082
+     },
+     "pos": 132.8,
+     "trades": 88.0
+    },
+    "large_print": {
+     "pct": 0.0,
+     "sem_pct": 0.0,
+     "p_gt0": 0.5,
+     "cells": {
+      "random": 0.0,
+      "mm_tight": 0.0,
+      "momentum_fast": 0.0,
+      "meanrev_fast": 0.0
+     },
+     "pos": 0.0,
+     "trades": 0.0
+    },
+    "mm_tight": {
+     "pct": 0.023006453028987378,
+     "sem_pct": 0.0071157764469743975,
+     "p_gt0": 0.0006121420764266097,
+     "cells": {
+      "random": 0.0379,
+      "mm_tight": 0.0124,
+      "momentum_fast": 0.0152,
+      "meanrev_fast": 0.0266
+     },
+     "pos": 48.9,
+     "trades": 336.9
+    },
+    "random": {
+     "pct": -0.05364088078212117,
+     "sem_pct": 0.010632886838335796,
+     "p_gt0": 0.9999997730124149,
+     "cells": {
+      "random": -0.031,
+      "mm_tight": -0.0629,
+      "momentum_fast": -0.0749,
+      "meanrev_fast": -0.0459
+     },
+     "pos": 43.3,
+     "trades": 198.8
+    }
+   }
+  },
+  "lag0_n0.5_v1": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 0.5,
+      "jump_ticks": 4.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 0,
+      "signal_noise_ticks": 0.5
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.012966544671895827,
+     "sem_pct": 0.009714560464136435,
+     "p_gt0": 0.09097850015730079,
+     "cells": {
+      "random": 0.0081,
+      "mm_tight": 0.0466,
+      "momentum_fast": 0.0094,
+      "meanrev_fast": -0.0122
+     },
+     "pos": 53.8,
+     "trades": 46.4
+    },
+    "oracle_t2": {
+     "pct": 0.006193002835609149,
+     "sem_pct": 0.0034405095910402987,
+     "p_gt0": 0.03592835552272327,
+     "cells": {
+      "random": 0.0038,
+      "mm_tight": 0.02,
+      "momentum_fast": 0.0038,
+      "meanrev_fast": -0.0028
+     },
+     "pos": 16.6,
+     "trades": 9.7
+    },
+    "large_print": {
+     "pct": 0.0008984516888376676,
+     "sem_pct": 0.006177453847154891,
+     "p_gt0": 0.4421815634740128,
+     "cells": {
+      "random": 0.0015,
+      "mm_tight": 0.0148,
+      "momentum_fast": 0.0008,
+      "meanrev_fast": -0.0135
+     },
+     "pos": 36.4,
+     "trades": 25.3
+    },
+    "mm_tight": {
+     "pct": 0.022013817635765737,
+     "sem_pct": 0.007621152071828864,
+     "p_gt0": 0.001935323348045551,
+     "cells": {
+      "random": 0.017,
+      "mm_tight": 0.01,
+      "momentum_fast": 0.0283,
+      "meanrev_fast": 0.0328
+     },
+     "pos": 49.4,
+     "trades": 345.3
+    },
+    "random": {
+     "pct": -0.06210802005911064,
+     "sem_pct": 0.007350417240102501,
+     "p_gt0": 1.0,
+     "cells": {
+      "random": -0.0632,
+      "mm_tight": -0.077,
+      "momentum_fast": -0.0661,
+      "meanrev_fast": -0.042
+     },
+     "pos": 39.0,
+     "trades": 193.9
+    }
+   }
+  },
+  "lag0_n2.0_v1": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 0.5,
+      "jump_ticks": 4.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 0,
+      "signal_noise_ticks": 2.0
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.004516639079777087,
+     "sem_pct": 0.0049295091809724995,
+     "p_gt0": 0.17976915401309368,
+     "cells": {
+      "random": 0.0098,
+      "mm_tight": 0.0004,
+      "momentum_fast": 0.0008,
+      "meanrev_fast": 0.007
+     },
+     "pos": 43.9,
+     "trades": 41.6
+    },
+    "oracle_t2": {
+     "pct": 0.0036887006977001876,
+     "sem_pct": 0.0012478122512995494,
+     "p_gt0": 0.001557606650489939,
+     "cells": {
+      "random": 0.0026,
+      "mm_tight": 0.0069,
+      "momentum_fast": 0.0031,
+      "meanrev_fast": 0.0022
+     },
+     "pos": 13.3,
+     "trades": 9.6
+    },
+    "large_print": {
+     "pct": -0.031120451191936082,
+     "sem_pct": 0.0040823396300714195,
+     "p_gt0": 0.9999999999999877,
+     "cells": {
+      "random": -0.0271,
+      "mm_tight": -0.029,
+      "momentum_fast": -0.0327,
+      "meanrev_fast": -0.0357
+     },
+     "pos": 37.2,
+     "trades": 51.7
+    },
+    "mm_tight": {
+     "pct": 0.03108426402969526,
+     "sem_pct": 0.00623691382306566,
+     "p_gt0": 3.11548255154855e-07,
+     "cells": {
+      "random": 0.0117,
+      "mm_tight": 0.0346,
+      "momentum_fast": 0.044,
+      "meanrev_fast": 0.034
+     },
+     "pos": 49.2,
+     "trades": 350.6
+    },
+    "random": {
+     "pct": -0.040166534983878954,
+     "sem_pct": 0.007315486232144903,
+     "p_gt0": 0.9999999799734268,
+     "cells": {
+      "random": -0.0425,
+      "mm_tight": -0.0156,
+      "momentum_fast": -0.051,
+      "meanrev_fast": -0.0516
+     },
+     "pos": 40.5,
+     "trades": 191.8
+    }
+   }
+  },
+  "lag4_n0.5_v1": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 0.5,
+      "jump_ticks": 4.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 4,
+      "signal_noise_ticks": 0.5
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.028525945999233224,
+     "sem_pct": 0.01331154508247354,
+     "p_gt0": 0.016058645822319466,
+     "cells": {
+      "random": 0.0326,
+      "mm_tight": 0.0549,
+      "momentum_fast": 0.0203,
+      "meanrev_fast": 0.0063
+     },
+     "pos": 80.8,
+     "trades": 78.7
+    },
+    "oracle_t2": {
+     "pct": 0.016174182227115672,
+     "sem_pct": 0.004900232784453275,
+     "p_gt0": 0.00048222539102403214,
+     "cells": {
+      "random": 0.0201,
+      "mm_tight": 0.0313,
+      "momentum_fast": 0.006,
+      "meanrev_fast": 0.0073
+     },
+     "pos": 34.5,
+     "trades": 22.1
+    },
+    "large_print": {
+     "pct": -0.0036588350450241698,
+     "sem_pct": 0.005905126267431106,
+     "p_gt0": 0.7322404654369489,
+     "cells": {
+      "random": 0.007,
+      "mm_tight": -0.0029,
+      "momentum_fast": -0.0129,
+      "meanrev_fast": -0.0058
+     },
+     "pos": 34.5,
+     "trades": 26.9
+    },
+    "mm_tight": {
+     "pct": 0.024649963623495568,
+     "sem_pct": 0.006507284276285018,
+     "p_gt0": 7.591501667903418e-05,
+     "cells": {
+      "random": 0.0382,
+      "mm_tight": 0.0073,
+      "momentum_fast": 0.0358,
+      "meanrev_fast": 0.0173
+     },
+     "pos": 49.0,
+     "trades": 347.7
+    },
+    "random": {
+     "pct": -0.044904344518214935,
+     "sem_pct": 0.005414409717274804,
+     "p_gt0": 1.0,
+     "cells": {
+      "random": -0.027,
+      "mm_tight": -0.0607,
+      "momentum_fast": -0.0492,
+      "meanrev_fast": -0.0427
+     },
+     "pos": 48.1,
+     "trades": 190.9
+    }
+   }
+  },
+  "lag4_n2.0_v1": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 0.5,
+      "jump_ticks": 4.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 4,
+      "signal_noise_ticks": 2.0
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.03633194660612353,
+     "sem_pct": 0.00841308536778508,
+     "p_gt0": 7.854502737783288e-06,
+     "cells": {
+      "random": 0.0192,
+      "mm_tight": 0.0688,
+      "momentum_fast": 0.0442,
+      "meanrev_fast": 0.0131
+     },
+     "pos": 65.2,
+     "trades": 61.6
+    },
+    "oracle_t2": {
+     "pct": 0.018002125707768938,
+     "sem_pct": 0.004515336013622476,
+     "p_gt0": 3.347321819315277e-05,
+     "cells": {
+      "random": 0.0128,
+      "mm_tight": 0.0222,
+      "momentum_fast": 0.0233,
+      "meanrev_fast": 0.0137
+     },
+     "pos": 32.2,
+     "trades": 19.1
+    },
+    "large_print": {
+     "pct": -0.026600358729842632,
+     "sem_pct": 0.005309051309875336,
+     "p_gt0": 0.9999997283851504,
+     "cells": {
+      "random": -0.0346,
+      "mm_tight": -0.0171,
+      "momentum_fast": -0.0277,
+      "meanrev_fast": -0.027
+     },
+     "pos": 44.5,
+     "trades": 54.3
+    },
+    "mm_tight": {
+     "pct": 0.017915949008788446,
+     "sem_pct": 0.00641266357477492,
+     "p_gt0": 0.0026043209087901723,
+     "cells": {
+      "random": 0.0187,
+      "mm_tight": 0.0022,
+      "momentum_fast": 0.0238,
+      "meanrev_fast": 0.027
+     },
+     "pos": 49.2,
+     "trades": 354.2
+    },
+    "random": {
+     "pct": -0.03580825536134252,
+     "sem_pct": 0.008404157752444148,
+     "p_gt0": 0.9999898142010624,
+     "cells": {
+      "random": -0.0376,
+      "mm_tight": -0.0277,
+      "momentum_fast": -0.0606,
+      "meanrev_fast": -0.0173
+     },
+     "pos": 40.1,
+     "trades": 192.0
+    }
+   }
+  },
+  "lag16_n0.5_v1": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 0.5,
+      "jump_ticks": 4.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 16,
+      "signal_noise_ticks": 0.5
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.10465325800338614,
+     "sem_pct": 0.01748240221313967,
+     "p_gt0": 1.0739626352899346e-09,
+     "cells": {
+      "random": 0.1694,
+      "mm_tight": 0.0651,
+      "momentum_fast": 0.1057,
+      "meanrev_fast": 0.0785
+     },
+     "pos": 133.8,
+     "trades": 112.3
+    },
+    "oracle_t2": {
+     "pct": 0.07851137002557115,
+     "sem_pct": 0.012384128165894006,
+     "p_gt0": 1.1512382840210931e-10,
+     "cells": {
+      "random": 0.1277,
+      "mm_tight": 0.0615,
+      "momentum_fast": 0.0704,
+      "meanrev_fast": 0.0545
+     },
+     "pos": 100.3,
+     "trades": 59.0
+    },
+    "large_print": {
+     "pct": 0.012894585460723104,
+     "sem_pct": 0.010216698517002125,
+     "p_gt0": 0.10345481332132231,
+     "cells": {
+      "random": 0.0387,
+      "mm_tight": 0.0051,
+      "momentum_fast": 0.0024,
+      "meanrev_fast": 0.0054
+     },
+     "pos": 48.6,
+     "trades": 25.2
+    },
+    "mm_tight": {
+     "pct": 0.027629003040522734,
+     "sem_pct": 0.009280230568394311,
+     "p_gt0": 0.001454521717031381,
+     "cells": {
+      "random": 0.002,
+      "mm_tight": 0.0386,
+      "momentum_fast": 0.0512,
+      "meanrev_fast": 0.0187
+     },
+     "pos": 49.2,
+     "trades": 346.5
+    },
+    "random": {
+     "pct": -0.06393007207532028,
+     "sem_pct": 0.011176798850256993,
+     "p_gt0": 0.999999994670382,
+     "cells": {
+      "random": -0.0696,
+      "mm_tight": -0.0299,
+      "momentum_fast": -0.0812,
+      "meanrev_fast": -0.075
+     },
+     "pos": 45.0,
+     "trades": 192.6
+    }
+   }
+  },
+  "lag16_n2.0_v1": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 0.5,
+      "jump_ticks": 4.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 16,
+      "signal_noise_ticks": 2.0
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.09095200711555881,
+     "sem_pct": 0.011775215794124211,
+     "p_gt0": 5.635839119413959e-15,
+     "cells": {
+      "random": 0.1162,
+      "mm_tight": 0.0872,
+      "momentum_fast": 0.0552,
+      "meanrev_fast": 0.1052
+     },
+     "pos": 107.2,
+     "trades": 122.2
+    },
+    "oracle_t2": {
+     "pct": 0.06040096846360321,
+     "sem_pct": 0.00842762845224873,
+     "p_gt0": 3.8324357706995666e-13,
+     "cells": {
+      "random": 0.0825,
+      "mm_tight": 0.0523,
+      "momentum_fast": 0.0337,
+      "meanrev_fast": 0.0732
+     },
+     "pos": 86.7,
+     "trades": 61.2
+    },
+    "large_print": {
+     "pct": -0.011940695476471955,
+     "sem_pct": 0.005795900167658762,
+     "p_gt0": 0.9803101387452586,
+     "cells": {
+      "random": 0.02,
+      "mm_tight": -0.0137,
+      "momentum_fast": -0.0367,
+      "meanrev_fast": -0.0174
+     },
+     "pos": 55.5,
+     "trades": 56.7
+    },
+    "mm_tight": {
+     "pct": 0.021745821496303688,
+     "sem_pct": 0.0068002306269930885,
+     "p_gt0": 0.0006923858997242877,
+     "cells": {
+      "random": 0.0022,
+      "mm_tight": 0.0206,
+      "momentum_fast": 0.018,
+      "meanrev_fast": 0.0461
+     },
+     "pos": 49.2,
+     "trades": 351.4
+    },
+    "random": {
+     "pct": -0.041555866849093945,
+     "sem_pct": 0.00941335553742102,
+     "p_gt0": 0.9999949393273216,
+     "cells": {
+      "random": -0.0451,
+      "mm_tight": -0.0377,
+      "momentum_fast": -0.0532,
+      "meanrev_fast": -0.0303
+     },
+     "pos": 53.7,
+     "trades": 195.5
+    }
+   }
+  },
+  "noinf_v4": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 2.0,
+      "jump_ticks": 16.0
+     },
+     "informed_traders": {
+      "count": 0,
+      "lag_steps": 0,
+      "signal_noise_ticks": 0.5
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.3304420254709039,
+     "sem_pct": 0.07494349178803215,
+     "p_gt0": 5.1872811716031085e-06,
+     "cells": {
+      "random": 0.2811,
+      "mm_tight": 0.3902,
+      "momentum_fast": 0.3819,
+      "meanrev_fast": 0.2685
+     },
+     "pos": 178.1,
+     "trades": 203.5
+    },
+    "oracle_t2": {
+     "pct": 0.34536206689184656,
+     "sem_pct": 0.07370370689439631,
+     "p_gt0": 1.394228145188391e-06,
+     "cells": {
+      "random": 0.2869,
+      "mm_tight": 0.3979,
+      "momentum_fast": 0.4034,
+      "meanrev_fast": 0.2932
+     },
+     "pos": 180.0,
+     "trades": 171.4
+    },
+    "large_print": {
+     "pct": 0.0,
+     "sem_pct": 0.0,
+     "p_gt0": 0.5,
+     "cells": {
+      "random": 0.0,
+      "mm_tight": 0.0,
+      "momentum_fast": 0.0,
+      "meanrev_fast": 0.0
+     },
+     "pos": 0.0,
+     "trades": 0.0
+    },
+    "mm_tight": {
+     "pct": 0.04422811423999337,
+     "sem_pct": 0.02749231337304416,
+     "p_gt0": 0.05383608542202861,
+     "cells": {
+      "random": 0.0469,
+      "mm_tight": 0.0332,
+      "momentum_fast": 0.1067,
+      "meanrev_fast": -0.0099
+     },
+     "pos": 49.3,
+     "trades": 335.2
+    },
+    "random": {
+     "pct": -0.012247151262882467,
+     "sem_pct": 0.026858340871683515,
+     "p_gt0": 0.6758016350633114,
+     "cells": {
+      "random": -0.0065,
+      "mm_tight": -0.0038,
+      "momentum_fast": 0.0793,
+      "meanrev_fast": -0.1179
+     },
+     "pos": 42.4,
+     "trades": 197.8
+    }
+   }
+  },
+  "lag0_n0.5_v4": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 2.0,
+      "jump_ticks": 16.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 0,
+      "signal_noise_ticks": 0.5
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.09405538347437614,
+     "sem_pct": 0.043005574639185806,
+     "p_gt0": 0.014369401876501398,
+     "cells": {
+      "random": 0.2659,
+      "mm_tight": 0.0273,
+      "momentum_fast": 0.0247,
+      "meanrev_fast": 0.0584
+     },
+     "pos": 92.2,
+     "trades": 161.6
+    },
+    "oracle_t2": {
+     "pct": 0.08721853293616513,
+     "sem_pct": 0.034463428369108144,
+     "p_gt0": 0.0056908474494446,
+     "cells": {
+      "random": 0.1949,
+      "mm_tight": 0.0625,
+      "momentum_fast": 0.0404,
+      "meanrev_fast": 0.051
+     },
+     "pos": 73.1,
+     "trades": 85.2
+    },
+    "large_print": {
+     "pct": 0.07652426962297867,
+     "sem_pct": 0.04859241240943708,
+     "p_gt0": 0.05764907837984409,
+     "cells": {
+      "random": 0.3392,
+      "mm_tight": 0.0164,
+      "momentum_fast": -0.0708,
+      "meanrev_fast": 0.0213
+     },
+     "pos": 98.8,
+     "trades": 183.6
+    },
+    "mm_tight": {
+     "pct": 0.006362463513854164,
+     "sem_pct": 0.020898620928494198,
+     "p_gt0": 0.38039475664555333,
+     "cells": {
+      "random": 0.0431,
+      "mm_tight": 0.0155,
+      "momentum_fast": -0.0227,
+      "meanrev_fast": -0.0104
+     },
+     "pos": 48.3,
+     "trades": 338.0
+    },
+    "random": {
+     "pct": -0.07285978178855149,
+     "sem_pct": 0.02243933053285364,
+     "p_gt0": 0.9994167918985147,
+     "cells": {
+      "random": -0.1074,
+      "mm_tight": -0.0507,
+      "momentum_fast": -0.019,
+      "meanrev_fast": -0.1143
+     },
+     "pos": 46.3,
+     "trades": 190.4
+    }
+   }
+  },
+  "lag0_n2.0_v4": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 2.0,
+      "jump_ticks": 16.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 0,
+      "signal_noise_ticks": 2.0
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.15527533303653693,
+     "sem_pct": 0.07273976416332606,
+     "p_gt0": 0.016394020914951343,
+     "cells": {
+      "random": 0.1493,
+      "mm_tight": -0.082,
+      "momentum_fast": 0.1569,
+      "meanrev_fast": 0.397
+     },
+     "pos": 105.6,
+     "trades": 179.8
+    },
+    "oracle_t2": {
+     "pct": 0.1814959669407668,
+     "sem_pct": 0.07171407280166711,
+     "p_gt0": 0.005689685468504798,
+     "cells": {
+      "random": 0.0474,
+      "mm_tight": -0.0436,
+      "momentum_fast": 0.2108,
+      "meanrev_fast": 0.5115
+     },
+     "pos": 85.8,
+     "trades": 105.2
+    },
+    "large_print": {
+     "pct": 0.05402368738614568,
+     "sem_pct": 0.06485593198875415,
+     "p_gt0": 0.20242803423877906,
+     "cells": {
+      "random": 0.0134,
+      "mm_tight": -0.1483,
+      "momentum_fast": -0.0362,
+      "meanrev_fast": 0.3871
+     },
+     "pos": 98.1,
+     "trades": 205.5
+    },
+    "mm_tight": {
+     "pct": 0.011417681121264464,
+     "sem_pct": 0.02722383663040171,
+     "p_gt0": 0.33746185785693067,
+     "cells": {
+      "random": 0.0364,
+      "mm_tight": 0.0442,
+      "momentum_fast": -0.0318,
+      "meanrev_fast": -0.0031
+     },
+     "pos": 47.1,
+     "trades": 339.9
+    },
+    "random": {
+     "pct": -0.07055239294259008,
+     "sem_pct": 0.029086300835815683,
+     "p_gt0": 0.9923589265829327,
+     "cells": {
+      "random": -0.0127,
+      "mm_tight": -0.0333,
+      "momentum_fast": -0.0648,
+      "meanrev_fast": -0.1714
+     },
+     "pos": 39.3,
+     "trades": 198.9
+    }
+   }
+  },
+  "lag4_n0.5_v4": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 2.0,
+      "jump_ticks": 16.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 4,
+      "signal_noise_ticks": 0.5
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.21796286439326032,
+     "sem_pct": 0.053124830187486864,
+     "p_gt0": 2.0405165249389437e-05,
+     "cells": {
+      "random": 0.2352,
+      "mm_tight": 0.1267,
+      "momentum_fast": 0.2795,
+      "meanrev_fast": 0.2305
+     },
+     "pos": 86.1,
+     "trades": 283.9
+    },
+    "oracle_t2": {
+     "pct": 0.21979687089903494,
+     "sem_pct": 0.04874306827303032,
+     "p_gt0": 3.25217157509377e-06,
+     "cells": {
+      "random": 0.2528,
+      "mm_tight": 0.1681,
+      "momentum_fast": 0.2367,
+      "meanrev_fast": 0.2215
+     },
+     "pos": 78.3,
+     "trades": 196.9
+    },
+    "large_print": {
+     "pct": -0.023644237353162324,
+     "sem_pct": 0.0456997930279468,
+     "p_gt0": 0.6975551398074062,
+     "cells": {
+      "random": 0.0165,
+      "mm_tight": 0.0073,
+      "momentum_fast": -0.0204,
+      "meanrev_fast": -0.0979
+     },
+     "pos": 85.8,
+     "trades": 192.8
+    },
+    "mm_tight": {
+     "pct": 0.04638080616810803,
+     "sem_pct": 0.020288103084922474,
+     "p_gt0": 0.011123954112266151,
+     "cells": {
+      "random": 0.053,
+      "mm_tight": 0.0854,
+      "momentum_fast": 0.0016,
+      "meanrev_fast": 0.0455
+     },
+     "pos": 46.7,
+     "trades": 336.9
+    },
+    "random": {
+     "pct": -0.06265143109972306,
+     "sem_pct": 0.02343660955494797,
+     "p_gt0": 0.996243755853706,
+     "cells": {
+      "random": -0.0652,
+      "mm_tight": -0.0837,
+      "momentum_fast": -0.048,
+      "meanrev_fast": -0.0537
+     },
+     "pos": 43.9,
+     "trades": 198.7
+    }
+   }
+  },
+  "lag4_n2.0_v4": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 2.0,
+      "jump_ticks": 16.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 4,
+      "signal_noise_ticks": 2.0
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.16870679580757425,
+     "sem_pct": 0.0422315815008859,
+     "p_gt0": 3.237420428458228e-05,
+     "cells": {
+      "random": 0.3295,
+      "mm_tight": 0.0589,
+      "momentum_fast": 0.1718,
+      "meanrev_fast": 0.1146
+     },
+     "pos": 93.9,
+     "trades": 284.4
+    },
+    "oracle_t2": {
+     "pct": 0.13230421673296988,
+     "sem_pct": 0.0344725289116981,
+     "p_gt0": 6.203012491047366e-05,
+     "cells": {
+      "random": 0.2652,
+      "mm_tight": 0.0577,
+      "momentum_fast": 0.1495,
+      "meanrev_fast": 0.0568
+     },
+     "pos": 81.1,
+     "trades": 197.6
+    },
+    "large_print": {
+     "pct": -0.05657055320523504,
+     "sem_pct": 0.039904963786456686,
+     "p_gt0": 0.9218508822288207,
+     "cells": {
+      "random": 0.0397,
+      "mm_tight": -0.0813,
+      "momentum_fast": -0.0395,
+      "meanrev_fast": -0.1451
+     },
+     "pos": 88.1,
+     "trades": 202.2
+    },
+    "mm_tight": {
+     "pct": 0.02987156939040906,
+     "sem_pct": 0.01871460322062015,
+     "p_gt0": 0.05522613042772739,
+     "cells": {
+      "random": 0.0188,
+      "mm_tight": 0.078,
+      "momentum_fast": 0.0517,
+      "meanrev_fast": -0.029
+     },
+     "pos": 47.4,
+     "trades": 338.3
+    },
+    "random": {
+     "pct": -0.08952771186875434,
+     "sem_pct": 0.018827108232127725,
+     "p_gt0": 0.9999990090225102,
+     "cells": {
+      "random": -0.0767,
+      "mm_tight": -0.0931,
+      "momentum_fast": -0.0743,
+      "meanrev_fast": -0.114
+     },
+     "pos": 45.2,
+     "trades": 197.2
+    }
+   }
+  },
+  "lag16_n0.5_v4": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 2.0,
+      "jump_ticks": 16.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 16,
+      "signal_noise_ticks": 0.5
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.507449403133097,
+     "sem_pct": 0.05040624459791348,
+     "p_gt0": 3.8574162587299286e-24,
+     "cells": {
+      "random": 0.6673,
+      "mm_tight": 0.3917,
+      "momentum_fast": 0.4765,
+      "meanrev_fast": 0.4943
+     },
+     "pos": 96.9,
+     "trades": 355.9
+    },
+    "oracle_t2": {
+     "pct": 0.5094382538328435,
+     "sem_pct": 0.04564376203080974,
+     "p_gt0": 3.15738169602196e-29,
+     "cells": {
+      "random": 0.7163,
+      "mm_tight": 0.3952,
+      "momentum_fast": 0.4142,
+      "meanrev_fast": 0.5121
+     },
+     "pos": 101.7,
+     "trades": 288.1
+    },
+    "large_print": {
+     "pct": -0.02104379986194945,
+     "sem_pct": 0.033627027811744266,
+     "p_gt0": 0.7342769912093661,
+     "cells": {
+      "random": 0.0948,
+      "mm_tight": -0.1424,
+      "momentum_fast": -0.1091,
+      "meanrev_fast": 0.0726
+     },
+     "pos": 89.5,
+     "trades": 183.3
+    },
+    "mm_tight": {
+     "pct": 0.027659655220151038,
+     "sem_pct": 0.019632521472158923,
+     "p_gt0": 0.07943692119301794,
+     "cells": {
+      "random": 0.1287,
+      "mm_tight": -0.0167,
+      "momentum_fast": 0.0039,
+      "meanrev_fast": -0.0052
+     },
+     "pos": 47.0,
+     "trades": 336.2
+    },
+    "random": {
+     "pct": -0.029528080724084797,
+     "sem_pct": 0.023247865492205574,
+     "p_gt0": 0.8979828994897329,
+     "cells": {
+      "random": 0.0661,
+      "mm_tight": -0.0386,
+      "momentum_fast": -0.0654,
+      "meanrev_fast": -0.0802
+     },
+     "pos": 57.2,
+     "trades": 201.2
+    }
+   }
+  },
+  "lag16_n2.0_v4": {
+   "env": {
+    "exogenous": {
+     "enabled": true,
+     "fundamental": {
+      "volatility_ticks": 2.0,
+      "jump_ticks": 16.0
+     },
+     "informed_traders": {
+      "count": 1,
+      "lag_steps": 16,
+      "signal_noise_ticks": 2.0
+     }
+    },
+    "terminal_valuation": "settlement"
+   },
+   "results": {
+    "oracle_t1": {
+     "pct": 0.6111781136985676,
+     "sem_pct": 0.07940933805521305,
+     "p_gt0": 6.98933677128004e-15,
+     "cells": {
+      "random": 0.7655,
+      "mm_tight": 0.5412,
+      "momentum_fast": 0.6366,
+      "meanrev_fast": 0.5014
+     },
+     "pos": 113.0,
+     "trades": 356.3
+    },
+    "oracle_t2": {
+     "pct": 0.6024795157681903,
+     "sem_pct": 0.07898624496177972,
+     "p_gt0": 1.1953479140152623e-14,
+     "cells": {
+      "random": 0.7457,
+      "mm_tight": 0.5242,
+      "momentum_fast": 0.6241,
+      "meanrev_fast": 0.5159
+     },
+     "pos": 116.1,
+     "trades": 294.5
+    },
+    "large_print": {
+     "pct": 0.07331260033767721,
+     "sem_pct": 0.0599892224821358,
+     "p_gt0": 0.11083562655551327,
+     "cells": {
+      "random": 0.1007,
+      "mm_tight": 0.0046,
+      "momentum_fast": 0.1185,
+      "meanrev_fast": 0.0693
+     },
+     "pos": 115.0,
+     "trades": 197.8
+    },
+    "mm_tight": {
+     "pct": 0.0392775868497185,
+     "sem_pct": 0.02773615747882321,
+     "p_gt0": 0.07837092799903465,
+     "cells": {
+      "random": 0.0758,
+      "mm_tight": 0.0311,
+      "momentum_fast": 0.012,
+      "meanrev_fast": 0.0383
+     },
+     "pos": 47.6,
+     "trades": 340.3
+    },
+    "random": {
+     "pct": -0.0005906782474281489,
+     "sem_pct": 0.02958716467427639,
+     "p_gt0": 0.5079639559002446,
+     "cells": {
+      "random": 0.0369,
+      "mm_tight": 0.0189,
+      "momentum_fast": -0.0417,
+      "meanrev_fast": -0.0164
+     },
+     "pos": 33.6,
+     "trades": 197.2
+    }
+   }
+  }
+ }
+}

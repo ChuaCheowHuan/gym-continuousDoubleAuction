@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cda-jepa"
+version = "0.1.0"
+description = "JEPA for gym-continuousDoubleAuction, as an installable training extension."
+readme = "README.md"
+requires-python = ">=3.12"
+# MIT. The default wheel holds no fork code (#24); the `lejepa` extra installs a CC BY-NC 4.0
+# fork as its own distribution (NOTICE).
+license-files = ["LICENSE", "NOTICE"]
+# gym-CDA is not on PyPI: install it first (see README). 2.7 is the oldest supported
+# (cda_jepa #23). ijepa is a git submodule, not installed (#24); only torch and numpy are
+# needed at runtime. LeJEPA is not
+# in the default wheel: nothing imports it yet (SIGReg is planned), so it is an
+# optional extra that installs the pinned fork and the scipy it imports.
+# gym-CDA is not required by name: nobody holds it on PyPI, so pip would fetch whatever is
+# uploaded under it (gym-CDA #400). Install it from a checkout first, or take the `gymcda`
+# extra (the gym-CDA 2.7.0 commit); `cda_jepa/_gym_cda.py` checks >=2.7,<3 on import.
+dependencies = ["torch", "numpy"]
+
+[project.optional-dependencies]
+gymcda = [
+    "gym_continuousDoubleAuction @ git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction@1e35ea0a1c2c04a2842f42a5ee9353ea35570489",
+]
+# The LeJEPA fork at the commit pinned by .gitmodules, plus its undeclared scipy.
+lejepa = [
+    "scipy",
+    "lejepa @ git+https://github.com/ChuaCheowHuan/lejepa@8f1a7bced2fdbc14c4a309b4d8cfbdf190aaa617",
+]
+# ruff pinned: a release that changes formatting must not turn CI red on an unchanged
+# tree (#18). Move it on purpose, with `ruff format .` in the same commit.
+test = ["pytest", "ruff==0.17.4"]
+
+[project.entry-points."gym_cda.extensions"]
+jepa = "cda_jepa:EXTENSION"
+
+[project.entry-points."gym_cda.encoders"]
+jepa = "cda_jepa.encoder"
+
+# Only this package's own code. I-JEPA (`third_party/ijepa`, CC BY-NC 4.0) stays in the
+# repository as a pinned submodule but is not installed: nothing imports it, and as a
+# top-level `src` it occupied a generic name in site-packages (#24). LeJEPA is the
+# `lejepa` extra, a separate distribution (#19).
+[tool.setuptools]
+packages = [
+    "cda_jepa",
+    "cda_jepa.pretrain",
+]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["__pycache__/*", "*.pyc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+# The authors' code, shipped unchanged (tests/test_packaging.py); never reformat it.
+extend-exclude = ["third_party"]
+
+[tool.ruff.lint]
+# Pinned, so a newer ruff's default rule set does not change what CI enforces.
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.format]
+quote-style = "preserve"

@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "experiment": "stage1",
+  "question": "can PPO from scratch learn to trade on the hidden value in the easiest market that has one, with Phase A's fixes on",
+  "hypothesis": "S1 passes the pass rule on at least 2 of 3 seeds; S1c, the D arms' recipe in the same market, does not",
+  "market": {
+    "regime": "stage1_lag16",
+    "env": {
+      "exogenous": {
+        "enabled": true,
+        "fundamental": {
+          "volatility_ticks": 2.0,
+          "jump_ticks": 16.0
+        },
+        "informed_traders": {
+          "lag_steps": 16
+        }
+      },
+      "terminal_valuation": "settlement"
+    },
+    "opponents": "idle in the 2 other seats"
+  },
+  "arms": {
+    "S1": "Phase A: reward at the fundamental with the ramped order charge, pass/buy/sell only, position in lots and time left as inputs, mirror loss, head log",
+    "S1c": "control: the D arms' reward (mark to market, gym-CDA's default charges) and none of the other fixes; the same market, seats and log"
+  },
+  "settings": {
+    "rsi_fundreward": {
+      "full_weight": 5e-06,
+      "start": 0.25,
+      "target_edge": 0.0003,
+      "ema": 0.05,
+      "trained_seats": 2,
+      "replace_reward": true
+    },
+    "rsi_posscale": {
+      "position_scale": 1500.0,
+      "lots": 50.0,
+      "clip": 4.0
+    },
+    "rsi_mirror": {
+      "coeff": 0.1,
+      "prints": 16
+    },
+    "rsi_headlog": {
+      "horizon": 16
+    },
+    "charges_off_in_S1": {
+      "order_penalty": 0.0,
+      "trade_penalty": 0.0,
+      "drawdown_penalty": 0.0,
+      "passive_bonus": 0.0,
+      "loss_multiplier": 1.0,
+      "dead_action_penalty": 0.0
+    },
+    "parts": [
+      "small_orders",
+      "trade_tape",
+      "long_explore"
+    ]
+  },
+  "budget": {
+    "env_steps": 1000000,
+    "check_every": 100000,
+    "seeds": [
+      0,
+      1,
+      2
+    ]
+  },
+  "tier": {
+    "agents": 4,
+    "trained": 2,
+    "max_step": 512
+  },
+  "stop_rule": "from 300000 env steps, stop a seed whose trained seats averaged < 2.0 trades an episode over their last 50 episodes while the category entropy (mean of the modules, newest iteration) is < 0.05",
+  "pass_rule": {
+    "lean_move": ">= 0.2, mean of the modules over the last 5 iterations",
+    "pos_gap": ">= 0.2, mean per-episode corr(position, gap) over the trained seats' last 100 episodes",
+    "trades": ">= 10.0 trades an episode in the evaluation",
+    "edge": "evaluation mean return at settlement > 0 with one-sided p < 0.05",
+    "evaluation": "final checkpoint, both modules, 64 episodes each from seed 20261213, against 3 idle seats, sampled actions",
+    "stage": "S1 passes on >= 2 of 3 seeds"
+  },
+  "reward_check": {
+    "episodes": 32,
+    "seed": 20261214,
+    "seats": {
+      "oracle": {
+        "kind": "oracle",
+        "params": {
+          "threshold": 1.0,
+          "contracts": 5
+        }
+      },
+      "predictor": {
+        "kind": "predictor",
+        "params": {
+          "threshold": 2.0,
+          "contracts": 5
+        }
+      },
+      "idle": {
+        "kind": "idle"
+      },
+      "random": {
+        "kind": "random"
+      }
+    },
+    "predictor_model": "docs/results/v6_20261212/c1/model_c1.json",
+    "rule": "the training reward (full order charge) ranks oracle > idle > random, each step paired by episode seed with one-sided p < 0.05, and each episode's sum equals the return at settlement less the charge within 1e-09; predictor played for information only"
+  },
+  "evaluator_digest": "a3113ee5e057a662871f377cf5d6535793184b4b6b98392ef3db033ecad5823b",
+  "panel_version": 6,
+  "sealed_test": "not touched",
+  "plan_sha256": "8015a989ccf86fb1dd1d688bbecdf7d848b4703c5978b3b689705604cacf146f"
+}

@@ -1,0 +1,616 @@
+{
+ "evaluator": {
+  "digest": "57a4355cd99f4d6d32d436962a2f91ccd9d4e579b3f095952a500fdefe1c8cfd",
+  "panel_version": 6,
+  "gym_cda": {
+   "version": "2.8.0",
+   "commit": "e569996b156b529e544d6cbea75b59d1baef2ce9"
+  }
+ },
+ "candidate": {
+  "name": "c2_thr2",
+  "kind": "gated_predictor",
+  "params": {
+   "contracts": 5,
+   "threshold": 2.0,
+   "gate_window": 32,
+   "min_prints": 1.2,
+   "warmup": 16,
+   "model": {
+    "features": [
+     "count_1",
+     "count_4",
+     "count_16",
+     "count_cum",
+     "flow_norm_1",
+     "flow_norm_4",
+     "flow_norm_16",
+     "flow_norm_cum",
+     "touch_imbalance",
+     "depth_imbalance",
+     "spread_ticks",
+     "mid_move_ticks",
+     "time_left"
+    ],
+    "mu": [
+     0.05605316162109375,
+     0.22233963012695312,
+     0.8713760375976562,
+     12.77865982055664,
+     0.0066249419435124015,
+     0.007405672766353307,
+     0.006837485905948476,
+     0.00412030842308138,
+     -0.038286306360270625,
+     -0.005276124877689537,
+     3.2568206787109375,
+     2.159770965576172,
+     0.5009765625
+    ],
+    "sd": [
+     1.9579163445389858,
+     5.429761948208854,
+     14.258498626635575,
+     62.41966535619608,
+     0.7590674083355357,
+     0.47333562370887744,
+     0.29667699252702107,
+     0.12764029752399558,
+     0.4391764580734321,
+     0.11719839376861448,
+     1.5276906333459717,
+     12.754911533267059,
+     0.2886745839901645
+    ],
+    "w": [
+     -0.24144071355299307,
+     0.06828144164452125,
+     0.0366691564891406,
+     -0.47481544996731806,
+     0.4438147806030945,
+     0.39177641768512866,
+     1.352284365257516,
+     -0.9355190169748716,
+     0.742485693071401,
+     0.13379097955574837,
+     0.06368595246385786,
+     -0.9020478465783824,
+     0.4968507845826243
+    ],
+    "intercept": -1.1055802650744182,
+    "lambda": 1000.0,
+    "report": {
+     "trials": [
+      {
+       "lambda": 0.01,
+       "validation_r2": 0.07650730853807786
+      },
+      {
+       "lambda": 0.1,
+       "validation_r2": 0.0765073202308083
+      },
+      {
+       "lambda": 1.0,
+       "validation_r2": 0.076507437154967
+      },
+      {
+       "lambda": 10.0,
+       "validation_r2": 0.0765086060821808
+      },
+      {
+       "lambda": 100.0,
+       "validation_r2": 0.07652026399869438
+      },
+      {
+       "lambda": 1000.0,
+       "validation_r2": 0.07663378678634336
+      }
+     ],
+     "train_r2": 0.10005488869301082,
+     "validation_r2": 0.07663378678634336,
+     "test_r2": 0.08581742401297154,
+     "rows": {
+      "train": 262144,
+      "validation": 131072,
+      "test": 131072
+     },
+     "target_sd_ticks": 7.804241451787986,
+     "phase1_obs_r2": -0.56,
+     "weights": {
+      "count_1": -0.24144071355299307,
+      "count_4": 0.06828144164452125,
+      "count_16": 0.0366691564891406,
+      "count_cum": -0.47481544996731806,
+      "flow_norm_1": 0.4438147806030945,
+      "flow_norm_4": 0.39177641768512866,
+      "flow_norm_16": 1.352284365257516,
+      "flow_norm_cum": -0.9355190169748716,
+      "touch_imbalance": 0.742485693071401,
+      "depth_imbalance": 0.13379097955574837,
+      "spread_ticks": 0.06368595246385786,
+      "mid_move_ticks": -0.9020478465783824,
+      "time_left": 0.4968507845826243
+     },
+     "r2_by_market": {
+      "dial_settlement": -0.028376504879233044,
+      "dial_settlement_u": 0.04293438096333957,
+      "noise_mm_1tick": 0.095577812673311,
+      "noise_mm_3tick": 0.07742204829308386
+     }
+    }
+   }
+  }
+ },
+ "split": "validation",
+ "status": "ok",
+ "score": -0.0009206164911174904,
+ "score_sem": 0.00020722905423892668,
+ "marked_score": -0.0003263451986607155,
+ "edge_score": -0.0007694395071331414,
+ "no_harm_score": -0.0011221858030966226,
+ "no_harm_margin": 0.0001,
+ "reads_hidden_state": false,
+ "cells": [
+  {
+   "opponent": "random",
+   "regime": "dial_settlement",
+   "role": "edge",
+   "return_mean": -0.0047679158253399806,
+   "return_sem": 0.0024695780959683917,
+   "marked_return_mean": -0.0037205
+  },
+  {
+   "opponent": "random",
+   "regime": "dial_batch",
+   "role": "edge",
+   "return_mean": 0.000667326248981117,
+   "return_sem": 0.0018491018068159297,
+   "marked_return_mean": 0.0009478125000000001
+  },
+  {
+   "opponent": "random",
+   "regime": "dial_taker_10bps",
+   "role": "edge",
+   "return_mean": -0.001286465072349092,
+   "return_sem": 0.0017446612958983059,
+   "marked_return_mean": -0.0011457044999999926
+  },
+  {
+   "opponent": "random",
+   "regime": "dial_high_price",
+   "role": "edge",
+   "return_mean": 0.0010482199169240048,
+   "return_sem": 0.0008003867787489472,
+   "marked_return_mean": 0.0013855
+  },
+  {
+   "opponent": "random",
+   "regime": "dial_settlement_u",
+   "role": "edge",
+   "return_mean": 0.0008232037944114563,
+   "return_sem": 0.00151535036658891,
+   "marked_return_mean": -0.00014625
+  },
+  {
+   "opponent": "random",
+   "regime": "dial_batch_u",
+   "role": "edge",
+   "return_mean": -0.0017828120996142972,
+   "return_sem": 0.0026827001627603296,
+   "marked_return_mean": -0.0009406250000000001
+  },
+  {
+   "opponent": "random",
+   "regime": "dial_taker_10bps_u",
+   "role": "edge",
+   "return_mean": -0.0003652546890558005,
+   "return_sem": 0.0007486229887373844,
+   "marked_return_mean": 0.00014416049999996906
+  },
+  {
+   "opponent": "random",
+   "regime": "dial_high_price_u",
+   "role": "edge",
+   "return_mean": -0.0002801092838830083,
+   "return_sem": 0.0014897030773310068,
+   "marked_return_mean": -0.000828875
+  },
+  {
+   "opponent": "random",
+   "regime": "base",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "random",
+   "regime": "batch_clearing",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "random",
+   "regime": "taker_10bps",
+   "role": "no_harm",
+   "return_mean": -8.941993228436331e-05,
+   "return_sem": 6.42625659139727e-05,
+   "marked_return_mean": -2.568537500000093e-05
+  },
+  {
+   "opponent": "random",
+   "regime": "exo_replay_btc",
+   "role": "no_harm",
+   "return_mean": 0.0008935624999999854,
+   "return_sem": 3.3866147696805575e-05,
+   "marked_return_mean": 0.0008933831250000075
+  },
+  {
+   "opponent": "random",
+   "regime": "noise_mm_1tick",
+   "role": "no_harm",
+   "return_mean": -0.003984105468490757,
+   "return_sem": 0.000437408960845196,
+   "marked_return_mean": 1.0625e-05
+  },
+  {
+   "opponent": "random",
+   "regime": "noise_mm_3tick",
+   "role": "no_harm",
+   "return_mean": -0.0006246059986900509,
+   "return_sem": 0.0003060005604388338,
+   "marked_return_mean": -6.89375e-05
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "dial_settlement",
+   "role": "edge",
+   "return_mean": -0.004089127437717354,
+   "return_sem": 0.002076912509657333,
+   "marked_return_mean": -0.0041565625000000005
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "dial_batch",
+   "role": "edge",
+   "return_mean": -0.0010115579979416652,
+   "return_sem": 0.001518535268970375,
+   "marked_return_mean": -0.00039843750000000014
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "dial_taker_10bps",
+   "role": "edge",
+   "return_mean": -0.0039494591501297105,
+   "return_sem": 0.0015437608367853976,
+   "marked_return_mean": -0.0035433151249999934
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "dial_high_price",
+   "role": "edge",
+   "return_mean": -0.0008250562307850924,
+   "return_sem": 0.002325322924076469,
+   "marked_return_mean": -0.0007835625
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "dial_settlement_u",
+   "role": "edge",
+   "return_mean": 0.0013479003439822992,
+   "return_sem": 0.0021773617268136206,
+   "marked_return_mean": -0.0004961875000000001
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "dial_batch_u",
+   "role": "edge",
+   "return_mean": -0.0017091268248751587,
+   "return_sem": 0.002738738113637356,
+   "marked_return_mean": 0.00029156249999999994
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "dial_taker_10bps_u",
+   "role": "edge",
+   "return_mean": 0.0029520351970500195,
+   "return_sem": 0.0014779750361642644,
+   "marked_return_mean": 0.0026257431250000084
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "dial_high_price_u",
+   "role": "edge",
+   "return_mean": -0.0019166766592918138,
+   "return_sem": 0.00243659088842136,
+   "marked_return_mean": -0.0025746875
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "base",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "batch_clearing",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "taker_10bps",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "exo_replay_btc",
+   "role": "no_harm",
+   "return_mean": 0.0008926356250000099,
+   "return_sem": 3.557221368012841e-05,
+   "marked_return_mean": 0.0008925099999999948
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "noise_mm_1tick",
+   "role": "no_harm",
+   "return_mean": -0.005401723299726582,
+   "return_sem": 0.0010861360653652123,
+   "marked_return_mean": -0.00096175
+  },
+  {
+   "opponent": "mm_tight",
+   "regime": "noise_mm_3tick",
+   "role": "no_harm",
+   "return_mean": -0.003959232743944769,
+   "return_sem": 0.0009881913192572279,
+   "marked_return_mean": -0.0001904375
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "dial_settlement",
+   "role": "edge",
+   "return_mean": -0.0009009063280284465,
+   "return_sem": 0.0013004847834514424,
+   "marked_return_mean": -0.00090125
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "dial_batch",
+   "role": "edge",
+   "return_mean": -0.0017344998659380797,
+   "return_sem": 0.0015764635649533284,
+   "marked_return_mean": -0.00154125
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "dial_taker_10bps",
+   "role": "edge",
+   "return_mean": -0.0031244817835457653,
+   "return_sem": 0.0019895625402227735,
+   "marked_return_mean": -0.003098607000000018
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "dial_high_price",
+   "role": "edge",
+   "return_mean": -0.000804979632482413,
+   "return_sem": 0.0017139728286955835,
+   "marked_return_mean": -0.0006506249999999999
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "dial_settlement_u",
+   "role": "edge",
+   "return_mean": 0.00017839119792482233,
+   "return_sem": 0.0020187244331714856,
+   "marked_return_mean": -4.525000000000004e-05
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "dial_batch_u",
+   "role": "edge",
+   "return_mean": -0.001823522305339735,
+   "return_sem": 0.0029975282484666814,
+   "marked_return_mean": -0.0003537499999999997
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "dial_taker_10bps_u",
+   "role": "edge",
+   "return_mean": 0.0010262943252333208,
+   "return_sem": 0.0014043726680396066,
+   "marked_return_mean": 0.0004019977499999949
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "dial_high_price_u",
+   "role": "edge",
+   "return_mean": 0.0009896168560852817,
+   "return_sem": 0.0015818653532159719,
+   "marked_return_mean": 0.00020387500000000006
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "base",
+   "role": "no_harm",
+   "return_mean": -0.0007736235984848464,
+   "return_sem": 0.0003953767018070019,
+   "marked_return_mean": 0.00040525
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "batch_clearing",
+   "role": "no_harm",
+   "return_mean": -7.533326176003905e-05,
+   "return_sem": 0.00019345029315829418,
+   "marked_return_mean": 0.0007870625
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "taker_10bps",
+   "role": "no_harm",
+   "return_mean": -0.0013442035798192959,
+   "return_sem": 0.001073235889616948,
+   "marked_return_mean": -0.0001128035000000091
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "exo_replay_btc",
+   "role": "no_harm",
+   "return_mean": 0.0009344874999999884,
+   "return_sem": 1.5212762528546022e-05,
+   "marked_return_mean": 0.0009344368749999994
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "noise_mm_1tick",
+   "role": "no_harm",
+   "return_mean": -0.0020698105081335965,
+   "return_sem": 0.0009989416241388323,
+   "marked_return_mean": 0.0008411875
+  },
+  {
+   "opponent": "momentum_fast",
+   "regime": "noise_mm_3tick",
+   "role": "no_harm",
+   "return_mean": -0.004094079655133755,
+   "return_sem": 0.001350397575648139,
+   "marked_return_mean": -0.0005075625
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "dial_settlement",
+   "role": "edge",
+   "return_mean": -0.0007825389527528024,
+   "return_sem": 0.0014875185131459805,
+   "marked_return_mean": -1.8124999999999912e-05
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "dial_batch",
+   "role": "edge",
+   "return_mean": -0.0012638951453935589,
+   "return_sem": 0.0023485139877092334,
+   "marked_return_mean": -0.0018078125
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "dial_taker_10bps",
+   "role": "edge",
+   "return_mean": -0.0012578598468464771,
+   "return_sem": 0.0015813235436502016,
+   "marked_return_mean": -7.025000000000005e-05
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "dial_high_price",
+   "role": "edge",
+   "return_mean": -0.0026803647511726737,
+   "return_sem": 0.0020062654923558806,
+   "marked_return_mean": -0.0027948749999999996
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "dial_settlement_u",
+   "role": "edge",
+   "return_mean": 0.00019817430784276838,
+   "return_sem": 0.0023658188642725437,
+   "marked_return_mean": -0.00092425
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "dial_batch_u",
+   "role": "edge",
+   "return_mean": 0.0007362518838634278,
+   "return_sem": 0.001996709554405464,
+   "marked_return_mean": 0.0007971874999999999
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "dial_taker_10bps_u",
+   "role": "edge",
+   "return_mean": -0.000479337840261418,
+   "return_sem": 0.0020210374122412796,
+   "marked_return_mean": 0.0003134361249999784
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "dial_high_price_u",
+   "role": "edge",
+   "return_mean": 0.002246469422185299,
+   "return_sem": 0.001102200254864217,
+   "marked_return_mean": 0.001252375
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "base",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "batch_clearing",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "taker_10bps",
+   "role": "no_harm",
+   "return_mean": 0.0,
+   "return_sem": 0.0,
+   "marked_return_mean": 0.0
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "exo_replay_btc",
+   "role": "no_harm",
+   "return_mean": 0.0008824387500000012,
+   "return_sem": 3.480263923887492e-05,
+   "marked_return_mean": 0.0008824293749999923
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "noise_mm_1tick",
+   "role": "no_harm",
+   "return_mean": -0.0030518101840387537,
+   "return_sem": 0.0007762908432976678,
+   "marked_return_mean": 0.00040725
+  },
+  {
+   "opponent": "meanrev_fast",
+   "regime": "noise_mm_3tick",
+   "role": "no_harm",
+   "return_mean": -0.005067635418812118,
+   "return_sem": 0.0008882992645978396,
+   "marked_return_mean": 0.00011481249999999999
+  }
+ ],
+ "invariant_hits": {
+  "nav": 0,
+  "cash": 0,
+  "crossed": 0,
+  "raised": 0
+ },
+ "activity": {
+  "pass_fraction": 0.870820545014881,
+  "rejection_fraction": 0.0,
+  "unmatched_fraction": 0.0,
+  "maker_share": 0.0,
+  "trades": 63.267857142857146
+ }
+}

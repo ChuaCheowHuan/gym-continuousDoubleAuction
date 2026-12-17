@@ -1,0 +1,133 @@
+{
+  "runs": 8,
+  "rejected": 0,
+  "run_score": {
+    "n": 8,
+    "mean": -0.15683754792578125,
+    "std": 0.08305192432100664,
+    "sem": 0.02936328943898787
+  },
+  "module_score": {
+    "n": 16,
+    "mean": -0.15683754792578125,
+    "std": 0.10057356964900781,
+    "sem": 0.025143392412251952
+  },
+  "marked_run_score": {
+    "n": 8,
+    "mean": 0.35679313947135416,
+    "std": 0.15351509775490121,
+    "sem": 0.05427578331850319
+  },
+  "sigma_seed": 0.08305192432100664,
+  "sigma_eval": 0.024857417279114738,
+  "seeds_needed": [
+    {
+      "delta": 0.01,
+      "delta_in_sigma": 0.12040660203547701,
+      "comparisons": 1,
+      "seeds": 1083
+    },
+    {
+      "delta": 0.02,
+      "delta_in_sigma": 0.24081320407095402,
+      "comparisons": 1,
+      "seeds": 271
+    },
+    {
+      "delta": 0.05,
+      "delta_in_sigma": 0.6020330101773851,
+      "comparisons": 1,
+      "seeds": 44
+    },
+    {
+      "delta": 0.04152596216050332,
+      "delta_in_sigma": 0.5,
+      "comparisons": 1,
+      "seeds": 63
+    },
+    {
+      "delta": 0.08305192432100664,
+      "delta_in_sigma": 1.0,
+      "comparisons": 1,
+      "seeds": 16
+    },
+    {
+      "delta": 0.01,
+      "delta_in_sigma": 0.12040660203547701,
+      "comparisons": 10,
+      "seeds": 1837
+    },
+    {
+      "delta": 0.02,
+      "delta_in_sigma": 0.24081320407095402,
+      "comparisons": 10,
+      "seeds": 460
+    },
+    {
+      "delta": 0.05,
+      "delta_in_sigma": 0.6020330101773851,
+      "comparisons": 10,
+      "seeds": 74
+    },
+    {
+      "delta": 0.04152596216050332,
+      "delta_in_sigma": 0.5,
+      "comparisons": 10,
+      "seeds": 107
+    },
+    {
+      "delta": 0.08305192432100664,
+      "delta_in_sigma": 1.0,
+      "comparisons": 10,
+      "seeds": 27
+    }
+  ],
+  "min_detectable": [
+    {
+      "seeds": 3,
+      "comparisons": 1,
+      "delta": 0.18998001048920093
+    },
+    {
+      "seeds": 5,
+      "comparisons": 1,
+      "delta": 0.14715788334739713
+    },
+    {
+      "seeds": 8,
+      "comparisons": 1,
+      "delta": 0.11633852175678457
+    },
+    {
+      "seeds": 10,
+      "comparisons": 1,
+      "delta": 0.10405633722000342
+    },
+    {
+      "seeds": 3,
+      "comparisons": 10,
+      "delta": 0.24742117821513437
+    },
+    {
+      "seeds": 5,
+      "comparisons": 10,
+      "delta": 0.19165162054524656
+    },
+    {
+      "seeds": 8,
+      "comparisons": 10,
+      "delta": 0.1515139095463251
+    },
+    {
+      "seeds": 10,
+      "comparisons": 10,
+      "delta": 0.1355181605129349
+    }
+  ],
+  "activity": {
+    "pass_fraction": 0.08335367838541667,
+    "rejection_fraction": 0.15564982096354169,
+    "unmatched_fraction": 0.0004145304361979167
+  }
+}

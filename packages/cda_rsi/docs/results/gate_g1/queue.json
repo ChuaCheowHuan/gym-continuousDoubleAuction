@@ -1,0 +1,44 @@
+{
+  "state": "state",
+  "cwd": ".",
+  "env": {
+    "OMP_NUM_THREADS": "1"
+  },
+  "defaults": {
+    "stall_s": 1800,
+    "retries": 5,
+    "backoff_s": 120,
+    "poll_s": 30
+  },
+  "steps": [
+    {
+      "name": "gate_search",
+      "cmd": [
+        "{python}",
+        "-m",
+        "cda_rsi.gate_search",
+        "run",
+        "--out",
+        ".",
+        "--workers",
+        "6"
+      ],
+      "watch": [
+        "evals.jsonl",
+        "holdout/*.json",
+        "replicate/*/*.json"
+      ]
+    },
+    {
+      "name": "report",
+      "cmd": [
+        "{python}",
+        "-m",
+        "cda_rsi.gate_search",
+        "report",
+        "--out",
+        "."
+      ]
+    }
+  ]
+}

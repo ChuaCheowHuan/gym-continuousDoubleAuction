@@ -1,0 +1,129 @@
+{
+  "runs": 3,
+  "rejected": 0,
+  "run_score": {
+    "n": 3,
+    "mean": -0.0016221287660972922,
+    "std": 0.0011980134082192036,
+    "sem": 0.0006916733637281383
+  },
+  "module_score": {
+    "n": 6,
+    "mean": -0.0016221287660972922,
+    "std": 0.0016637523454178312,
+    "sem": 0.0006792240507720722
+  },
+  "marked_run_score": {
+    "n": 3,
+    "mean": -0.00012112482421874926,
+    "std": 0.0003402765579150441,
+    "sem": 0.00019645876231117002
+  },
+  "sigma_seed": 0.0011980134082192036,
+  "sigma_eval": 0.0003057784136120333,
+  "seeds_needed": [
+    {
+      "delta": 0.01,
+      "delta_in_sigma": 8.34715198627416,
+      "comparisons": 1,
+      "seeds": 2
+    },
+    {
+      "delta": 0.02,
+      "delta_in_sigma": 16.69430397254832,
+      "comparisons": 1,
+      "seeds": 2
+    },
+    {
+      "delta": 0.05,
+      "delta_in_sigma": 41.735759931370794,
+      "comparisons": 1,
+      "seeds": 2
+    },
+    {
+      "delta": 0.0005990067041096018,
+      "delta_in_sigma": 0.5,
+      "comparisons": 1,
+      "seeds": 63
+    },
+    {
+      "delta": 0.0011980134082192036,
+      "delta_in_sigma": 1.0,
+      "comparisons": 1,
+      "seeds": 16
+    },
+    {
+      "delta": 0.01,
+      "delta_in_sigma": 8.34715198627416,
+      "comparisons": 10,
+      "seeds": 2
+    },
+    {
+      "delta": 0.02,
+      "delta_in_sigma": 16.69430397254832,
+      "comparisons": 10,
+      "seeds": 2
+    },
+    {
+      "delta": 0.05,
+      "delta_in_sigma": 41.735759931370794,
+      "comparisons": 10,
+      "seeds": 2
+    },
+    {
+      "delta": 0.0005990067041096018,
+      "delta_in_sigma": 0.5,
+      "comparisons": 10,
+      "seeds": 107
+    },
+    {
+      "delta": 0.0011980134082192036,
+      "delta_in_sigma": 1.0,
+      "comparisons": 10,
+      "seeds": 27
+    }
+  ],
+  "min_detectable": [
+    {
+      "seeds": 3,
+      "comparisons": 1,
+      "delta": 0.0027404374037137184
+    },
+    {
+      "seeds": 5,
+      "comparisons": 1,
+      "delta": 0.0021227336851814245
+    },
+    {
+      "seeds": 8,
+      "comparisons": 1,
+      "delta": 0.0016781683277840292
+    },
+    {
+      "seeds": 10,
+      "comparisons": 1,
+      "delta": 0.0015009993834448952
+    },
+    {
+      "seeds": 3,
+      "comparisons": 10,
+      "delta": 0.003569018916809746
+    },
+    {
+      "seeds": 5,
+      "comparisons": 10,
+      "delta": 0.002764550165420676
+    },
+    {
+      "seeds": 8,
+      "comparisons": 10,
+      "delta": 0.0021855688071311503
+    },
+    {
+      "seeds": 10,
+      "comparisons": 10,
+      "delta": 0.0019548321688993516
+    }
+  ],
+  "activity": {}
+}
