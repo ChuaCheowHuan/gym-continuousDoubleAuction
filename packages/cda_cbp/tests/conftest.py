@@ -52,7 +52,7 @@ def jepa_available() -> bool:
 
 #: For the tests that use the `jepa` encoder, which left gym-CDA for cda-jepa.
 requires_jepa = pytest.mark.skipif(
-    not jepa_available(), reason="no jepa encoder: install cda-jepa (the test extra does)"
+    not jepa_available(), reason="no jepa encoder: install cda-jepa (pip install -e ../cda_jepa)"
 )
 
 
