@@ -2,7 +2,7 @@
 
 A self-play order-book market in which pure-RL agents trade with one another, improved by RSI loops, and judged only against opponents they never met.
 
-**Status (2026-12-18): Stage 0 written; Stage 1a profiled.** The specifications below were written before any code, as Stage 0 requires. Stage 1a profiled gym-CDA ([docs/stage1a.md](docs/stage1a.md)). The core market's code starts in Stage 1b, on the owner's go.
+**Status (2026-12-18): Stage 0 written; Stage 1a profiled.** The specifications below were written before any code, as Stage 0 requires. Stage 1a profiled gym-CDA ([docs/stage1a.md](docs/stage1a.md)), and a separate JAX version of the market was benchmarked against it ([docs/jax_benchmark.md](docs/jax_benchmark.md)). The core market's code starts in Stage 1b, on the owner's go.
 
 ## Where the design and the build plan live
 
@@ -47,6 +47,7 @@ Anything beyond the core enters only as an L3 research candidate, for a failure 
 | [docs/research.md](docs/research.md) | The research question for each probe failure, and the record every L3 candidate keeps |
 | [docs/stage0.md](docs/stage0.md) | The Stage 0 checklist: what is written, and what Stage 1b or Stage 2 must measure before a number is frozen |
 | [docs/stage1a.md](docs/stage1a.md) | Stage 1a: where a gym-CDA run spends its time, the recommended run settings, the projected hours per stage, and decision 22's JAX trigger (not fired). Script: [scripts/profile_env.py](scripts/profile_env.py); numbers: [docs/stage1a_results.json](docs/stage1a_results.json) |
+| [docs/jax_benchmark.md](docs/jax_benchmark.md) | A separate JAX version of the market (an order book checked equal to gym-CDA's, an 8-agent market, PPO matched to gym-CDA's settings) and its speed against gym-CDA. Code: [jax_bench/](jax_bench/); tests: [tests/](tests/) |
 
 ## What this package reuses
 

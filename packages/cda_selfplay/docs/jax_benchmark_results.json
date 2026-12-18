@@ -1,0 +1,184 @@
+{
+  "date": "2026-12-18",
+  "gym_cda_reference": {
+    "env_only_env_steps_per_s": 1150.7,
+    "training_end_to_end_env_steps_per_s_best": 500,
+    "source": "docs/stage1a.md"
+  },
+  "gpu": [
+    {
+      "mode": "env",
+      "envs": 64,
+      "steps": 256,
+      "minibatch": null,
+      "device": "cuda:0",
+      "jax": "0.12.1",
+      "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "compile_s": 2.65,
+      "seconds_per_call": [
+        0.2226,
+        0.2219,
+        0.2228
+      ],
+      "env_steps_per_s": 73837.9,
+      "book_overflow": 0
+    },
+    {
+      "mode": "env",
+      "envs": 512,
+      "steps": 256,
+      "minibatch": null,
+      "device": "cuda:0",
+      "jax": "0.12.1",
+      "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "compile_s": 2.75,
+      "seconds_per_call": [
+        0.3762,
+        0.3741,
+        0.374
+      ],
+      "env_steps_per_s": 350492.9,
+      "book_overflow": 0
+    },
+    {
+      "mode": "env",
+      "envs": 4096,
+      "steps": 256,
+      "minibatch": null,
+      "device": "cuda:0",
+      "jax": "0.12.1",
+      "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "compile_s": 3.84,
+      "seconds_per_call": [
+        1.4909,
+        1.5154,
+        1.5208
+      ],
+      "env_steps_per_s": 703309.7,
+      "book_overflow": 0
+    },
+    {
+      "mode": "ppo",
+      "envs": 64,
+      "steps": 256,
+      "minibatch": 128,
+      "device": "cuda:0",
+      "jax": "0.12.1",
+      "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "compile_s": 16.28,
+      "iterations": [
+        {
+          "collect_s": 0.238,
+          "learn_s": 0.388
+        },
+        {
+          "collect_s": 0.232,
+          "learn_s": 0.387
+        },
+        {
+          "collect_s": 0.233,
+          "learn_s": 0.388
+        }
+      ],
+      "env_steps_per_iteration": 16384,
+      "sample_env_steps_per_s": 70620.7,
+      "end_to_end_env_steps_per_s": 26468.5
+    },
+    {
+      "mode": "ppo",
+      "envs": 64,
+      "steps": 256,
+      "minibatch": 4096,
+      "device": "cuda:0",
+      "jax": "0.12.1",
+      "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "compile_s": 15.16,
+      "iterations": [
+        {
+          "collect_s": 0.236,
+          "learn_s": 0.102
+        },
+        {
+          "collect_s": 0.235,
+          "learn_s": 0.102
+        },
+        {
+          "collect_s": 0.234,
+          "learn_s": 0.101
+        }
+      ],
+      "env_steps_per_iteration": 16384,
+      "sample_env_steps_per_s": 70017.1,
+      "end_to_end_env_steps_per_s": 48907.5
+    },
+    {
+      "mode": "ppo",
+      "envs": 512,
+      "steps": 256,
+      "minibatch": 4096,
+      "device": "cuda:0",
+      "jax": "0.12.1",
+      "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "compile_s": 14.5,
+      "iterations": [
+        {
+          "collect_s": 0.449,
+          "learn_s": 0.776
+        },
+        {
+          "collect_s": 0.446,
+          "learn_s": 0.774
+        },
+        {
+          "collect_s": 0.448,
+          "learn_s": 0.775
+        }
+      ],
+      "env_steps_per_iteration": 131072,
+      "sample_env_steps_per_s": 293883.4,
+      "end_to_end_env_steps_per_s": 107436.1
+    }
+  ],
+  "cpu": [
+    {
+      "mode": "env",
+      "envs": 64,
+      "steps": 256,
+      "minibatch": null,
+      "device": "cpu:0",
+      "jax": "0.12.1",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "compile_s": 2.81,
+      "seconds_per_call": [
+        1.4211,
+        1.4489,
+        1.353
+      ],
+      "env_steps_per_s": 12109.2,
+      "book_overflow": 0
+    },
+    {
+      "mode": "ppo",
+      "envs": 64,
+      "steps": 256,
+      "minibatch": 128,
+      "device": "cpu:0",
+      "jax": "0.12.1",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "compile_s": 10.89,
+      "iterations": [
+        {
+          "collect_s": 1.518,
+          "learn_s": 5.213
+        },
+        {
+          "collect_s": 1.372,
+          "learn_s": 5.498
+        }
+      ],
+      "env_steps_per_iteration": 16384,
+      "sample_env_steps_per_s": 10793.1,
+      "end_to_end_env_steps_per_s": 2434.1
+    }
+  ]
+}
