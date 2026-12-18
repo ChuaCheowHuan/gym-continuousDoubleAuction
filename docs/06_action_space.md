@@ -94,7 +94,10 @@ limit_size_mul = (limit_max_size - min_size) / 2  # 499.5
 The final size is `rint(size × mul)`, then `+ min_size` so it is at least 1. `size` is clipped to
 `[size_low, size_high]` first, so a value outside the range sits at an end of it rather than being
 folded back. A full-scale limit order (`size = 1.0`) is therefore ≈ **500 contracts**, not 1,000:
-the multiplier is half the configured maximum, as it always was.
+the multiplier is half the configured maximum, as it always was. `env.mkt_order_max` (51) and
+`env.limit_order_max` (501) give the largest order the head can reach, computed through the same
+`_set_size` an order takes; read them, not `mkt_max_size`, for the reachable maximum (#435;
+keeping `size_high` at 1.0 rather than 2.0 was decided on #434, so no trained policy moved).
 
 > Until the action layout moved to version 4 the size was two heads, `size_mean` and `size_sigma`,
 > that the environment turned into a size with a random draw. See §4.

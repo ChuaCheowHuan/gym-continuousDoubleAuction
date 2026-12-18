@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -389,20 +390,44 @@ def expand(argv: Sequence[str], py: Path, gym_cda: list[str]) -> list[str]:
     return out
 
 
+def fetch_source(root: Path, windows: Optional[bool] = None) -> str:
+    """Where the test clone fetches from: `root`, or for a git worktree its own git dir.
+
+    A worktree's `.git` is a file whose `gitdir:` line names that dir. Made on Windows it is a
+    Windows path, which git in WSL takes for a relative one and cannot follow (#437), so the
+    dir is fetched directly, through WSL's `/mnt/<drive>` mount. It is a repository git can
+    fetch from (its `commondir` is relative), with the worktree's own `HEAD`.
+    """
+    windows = os.name == "nt" if windows is None else windows
+    dot_git = root / ".git"
+    if not dot_git.is_file():
+        return str(root)
+    line = dot_git.read_text(encoding="utf-8").strip()
+    if not line.startswith("gitdir:"):
+        return str(root)
+    gitdir = line[len("gitdir:") :].strip()
+    drive = re.match(r"^([A-Za-z]):[\\/](.*)$", gitdir)
+    if drive and not windows:
+        return f"/mnt/{drive.group(1).lower()}/" + drive.group(2).replace("\\", "/")
+    if drive or gitdir.startswith("/"):
+        return gitdir
+    return str(root / gitdir)
+
+
 def prepare_source(commit: str, areas: Sequence[str]) -> Path:
     """Check `commit` out, with the submodules the areas need, in the clone under home()."""
     src = home() / "src"
     if not (src / ".git").exists():
         src.parent.mkdir(parents=True, exist_ok=True)
         print(f"cloning the repository into {src} ...", flush=True)
-        git("clone", "--no-checkout", "--no-tags", str(ROOT), str(src), cwd=src.parent)
+        git("clone", "--no-checkout", "--no-tags", fetch_source(ROOT), str(src), cwd=src.parent)
     git(
         "fetch",
         "--no-tags",
         "--force",
         "--prune",  # a branch deleted here goes from the clone too
         "--quiet",
-        str(ROOT),
+        fetch_source(ROOT),
         "+refs/heads/*:refs/local/heads/*",
         "+HEAD:refs/local/HEAD",
         cwd=src,

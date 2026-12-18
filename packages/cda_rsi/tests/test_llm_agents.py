@@ -482,6 +482,8 @@ def test_the_bot_guard():
         (PASS_BOT.replace("class Bot", "class Other"), "class Bot"),
         (PASS_BOT.replace("def act", "def other"), "lacks"),
         (PASS_BOT.replace('{"action": "pass"}', "open('x')"), "open"),
+        # numpy.testing.runstring is a plain exec that hands back full builtins (#432).
+        ("from numpy.testing import runstring\n" + PASS_BOT, "not allowed"),
     ):
         with pytest.raises(botguard.BotRejected, match=why):
             botguard.check(bad)

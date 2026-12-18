@@ -73,7 +73,7 @@ Counts re-measured with `--collect-only`.
 | `test_evaluate.py` | 14 | `train.evaluate`'s pure half: unbatching a Dict action, per-module means, the rendered table, the CLI defaults (S4-12), a relative checkpoint path reaching Ray absolute (#316), the extension and class guards before a restore (#336), the Python-minor refusal before unpickling (#367), and `act` on a stateful `lstm` module: its state carried step to step in a per-agent `memory`, a clear refusal without one, a stateless module unchanged, and `roll_episode` playing it (#401) |
 | `test_tick_grid.py` | 18 | Every action price sits on the `tick_size` grid; upsert and cancel find their order on a fractional tick (S3-4) |
 | `test_modify_order.py` | 6 | The six modify-order accounting scenarios |
-| `test_new_action_space.py` | 18 | Action decoding, ghost pricing, `tick_size` reaching the action layer, price levels matching book depth |
+| `test_new_action_space.py` | 20 | Action decoding, ghost pricing, `tick_size` reaching the action layer, price levels matching book depth, the largest reachable order exposed (#435) |
 | `test_obs_normalization.py` | 12 | Price/volume normalization (both sides positive since S4-17), action unnormalization |
 | `test_observation_history.py` | 6 | Temporal stacking, and the shared-book / private-tail split (S1-2) |
 | `test_obs_market_features.py` | 18 | `log_mid` under every branch of the reference-price chain, `log1p_spread_ticks`, observation shape across `n_hist` |
@@ -169,10 +169,10 @@ Counts re-measured with `--collect-only`.
 | `test_exogenous.py` | 41 | The `exogenous` key: off by default and drawing nothing, the merge and every refused value, the informed trader's `size_mode` (`max` sends the cap, `uniform` draws 1 to `max_size` and leaves every other draw unchanged), background accounts after the agents with the spaces unchanged, NAV conservation on every step under both clearing modes with fees, seeded repeats, the fundamental independent of the agents, the book tracking it and the informed trader profiting, settlement hand-worked for a long and a short, the replay book, its scaling, start and refusals ([31](31_exogenous_market.md)) |
 | `test_algorithms.py` | 36 | The `algorithm` menu ([32](32_algorithms.md)): PPO builds what it did, APPO and IMPALA their own config, Learner and module, APPO's target network masked like the live one, settings reaching the algorithm and nulls keeping RLlib's default, every refused key, the algorithm unrestorable and read from the config class, extensions PPO-only unless they list another, and `init_weights_from` checked |
 | `test_sac.py` | 11 | Hybrid-action SAC ([32](32_algorithms.md) §6) on the env's spaces: heads in the Dict's order and the "auto" entropy target, no masked category ever sampled, the actor's one-hot sample carrying gradients, replayed actions encoded, `_forward_train` giving RLlib's continuous loss its keys with the critic frozen for the actor, target networks, the menu entry, settings split between `.training()` and `.env_runners()` with SAC's learning rates, and the refusals (a non-`mlp` encoder, a key SAC does not take, a single-agent replay buffer) |
-| `test_local_ci.py` | 23 | `tools/local_ci.py`, the pre-push local CI (§7): gym-CDA's checks run on every push, a package's when its folder, its workflow or `.gitmodules` changes (cda_cbp also when cda_jepa changes; cda_rsi when its folder or a package it installs changes), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, and a branch deleted from the checkout is pruned from the test clone, and a gym-CDA change runs every package |
+| `test_local_ci.py` | 24 | `tools/local_ci.py`, the pre-push local CI (§7): gym-CDA's checks run on every push, a package's when its folder, its workflow or `.gitmodules` changes (cda_cbp also when cda_jepa changes; cda_rsi when its folder or a package it installs changes), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, and a branch deleted from the checkout is pruned from the test clone, and a gym-CDA change runs every package; a worktree is cloned and fetched from its own git dir, through `/mnt/<drive>` in WSL (#437) |
 | `test_dev_env.py` | 6 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): every package under `packages/` is installed, all editable in one pip call with the lock file, the lock file's torch line left out, the CPU and CUDA torch builds, and pip's cache off with git checking out LF |
 | `test_pins.py` | 9 | Each pin has one value (CONTRIBUTING §3): torch read from `requirements-lock.txt` by the workflows and `tools/` (and the same in the Docker image), ruff and pyflakes pinned to one version each, the same mypy for gym-CDA and cda_cbp, the local CI's `--ci-pins` refs equal to the workflows' pinned jobs, and cda_cbp's CI pin equal to its `gymcda` extra |
-| **unit total** | **2,278** | |
+| **unit total** | **2,281** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -199,7 +199,7 @@ Counts re-measured with `--collect-only`.
 
 ```mermaid
 mindmap
-  root((2,418 tests))
+  root((2,421 tests))
     Simulator
       orderbook 88
         the demo scripts as tests, a shadow model
@@ -540,7 +540,7 @@ each. The scenario table with expected figures is in
 
 ## 3. Action space
 
-### `test_new_action_space.py` (18 tests)
+### `test_new_action_space.py` (20 tests)
 
 | Test | Verifies |
 |---|---|
@@ -556,6 +556,7 @@ each. The scenario table with expected figures is in
 | `TestSizeHead::test_every_point_of_the_range_is_a_different_size` | For market and limit orders, eleven values across the range give eleven different sizes, so no part of the range is dead |
 | `TestSizeHead::test_the_same_action_gives_the_same_size_whatever_the_env_seed` | Eight env seeds, one action, one size: the env draws nothing (S3-3) |
 | `TestSizeHead::test_the_size_is_the_fraction_times_the_multiplier_plus_the_minimum` | `rint(size * mul) + min_size`, with the market and the limit multiplier |
+| `TestSizeHead::test_the_largest_reachable_order_is_exposed` | `env.mkt_order_max` and `env.limit_order_max` equal the contracts `size_high` gives a market and a limit order, below the configured maxima: 5 and 11 at cda_rsi's panel settings, and at the defaults (#435) |
 | `TestSizeHead::test_a_value_outside_the_range_is_clipped_not_folded` | -0.7 gives the size of 0.0 and 9.0 the size of 1.0, not the size of 0.7 |
 | `TestSizeHead::test_a_sampled_size_is_in_the_range` | 200 samples from the space lie in [0, 1] |
 | `TestSizeHead::test_a_negative_lower_bound_is_refused` | `size_low < 0` raises, naming the key |
@@ -1084,4 +1085,4 @@ Honest accounting of what the suite does **not** cover. Gaps that have been clos
 | **The critic is guarded, its loss and the returns are not** | `vf_explained_var >= 1e-3` in `integration/test_progress_and_vf.py` is a live assertion (§6.2.2). Unchecked: `vf_loss` saturation, and "returns improve" across iterations. |
 | **Reproducibility of a whole training run** | `test_seeding.py` covers the env's three randomness sources; reproducibility of a multi-worker *training run* is a different claim and is untested. |
 | **The coverage floor is not a CI step** | `fail_under = 84` applies where `pytest --cov` is run (86.4% line-and-branch on the unit suite when measured, 86.9% with `visualize/`; 89.5% on the unit suite after Continual Backprop moved out, [17](17_changelog.md) §102); CI does not run it. Least covered: `probe/__main__` (0%, run by hand), `cbp_learner` (77%, the shim kept for old checkpoints), `CDA_rand` (18%, the CI smoke run), `evaluate` (64% from the unit half; the integration test covers the rest). |
-| **No encoder is tested for whether it *learns*** ([#206](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/206)) | **Still the largest gap, now with the tool to close it and one dry run of it.** §6.4 proves only mechanics, and `train/probe/` routes around the reward entirely ([23](23_probe_harness.md)). The protocol in [18](18_configuration.md) §5.5 is one command, `python -m gym_continuousDoubleAuction.train.compare`, run once at smoke scale to prove the path and once more, before and after the S3-24 layout change, at three seeds × 8 iterations of the scaled-down protocol ([16](16_verification_log.md) §16.18, §16.20). Both runs are at a scale where the policies are still near random, so they prove plumbing. **The run at scale - 16 iterations, three seeds, every registered encoder, `jepa` included - has not been done** (#370), so the write-up (#371) that reads its `results.json` is still blocked. Until it is, no claim that one encoder trades better than another, or that agents learn to use the new order-management heads, is supported by anything in this repository. |
+| **No encoder is tested for whether it *learns*** ([#206](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/206)) | **Still the largest gap, now with the tool to close it and one dry run of it.** §6.4 proves only mechanics, and `train/probe/` routes around the reward entirely ([23](23_probe_harness.md)). The protocol in [18](18_configuration.md) §5.5 is one command, `python -m gym_continuousDoubleAuction.train.compare`, run once at smoke scale to prove the path and once more, before and after the S3-24 layout change, at three seeds × 8 iterations of the scaled-down protocol ([16](16_verification_log.md) §16.18, §16.20). Both runs are at a scale where the policies are still near random, so they prove plumbing. **The comparison has not been run** (#370). On 2026-12-18 it was re-scoped: once an RL-trained L0 arm passes cda_rsi's sanity gate, that arm is trained once per encoder and each is scored by cda_rsi's frozen evaluator, because training return at 16 iterations, on policies that do not yet beat passive and random, would rank noise. The write-up (#371) waits on it. Until it is, no claim that one encoder trades better than another, or that agents learn to use the new order-management heads, is supported by anything in this repository. |

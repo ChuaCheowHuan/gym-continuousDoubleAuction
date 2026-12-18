@@ -53,6 +53,13 @@ No flags: `config/train_config.json` already supplies every value, so the bare c
 configured run. Flags are for deviating from it — `--iters 4` for a smoke test,
 `--no-episode-data` to suppress the per-step record ([18_configuration.md](18_configuration.md) §2).
 
+**The test suite is not in the image.** It installs the package's runtime requirements and
+Jupyter, not the `dev` extra, so `python -m pytest` there says `No module named pytest`. To run the
+suite in a container, install the extra for that run only; the venv is root's, so use a scratch
+target: `pip install --target /tmp/pydev "pytest>=8" "hypothesis>=6.100"`, then
+`PYTHONPATH=/tmp/pydev python -m pytest gym_continuousDoubleAuction/test -q` (2026-12-18: all
+unit tests pass this way, #379).
+
 ### What to check on the first run
 
 The notebook's second cell prints what it resolved. Two lines decide whether the run is doing what

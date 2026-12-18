@@ -3367,3 +3367,46 @@ On Windows the check now asks the OS (`OpenProcess`, `GetExitCodeProcess`, `GetP
 never signals. A process that started after the lock was written is a reused pid, so the lock is
 stale. On POSIX any other `OSError` from the probe now also means stale.
 `test_run_lock.py` (`TestWindowsNeverSignals`) ([17](17_changelog.md) §135).
+
+### From cda_rsi's gated-predictor search (fixed 2026-12-18)
+
+#### The largest order was about half of `mkt_max_size` (#418, #434, #435)
+
+The `size` head turns into contracts as `rint(size × mul) + min_size`, with `mul` half of
+`max_size - min_size`, so at the default `size_high` of 1.0 the largest order is about half of
+the configured maximum: 51 of 100 at the defaults, 5 of 10 at cda_rsi's panel settings, where its
+gate search drew `contracts` 6 to 10 and every one played as 5. Huan chose (#434, 2026-12-18) to
+keep `size_high` at 1.0, so no trained policy or frozen evaluator seat moves, and to expose the
+reachable maximum: `env.mkt_order_max` and `env.limit_order_max` go through `_set_size`, as an
+order does, and the config notes and [06](06_action_space.md) §3 say to read them. Raising
+`size_high` to 2.0 waits for the next action-layout change. `test_new_action_space.py`
+(`test_the_largest_reachable_order_is_exposed`) ([17](17_changelog.md) §148).
+
+### From the 2026-12-18 review (fixed 2026-12-18)
+
+#### numpy.testing escaped cda_rsi's code guards (#432)
+
+`numpy.testing.runstring` is a plain `exec` and `numpy.testing.extbuild` compiles C, and the
+guard (`cda_rsi/evolve/guard.py`, whose checks the bot guard runs too) allowed `numpy.testing`, so
+`from numpy.testing import runstring` ran any code past both. Mode-3 bots default to the
+`process` backend, where the guard is the only wall. `numpy.testing` is now a forbidden prefix and
+`runstring` a forbidden attribute. Red-team cases G38 to G40, three `test_guard_refuses` cases in
+cda_rsi's `test_phase4.py` and one in `test_llm_agents.py::test_the_bot_guard`, each failing on the
+previous guard ([17](17_changelog.md) §148).
+
+#### cda_rsi's MirrorAdapter leaked a temp directory per use (#436)
+
+`MirrorAdapter.__init__` made a `cda-rsi-mirror-*` directory and nothing removed it, so every
+shadow run, replay and test run left one, in the working tree where the temp directory was not
+writable. It is now made when the adapter starts and removed by `close()` or a `weakref`
+finalizer when the adapter is collected. cda_rsi's `test_live.py`
+(`test_the_adapter_removes_its_temp_directory`) ([17](17_changelog.md) §148).
+
+#### The pre-push hook failed for every push from a worktree on Windows (#437)
+
+`tools/local_ci.py` cloned and fetched the pushing checkout by its path inside WSL, and a Windows
+worktree's `.git` file names its git dir as `C:/...`, which git in WSL cannot follow. It now
+clones and fetches from that git dir through WSL's `/mnt/<drive>` mount (`fetch_source`), which
+carries the worktree's own `HEAD`. `test_local_ci.py`
+(`test_a_worktree_is_fetched_from_its_own_git_dir`); this branch was pushed through the hook
+([17](17_changelog.md) §148).

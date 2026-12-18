@@ -30,7 +30,9 @@ from __future__ import annotations
 
 import copy
 import os
+import shutil
 import tempfile
+import weakref
 from dataclasses import dataclass
 from typing import Any, Dict, Mapping, Optional
 
@@ -99,7 +101,16 @@ class MirrorAdapter:
         self.time_left = float(time_left)
         self.horizon = int(horizon)
         self.env = None
-        self._dir = tempfile.mkdtemp(prefix="cda-rsi-mirror-")
+        # Made by `start`, removed by `close` or when the adapter is collected (#436): every
+        # adapter used to leave one behind.
+        self._dir: Optional[str] = None
+        self._cleanup: Optional[weakref.finalize] = None
+
+    def close(self) -> None:
+        """Remove the mirror's temp directory. The adapter can be started again afterwards."""
+        if self._cleanup is not None:
+            self._cleanup()
+        self._dir, self._cleanup, self.env = None, None, None
 
     # -- the mirror env ------------------------------------------------------------------
 
@@ -142,6 +153,9 @@ class MirrorAdapter:
     def start(self, book: L2Book) -> None:
         from cda_rsi.evaluator.play import make_env
 
+        if self._dir is None:
+            self._dir = tempfile.mkdtemp(prefix="cda-rsi-mirror-")
+            self._cleanup = weakref.finalize(self, shutil.rmtree, self._dir, ignore_errors=True)
         path = os.path.join(self._dir, "book.csv")
         cols, vals = [], []
         for k in range(1, self.inst.levels + 1):

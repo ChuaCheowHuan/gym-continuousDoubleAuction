@@ -5276,3 +5276,31 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Docs.** [02](02_architecture.md), [30](30_extensions.md) and [CONTRIBUTING](CONTRIBUTING.md)
   no longer call the extension packages separate repositories. [14](14_perspective_ai_engineer.md)'s
   code size is 124,971 lines across 556 files.
+
+## 148. The owner's decisions applied; four fixes; the Docker images checked without a GPU (2026-12-18)
+
+- **Decisions** (Huan, 2026-12-18, the recommendations posted on each issue): #434 option 2, keep
+  `size_high` at 1.0 and expose the reachable maximum (#418 closes with #435); #379 option B, check
+  the images without a GPU now (#439) and leave only the CUDA check for the GPU PC; #377 and #206
+  stay open as umbrellas; #370 re-scoped (A+C): the encoder comparison runs once an RL arm passes
+  cda_rsi's sanity gate, each encoder scored by the frozen evaluator, and #370 and #371 were
+  rewritten to say so ([10](10_testing.md) §8).
+- **#435:** `env.mkt_order_max` and `env.limit_order_max`, the largest order the `size` head can
+  reach (51 and 501 at the defaults, 5 and 11 at cda_rsi's panel settings), through the same
+  `_set_size` an order takes; a `_note_mkt_max_size` in both config files and
+  [06](06_action_space.md) §3 say to read them rather than `mkt_max_size`.
+- **#432:** cda_rsi's guard refuses `numpy.testing`, whose `runstring` ran any code past both the
+  Phase 4 guard and the bot guard. Red-team cases G38 to G40 (63 attacks, all stopped).
+- **#436:** cda_rsi's `MirrorAdapter` removes its temp directory on `close()` or when collected.
+- **#437:** `tools/local_ci.py` clones and fetches a worktree from its own git dir, through WSL's
+  `/mnt/<drive>`, so the pre-push hook works from a worktree on Windows.
+- **#433** (job timeouts) needs a change to `.github/workflows/`, which this token cannot push; the
+  patch (timeouts of 30 minutes for test jobs, 15 for lint and packaging, sized from the last green
+  runs, and a root test over every workflow) is in the PR's description for Huan to apply.
+- **#439:** both Docker images built in WSL2 and checked without a GPU: non-root users (uid 1000),
+  Jupyter without `--allow-root` and published on loopback only, `CDA_rand` passing, and the unit
+  suite passing in the mount (2,274 passed, 7 skipped). pytest is not in the image;
+  [19](19_docker.md) now says how to run the suite there.
+- **Tests:** `test_new_action_space.py` 20 (+2), `test_local_ci.py` 24 (+1): unit suite 2,281,
+  suite 2,421; cda_rsi 713 (+3 in `test_phase4.py`, +1 in `test_live.py`).
+  [14](14_perspective_ai_engineer.md)'s code size is 125,132 lines across 556 files.

@@ -176,3 +176,24 @@ def test_a_branch_deleted_here_is_pruned_from_the_test_clone(local_ci, tmp_path,
     git("branch", "-D", "gone", cwd=repo)
     local_ci.prepare_source(head, [])
     assert local_refs(src) == ["refs/local/heads/master"]
+
+
+def test_a_worktree_is_fetched_from_its_own_git_dir(local_ci, tmp_path):
+    """#437: in WSL, git could not follow a Windows worktree's `gitdir: C:/...` line, so every
+    push from a worktree failed. The clone fetches from that git dir, translated to WSL's
+    `/mnt/<drive>` mount; a normal checkout is fetched from its root as before."""
+    plain = tmp_path / "plain"
+    (plain / ".git").mkdir(parents=True)
+    assert local_ci.fetch_source(plain, windows=False) == str(plain)
+
+    wt = tmp_path / "wt"
+    wt.mkdir()
+    (wt / ".git").write_text("gitdir: C:/Users/u/repo/.git/worktrees/wt\n")
+    assert local_ci.fetch_source(wt, windows=False) == "/mnt/c/Users/u/repo/.git/worktrees/wt"
+    # On Windows itself git follows the line, so the Windows path is used as it is.
+    assert local_ci.fetch_source(wt, windows=True) == "C:/Users/u/repo/.git/worktrees/wt"
+
+    (wt / ".git").write_text("gitdir: /home/u/repo/.git/worktrees/wt\n")
+    assert local_ci.fetch_source(wt, windows=False) == "/home/u/repo/.git/worktrees/wt"
+    (wt / ".git").write_text("gitdir: ../repo/.git/worktrees/wt\n")
+    assert local_ci.fetch_source(wt, windows=False) == str(wt / "../repo/.git/worktrees/wt")
