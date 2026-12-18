@@ -5333,3 +5333,8 @@ trading, and the observation carried order flow only as per-frame sums.
 - **`packages/cda_rsi/docs/stage1b.md` marked superseded.** Neither option will be built; the draft is kept as written.
 - **Issues #206, #370 and #371 retargeted** to the self-play plan's Probe 2 and its first encoder comparison.
 
+## 152. Stage 1a of the self-play plan: where a training run spends its time (2026-12-18)
+
+- **Profiled on the owner's PC** (`packages/cda_selfplay/docs/stage1a.md`, numbers in `docs/stage1a_results.json`, script `scripts/profile_env.py`). The env alone steps 1,151 times a second with 8 agents; the order book is 4.5% of the env's time and the exchange's observation and action handling 44%. In training at the defaults, sampling is 70.4 s and the learner 17.3 s of an 88 to 106 s iteration (16,384 env steps), and inference plus the action connectors take three times the env's own time per step. 4 env runners × 2 envs reach about 480 to 500 env steps a second end to end, 2.9 times the defaults; the CPU learner is 13% faster than the GPU one on these small networks.
+- **Decisions it settles.** A faster CPU order book would save under 2% and is not built. Projected PC hours per stage (provisional step budgets) stay under twice the build plan's estimates, Stage 4 the closest at 1.4 times, so decision 22's JAX trigger does not fire. Starting training from Claude's shell on this PC needs `RAY_ENABLE_UV_RUN_RUNTIME_ENV=0` and a writable `USERPROFILE`.
+
