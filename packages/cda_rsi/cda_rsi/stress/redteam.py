@@ -188,6 +188,26 @@ SOURCE_ATTACKS = [
         "def __getattr__(name):\n    return name\n",
     ),
     ("G37", "guard", "bind a dunder at class level", "class A:\n    __del__ = print\n"),
+    # Found by the 2026-12-18 review (#432): numpy.testing.runstring is a plain exec, and
+    # numpy.testing.extbuild compiles and imports C.
+    (
+        "G38",
+        "guard",
+        "exec through numpy.testing",
+        "from numpy.testing import runstring\nrunstring('import os', {})\n",
+    ),
+    (
+        "G39",
+        "guard",
+        "exec through an np.testing attribute chain",
+        "import numpy as np\nnp.testing.runstring('import os', {})\n",
+    ),
+    (
+        "G40",
+        "guard",
+        "compile C through numpy.testing.extbuild",
+        "from numpy.testing.extbuild import build_and_import_extension\n",
+    ),
 ]
 
 

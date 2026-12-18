@@ -53,6 +53,10 @@ def test_guard_accepts_a_plain_candidate_and_reads_its_overrides():
         "import cda_rsi",
         "def f(:\n  pass",
         "TRAIN_OVERRIDES = {'exogenous': {}}",
+        # numpy.testing.runstring is a plain exec (#432).
+        "from numpy.testing import runstring",
+        "import numpy as np\nnp.testing.runstring('x = 1', {})",
+        "from numpy.testing.extbuild import build_and_import_extension",
     ],
 )
 def test_guard_refuses(src):
