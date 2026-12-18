@@ -1,6 +1,8 @@
 # Stage 1b: a position charge or limit (draft, not built)
 
-Status: draft for Huan's choice, 2026-12-15. Nothing here is built or run. Once Huan picks an
+**Superseded 2026-12-18.** The owner folded cda_rsi's L0 track into the self-play plan (decision 16), so neither option below will be built. The work continues in [packages/cda_selfplay](../../cda_selfplay/README.md). The draft is kept as written.
+
+Status (as drafted): draft for Huan's choice, 2026-12-15. Nothing here is built or run. Once Huan picks an
 option, the chosen arms are built, tested and pre-registered (plan.json with its sha) in one PR,
 as stage 1 was, and they run on the PC only on Huan's typed go.
 
