@@ -18,7 +18,7 @@ import jax.numpy as jnp  # noqa: E402
 
 from gym_continuousDoubleAuction.envs.orderbook.orderbook import OrderBook  # noqa: E402
 
-from jax_bench import book as jb  # noqa: E402
+from cda_selfplay import book as jb  # noqa: E402
 
 _submit = jax.jit(jb.submit)
 _cancel = jax.jit(jb.cancel)
