@@ -11,7 +11,8 @@ What the design's section 3 calls the core, as one fixed-size, `jit`-able step:
   optional calm and volatile regimes). Each learning seat draws a signal quality per
   episode (none, low, high) and sees the value plus fresh noise of that quality.
 * **Need.** Per-seat traits held in the seat's own reward: a quadratic inventory
-  penalty, and for some seats a target position by a deadline.
+  penalty, and for some seats a target position by a deadline, drawn from the seat's
+  own action grid (within `target_max`) so that it can be met exactly.
 * **Capital.** Each seat's starting capital, as a multiple of `start_cash`, sets its
   budget: its position cap is `round(position_cap x multiple)`, at least 1, and its
   target positions scale with it.
@@ -81,6 +82,46 @@ class EpisodeParams(NamedTuple):
     fee_mult: jax.Array  # f32 [S], fee tier
 
 
+class Record(NamedTuple):
+    """Per-episode counters the instruments read (`instruments.py`). They change nothing."""
+
+    flow_q: jax.Array  # f32 [S, S]: contracts seat i bought from seat j (negative = sold)
+    flow_n: jax.Array  # f32 [S, S]: notional seat i paid to seat j (negative = received)
+    maker_q: jax.Array  # f32 [S]: contracts filled as the resting side
+    spread_cap: jax.Array  # f32 [S]: sum over passive fills of (price - mid) x side sold, x qty
+    quoted_q: jax.Array  # f32 [S]: contracts posted as limit orders
+    slip: jax.Array  # f32 [S]: taker cost, sum of (price - mid) x side bought, x qty
+    two_sided: jax.Array  # f32 [S]: steps in which the seat posted both a bid and an ask
+    align: (
+        jax.Array
+    )  # f32 [S, 5]: sums of x, y, xx, yy, xy (x = position, y = value - mid, at each step's end)
+    inv: jax.Array  # f32 [S, 2]: sums of pos_t x change_{t+1} and pos_t^2
+    deadline_pos: jax.Array  # i32 [L]: position at the deadline step
+    mid_hist: jax.Array  # f32 [T]: reference price at each step's end
+    imb_hist: jax.Array  # f32 [T]: touch imbalance (bid - ask) / (bid + ask) at each step's end
+    trades_hist: jax.Array  # f32 [T]: fills in each step
+
+
+def empty_record(cfg: MarketConfig) -> Record:
+    S, L, T = cfg.n_seats, cfg.learning_seats, cfg.episode_len
+    z = jnp.zeros((S,), jnp.float32)
+    return Record(
+        flow_q=jnp.zeros((S, S), jnp.float32),
+        flow_n=jnp.zeros((S, S), jnp.float32),
+        maker_q=z,
+        spread_cap=z,
+        quoted_q=z,
+        slip=z,
+        two_sided=z,
+        align=jnp.zeros((S, 5), jnp.float32),
+        inv=jnp.zeros((S, 2), jnp.float32),
+        deadline_pos=jnp.zeros((L,), jnp.int32),
+        mid_hist=jnp.zeros((T,), jnp.float32),
+        imb_hist=jnp.zeros((T,), jnp.float32),
+        trades_hist=jnp.zeros((T,), jnp.float32),
+    )
+
+
 class State(NamedTuple):
     book: jb.Book
     cash: jax.Array  # f32 [S], relative to start
@@ -100,6 +141,7 @@ class State(NamedTuple):
     trades: jax.Array  # i32, fills this episode
     active: jax.Array  # bool [S], seats taking part this episode
     ep: EpisodeParams
+    rec: Record
     t: jax.Array  # i32
     key: jax.Array
 
@@ -220,8 +262,14 @@ def reset(cfg: MarketConfig, key) -> State:
     quality = jax.random.choice(ks[0], 3, (L,), p=ep.signal_probs).astype(jnp.int32)
     T = ep.episode_len
     lo = jnp.floor(ep.deadline_min_frac * T).astype(jnp.int32)
-    tmax = jnp.minimum(ep.target_max, ep.cap[:L])
-    u = jax.random.uniform(ks[3], (L,), minval=-1.0, maxval=1.0)
+    # A target is drawn from the seat's own action grid, within target_max, so it can be met.
+    grid = targets(cfg, ep.cap[:L])  # [L, bins]
+    tmax = jnp.minimum(ep.target_max, ep.cap[:L])[:, None]
+    ok = (jnp.abs(grid) <= tmax) & (grid != 0)
+    score = jnp.where(ok, jax.random.uniform(ks[3], grid.shape), -1.0)
+    pick = jnp.argmax(score, axis=1)
+    drawn = jnp.take_along_axis(grid, pick[:, None], axis=1)[:, 0]
+    target = jnp.where(jnp.any(ok, axis=1), drawn, 0)
     value = jnp.float32(cfg.start_price)
     return State(
         book=jb.empty(cfg.book_capacity),
@@ -234,7 +282,7 @@ def reset(cfg: MarketConfig, key) -> State:
         quality=quality,
         risk=jax.random.uniform(ks[1], (L,)) * ep.risk_max,
         has_target=jax.random.uniform(ks[2], (L,)) < ep.target_prob,
-        target=jnp.round(u * tmax).astype(jnp.int32),
+        target=target.astype(jnp.int32),
         deadline=lo + jnp.floor(jax.random.uniform(ks[4], (L,)) * (T - lo + 1)).astype(jnp.int32),
         rand_p=jax.random.uniform(ks[5]) * ep.random_order_prob_max,
         tape=jnp.zeros((cfg.tape_len, 3), jnp.float32),
@@ -242,6 +290,7 @@ def reset(cfg: MarketConfig, key) -> State:
         trades=jnp.int32(0),
         active=_draw_active(cfg, ks[8]),
         ep=ep,
+        rec=empty_record(cfg),
         t=jnp.int32(0),
         key=ks[7],
     )
@@ -314,12 +363,12 @@ def observe(cfg: MarketConfig, s: State):
     return jnp.concatenate([jnp.broadcast_to(shared, (L, shared.shape[0])), own], axis=1)
 
 
-def _apply(ep: EpisodeParams, c, side, kind, price, qty, seat):
-    """Send one order for `seat` if qty > 0; settle its fills.
+def _apply(ep: EpisodeParams, c, side, kind, price, qty, seat, mid):
+    """Send one order for `seat` if qty > 0; settle its fills and record them.
 
-    c = (book, cash, pos, fees, last, tape, trades).
+    c = (book, cash, pos, fees, last, tape, trades, rec); `mid` is the step's reference price.
     """
-    book, cash, pos, fees, last, tape, trades = c
+    book, cash, pos, fees, last, tape, trades, rec = c
     nb, f, _, _ = jb.submit(book, side, kind, price, jnp.maximum(qty, 1), seat, ep.pro_rata)
     go = qty > 0
     q = jnp.where(go, f.qty, 0)
@@ -341,7 +390,23 @@ def _apply(ep: EpisodeParams, c, side, kind, price, qty, seat):
     tape = jnp.where(traded, jnp.roll(tape, -1, axis=0).at[-1].set(entry), tape)
     trades = trades + jnp.sum(q > 0)
     book = jax.tree.map(lambda a, b: jnp.where(go, a, b), nb, book)
-    return book, cash, pos, fees, last, tape, trades
+    qf = q.astype(jnp.float32)
+    px = f.price.astype(jnp.float32)
+    midf = jnp.asarray(mid, jnp.float32)
+    rec = rec._replace(
+        flow_q=rec.flow_q.at[seat, f.owner].add(sgn * qf).at[f.owner, seat].add(-sgn * qf),
+        flow_n=rec.flow_n.at[seat, f.owner]
+        .add(sgn * qf * px)
+        .at[f.owner, seat]
+        .add(-sgn * qf * px),
+        maker_q=rec.maker_q.at[f.owner].add(qf),
+        spread_cap=rec.spread_cap.at[f.owner].add((px - midf) * sgn * qf),
+        quoted_q=rec.quoted_q.at[seat].add(
+            jnp.where(go & (kind == jb.LIMIT), qty, 0).astype(jnp.float32)
+        ),
+        slip=rec.slip.at[seat].add(jnp.sum((px - midf) * sgn * qf)),
+    )
+    return book, cash, pos, fees, last, tape, trades, rec
 
 
 def _learner_turn(cfg, ep, c, seat, action, ref):
@@ -352,15 +417,18 @@ def _learner_turn(cfg, ep, c, seat, action, ref):
     tgt = targets(cfg, cap)[action[0]]
     delta = jnp.clip(tgt - pos, -ep.max_market_order, ep.max_market_order)
     side = jnp.where(delta > 0, jb.BID, jb.ASK)
-    c = _apply(ep, c, side, jb.MARKET, 0, jnp.abs(delta), seat)
+    c = _apply(ep, c, side, jb.MARKET, 0, jnp.abs(delta), seat, ref)
     pos = c[2][seat]
     offs = jnp.array(cfg.quote_offsets, jnp.int32) * ep.tick_size
     ob, oa = offs[action[1]], offs[action[2]]
     bid_qty = jnp.where(ob > 0, jnp.minimum(ep.quote_size, cap - pos), 0)
-    c = _apply(ep, c, jb.BID, jb.LIMIT, ref - ob, jnp.maximum(bid_qty, 0), seat)
+    c = _apply(ep, c, jb.BID, jb.LIMIT, ref - ob, jnp.maximum(bid_qty, 0), seat, ref)
     pos = c[2][seat]
     ask_qty = jnp.where(oa > 0, jnp.minimum(ep.quote_size, cap + pos), 0)
-    return _apply(ep, c, jb.ASK, jb.LIMIT, ref + oa, jnp.maximum(ask_qty, 0), seat)
+    c = _apply(ep, c, jb.ASK, jb.LIMIT, ref + oa, jnp.maximum(ask_qty, 0), seat, ref)
+    both = ((bid_qty > 0) & (ask_qty > 0)).astype(jnp.float32)
+    rec = c[7]
+    return c[:7] + (rec._replace(two_sided=rec.two_sided.at[seat].add(both)),)
 
 
 def _random_turn(ep, c, seat, key, rand_p, ref):
@@ -378,7 +446,36 @@ def _random_turn(ep, c, seat, key, rand_p, ref):
     cap = ep.cap[seat]
     room = jnp.where(side == jb.BID, cap - pos, cap + pos)
     qty = jnp.where(act, jnp.clip(jnp.minimum(size, room), 0, None), 0)
-    return _apply(ep, c, side, kind, price, qty, seat)
+    return _apply(ep, c, side, kind, price, qty, seat, ref)
+
+
+def _end_of_step_record(cfg, s, rec, book, pos, trades, last, ep, value):
+    """Counters taken once per step, after every seat's turn."""
+    S, L = cfg.n_seats, cfg.learning_seats
+    live = book.qty > 0
+    on = s.active.astype(jnp.float32)
+    mid = ref_price(book, last, ep.tick_size).astype(jnp.float32)
+    xp = pos.astype(jnp.float32)
+    y = jnp.full((S,), value - mid)
+    align = rec.align + on[:, None] * jnp.stack([xp, y, xp * xp, y * y, xp * y], axis=1)
+    p0 = s.pos.astype(jnp.float32)
+    dx = (pos - s.pos).astype(jnp.float32)
+    inv = rec.inv + on[:, None] * jnp.stack([p0 * dx, p0 * p0], axis=1)
+    t = s.t
+    deadline_pos = jnp.where(s.has_target & (t + 1 == s.deadline), pos[:L], rec.deadline_pos)
+    bid_px, ask_px = jb.best(book)
+    bid_sz = jnp.sum(jnp.where(live[jb.BID] & (book.price[jb.BID] == bid_px), book.qty[jb.BID], 0))
+    ask_sz = jnp.sum(jnp.where(live[jb.ASK] & (book.price[jb.ASK] == ask_px), book.qty[jb.ASK], 0))
+    imb = (bid_sz - ask_sz) / jnp.maximum(bid_sz + ask_sz, 1)
+    idx = jnp.minimum(t, cfg.episode_len - 1)
+    return rec._replace(
+        align=align,
+        inv=inv,
+        deadline_pos=deadline_pos,
+        mid_hist=rec.mid_hist.at[idx].set(mid),
+        imb_hist=rec.imb_hist.at[idx].set(imb),
+        trades_hist=rec.trades_hist.at[idx].set((trades - s.trades).astype(jnp.float32)),
+    )
 
 
 def nav(s: State):
@@ -406,8 +503,8 @@ def step(cfg: MarketConfig, s: State, actions):
         # A seat sitting out this episode leaves the market as it found it.
         return jax.tree.map(lambda x, y: jnp.where(s.active[seat], x, y), c_new, c), None
 
-    c0 = (s.book, s.cash, s.pos, s.fees_paid, s.last, s.tape, s.trades)
-    (book, cash, pos, fees, last, tape, trades), _ = jax.lax.scan(turn, c0, order)
+    c0 = (s.book, s.cash, s.pos, s.fees_paid, s.last, s.tape, s.trades, s.rec)
+    (book, cash, pos, fees, last, tape, trades, rec), _ = jax.lax.scan(turn, c0, order)
     regime = jnp.where(jax.random.uniform(k_reg) < ep.regime_switch_prob, ~s.regime, s.regime)
     vol = jnp.where(regime, ep.regime_high_mult, 1.0)
     jump = jnp.where(
@@ -417,6 +514,7 @@ def step(cfg: MarketConfig, s: State, actions):
     )
     value = s.value + jax.random.normal(k_val) * ep.value_step_sd * vol + jump
     t = s.t + 1
+    rec = _end_of_step_record(cfg, s, rec, book, pos, trades, last, ep, value)
     s2 = s._replace(
         book=book,
         cash=cash,
@@ -428,6 +526,7 @@ def step(cfg: MarketConfig, s: State, actions):
         tape=tape,
         signal=_signal(ep, k_sig, value, s.quality),
         trades=trades,
+        rec=rec,
         t=t,
         key=key,
     )
