@@ -25,11 +25,11 @@ do-nothing strategy, and the reward scale disabled PPO's critic. All three are f
 the observation-pipeline and action-path defects found after them.
 
 What is open is small and mostly a matter of choice: four review items that need a decision
-rather than a patch, the action-size decision cda_rsi's gate search raised (#418, split into
-#434 and #435), building the hardened Docker images (#379), three findings of the 2026-12-18
-review (#432, a guard bypass in cda_rsi; #433, CI job timeouts; #436, a leaked temp directory; #437, the pre-push hook failing from a worktree), a
-handful of remainders recorded when their findings were closed, and the next steps the three
-perspective reviews name. All five findings of the 2026-12-01 review are fixed
+rather than a patch, the CUDA check of the hardened Docker images (#379; the rest of the
+build was checked on 2026-12-18, #439), CI job timeouts waiting on a workflow edit only the owner
+can push (#433), a handful of remainders recorded when their findings were closed, and the next
+steps the three perspective reviews name. The action-size decision (#418) and the other three
+findings of the 2026-12-18 review are fixed ([29](29_fixed_issues.md)). All five findings of the 2026-12-01 review are fixed
 ([29](29_fixed_issues.md)). As of 2026-12-18.
 
 ```mermaid
@@ -41,14 +41,9 @@ mindmap
       R-18 per-agent probe corpus - refused for scoring
       R-19 stream switches agent only on termination
     Hardening from the 2026-11-09 review
-      hardened Docker images not yet built on a GPU host
-    From cda_rsi's gated predictor
-      largest order is about half of mkt_max_size
+      hardened Docker images not yet run on a GPU host
     From the 2026-12-18 review
-      numpy.testing escapes cda_rsi's code guards
       three workflows have no job timeout
-      MirrorAdapter leaks its temp directory
-      pre-push hook fails from a worktree on Windows
     Remainders of fixed findings
       grad_clip unset
       no agent identity in the observation
@@ -92,23 +87,16 @@ work for that package ([#182](https://github.com/ChuaCheowHuan/gym-continuousDou
 **The hardened Docker images have not been built** (#377). The Dockerfile change is made (#378,
 [29](29_fixed_issues.md)): both images run as a non-root user from digest-pinned bases with
 versioned tools, and the ML image moved to CUDA 12.9 because `cu128` has no torch 2.13 wheel.
-What is open is building and running them, which needs Docker and a GPU: #379 (`req_human`).
+On 2026-12-18 both were built and checked without a GPU (#439): non-root users, Jupyter on
+loopback, the unit suite passing in the mount. What is open is the CUDA check on the GPU PC:
+#379 (`req_human`).
 The rest of the review found nothing: see [17](17_changelog.md) §118.
-
-### Open from cda_rsi's gated-predictor search (2026-12-12)
-
-| Issue | Finding | Who |
-|---|---|---|
-| [#418](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/418) | With the default `size_high` 1.0 the largest market order is `rint((mkt_max_size - min_size) / 2) + min_size`, about half of `mkt_max_size` (5 of 10 at cda_rsi's panel settings), and the same for limit orders; `config/tunable_constants.json` says so, but consumers read `mkt_max_size` as a maximum (cda_rsi's gate search drew `contracts` 6 to 10, which all played as 5). Options: `size_high` 2.0 at the next action-layout version, re-document and expose the effective maximum (recommended, moves no policy), or round half up. `S3-moderate`. Split on 2026-12-18 into the decision ([#434](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/434)) and the change that follows it ([#435](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/435), blocked on #434) | `req_human` (#434), `agent` (#435) |
 
 ### Open from the 2026-12-18 review
 
 | Issue | Finding | Who |
 |---|---|---|
-| [#432](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/432) | **[verified]** cda_rsi's source guards (`evolve/guard.py`, `llm_agents/botguard.py`) accept `numpy.testing`, and `numpy.testing.runstring` is a plain `exec`: one import runs any code past both. Mode-3 bots default to the `process` backend, where the guard is the only wall. No real-LLM run is live. `S2-major`, `security` | `agent` |
-| [#433](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/433) | `tests.yml`, `cda_cbp.yml` and `cda_jepa.yml` set no job `timeout-minutes`, so a hung job runs for GitHub's six-hour default. `S4-minor` | `agent` (the push needs the `workflow` scope) |
-| [#436](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/436) | **[verified]** cda_rsi's `MirrorAdapter` never removes the temp directory it makes, so every shadow run, replay and test run leaves a `cda-rsi-mirror-*` folder (in the working tree where the temp directory is not writable). `S4-minor` | `agent` |
-| [#437](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/437) | **[verified]** On Windows the pre-push hook's local CI fails for a push from a `git worktree`: WSL cannot follow the worktree's `gitdir:` line, a `C:/` path, so the push is aborted until `--no-verify`. `S3-moderate` | `agent` |
+| [#433](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/433) | `tests.yml`, `cda_cbp.yml` and `cda_jepa.yml` set no job `timeout-minutes`, so a hung job runs for GitHub's six-hour default. `S4-minor` | `agent`; the edit is in PR #440's description, for the owner to apply (the push needs the `workflow` scope) |
 
 ---
 
