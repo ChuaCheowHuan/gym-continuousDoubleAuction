@@ -26,10 +26,9 @@ the observation-pipeline and action-path defects found after them.
 
 What is open is small and mostly a matter of choice: four review items that need a decision
 rather than a patch, the CUDA check of the hardened Docker images (#379; the rest of the
-build was checked on 2026-12-18, #439), CI job timeouts waiting on a workflow edit only the owner
-can push (#433), a handful of remainders recorded when their findings were closed, and the next
-steps the three perspective reviews name. The action-size decision (#418) and the other three
-findings of the 2026-12-18 review are fixed ([29](29_fixed_issues.md)). All five findings of the 2026-12-01 review are fixed
+build was checked on 2026-12-18, #439), a handful of remainders recorded when their findings were
+closed, and the next steps the three perspective reviews name. The action-size decision (#418) and
+all four findings of the 2026-12-18 review are fixed ([29](29_fixed_issues.md)). All five findings of the 2026-12-01 review are fixed
 ([29](29_fixed_issues.md)). As of 2026-12-18.
 
 ```mermaid
@@ -42,8 +41,6 @@ mindmap
       R-19 stream switches agent only on termination
     Hardening from the 2026-11-09 review
       hardened Docker images not yet run on a GPU host
-    From the 2026-12-18 review
-      three workflows have no job timeout
     Remainders of fixed findings
       grad_clip unset
       no agent identity in the observation
@@ -92,11 +89,6 @@ loopback, the unit suite passing in the mount. What is open is the CUDA check on
 #379 (`req_human`).
 The rest of the review found nothing: see [17](17_changelog.md) §118.
 
-### Open from the 2026-12-18 review
-
-| Issue | Finding | Who |
-|---|---|---|
-| [#433](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/433) | `tests.yml`, `cda_cbp.yml` and `cda_jepa.yml` set no job `timeout-minutes`, so a hung job runs for GitHub's six-hour default. `S4-minor` | `agent`; the edit is in PR #440's description, for the owner to apply (the push needs the `workflow` scope) |
 
 ---
 

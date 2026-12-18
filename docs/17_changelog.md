@@ -5304,3 +5304,15 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Tests:** `test_new_action_space.py` 20 (+2), `test_local_ci.py` 24 (+1): unit suite 2,281,
   suite 2,421; cda_rsi 713 (+3 in `test_phase4.py`, +1 in `test_live.py`).
   [14](14_perspective_ai_engineer.md)'s code size is 125,132 lines across 556 files.
+
+## 149. Every CI job has a timeout (2026-12-18)
+
+- **#433:** `tests.yml` (`test` 30 minutes, `packaging` 15), `cda_cbp.yml` (`lint` 15, `test` 30)
+  and `cda_jepa.yml` (`test` 30) set `timeout-minutes`, as `cda_rsi.yml` and `cda_discorl.yml`
+  already did. The longest recent green run was about 6 minutes. The change touches
+  `.github/workflows/`, which the agent's token cannot push, so Huan pushed it.
+- **Tests:** `test_ci_configuration.py` checks every job of every workflow for a timeout (28 tests,
+  +5). cda_rsi's and cda_disco_rl's own `test_every_job_has_a_timeout` repeated it for one workflow
+  each and are removed; cda_disco_rl's `tests/test_ci.py` held nothing else and is deleted. Unit
+  suite 2,286, suite 2,426; cda_rsi 712, cda_disco_rl 122 tests.
+  [14](14_perspective_ai_engineer.md)'s code size is 125,114 lines across 555 files.

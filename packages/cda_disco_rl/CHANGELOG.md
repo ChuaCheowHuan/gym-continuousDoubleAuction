@@ -2,6 +2,8 @@
 
 ## 0.2.0 (unreleased)
 
+- **`tests/test_ci.py` is removed.** Its last check, a timeout on every job, is now gym-CDA's
+  `test_ci_configuration.py`, over every workflow (gym-CDA #433; 122 tests).
 - **`tests/test_ci.py` keeps only the job-timeout check.** The read-only token, the SHA-pinned
   actions and Dependabot are checked once, for every workflow, by gym-CDA's
   `test_ci_configuration.py`; the three copies here are removed (123 tests).

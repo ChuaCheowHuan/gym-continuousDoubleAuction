@@ -25,7 +25,7 @@ six tests skip and the rest of the suite runs unchanged.
 OMP_NUM_THREADS=1 python -m pytest -q
 ```
 
-The suite has 123 tests and takes under two minutes on a CPU (`OMP_NUM_THREADS=1`). Its files are:
+The suite has 122 tests and takes under two minutes on a CPU (`OMP_NUM_THREADS=1`). Its files are:
 
 | File | What it checks |
 |---|---|
@@ -34,7 +34,6 @@ The suite has 123 tests and takes under two minutes on a CPU (`OMP_NUM_THREADS=1
 | `test_adv_ema.py` | The debiased moments against DiscoRL's formula, and the connector on selected modules and padding |
 | `test_value_norm.py` | The module buffers, the cached `(mean, std)`, de-normalised `compute_values`, the loss on normalised targets, and the connector |
 | `test_policy_prediction.py` | The discrete slices of the Dict action, the per-component KL with masked actions, and the connector that writes the next-step logits once per batch |
-| `test_ci.py` | Every job of the workflow has a timeout (#37). Its read-only token and SHA-pinned actions, and Dependabot covering `github-actions`, are checked by gym-CDA's `test_ci_configuration.py` |
 | `test_disco103.py` | The bridge's targets and carried state, the torch value loss against `disco_rl`'s own, the time-major packing, the jitted unroll against the eager one, PPO's KL term over the components Disco103 leaves to PPO, the rebuilt per-component distributions, and two real runs (local with two epochs, where `init_weights_from` resets the rule's target copy; a remote env runner with `adv_ema`, which also checks the connector order) |
 | `test_cbp_targets.py` | What a Continual Backprop reset costs a target copy: the online-copy gap and the target-policy KL over the next 20 optimiser steps, for `target_policy` and for `disco103`. Skipped without cda-cbp |
 | `test_packaging.py` | The installed `disco_rl` is the submodule unchanged, every subpackage of it is shipped, and the Disco103 weights are installed |
@@ -63,10 +62,11 @@ replaced the non-blocking `master` job of #20: in one repository it is the newes
 break there is the change's to fix. A manual run can test another ref with the `gym_cda_ref`
 input.
 
-The repository's `.github/dependabot.yml` keeps the workflow's action pins current, weekly. `tests/test_ci.py`
-checks every job has `timeout-minutes` (#37); gym-CDA's `test_ci_configuration.py` checks, for
-every workflow, that the token is read-only and every action is pinned to a commit SHA, and that
-Dependabot covers `github-actions` (#36).
+The repository's `.github/dependabot.yml` keeps the workflow's action pins current, weekly. gym-CDA's
+`test_ci_configuration.py` checks, for every workflow, that the token is read-only, every action is
+pinned to a commit SHA and every job has `timeout-minutes`, and that Dependabot covers
+`github-actions` (#36, #37; this package's own `tests/test_ci.py` held the last of these until
+gym-CDA #433).
 
 ## 4. Compatibility with gym-CDA
 
