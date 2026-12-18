@@ -5353,3 +5353,10 @@ trading, and the observation carried order flow only as per-frame sums.
 
 - `packages/cda_selfplay`: `learning_seats_min` and `random_seats_min` join the core market's config, with `learning_seats` and `random_seats` now the most seats of each kind. At each reset the number of each kind taking part is drawn from its range and the seats chosen at random (`State.active`); a seat that sits out sends no orders and gets no reward. Each minimum equals its maximum by default, so the market is unchanged. Four tests (15 in the package), two of which fail without the masking; `docs/stage1b.md` section 5.
 
+## 156. Per-episode settings, starting capital and pro-rata matching in the self-play core market, off by default (2026-12-18)
+
+- `packages/cda_selfplay`: the core market's config gains `episode_ranges`, one entry per setting that may vary per episode (25 settings, from the value process and signal mix to fees, tick size, caps, episode length, the random seats and the need traits), each `null` by default. Drawn values go to `State.ep` at reset, and the step reads them from there.
+- **Starting capital per seat** (`capital_mult`): a seat's position cap is its capital multiple times `position_cap`. **Volatility regimes**, **per-seat fee tiers** and a **tick-size grid** join the base settings, each set so that nothing changes by default.
+- **Pro-rata matching** in the JAX book, checked against gym-CDA's `OrderBook(matching_rule="pro_rata")` on 1,800 random orders per seed; an episode uses it with probability `pro_rata_prob` (0 by default).
+- 35 new tests (50 in the package); with every range on, accounting, each seat's own cap and the tick grid hold after every step. The default market gives the same measurements as before. It runs about a quarter slower on the GPU (31,079 and 144,162 env steps a second with 64 and 512 markets) because the book computes the pro-rata allocation on every order. `docs/stage1b.md` section 6.
+

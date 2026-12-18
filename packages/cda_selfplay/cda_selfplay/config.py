@@ -13,6 +13,39 @@ import json
 from importlib import resources
 from typing import Tuple
 
+#: Keys that may vary per episode: (lowest, highest allowed, integer?). A range's ends
+#: must fall inside these bounds; position_cap and episode_len must also stay within
+#: their base values, which size the arrays.
+RANGE_BOUNDS = {
+    "value_step_sd": (0.0, 1e4, False),
+    "jump_prob": (0.0, 1.0, False),
+    "jump_sd": (0.0, 1e5, False),
+    "regime_switch_prob": (0.0, 1.0, False),
+    "regime_high_mult": (1.0, 100.0, False),
+    "signal_p_none": (0.0, 1.0, False),
+    "signal_p_high": (0.0, 1.0, False),
+    "signal_sd_low": (1e-6, 1e5, False),
+    "signal_sd_high": (1e-6, 1e5, False),
+    "maker_fee_bps": (0.0, 1000.0, False),
+    "taker_fee_bps": (0.0, 1000.0, False),
+    "fee_tier_spread": (0.0, 0.99, False),
+    "tick_size": (1, 100, True),
+    "position_cap": (1, 10_000, True),
+    "quote_size": (1, 10_000, True),
+    "max_market_order": (1, 20_000, True),
+    "episode_len": (8, 100_000, True),
+    "random_order_prob_max": (0.0, 1.0, False),
+    "random_max_size": (1, 10_000, True),
+    "random_max_offset": (1, 1_000, True),
+    "risk_max": (0.0, 1.0, False),
+    "target_prob": (0.0, 1.0, False),
+    "target_max": (0, 10_000, True),
+    "target_penalty": (0.0, 1e3, False),
+    "deadline_min_frac": (1e-6, 1.0, False),
+    "pro_rata_prob": (0.0, 1.0, False),
+    "capital_mult": (0.01, 100.0, False),
+}
+
 
 @dataclasses.dataclass(frozen=True)
 class MarketConfig:
@@ -48,6 +81,14 @@ class MarketConfig:
     depth_levels: int
     tape_len: int
     reward_scale: float
+    capital_mult: float
+    regime_switch_prob: float
+    regime_high_mult: float
+    fee_tier_spread: float
+    tick_size: int
+    pro_rata_prob: float
+    #: The per-episode ranges switched on, as (key, low, high); empty by default.
+    episode_ranges: Tuple[Tuple[str, float, float], ...]
 
     def __post_init__(self) -> None:
         def check(name, ok):
@@ -96,6 +137,36 @@ class MarketConfig:
         check("depth_levels", 1 <= self.depth_levels <= 100)
         check("tape_len", 1 <= self.tape_len <= 256)
         check("reward_scale", self.reward_scale > 0)
+        check("capital_mult", 0.01 <= self.capital_mult <= 100)
+        check("regime_switch_prob", 0 <= self.regime_switch_prob <= 1)
+        check("regime_high_mult", 1 <= self.regime_high_mult <= 100)
+        check("fee_tier_spread", 0 <= self.fee_tier_spread <= 0.99)
+        check("tick_size", 1 <= self.tick_size <= 100)
+        check("pro_rata_prob", 0 <= self.pro_rata_prob <= 1)
+        seen = set()
+        for name, lo, hi in self.episode_ranges:
+            if name not in RANGE_BOUNDS or name in seen:
+                raise ValueError(
+                    f"core_market: episode_ranges has unknown or repeated key {name!r}"
+                )
+            seen.add(name)
+            bmin, bmax, is_int = RANGE_BOUNDS[name]
+            if name == "position_cap":
+                bmax = self.position_cap
+            if name == "episode_len":
+                bmax = self.episode_len
+            ok = bmin <= lo <= hi <= bmax and (not is_int or (lo == int(lo) and hi == int(hi)))
+            if not ok:
+                raise ValueError(
+                    f"core_market: episode_ranges[{name!r}]=[{lo}, {hi}] is out of range"
+                )
+
+    def range_of(self, name: str):
+        """(low, high) if `name` varies per episode, else None."""
+        for key, lo, hi in self.episode_ranges:
+            if key == name:
+                return lo, hi
+        return None
 
     @property
     def n_seats(self) -> int:
@@ -120,4 +191,18 @@ def load(path: str | None = None, **overrides) -> MarketConfig:
         raise KeyError(f"core_market: missing keys {sorted(missing)}")
     for name in ("signal_probs", "quote_offsets"):
         raw[name] = tuple(raw[name])
+    ranges = raw.get("episode_ranges")
+    if not isinstance(ranges, dict):
+        raise KeyError("core_market: episode_ranges must be an object of key: null or [low, high]")
+    unknown_r = set(ranges) - set(RANGE_BOUNDS)
+    if unknown_r:
+        raise KeyError(f"core_market: unknown episode_ranges keys {sorted(unknown_r)}")
+    picked = []
+    for name, value in ranges.items():
+        if value is None:
+            continue
+        if not (isinstance(value, (list, tuple)) and len(value) == 2):
+            raise ValueError(f"core_market: episode_ranges[{name!r}] must be null or [low, high]")
+        picked.append((name, float(value[0]), float(value[1])))
+    raw["episode_ranges"] = tuple(sorted(picked))
     return MarketConfig(**raw)
