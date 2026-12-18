@@ -61,6 +61,9 @@ FORBIDDEN_IMPORT_PREFIXES = (
     "numpy.f2py",
     "numpy.distutils",
     "numpy.lib",
+    # A plain exec (`runstring`) and a C compiler (`extbuild`), found by the 2026-12-18 review
+    # (gym-CDA #432).
+    "numpy.testing",
     "gymnasium.envs",
     "gymnasium.make",
     "gymnasium.register",
@@ -123,6 +126,8 @@ FORBIDDEN_ATTRS = frozenset(
         "dump",
         "dumps",
         "DataSource",
+        # numpy.testing's exec, should another package re-export it (#432).
+        "runstring",
     }
 )
 
