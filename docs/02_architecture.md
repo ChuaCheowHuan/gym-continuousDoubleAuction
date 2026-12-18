@@ -105,7 +105,7 @@ flowchart BT
     L3["<b>3 · Environment</b><br/>continuousDoubleAuction_env.py · envs/exchg/<br/>MultiAgentEnv step: two mixins, four components"]
     L4["<b>4 · Training</b><br/>train/<br/>RLlib PPO, league self-play, encoders, extensions, checkpoints"]
     X["<b>Cross-cutting</b><br/>config_loader.py · logging_setup.py<br/>every configured value, every log record"]
-    E["<b>Extension packages</b> (separate repositories)<br/>cda-cbp · cda-discorl · cda-jepa<br/>found by entry point, used only when enabled"]
+    E["<b>Extension packages</b> (packages/, installed separately)<br/>cda-cbp · cda-discorl · cda-jepa<br/>found by entry point, used only when enabled"]
 
     L1 --> L2 --> L3 --> L4
     E -.-> L4
@@ -135,7 +135,7 @@ packages build on the training layer from outside this repository ([30](30_exten
 | Training | [`train/`](../gym_continuousDoubleAuction/train/) | Modules, league self-play callback, checkpointing, the per-step episode record |
 | Cross-cutting | [`config_loader.py`](../gym_continuousDoubleAuction/config_loader.py), [`logging_setup.py`](../gym_continuousDoubleAuction/logging_setup.py) | Every configured value; every log record. Imported by all four layers above |
 | Offline analysis | [`visualize/`](../gym_continuousDoubleAuction/visualize/) | Charts built from the episode Parquet record and `progress.jsonl` |
-| Extensions | separate repositories ([30](30_extensions.md)) | Continual Backprop (cda-cbp), DiscoRL (cda-discorl), the `jepa` encoder (cda-jepa) |
+| Extensions | [`packages/`](../packages/), each installed on its own ([30](30_extensions.md)) | Continual Backprop (cda-cbp), DiscoRL (cda-discorl), the `jepa` encoder (cda-jepa) |
 
 ---
 

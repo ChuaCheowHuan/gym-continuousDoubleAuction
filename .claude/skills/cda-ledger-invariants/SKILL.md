@@ -39,4 +39,5 @@ that made the next batch raise `KeyError` (`docs/29_fixed_issues.md`). The Hypot
   negative balance reported 34 to 607 false hits per row.
 - 160 seeds takes minutes, not seconds. It is not in the default suite. Run it when the ledger
   changes, and say in the PR that you did.
-- Last clean run: 2026-11-08, master `7f35535`, every row 0 at both sizes.
+- Last clean run: 2026-12-18, master `9f75577`, every row 0 at the default size (Windows venv);
+  before that 2026-11-08, master `7f35535`, every row 0 at both sizes.

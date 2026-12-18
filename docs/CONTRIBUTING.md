@@ -126,8 +126,8 @@ measurement in [16](16_verification_log.md), and the narrative in [17](17_change
 to the test inventory updates the file inventory and its totals in [10](10_testing.md), the one
 place they are stated, and the code size in [14](14_perspective_ai_engineer.md).
 
-An extension package documents itself in its own repository; this repository documents only the
-contract and the steps on this side, in [30](30_extensions.md).
+An extension package documents itself in its own `docs/` under `packages/<name>/`; gym-CDA's
+`docs/` documents only the contract and the steps on this side, in [30](30_extensions.md).
 
 ## 5. Reviews and issues
 

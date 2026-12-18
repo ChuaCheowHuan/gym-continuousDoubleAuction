@@ -79,7 +79,7 @@ A test belongs here when it fails if this package's code is wrong. Behaviour tha
 | `test_moved_checks.py` | Checks from other gym-CDA test files: one-row batches give finite losses (gym-CDA #242), pretraining builds in the corpus's book mode (#187), the Learner calls gym-CDA's loss seam |
 | `test_packaging.py` | The default wheel ships no I-JEPA code (#24); an installed `lejepa` equals its submodule; the `lejepa` extra installs the submodule's pinned commit (#36); the entry points; the encoder imports with a shadowing `src/`; gym-CDA is never required by name, and the import check refuses a missing or out-of-range gym-CDA (#41); the floor is 2.7 (#23) |
 | `test_docs.py` | The settings table matches `JEPA_DEFAULTS`, and every relative link resolves (docs, `CLAUDE.md`, skills) |
-| `test_ci.py` | The workflow token is read-only, actions are commit-pinned, Dependabot keeps the pins current, and ruff is pinned in the `test` extra (#18) |
+| `test_ci.py` | ruff is pinned in the `test` extra (#18). The workflow's read-only token and commit-pinned actions are checked, for every workflow, by gym-CDA's `test_ci_configuration.py` |
 
 ## CI
 

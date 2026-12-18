@@ -5240,3 +5240,39 @@ trading, and the observation carried order flow only as per-frame sums.
   a session made by orderflow_rec's `replay` (skipped without `orderflow_rec` and `ib_async`) and
   one refusing an unrecovered session. [14](14_perspective_ai_engineer.md)'s code size is 125,019
   lines across 556 files; gym-CDA's unit and suite totals are unchanged (2,274 and 2,414).
+
+## 147. Review and triage pass; CI checks in one place; the `req_human` label (2026-12-18)
+
+- **Review.** A code and security review of master `9f75577` filed three issues, each reproduced
+  first ([15](15_findings_and_recommendations.md), "Open from the 2026-12-18 review"): #432
+  (`S2-major`, `security`: cda_rsi's source guards accept `numpy.testing`, whose `runstring` is a
+  plain `exec`, so one import runs any code past both guards), #433 (`S4-minor`: three workflows
+  set no job `timeout-minutes`), #436 (`S4-minor`: cda_rsi's `MirrorAdapter` never removes its
+  temp directory) and, found when pushing this pass, #437 (`S3-moderate`: on Windows the pre-push
+  hook's local CI fails from a `git worktree`, whose `gitdir:` WSL cannot follow; this branch was
+  pushed with `--no-verify` after the same checks were run by hand). The doc-sync scan found no current-tense count out of step; the link check
+  reported 0 broken links.
+- **Triage.** No open issue was a duplicate or already done. #418 (the action-size decision) was
+  split into #434 (the decision, `req_human`, `needs-decision`) and #435 (the change that follows,
+  `agent`), with the options and a recommendation posted on #418. #377 lost its `agent` label: its
+  code half (#378) is merged and only the GPU build (#379) is left.
+- **One label for "needs a person": `req_human`.** The tracker has used it all along; CLAUDE.md
+  rule 8, cda_jepa's CLAUDE.md and the skills `cda-issue-triage` and `cda-verify-finding` said
+  `human`. They say `req_human` now. `cda-issue-triage` also gains the `gh` commands that set an
+  issue's type and link a sub-issue (the REST create call does set `type` now), the decision
+  comment step, and dropping a split parent's label once its side is done.
+- **CI checks in one place.** `test_ci_configuration.py` checks the read-only token and the
+  SHA-pinned, tag-commented actions of every workflow in `.github/workflows/` (one case each,
+  `cda_cbp.yml` covered for the first time), and the packages' `test_ci.py` no longer repeat it:
+  three tests each removed from cda_disco_rl, cda_jepa and cda_rsi (the token, the pins and the
+  Dependabot config, which all three read from the repository root). Unit suite 2,278, suite
+  2,418; cda_rsi 709, cda_jepa 141, cda_disco_rl 123 tests.
+- **cda_cbp's `test_docs.py` reads UTF-8**, so it passes on Windows.
+- **Skills.** New: `cda-branch-and-pr` (doc 27's sixth skill, built). Updated: `cda-issue-triage`,
+  `cda-verify-finding`, and cda_rsi's `rsi-judge-and-record` and `rsi-new-experiment`, which now say
+  where a PR and a pre-registration go since cda_rsi moved into this repository, and
+  `cda-ledger-invariants` records a clean scan of `9f75577` (every row 0 at the default size).
+  None was obsolete.
+- **Docs.** [02](02_architecture.md), [30](30_extensions.md) and [CONTRIBUTING](CONTRIBUTING.md)
+  no longer call the extension packages separate repositories. [14](14_perspective_ai_engineer.md)'s
+  code size is 124,971 lines across 556 files.

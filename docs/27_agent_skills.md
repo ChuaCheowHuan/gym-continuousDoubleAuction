@@ -3,7 +3,7 @@
 A proposal, not a specification. Each skill below is a reusable procedure for a coding agent (a
 Claude Code `SKILL.md`, or the equivalent in another agent harness) that this repository would pay
 for, picked because the work it replaces was done **by hand, more than once**, in the 2026-10-07 and
-2026-10-08 review, fix and documentation passes ([17](17_changelog.md) §59 to §63). Five are built
+2026-10-08 review, fix and documentation passes ([17](17_changelog.md) §59 to §63). Six are built
 (§0 marks them); the rest are proposals, and §0 is also the order to build them in.
 
 How to read an entry: **Trigger** is when the agent should reach for it; **Evidence** is what the
@@ -29,9 +29,9 @@ below should shrink to a pointer to it.
 | 1 | **Built:** `cda-doc-sync` | high | 1 day | Test counts and observation widths had drifted across more than a dozen files; the cheapest recurring chore to automate |
 | 2 | **Built:** `cda-verify-finding` | high | half a day | Of about 64 raw findings in the last full review, 24 were confirmed; the rest were false positives, unreachable, or already tracked |
 | 3 | **Built:** `cda-ledger-invariants` | high | 1 day | The only tool that found S2-14, S2-15 and the crossed-book bug; now a script and a procedure |
-| 4 | **Built:** `cda-issue-triage` | medium | half a day | Filing, closing, splitting and the `agent` / `human` label; replaces the `cda-findings-sync` proposal (§2) |
+| 4 | **Built:** `cda-issue-triage` | medium | half a day | Filing, closing, splitting, decision comments and the `agent` / `req_human` label; replaces the `cda-findings-sync` proposal (§2) |
 | 5 | **Built:** `cda-add-config-key` | medium | half a day | Adding the fee keys touched about a dozen places; a checklist skill is enough |
-| 6 | `cda-branch-and-pr` | medium | half a day | Encodes the repository's commit and branch rules, which were re-derived every session |
+| 6 | **Built:** `cda-branch-and-pr` | medium | half a day | Encodes the repository's commit and branch rules, which were re-derived every session |
 | 7 | `cda-refactor-scout` | low | half a day | Measure-then-file; the profile found a 24% hot spot nobody had named |
 | 8 | `cda-encoder-compare`, `cda-pretrain-then-probe` | research | 1 day each | Wrap the research workflows in [18](18_configuration.md) §5.5 and [23](23_probe_harness.md) Part 2 |
 
@@ -102,7 +102,8 @@ Read the skill for the procedure; it is the one description of it.
 It replaces the `cda-findings-sync` proposal. That one bulk-filed the register as issues (135 of
 them, #91 to #225, by one script); every finding is an issue now, so what recurs is filing one
 confirmed finding at a time, closing what merged, splitting an issue that needs both a person and
-an agent, and the `agent` / `human` label.
+an agent, the decision comments, and the `agent` / `req_human` label (the label was `human` until
+2026-12-18; the tracker had used `req_human` all along).
 
 ---
 
@@ -120,22 +121,13 @@ constructor and `env_config` steps.
 
 ### `cda-branch-and-pr`
 
-**Trigger.** "Commit", "push", "file the PR", "review PR N", or the end of any change.
+**Built:** [`.claude/skills/cda-branch-and-pr/SKILL.md`](../.claude/skills/cda-branch-and-pr/SKILL.md)
+(2026-12-18). Read the skill for the procedure; it is the one description of it.
 
-**Steps.**
-1. If the designated branch's PR is merged, `git checkout -B <branch> origin/master` (carrying
-   uncommitted work with a stash) before committing; never stack on merged history.
-2. Atomic commits in the order code, tests, docs; each message states what was wrong and what
-   changed, ends with the required trailer lines, and names no model.
-3. Run the full suite and the link check before pushing; re-run after any rebase.
-4. Open the PR with `Fixes #N` for each issue it closes, the measured before and after, the
-   behaviour change in plain words, and an unchecked box for anything not re-run.
-5. After pushing to a branch with an open PR, update the PR description's counts (they go stale).
-6. On "review PR N": run the review, then **verify each finding** (`cda-verify-finding`) before
-   reporting, fix the confirmed ones as separate commits, say plainly which were dropped and why.
-
-**Guardrails.** Do not open a PR unprompted. A PR title and body carry no model identifier. The
-issue a user names may be the wrong number (S2-14 is #109, not #99): look it up.
+**Evidence.** The 2026-12-18 review session re-derived every step by hand: a worktree because
+another session held the checkout, pytest temp folders that land in the tree on Windows, the counts
+that move with a removed test, the pre-push hook's run time, and the `workflow` scope a push to
+`.github/workflows/` needs.
 
 ---
 
@@ -200,7 +192,8 @@ probe's `--per-agent` mode shifts targets by rows, not steps ([#188](https://git
 ### `cda-cbp-check`
 
 Moved: Continual Backprop is the [cda-cbp](../packages/cda_cbp/) package, so a
-skill for turning it on and reading its metrics belongs in that repository, not here.
+skill for turning it on and reading its metrics belongs in that package (its skills are in
+`packages/cda_cbp/.claude/skills/`), not here.
 
 ---
 

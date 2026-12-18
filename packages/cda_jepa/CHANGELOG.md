@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **`tests/test_ci.py` keeps only the ruff pin.** The read-only token, the SHA-pinned actions and
+  Dependabot are checked once, for every workflow, by gym-CDA's `test_ci_configuration.py`; the
+  three copies here are removed (141 tests).
 - **CI tests against the gym-CDA beside it.** `.github/workflows/cda_jepa.yml` now also runs when gym-CDA's own code changes, and tests against the gym-CDA of the commit under test (`tree`, `pip install ../..`) instead of gym-CDA's `master`.
 - **This package lives in gym-CDA's repository, under `packages/cda_jepa`** (gym-CDA PR 420),
   with its history. The install commands name `git+https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction#subdirectory=packages/cda_jepa`;

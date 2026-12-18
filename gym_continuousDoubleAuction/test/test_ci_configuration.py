@@ -75,8 +75,13 @@ class TestThe20261108ReviewHardening:
     def _workflow():
         return Path(".github/workflows/tests.yml").read_text(encoding="utf-8")
 
-    def test_the_token_is_read_only_and_every_action_is_sha_pinned(self):
-        workflow = self._workflow()
+    @pytest.mark.parametrize(
+        "name", sorted(p.name for p in Path(".github/workflows").glob("*.yml")) or ["missing"]
+    )
+    def test_the_token_is_read_only_and_every_action_is_sha_pinned(self, name):
+        """Every workflow, the packages' included: their own suites checked only some of them,
+        and cda_cbp's none."""
+        workflow = Path(".github/workflows", name).read_text(encoding="utf-8")
         assert re.search(r"^permissions:\n  contents: read$", workflow, re.M)
         uses = re.findall(r"^ +- uses: +(\S+)(.*)$", workflow, re.M)
         assert uses, "no `uses:` steps found"

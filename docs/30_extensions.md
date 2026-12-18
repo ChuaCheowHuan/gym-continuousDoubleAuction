@@ -17,7 +17,8 @@ the steps on this side.
 
 ## 0. The packages
 
-Three general extensions exist, each in its own repository (a fourth package, cda_rsi, has
+Three general extensions exist, each its own package under [`packages/`](../packages/) in this
+repository, installed on its own (a fourth package, cda_rsi, has
 extensions for its own research loops, §10). Each builds on the original authors' code,
 which it ships as a git submodule pinned to one commit and installs unchanged; none of the forks is
 edited.
@@ -234,8 +235,8 @@ composition order and the resume guards.
 builds a real `Algorithm` with a dummy extension enabled, trains one iteration through the
 replaced loss, and round-trips a checkpoint.
 
-An extension's own repository runs its tests against this one, so these two files are the
-contract it relies on.
+An extension package's own suite and workflow run against gym-CDA (the commit under test, and a
+pinned release), so these two files are the contract it relies on.
 
 ## 7. DiscoRL
 
