@@ -17,7 +17,9 @@ from typing import Tuple
 @dataclasses.dataclass(frozen=True)
 class MarketConfig:
     learning_seats: int
+    learning_seats_min: int
     random_seats: int
+    random_seats_min: int
     episode_len: int
     start_price: int
     start_cash: float
@@ -54,6 +56,8 @@ class MarketConfig:
 
         check("learning_seats", 1 <= self.learning_seats <= 64)
         check("random_seats", 0 <= self.random_seats <= 16)
+        check("learning_seats_min", 1 <= self.learning_seats_min <= self.learning_seats)
+        check("random_seats_min", 0 <= self.random_seats_min <= self.random_seats)
         check("episode_len", 8 <= self.episode_len <= 100_000)
         check("start_price", 10 <= self.start_price <= 100_000)
         check("start_cash", self.start_cash > 0)
