@@ -280,6 +280,32 @@ def test_adapter_public_obs_tracks_the_book_and_decodes_actions():
     assert obs.shape == o1.shape and np.all(obs <= ad.env.obs_high + 1e-6)
 
 
+def test_the_adapter_removes_its_temp_directory(tmp_path, monkeypatch):
+    """#436: every adapter left a cda-rsi-mirror-* directory behind, in the working tree where
+    the temp directory was not writable. Closed or collected, it is gone; one never started
+    makes none."""
+    import gc
+    import tempfile
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    dirs = lambda: sorted(tmp_path.glob("cda-rsi-mirror-*"))  # noqa: E731
+    MirrorAdapter(INST)
+    gc.collect()
+    assert dirs() == []
+    bk = book_of([(50.0, 1.0)], [(50.5, 1.0)])
+    ad = MirrorAdapter(INST)
+    ad.public_obs(bk)
+    assert len(dirs()) == 1
+    ad.close()
+    assert dirs() == []
+    ad.close()  # twice is harmless
+    ad = MirrorAdapter(INST)
+    ad.public_obs(bk)
+    del ad
+    gc.collect()
+    assert dirs() == []
+
+
 # --------------------------------------------------------------------------- baselines
 
 
