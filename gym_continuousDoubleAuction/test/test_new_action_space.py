@@ -280,6 +280,32 @@ class TestSizeHead:
             )
             assert act["size"] == int(np.rint(0.4 * mul)) + env.min_size
 
+    @pytest.mark.parametrize(
+        "settings, expected",
+        [
+            # cda_rsi's panel settings: the configured maxima are 10 and 20 (#418).
+            ({"mkt_max_size": 10, "limit_size_multiple": 2, "min_size": 1}, (5, 11)),
+            ({}, None),
+        ],
+    )
+    def test_the_largest_reachable_order_is_exposed(self, settings, expected):
+        """#435: `mkt_max_size` is twice the largest order at `size_high` 1.0, so the env
+        says what the largest one is, computed by the same path an order takes."""
+        env = self._env(**settings)
+        env.reset(seed=0)
+        top = np.array([env._act["size_high"]], dtype=np.float32)
+        reached = []
+        for category in (1, 2):  # buy market, buy limit
+            act = env._set_action_mkt_depth(
+                "agent_0",
+                {"category": category, "order_slot": 0, "price": 0, "price_offset": 1, "size": top},
+            )
+            reached.append(act["size"])
+        assert (env.mkt_order_max, env.limit_order_max) == tuple(reached)
+        assert env.mkt_order_max <= env.mkt_max_size and env.limit_order_max <= env.limit_max_size
+        if expected is not None:
+            assert (env.mkt_order_max, env.limit_order_max) == expected
+
     def test_a_value_outside_the_range_is_clipped_not_folded(self):
         env = self._env()
         env.reset(seed=0)
