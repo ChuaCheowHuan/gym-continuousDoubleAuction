@@ -22,7 +22,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from . import book as jb
+from cda_selfplay import book as jb
 
 N_AGENTS = 8
 EPISODE_LEN = 4096

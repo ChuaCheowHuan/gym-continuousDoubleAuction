@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cda-selfplay"
+version = "0.1.0"
+description = "A self-play order-book market in JAX for pure-RL agents, judged against opponents they never met."
+readme = "README.md"
+requires-python = ">=3.12"
+# GPU JAX runs only under Linux or WSL2: install "jax[cuda12]" there. On Windows the
+# CPU build of jax is enough for the tests.
+dependencies = ["jax>=0.12", "optax>=0.2", "numpy"]
+
+[project.optional-dependencies]
+# The equivalence test drives gym-CDA's own OrderBook. gym-CDA is not on PyPI: install it
+# from this repository's root first (the gym-CDA route is preserved, decision 25).
+dev = ["pytest", "ruff==0.17.4", "pyflakes==4.1.0"]
+
+[tool.setuptools]
+packages = ["cda_selfplay"]
+
+[tool.setuptools.package-data]
+cda_selfplay = ["config/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
