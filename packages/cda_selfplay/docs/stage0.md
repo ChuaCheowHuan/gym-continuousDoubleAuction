@@ -36,12 +36,12 @@ Stage 0 is desk work: every test, rule and budget is written before any code run
 | Probe threshold | R² 0.1 and 3 sd above shuffled | Stage 1b, on the told-value seat |
 | Stylized-fact bands | as listed | Stage 2, after the light realism check (decision 21) |
 | Trade floor | 1 trade per seat per 50 steps | Stage 2 |
-| Snapshot interval and pool size | 20 iterations; 20 snapshots | Stage 1a's profile (memory) |
-| Lineages in L2.2 | 4 | Stage 1a's profile (GPU memory) |
+| Snapshot interval and pool size | 20 iterations; 20 snapshots | Stage 1b (Stage 1a measured speed, not memory) |
+| Lineages in L2.2 | 4 | Stage 1b (Stage 1a measured speed, not memory) |
 | Panel refresh tau | 0.5 | Stage 4's plan.json |
 
 A provisional number may change only at the point named in the "Fixed by" column. Once fixed, it is written into that stage's `plan.json`, with its sha-256 digest recorded, and it does not change again.
 
 ## Next
 
-Stage 1a profiles one gym-CDA run, and Stage 1b builds the core market and the instruments in this package. Both wait on the owner's go (decision 18).
+Stage 1a is done ([stage1a.md](stage1a.md)): the order book is not the bottleneck, run settings are 4 env runners × 2 envs, and decision 22's JAX trigger did not fire. Stage 1b builds the core market and the instruments in this package, on the owner's go (decision 18).
