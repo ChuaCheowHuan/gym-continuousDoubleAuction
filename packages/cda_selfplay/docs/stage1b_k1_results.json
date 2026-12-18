@@ -1,0 +1,1324 @@
+{
+  "date": "2026-12-18",
+  "check": "K1: the core PPO loop reproduces the told-value seat's earnings (Stage 1b part 3)",
+  "runs": {
+    "seed_0": {
+      "iterations": 2000,
+      "env_steps": 16384000,
+      "train_seconds": 733.4,
+      "trained_mean_pnl": 4607.2734375,
+      "trained_se": 225.0747528076172,
+      "scripted_mean_pnl": 3540.291748046875,
+      "scripted_se": 233.9072265625,
+      "share_of_scripted": 1.3013824224472046,
+      "trained_fees": 1805.244873046875,
+      "sampled_mean_pnl": 4217.4716796875,
+      "sampled_se": 233.7509002685547,
+      "sampled_fees": 2243.55419921875,
+      "share_required": 0.5,
+      "passed": true,
+      "curve": [
+        {
+          "iteration": 25,
+          "seconds": 25.3,
+          "env_steps": 204800,
+          "reward_per_step": -0.04952366650104523,
+          "entropy": 4.649509429931641,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 50,
+          "seconds": 34.3,
+          "env_steps": 409600,
+          "reward_per_step": -0.03596366196870804,
+          "entropy": 3.6200671195983887,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 75,
+          "seconds": 43.2,
+          "env_steps": 614400,
+          "reward_per_step": -0.019043607637286186,
+          "entropy": 2.7066516876220703,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 100,
+          "seconds": 52.2,
+          "env_steps": 819200,
+          "reward_per_step": -0.005218415521085262,
+          "entropy": 2.1533384323120117,
+          "episode_pnl": -1336.323486328125
+        },
+        {
+          "iteration": 125,
+          "seconds": 61.1,
+          "env_steps": 1024000,
+          "reward_per_step": 0.012724320404231548,
+          "entropy": 1.7278670072555542,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 150,
+          "seconds": 70.1,
+          "env_steps": 1228800,
+          "reward_per_step": 0.009697896428406239,
+          "entropy": 1.3730041980743408,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 175,
+          "seconds": 79.0,
+          "env_steps": 1433600,
+          "reward_per_step": 0.0023025015834718943,
+          "entropy": 1.1932097673416138,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 200,
+          "seconds": 87.9,
+          "env_steps": 1638400,
+          "reward_per_step": 0.0055669816210865974,
+          "entropy": 1.127887487411499,
+          "episode_pnl": 4084.406494140625
+        },
+        {
+          "iteration": 225,
+          "seconds": 96.8,
+          "env_steps": 1843200,
+          "reward_per_step": 0.01564938575029373,
+          "entropy": 1.3014105558395386,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 250,
+          "seconds": 105.8,
+          "env_steps": 2048000,
+          "reward_per_step": 0.006426658481359482,
+          "entropy": 1.244258165359497,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 275,
+          "seconds": 114.7,
+          "env_steps": 2252800,
+          "reward_per_step": 0.004983535502105951,
+          "entropy": 1.168044090270996,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 300,
+          "seconds": 123.7,
+          "env_steps": 2457600,
+          "reward_per_step": 0.0020332718268036842,
+          "entropy": 1.262568712234497,
+          "episode_pnl": 4259.439453125
+        },
+        {
+          "iteration": 325,
+          "seconds": 132.8,
+          "env_steps": 2662400,
+          "reward_per_step": 0.016440823674201965,
+          "entropy": 1.1279408931732178,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 350,
+          "seconds": 141.7,
+          "env_steps": 2867200,
+          "reward_per_step": 0.01298127043992281,
+          "entropy": 1.1970000267028809,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 375,
+          "seconds": 150.7,
+          "env_steps": 3072000,
+          "reward_per_step": 0.008222426287829876,
+          "entropy": 1.1568713188171387,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 400,
+          "seconds": 159.6,
+          "env_steps": 3276800,
+          "reward_per_step": 0.006960361730307341,
+          "entropy": 1.1312255859375,
+          "episode_pnl": 4337.52783203125
+        },
+        {
+          "iteration": 425,
+          "seconds": 168.5,
+          "env_steps": 3481600,
+          "reward_per_step": 0.015286162495613098,
+          "entropy": 1.0397504568099976,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 450,
+          "seconds": 177.3,
+          "env_steps": 3686400,
+          "reward_per_step": 0.004294884856790304,
+          "entropy": 1.0985536575317383,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 475,
+          "seconds": 186.2,
+          "env_steps": 3891200,
+          "reward_per_step": 0.0037972533609718084,
+          "entropy": 1.099198818206787,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 500,
+          "seconds": 195.1,
+          "env_steps": 4096000,
+          "reward_per_step": 0.005874850787222385,
+          "entropy": 1.159976601600647,
+          "episode_pnl": 4150.66650390625
+        },
+        {
+          "iteration": 525,
+          "seconds": 204.0,
+          "env_steps": 4300800,
+          "reward_per_step": 0.015491088852286339,
+          "entropy": 1.146918535232544,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 550,
+          "seconds": 212.9,
+          "env_steps": 4505600,
+          "reward_per_step": 0.011460808105766773,
+          "entropy": 1.060591697692871,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 575,
+          "seconds": 221.9,
+          "env_steps": 4710400,
+          "reward_per_step": 0.002356761135160923,
+          "entropy": 1.0418546199798584,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 600,
+          "seconds": 230.8,
+          "env_steps": 4915200,
+          "reward_per_step": 0.0035085747949779034,
+          "entropy": 0.9621959924697876,
+          "episode_pnl": 3573.42041015625
+        },
+        {
+          "iteration": 625,
+          "seconds": 239.7,
+          "env_steps": 5120000,
+          "reward_per_step": 0.01415676437318325,
+          "entropy": 0.9949570298194885,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 650,
+          "seconds": 248.6,
+          "env_steps": 5324800,
+          "reward_per_step": 0.005367876961827278,
+          "entropy": 1.0787677764892578,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 675,
+          "seconds": 257.5,
+          "env_steps": 5529600,
+          "reward_per_step": 0.01061265915632248,
+          "entropy": 1.075263261795044,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 700,
+          "seconds": 266.4,
+          "env_steps": 5734400,
+          "reward_per_step": -0.0011214406695216894,
+          "entropy": 1.030977725982666,
+          "episode_pnl": 3147.978515625
+        },
+        {
+          "iteration": 725,
+          "seconds": 275.3,
+          "env_steps": 5939200,
+          "reward_per_step": 0.010070575401186943,
+          "entropy": 1.2067660093307495,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 750,
+          "seconds": 284.1,
+          "env_steps": 6144000,
+          "reward_per_step": 0.005456402897834778,
+          "entropy": 1.0132999420166016,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 775,
+          "seconds": 293.0,
+          "env_steps": 6348800,
+          "reward_per_step": 0.007516104727983475,
+          "entropy": 1.048582911491394,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 800,
+          "seconds": 301.9,
+          "env_steps": 6553600,
+          "reward_per_step": 0.005174919031560421,
+          "entropy": 0.976710855960846,
+          "episode_pnl": 5014.5751953125
+        },
+        {
+          "iteration": 825,
+          "seconds": 310.9,
+          "env_steps": 6758400,
+          "reward_per_step": 0.015221716836094856,
+          "entropy": 0.9167313575744629,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 850,
+          "seconds": 319.9,
+          "env_steps": 6963200,
+          "reward_per_step": 0.01067831739783287,
+          "entropy": 0.9510776400566101,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 875,
+          "seconds": 328.8,
+          "env_steps": 7168000,
+          "reward_per_step": 0.008683128282427788,
+          "entropy": 0.9416470527648926,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 900,
+          "seconds": 337.7,
+          "env_steps": 7372800,
+          "reward_per_step": 0.002601895947009325,
+          "entropy": 1.0539453029632568,
+          "episode_pnl": 3904.089111328125
+        },
+        {
+          "iteration": 925,
+          "seconds": 346.6,
+          "env_steps": 7577600,
+          "reward_per_step": 0.015833161771297455,
+          "entropy": 1.1358437538146973,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 950,
+          "seconds": 355.6,
+          "env_steps": 7782400,
+          "reward_per_step": 0.00798463262617588,
+          "entropy": 1.0029902458190918,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 975,
+          "seconds": 364.7,
+          "env_steps": 7987200,
+          "reward_per_step": 0.007487958297133446,
+          "entropy": 0.9931017160415649,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1000,
+          "seconds": 373.6,
+          "env_steps": 8192000,
+          "reward_per_step": 0.003667006501927972,
+          "entropy": 0.9135532379150391,
+          "episode_pnl": 3994.765380859375
+        },
+        {
+          "iteration": 1025,
+          "seconds": 382.7,
+          "env_steps": 8396800,
+          "reward_per_step": 0.01354184653609991,
+          "entropy": 1.0653212070465088,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1050,
+          "seconds": 391.7,
+          "env_steps": 8601600,
+          "reward_per_step": 0.009854729287326336,
+          "entropy": 0.9609954357147217,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1075,
+          "seconds": 400.8,
+          "env_steps": 8806400,
+          "reward_per_step": 0.0027622515335679054,
+          "entropy": 0.9364533424377441,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1100,
+          "seconds": 409.8,
+          "env_steps": 9011200,
+          "reward_per_step": 0.005434719379991293,
+          "entropy": 1.0254632234573364,
+          "episode_pnl": 3840.5693359375
+        },
+        {
+          "iteration": 1125,
+          "seconds": 418.9,
+          "env_steps": 9216000,
+          "reward_per_step": 0.0134859848767519,
+          "entropy": 1.1204915046691895,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1150,
+          "seconds": 427.9,
+          "env_steps": 9420800,
+          "reward_per_step": 0.01980341598391533,
+          "entropy": 1.0318151712417603,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1175,
+          "seconds": 437.0,
+          "env_steps": 9625600,
+          "reward_per_step": 0.004756938200443983,
+          "entropy": 1.0168251991271973,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1200,
+          "seconds": 446.1,
+          "env_steps": 9830400,
+          "reward_per_step": 0.00467271450906992,
+          "entropy": 0.983362078666687,
+          "episode_pnl": 5187.806640625
+        },
+        {
+          "iteration": 1225,
+          "seconds": 455.2,
+          "env_steps": 10035200,
+          "reward_per_step": 0.014379233121871948,
+          "entropy": 1.1061522960662842,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1250,
+          "seconds": 464.1,
+          "env_steps": 10240000,
+          "reward_per_step": 0.005893118679523468,
+          "entropy": 0.9287365078926086,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1275,
+          "seconds": 473.0,
+          "env_steps": 10444800,
+          "reward_per_step": 0.004322978667914867,
+          "entropy": 1.0040411949157715,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1300,
+          "seconds": 481.9,
+          "env_steps": 10649600,
+          "reward_per_step": 0.003899639006704092,
+          "entropy": 0.88858962059021,
+          "episode_pnl": 4479.919921875
+        },
+        {
+          "iteration": 1325,
+          "seconds": 490.8,
+          "env_steps": 10854400,
+          "reward_per_step": 0.01224485319107771,
+          "entropy": 1.0438299179077148,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1350,
+          "seconds": 499.7,
+          "env_steps": 11059200,
+          "reward_per_step": 0.005923934746533632,
+          "entropy": 0.903692364692688,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1375,
+          "seconds": 508.6,
+          "env_steps": 11264000,
+          "reward_per_step": 0.0066262949258089066,
+          "entropy": 0.8435940742492676,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1400,
+          "seconds": 517.5,
+          "env_steps": 11468800,
+          "reward_per_step": 0.0027348087169229984,
+          "entropy": 0.8940287828445435,
+          "episode_pnl": 3328.60107421875
+        },
+        {
+          "iteration": 1425,
+          "seconds": 526.5,
+          "env_steps": 11673600,
+          "reward_per_step": 0.016354314982891083,
+          "entropy": 1.010387659072876,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1450,
+          "seconds": 535.6,
+          "env_steps": 11878400,
+          "reward_per_step": 0.00962909497320652,
+          "entropy": 0.9243402481079102,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1475,
+          "seconds": 544.7,
+          "env_steps": 12083200,
+          "reward_per_step": 0.006910661701112986,
+          "entropy": 0.9171358346939087,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1500,
+          "seconds": 553.8,
+          "env_steps": 12288000,
+          "reward_per_step": 0.0072349561378359795,
+          "entropy": 0.9518336057662964,
+          "episode_pnl": 4505.8486328125
+        },
+        {
+          "iteration": 1525,
+          "seconds": 562.8,
+          "env_steps": 12492800,
+          "reward_per_step": 0.016916673630475998,
+          "entropy": 1.1145083904266357,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1550,
+          "seconds": 571.8,
+          "env_steps": 12697600,
+          "reward_per_step": 0.010425938293337822,
+          "entropy": 1.0051255226135254,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1575,
+          "seconds": 580.9,
+          "env_steps": 12902400,
+          "reward_per_step": 0.0036540748551487923,
+          "entropy": 1.0607030391693115,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1600,
+          "seconds": 589.9,
+          "env_steps": 13107200,
+          "reward_per_step": 0.007147956173866987,
+          "entropy": 1.057327389717102,
+          "episode_pnl": 4722.0947265625
+        },
+        {
+          "iteration": 1625,
+          "seconds": 598.9,
+          "env_steps": 13312000,
+          "reward_per_step": 0.010858460329473019,
+          "entropy": 1.1062012910842896,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1650,
+          "seconds": 608.0,
+          "env_steps": 13516800,
+          "reward_per_step": 0.00850914791226387,
+          "entropy": 1.061829924583435,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1675,
+          "seconds": 617.0,
+          "env_steps": 13721600,
+          "reward_per_step": 0.005878564901649952,
+          "entropy": 1.1773273944854736,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1700,
+          "seconds": 626.0,
+          "env_steps": 13926400,
+          "reward_per_step": 0.00012605474330484867,
+          "entropy": 1.1355102062225342,
+          "episode_pnl": 3900.11572265625
+        },
+        {
+          "iteration": 1725,
+          "seconds": 635.1,
+          "env_steps": 14131200,
+          "reward_per_step": 0.01608893647789955,
+          "entropy": 1.2243499755859375,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1750,
+          "seconds": 644.2,
+          "env_steps": 14336000,
+          "reward_per_step": 0.008675755932927132,
+          "entropy": 1.0894945859909058,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1775,
+          "seconds": 653.1,
+          "env_steps": 14540800,
+          "reward_per_step": 0.007557326927781105,
+          "entropy": 1.027475118637085,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1800,
+          "seconds": 662.1,
+          "env_steps": 14745600,
+          "reward_per_step": 0.008299671113491058,
+          "entropy": 0.9747376441955566,
+          "episode_pnl": 5197.4814453125
+        },
+        {
+          "iteration": 1825,
+          "seconds": 671.0,
+          "env_steps": 14950400,
+          "reward_per_step": 0.016132134944200516,
+          "entropy": 1.2012345790863037,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1850,
+          "seconds": 679.9,
+          "env_steps": 15155200,
+          "reward_per_step": 0.007492480333894491,
+          "entropy": 1.1236190795898438,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1875,
+          "seconds": 688.8,
+          "env_steps": 15360000,
+          "reward_per_step": 0.010798370465636253,
+          "entropy": 1.0273692607879639,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1900,
+          "seconds": 697.8,
+          "env_steps": 15564800,
+          "reward_per_step": 0.006537838373333216,
+          "entropy": 1.0322701930999756,
+          "episode_pnl": 4750.931640625
+        },
+        {
+          "iteration": 1925,
+          "seconds": 706.7,
+          "env_steps": 15769600,
+          "reward_per_step": 0.013320956379175186,
+          "entropy": 1.1680419445037842,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1950,
+          "seconds": 715.7,
+          "env_steps": 15974400,
+          "reward_per_step": 0.004544720519334078,
+          "entropy": 1.1045340299606323,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1975,
+          "seconds": 724.6,
+          "env_steps": 16179200,
+          "reward_per_step": 0.007530213333666325,
+          "entropy": 1.0372350215911865,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 2000,
+          "seconds": 733.4,
+          "env_steps": 16384000,
+          "reward_per_step": 0.0020494437776505947,
+          "entropy": 1.013024091720581,
+          "episode_pnl": 4235.01513671875
+        }
+      ],
+      "device": "cuda:0"
+    },
+    "seed_1": {
+      "iterations": 2000,
+      "env_steps": 16384000,
+      "train_seconds": 739.5,
+      "trained_mean_pnl": 4479.4169921875,
+      "trained_se": 254.5847930908203,
+      "scripted_mean_pnl": 3194.0849609375,
+      "scripted_se": 259.8369140625,
+      "share_of_scripted": 1.4024101495742798,
+      "trained_fees": 2096.880615234375,
+      "sampled_mean_pnl": 4126.857421875,
+      "sampled_se": 254.04945373535156,
+      "sampled_fees": 2510.55859375,
+      "share_required": 0.5,
+      "passed": true,
+      "curve": [
+        {
+          "iteration": 25,
+          "seconds": 29.3,
+          "env_steps": 204800,
+          "reward_per_step": -0.0550212524831295,
+          "entropy": 4.789929389953613,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 50,
+          "seconds": 38.3,
+          "env_steps": 409600,
+          "reward_per_step": -0.030255459249019623,
+          "entropy": 3.5711076259613037,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 75,
+          "seconds": 47.3,
+          "env_steps": 614400,
+          "reward_per_step": -0.007922802120447159,
+          "entropy": 2.5368573665618896,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 100,
+          "seconds": 56.3,
+          "env_steps": 819200,
+          "reward_per_step": -0.0028402444440871477,
+          "entropy": 1.9848978519439697,
+          "episode_pnl": 907.4041748046875
+        },
+        {
+          "iteration": 125,
+          "seconds": 65.3,
+          "env_steps": 1024000,
+          "reward_per_step": 0.015437298454344273,
+          "entropy": 1.6504323482513428,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 150,
+          "seconds": 74.3,
+          "env_steps": 1228800,
+          "reward_per_step": 0.011261560954153538,
+          "entropy": 1.6257338523864746,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 175,
+          "seconds": 83.3,
+          "env_steps": 1433600,
+          "reward_per_step": 0.005463404580950737,
+          "entropy": 1.4290878772735596,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 200,
+          "seconds": 92.2,
+          "env_steps": 1638400,
+          "reward_per_step": 0.002231403486803174,
+          "entropy": 1.3816351890563965,
+          "episode_pnl": 3782.454345703125
+        },
+        {
+          "iteration": 225,
+          "seconds": 101.2,
+          "env_steps": 1843200,
+          "reward_per_step": 0.01551065407693386,
+          "entropy": 1.420013427734375,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 250,
+          "seconds": 110.2,
+          "env_steps": 2048000,
+          "reward_per_step": 0.010594964027404785,
+          "entropy": 1.3354220390319824,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 275,
+          "seconds": 119.2,
+          "env_steps": 2252800,
+          "reward_per_step": 0.007961202412843704,
+          "entropy": 1.3299236297607422,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 300,
+          "seconds": 128.2,
+          "env_steps": 2457600,
+          "reward_per_step": -0.0015081933233886957,
+          "entropy": 1.1554057598114014,
+          "episode_pnl": 3413.43115234375
+        },
+        {
+          "iteration": 325,
+          "seconds": 137.2,
+          "env_steps": 2662400,
+          "reward_per_step": 0.01287485845386982,
+          "entropy": 1.4635050296783447,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 350,
+          "seconds": 146.2,
+          "env_steps": 2867200,
+          "reward_per_step": 0.004867289215326309,
+          "entropy": 1.2437325716018677,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 375,
+          "seconds": 155.3,
+          "env_steps": 3072000,
+          "reward_per_step": 0.00487522454932332,
+          "entropy": 1.134835958480835,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 400,
+          "seconds": 164.2,
+          "env_steps": 3276800,
+          "reward_per_step": 0.005515867844223976,
+          "entropy": 1.1506129503250122,
+          "episode_pnl": 4693.392578125
+        },
+        {
+          "iteration": 425,
+          "seconds": 173.2,
+          "env_steps": 3481600,
+          "reward_per_step": 0.01619614101946354,
+          "entropy": 1.3191578388214111,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 450,
+          "seconds": 182.2,
+          "env_steps": 3686400,
+          "reward_per_step": 0.004829164128750563,
+          "entropy": 1.1637179851531982,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 475,
+          "seconds": 191.2,
+          "env_steps": 3891200,
+          "reward_per_step": 0.004224271513521671,
+          "entropy": 1.0811208486557007,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 500,
+          "seconds": 200.2,
+          "env_steps": 4096000,
+          "reward_per_step": 0.005193122196942568,
+          "entropy": 0.9182283878326416,
+          "episode_pnl": 4322.05517578125
+        },
+        {
+          "iteration": 525,
+          "seconds": 209.2,
+          "env_steps": 4300800,
+          "reward_per_step": 0.01604720577597618,
+          "entropy": 1.1505252122879028,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 550,
+          "seconds": 218.2,
+          "env_steps": 4505600,
+          "reward_per_step": 0.007676784414798021,
+          "entropy": 1.0354702472686768,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 575,
+          "seconds": 227.2,
+          "env_steps": 4710400,
+          "reward_per_step": 0.007443062029778957,
+          "entropy": 1.0159435272216797,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 600,
+          "seconds": 236.1,
+          "env_steps": 4915200,
+          "reward_per_step": 0.004982774145901203,
+          "entropy": 1.0051953792572021,
+          "episode_pnl": 4485.7109375
+        },
+        {
+          "iteration": 625,
+          "seconds": 245.1,
+          "env_steps": 5120000,
+          "reward_per_step": 0.01650763675570488,
+          "entropy": 1.1665387153625488,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 650,
+          "seconds": 254.1,
+          "env_steps": 5324800,
+          "reward_per_step": 0.006902673281729221,
+          "entropy": 0.9775329828262329,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 675,
+          "seconds": 263.1,
+          "env_steps": 5529600,
+          "reward_per_step": 0.005625993013381958,
+          "entropy": 0.9527910947799683,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 700,
+          "seconds": 272.1,
+          "env_steps": 5734400,
+          "reward_per_step": 0.0035548515152186155,
+          "entropy": 0.9599631428718567,
+          "episode_pnl": 2634.2421875
+        },
+        {
+          "iteration": 725,
+          "seconds": 281.1,
+          "env_steps": 5939200,
+          "reward_per_step": 0.014944998547434807,
+          "entropy": 1.0476038455963135,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 750,
+          "seconds": 290.1,
+          "env_steps": 6144000,
+          "reward_per_step": 0.005346313584595919,
+          "entropy": 0.9717483520507812,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 775,
+          "seconds": 299.1,
+          "env_steps": 6348800,
+          "reward_per_step": 0.008257891982793808,
+          "entropy": 0.9781420230865479,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 800,
+          "seconds": 308.0,
+          "env_steps": 6553600,
+          "reward_per_step": 0.005067359656095505,
+          "entropy": 0.9325066804885864,
+          "episode_pnl": 3758.5625
+        },
+        {
+          "iteration": 825,
+          "seconds": 317.0,
+          "env_steps": 6758400,
+          "reward_per_step": 0.012022437527775764,
+          "entropy": 1.0997315645217896,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 850,
+          "seconds": 326.0,
+          "env_steps": 6963200,
+          "reward_per_step": 0.011449107900261879,
+          "entropy": 0.8097933530807495,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 875,
+          "seconds": 335.0,
+          "env_steps": 7168000,
+          "reward_per_step": 0.003595299320295453,
+          "entropy": 0.791863203048706,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 900,
+          "seconds": 344.0,
+          "env_steps": 7372800,
+          "reward_per_step": 0.0052015576511621475,
+          "entropy": 0.8194549083709717,
+          "episode_pnl": 3949.85107421875
+        },
+        {
+          "iteration": 925,
+          "seconds": 353.1,
+          "env_steps": 7577600,
+          "reward_per_step": 0.013915457762777805,
+          "entropy": 1.1006059646606445,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 950,
+          "seconds": 362.0,
+          "env_steps": 7782400,
+          "reward_per_step": 0.006980816833674908,
+          "entropy": 0.8893245458602905,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 975,
+          "seconds": 371.0,
+          "env_steps": 7987200,
+          "reward_per_step": 0.007681197486817837,
+          "entropy": 0.9442025423049927,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1000,
+          "seconds": 380.0,
+          "env_steps": 8192000,
+          "reward_per_step": 0.006111346185207367,
+          "entropy": 0.8655267953872681,
+          "episode_pnl": 4492.26171875
+        },
+        {
+          "iteration": 1025,
+          "seconds": 389.0,
+          "env_steps": 8396800,
+          "reward_per_step": 0.014667332172393799,
+          "entropy": 1.0798649787902832,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1050,
+          "seconds": 398.0,
+          "env_steps": 8601600,
+          "reward_per_step": 0.007976997643709183,
+          "entropy": 1.0258413553237915,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1075,
+          "seconds": 407.0,
+          "env_steps": 8806400,
+          "reward_per_step": 0.004908031318336725,
+          "entropy": 1.039583683013916,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1100,
+          "seconds": 416.0,
+          "env_steps": 9011200,
+          "reward_per_step": 0.00400671036913991,
+          "entropy": 0.9243106842041016,
+          "episode_pnl": 4424.3359375
+        },
+        {
+          "iteration": 1125,
+          "seconds": 425.0,
+          "env_steps": 9216000,
+          "reward_per_step": 0.019414089620113373,
+          "entropy": 1.037874460220337,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1150,
+          "seconds": 434.0,
+          "env_steps": 9420800,
+          "reward_per_step": 0.008768378756940365,
+          "entropy": 1.06919264793396,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1175,
+          "seconds": 442.9,
+          "env_steps": 9625600,
+          "reward_per_step": 0.0034218744840472937,
+          "entropy": 1.0343616008758545,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1200,
+          "seconds": 451.9,
+          "env_steps": 9830400,
+          "reward_per_step": 0.0019809294026345015,
+          "entropy": 1.005817174911499,
+          "episode_pnl": 3920.313720703125
+        },
+        {
+          "iteration": 1225,
+          "seconds": 460.9,
+          "env_steps": 10035200,
+          "reward_per_step": 0.01576351188123226,
+          "entropy": 1.053503155708313,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1250,
+          "seconds": 469.9,
+          "env_steps": 10240000,
+          "reward_per_step": 0.007578352466225624,
+          "entropy": 1.0299806594848633,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1275,
+          "seconds": 478.9,
+          "env_steps": 10444800,
+          "reward_per_step": 0.006464146077632904,
+          "entropy": 1.0276665687561035,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1300,
+          "seconds": 487.9,
+          "env_steps": 10649600,
+          "reward_per_step": 0.002332520205527544,
+          "entropy": 0.9546908140182495,
+          "episode_pnl": 4313.85888671875
+        },
+        {
+          "iteration": 1325,
+          "seconds": 496.9,
+          "env_steps": 10854400,
+          "reward_per_step": 0.01882147416472435,
+          "entropy": 1.1666842699050903,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1350,
+          "seconds": 505.9,
+          "env_steps": 11059200,
+          "reward_per_step": 0.003382353577762842,
+          "entropy": 1.0789341926574707,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1375,
+          "seconds": 514.8,
+          "env_steps": 11264000,
+          "reward_per_step": 0.008962010033428669,
+          "entropy": 0.9648084044456482,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1400,
+          "seconds": 523.8,
+          "env_steps": 11468800,
+          "reward_per_step": 0.004697437398135662,
+          "entropy": 0.9350225925445557,
+          "episode_pnl": 4706.27392578125
+        },
+        {
+          "iteration": 1425,
+          "seconds": 532.8,
+          "env_steps": 11673600,
+          "reward_per_step": 0.015285445377230644,
+          "entropy": 1.0401358604431152,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1450,
+          "seconds": 541.8,
+          "env_steps": 11878400,
+          "reward_per_step": 0.008395545184612274,
+          "entropy": 1.0039925575256348,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1475,
+          "seconds": 550.8,
+          "env_steps": 12083200,
+          "reward_per_step": 0.006026267074048519,
+          "entropy": 0.8658366203308105,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1500,
+          "seconds": 559.8,
+          "env_steps": 12288000,
+          "reward_per_step": 0.005534270312637091,
+          "entropy": 0.8797705769538879,
+          "episode_pnl": 4076.880126953125
+        },
+        {
+          "iteration": 1525,
+          "seconds": 568.8,
+          "env_steps": 12492800,
+          "reward_per_step": 0.0169687420129776,
+          "entropy": 1.0130006074905396,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1550,
+          "seconds": 577.8,
+          "env_steps": 12697600,
+          "reward_per_step": 0.012427061796188354,
+          "entropy": 1.003800630569458,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1575,
+          "seconds": 586.8,
+          "env_steps": 12902400,
+          "reward_per_step": 0.0038963877595961094,
+          "entropy": 0.9978387355804443,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1600,
+          "seconds": 595.7,
+          "env_steps": 13107200,
+          "reward_per_step": 0.00792410597205162,
+          "entropy": 0.897984504699707,
+          "episode_pnl": 4461.318359375
+        },
+        {
+          "iteration": 1625,
+          "seconds": 604.7,
+          "env_steps": 13312000,
+          "reward_per_step": 0.016186103224754333,
+          "entropy": 1.02864670753479,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1650,
+          "seconds": 613.7,
+          "env_steps": 13516800,
+          "reward_per_step": 0.010411279276013374,
+          "entropy": 0.9890798330307007,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1675,
+          "seconds": 622.7,
+          "env_steps": 13721600,
+          "reward_per_step": 0.00303608737885952,
+          "entropy": 0.9265704154968262,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1700,
+          "seconds": 631.7,
+          "env_steps": 13926400,
+          "reward_per_step": 0.008540818467736244,
+          "entropy": 0.9164701104164124,
+          "episode_pnl": 5097.322265625
+        },
+        {
+          "iteration": 1725,
+          "seconds": 640.7,
+          "env_steps": 14131200,
+          "reward_per_step": 0.01444811001420021,
+          "entropy": 1.0773934125900269,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1750,
+          "seconds": 649.7,
+          "env_steps": 14336000,
+          "reward_per_step": 0.00764718372374773,
+          "entropy": 0.9724886417388916,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1775,
+          "seconds": 658.7,
+          "env_steps": 14540800,
+          "reward_per_step": 0.0022211740724742413,
+          "entropy": 0.995705783367157,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1800,
+          "seconds": 667.6,
+          "env_steps": 14745600,
+          "reward_per_step": 0.003335355781018734,
+          "entropy": 0.8748732805252075,
+          "episode_pnl": 4336.240234375
+        },
+        {
+          "iteration": 1825,
+          "seconds": 676.6,
+          "env_steps": 14950400,
+          "reward_per_step": 0.01128770038485527,
+          "entropy": 1.0495355129241943,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1850,
+          "seconds": 685.6,
+          "env_steps": 15155200,
+          "reward_per_step": 0.006345557048916817,
+          "entropy": 0.9776952862739563,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1875,
+          "seconds": 694.6,
+          "env_steps": 15360000,
+          "reward_per_step": 0.007264385931193829,
+          "entropy": 0.9310938715934753,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1900,
+          "seconds": 703.6,
+          "env_steps": 15564800,
+          "reward_per_step": 0.00433772150427103,
+          "entropy": 0.9057612419128418,
+          "episode_pnl": 4666.29443359375
+        },
+        {
+          "iteration": 1925,
+          "seconds": 712.6,
+          "env_steps": 15769600,
+          "reward_per_step": 0.015251903794705868,
+          "entropy": 1.0789343118667603,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1950,
+          "seconds": 721.6,
+          "env_steps": 15974400,
+          "reward_per_step": 0.009172823280096054,
+          "entropy": 1.0004607439041138,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 1975,
+          "seconds": 730.6,
+          "env_steps": 16179200,
+          "reward_per_step": 0.011435236781835556,
+          "entropy": 0.9870340824127197,
+          "episode_pnl": null
+        },
+        {
+          "iteration": 2000,
+          "seconds": 739.5,
+          "env_steps": 16384000,
+          "reward_per_step": 0.0030796080827713013,
+          "entropy": 0.9878031015396118,
+          "episode_pnl": 3083.424072265625
+        }
+      ],
+      "device": "cuda:0"
+    }
+  }
+}

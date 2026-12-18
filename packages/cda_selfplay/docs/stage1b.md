@@ -8,7 +8,7 @@ Stage 1b is built in three parts:
 | --- | --- | --- |
 | **1. The market and its checks** | The core market in JAX, its config, and the Stage 1b market checks | **Done (this file)** |
 | 2. The instruments | Census, probes, plasticity monitors, alarms, stylized facts, trade floor ([instruments.md](instruments.md)) | **Done (section 7)** |
-| 3. The training loop | The core PPO loop (L0.1) on this market, which must reproduce the told-value seat's earnings before any counted run | Not started |
+| 3. The training loop | The core PPO loop (L0.1) on this market, which must reproduce the told-value seat's earnings before any counted run | **Done (section 8): the K1 check passes on 2 seeds** |
 
 Marks: (measured) = from the tests and runs below; (inferred) = reasoning to be checked.
 
@@ -203,4 +203,40 @@ To feed them, the market keeps a per-episode `Record` (`State.rec`) of counters 
 
 - **The 29-statistic dashboard of cda_rsi's calibration.** It reads recorded books, so it needs a converter from this market's record; that comes with the light realism check after Stage 2 (decision 21).
 - **The stylized-fact bands.** Volatility clustering fails in most random markets, so the bands stay provisional until Stage 2 measures trained markets.
+
+## 8. Part 3: the core PPO loop and the K1 check (2026-12-18)
+
+| File | What it is |
+| --- | --- |
+| [`cda_selfplay/config/ppo.json`](../cda_selfplay/config/ppo.json) and `config.load_ppo` | The loop's settings: the widely used PureJaxRL defaults (a known-good PPO), as the Stage 0 loop spec asks. Learning rate 3e-4, gamma 0.99, GAE lambda 0.95, clip 0.2, 4 epochs, 8 minibatches, 64 markets × 128 steps an iteration, 256 × 256 tanh networks. Tuning them is loop L2.2's job |
+| [`cda_selfplay/ppo.py`](../cda_selfplay/ppo.py) | The core loop L0.1, in pure JAX. One shared network drives every controlled learning seat: separate policy and value networks, and three categorical heads (target, bid offset, ask offset). Seats not controlled act at random. Seats sitting out, and seats not controlled, are left out of the loss. The whole iteration (rollout, advantage estimation, update) is compiled into one function. `features` exposes the last hidden layer for Probe 2, and `evaluate` plays whole episodes for the instruments |
+| [`cda_selfplay/known_truth.py`](../cda_selfplay/known_truth.py) | K1, the told-value market: seat 0 sees the hidden value exactly and has no need traits, so its reward is its P&L alone, and the other learning seats have no signal. Also the scripted told seat, and `k1_check` |
+| [`scripts/train_k1.py`](../scripts/train_k1.py) | Runs the check and writes its result |
+
+**The check** (build plan Stage 1b: the training loop must reproduce the told-value seat's earnings before any counted run). Seat 0 is trained with the core loop while the other learning seats act at random. It is then scored on 256 fresh episodes against the scripted told seat on the same seeds. It passes when the trained seat earns at least half of the scripted seat's mean, and more than zero by 3 standard errors. The trained seat is judged by its greedy (most likely) action. That rule was fixed before the first greedy result was seen; the sampled policy is reported beside it.
+
+**Results** (RTX 4060 in WSL2; 2,000 iterations, 16.4 million env steps, about 12.3 minutes each; numbers in [`stage1b_k1_results.json`](stage1b_k1_results.json)):
+
+| Seed | Trained seat, greedy | Trained seat, sampled | Scripted told seat | Share | Trained seat's fees | Passed |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | **+4,607 ± 225** | +4,217 ± 234 | +3,540 ± 234 | **130%** | 1,805 | Yes |
+| 1 | **+4,479 ± 255** | +4,127 ± 254 | +3,194 ± 260 | **140%** | 2,097 | Yes |
+
+Ticks per episode after fees, ± standard error. **The loop reproduces, and beats, the scripted told seat's earnings on both seeds.** The scripted seat is a simple threshold rule, so beating it means the loop found a better way to trade on the value, not that it found an edge beyond what the value gives.
+
+**How it got there:**
+
+- **The first runs failed, because of the check, not the loop.** At 100 iterations the trained seat lost 7,858 ticks an episode, mostly 24,753 of fees. At 1,000 iterations it earned +794 ± 229, 22% of the scripted seat. The K1 market then still gave seat 0 need traits (an inventory penalty, and sometimes a target), so the two seats were not going after the same thing. The sampled policy was also still random enough to churn trades and pay fees.
+- **After removing seat 0's needs and judging the greedy policy**, 2,000 iterations passed on both seeds. Those runs are the ones reported above.
+- **One run crashed once,** with `free(): invalid next size (fast)` and no result, during a 1,000-iteration run. The same run, started again, finished. It is a native crash in the JAX/CUDA stack under WSL2, not seen since. It is recorded as a risk for long runs (P12: they must resume on their own).
+
+**What it does not show.** This is the training-loop check, not an edge: seat 0 is told the value. Whether a seat with no signal finds an edge against learning opponents is Stage 3's question.
+
+**Stage 1b is complete:**
+
+- the core market and its checks (part 1);
+- the instruments (part 2);
+- the training loop and the K1 check (part 3).
+
+Stage 2, a market of learners that trades, comes next, on the owner's go.
 
