@@ -2,7 +2,7 @@
 
 A self-play order-book market in which pure-RL agents trade with one another, improved by RSI loops, and judged only against opponents they never met.
 
-**Status (2026-12-18): Stage 0 written; Stage 1a profiled; Stage 1b parts 1 and 2 (the core market in JAX, the instruments) built.** The specifications below were written before any code, as Stage 0 requires. Stage 1a profiled gym-CDA ([docs/stage1a.md](docs/stage1a.md)), and a separate JAX version of the market was benchmarked against it ([docs/jax_benchmark.md](docs/jax_benchmark.md)). By decision 25 the core is built in JAX on the GPU, with gym-CDA preserved unchanged as the reference; Stage 1b part 1, the market and its checks, is in [docs/stage1b.md](docs/stage1b.md).
+**Status (2026-12-18): Stage 0 written; Stage 1a profiled; Stage 1b complete: the core market in JAX, the instruments, and the core PPO loop, which passes the K1 check on 2 seeds.** The specifications below were written before any code, as Stage 0 requires. Stage 1a profiled gym-CDA ([docs/stage1a.md](docs/stage1a.md)), and a separate JAX version of the market was benchmarked against it ([docs/jax_benchmark.md](docs/jax_benchmark.md)). By decision 25 the core is built in JAX on the GPU, with gym-CDA preserved unchanged as the reference; Stage 1b part 1, the market and its checks, is in [docs/stage1b.md](docs/stage1b.md).
 
 ## Where the design and the build plan live
 

@@ -206,3 +206,60 @@ def load(path: str | None = None, **overrides) -> MarketConfig:
         picked.append((name, float(value[0]), float(value[1])))
     raw["episode_ranges"] = tuple(sorted(picked))
     return MarketConfig(**raw)
+
+
+@dataclasses.dataclass(frozen=True)
+class PPOConfig:
+    """The core PPO loop's settings, from `config/ppo.json` (L0.1)."""
+
+    hidden: int
+    lr: float
+    max_grad_norm: float
+    gamma: float
+    gae_lambda: float
+    clip: float
+    vf_clip: float
+    vf_coef: float
+    ent_coef: float
+    epochs: int
+    minibatches: int
+    n_envs: int
+    rollout_len: int
+
+    def __post_init__(self) -> None:
+        def check(name, ok):
+            if not ok:
+                raise ValueError(f"ppo: {name}={getattr(self, name)!r} is out of range")
+
+        check("hidden", 8 <= self.hidden <= 4096)
+        check("lr", 0 < self.lr < 1)
+        check("max_grad_norm", self.max_grad_norm > 0)
+        check("gamma", 0 < self.gamma <= 1)
+        check("gae_lambda", 0 <= self.gae_lambda <= 1)
+        check("clip", 0 < self.clip < 1)
+        check("vf_clip", self.vf_clip > 0)
+        check("vf_coef", self.vf_coef >= 0)
+        check("ent_coef", self.ent_coef >= 0)
+        check("epochs", 1 <= self.epochs <= 100)
+        check("minibatches", 1 <= self.minibatches <= 4096)
+        check("n_envs", 1 <= self.n_envs <= 65536)
+        check("rollout_len", 1 <= self.rollout_len <= 100_000)
+
+
+def load_ppo(path: str | None = None, **overrides) -> PPOConfig:
+    """Read the PPO config file (the packaged one by default), then apply `overrides`."""
+    if path is None:
+        text = resources.files("cda_selfplay").joinpath("config/ppo.json").read_text()
+    else:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    raw = {k: v for k, v in json.loads(text).items() if not k.startswith("_")}
+    fields = {f.name for f in dataclasses.fields(PPOConfig)}
+    unknown = (set(raw) | set(overrides)) - fields
+    if unknown:
+        raise KeyError(f"ppo: unknown keys {sorted(unknown)}")
+    raw.update(overrides)
+    missing = fields - set(raw)
+    if missing:
+        raise KeyError(f"ppo: missing keys {sorted(missing)}")
+    return PPOConfig(**raw)

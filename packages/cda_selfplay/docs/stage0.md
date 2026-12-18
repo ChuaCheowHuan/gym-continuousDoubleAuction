@@ -44,4 +44,4 @@ A provisional number may change only at the point named in the "Fixed by" column
 
 ## Next
 
-Stage 1a is done ([stage1a.md](stage1a.md)): the order book is not the bottleneck, run settings are 4 env runners × 2 envs, and decision 22's JAX trigger did not fire. By decision 25 the core is built in JAX, with gym-CDA kept unchanged; Stage 1b part 1, the market and its checks, is done ([stage1b.md](stage1b.md)); the instruments and the training loop follow.
+Stage 1a is done ([stage1a.md](stage1a.md)): the order book is not the bottleneck, run settings are 4 env runners × 2 envs, and decision 22's JAX trigger did not fire. By decision 25 the core is built in JAX, with gym-CDA kept unchanged; Stage 1b is complete ([stage1b.md](stage1b.md)): the market and its checks, the instruments, and the core PPO loop, which passes the K1 check. Stage 2 is next, on the owner's go.
