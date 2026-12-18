@@ -89,6 +89,17 @@ class TestThe20261108ReviewHardening:
             assert re.fullmatch(r"[^@]+@[0-9a-f]{40}", action), action
             assert re.search(r"#\s*v\d+", tail), f"{action} has no tag comment"
 
+    @pytest.mark.parametrize(
+        "name", sorted(p.name for p in Path(".github/workflows").glob("*.yml")) or ["missing"]
+    )
+    def test_every_job_has_a_timeout(self, name):
+        """#433: a hung job (a Ray session that never exits) held a runner for GitHub's
+        six-hour default. Every workflow, the packages' included."""
+        workflow = Path(".github/workflows", name).read_text(encoding="utf-8")
+        jobs = re.findall(r"^\s+runs-on:", workflow, re.M)
+        timeouts = re.findall(r"^\s+timeout-minutes:\s*\d+", workflow, re.M)
+        assert jobs and len(timeouts) == len(jobs), name
+
     def test_dependabot_keeps_the_action_pins_current(self):
         dependabot = Path(".github/dependabot.yml").read_text(encoding="utf-8")
         assert "github-actions" in dependabot

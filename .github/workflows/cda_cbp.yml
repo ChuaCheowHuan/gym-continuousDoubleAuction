@@ -52,6 +52,7 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       # Pinned by SHA; Dependabot keeps the pins current (.github/dependabot.yml).
@@ -78,6 +79,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

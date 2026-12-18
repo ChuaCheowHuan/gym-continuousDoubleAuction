@@ -58,7 +58,9 @@ Jupyter, not the `dev` extra, so `python -m pytest` there says `No module named 
 suite in a container, install the extra for that run only; the venv is root's, so use a scratch
 target: `pip install --target /tmp/pydev "pytest>=8" "hypothesis>=6.100"`, then
 `PYTHONPATH=/tmp/pydev python -m pytest gym_continuousDoubleAuction/test -q` (2026-12-18: all
-unit tests pass this way, #379).
+unit tests pass this way, #439). The same day the image ran a one-iteration
+`train.train --iters 1` with `--gpus all` on an RTX 4060 (8 GB) in 102 s, on the `gpu` profile's
+GPU learner (#379).
 
 ### What to check on the first run
 

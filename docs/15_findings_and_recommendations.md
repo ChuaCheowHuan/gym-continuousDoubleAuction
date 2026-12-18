@@ -25,11 +25,10 @@ do-nothing strategy, and the reward scale disabled PPO's critic. All three are f
 the observation-pipeline and action-path defects found after them.
 
 What is open is small and mostly a matter of choice: four review items that need a decision
-rather than a patch, the CUDA check of the hardened Docker images (#379; the rest of the
-build was checked on 2026-12-18, #439), CI job timeouts waiting on a workflow edit only the owner
-can push (#433), a handful of remainders recorded when their findings were closed, and the next
-steps the three perspective reviews name. The action-size decision (#418) and the other three
-findings of the 2026-12-18 review are fixed ([29](29_fixed_issues.md)). All five findings of the 2026-12-01 review are fixed
+rather than a patch, a handful of remainders recorded when their findings were closed, and the
+next steps the three perspective reviews name. The action-size decision (#418), all four findings
+of the 2026-12-18 review and the hardened Docker images, now built and checked on a GPU (#377,
+#379), are fixed ([29](29_fixed_issues.md)). All five findings of the 2026-12-01 review are fixed
 ([29](29_fixed_issues.md)). As of 2026-12-18.
 
 ```mermaid
@@ -40,10 +39,6 @@ mindmap
       R-11 what obs and action mean in the episode record
       R-18 per-agent probe corpus - refused for scoring
       R-19 stream switches agent only on termination
-    Hardening from the 2026-11-09 review
-      hardened Docker images not yet run on a GPU host
-    From the 2026-12-18 review
-      three workflows have no job timeout
     Remainders of fixed findings
       grad_clip unset
       no agent identity in the observation
@@ -81,22 +76,6 @@ Continual Backprop: CBP is now the [cda-cbp](../packages/cda_cbp/) package,
 whose own validation refuses that combination, and synchronising the choice across learners is
 work for that package ([#182](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/182))
 ([30](30_extensions.md) §8, [17](17_changelog.md) §100).
-
-### Open from the 2026-11-09 review
-
-**The hardened Docker images have not been built** (#377). The Dockerfile change is made (#378,
-[29](29_fixed_issues.md)): both images run as a non-root user from digest-pinned bases with
-versioned tools, and the ML image moved to CUDA 12.9 because `cu128` has no torch 2.13 wheel.
-On 2026-12-18 both were built and checked without a GPU (#439): non-root users, Jupyter on
-loopback, the unit suite passing in the mount. What is open is the CUDA check on the GPU PC:
-#379 (`req_human`).
-The rest of the review found nothing: see [17](17_changelog.md) §118.
-
-### Open from the 2026-12-18 review
-
-| Issue | Finding | Who |
-|---|---|---|
-| [#433](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/433) | `tests.yml`, `cda_cbp.yml` and `cda_jepa.yml` set no job `timeout-minutes`, so a hung job runs for GitHub's six-hour default. `S4-minor` | `agent`; the edit is in PR #440's description, for the owner to apply (the push needs the `workflow` scope) |
 
 ---
 

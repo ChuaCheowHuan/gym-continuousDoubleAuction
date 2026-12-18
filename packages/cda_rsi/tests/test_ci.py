@@ -1,23 +1,15 @@
-"""cda_rsi's CI workflow: bounded, and run with what the package offers.
+"""cda_rsi's CI workflow: run with what the package offers.
 
 The workflow is the repository root's `.github/workflows/cda_rsi.yml` (GitHub runs workflows
-only from the root of gym-CDA's repository). Its read-only token and SHA-pinned actions are
-checked for every workflow by gym-CDA's `test_ci_configuration.py`.
+only from the root of gym-CDA's repository). Its read-only token, SHA-pinned actions and job
+timeouts are checked for every workflow by gym-CDA's `test_ci_configuration.py`.
 """
 
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = ROOT.parent.parent
 WORKFLOW = REPO / ".github" / "workflows" / "cda_rsi.yml"
-
-
-def test_every_job_has_a_timeout():
-    """A hung Ray session would otherwise hold a runner for GitHub's six-hour default."""
-    text = WORKFLOW.read_text()
-    jobs = re.findall(r"^\s+runs-on:", text, flags=re.M)
-    assert jobs and len(re.findall(r"^\s+timeout-minutes:\s*\d+", text, flags=re.M)) == len(jobs)
 
 
 def test_the_packages_it_offers_as_methods_are_installed_from_the_same_commit():

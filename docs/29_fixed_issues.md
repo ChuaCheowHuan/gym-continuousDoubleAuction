@@ -3290,8 +3290,13 @@ Making torch come from the CUDA index alone (`--index-url`) showed that `cu128` 
 wheel, so the old extra index had been installing PyPI's torch: the base moved to CUDA 12.9 and
 the `cu129` index. `torchvision` and `torchaudio`, which nothing imports, are no longer installed.
 `test_ci_configuration.py` checks the user, the digests, the versions and that the CUDA minor
-names the index. The images have not been built here (no Docker, no GPU): #379
-([17](17_changelog.md) §133).
+names the index ([17](17_changelog.md) §133).
+
+**Built and checked 2026-12-18** (#439, #379, [17](17_changelog.md) §148 and §150), in Docker 29 on
+WSL2 on Huan's PC: both images build; they run as uid 1000; Jupyter runs without `--allow-root` and
+is published on loopback only; the unit suite passes in the mount; and with `--gpus all` on the
+RTX 4060 (8 GB) torch sees CUDA 12.9 and a one-iteration `train.train` run uses the GPU learner and
+writes `results/` and `episode_data/` into the mount.
 
 ### From the 2026-12-01 review (fixed 2026-12-05 and 2026-12-06)
 
@@ -3410,3 +3415,12 @@ clones and fetches from that git dir through WSL's `/mnt/<drive>` mount (`fetch_
 carries the worktree's own `HEAD`. `test_local_ci.py`
 (`test_a_worktree_is_fetched_from_its_own_git_dir`); this branch was pushed through the hook
 ([17](17_changelog.md) §148).
+
+#### Three CI workflows set no job timeout (#433)
+
+`tests.yml`, `cda_cbp.yml` and `cda_jepa.yml` had no `timeout-minutes`, so a hung job (a Ray
+session that never exits) would hold a runner for GitHub's six-hour default. Every job now has one:
+30 minutes for test jobs and 15 for lint and packaging, against about 6 minutes for the longest
+green run. The edit needed the `workflow` scope, so Huan pushed it (2026-12-18).
+`test_ci_configuration.py` (`test_every_job_has_a_timeout`) checks every workflow, and the two
+package copies of that check are gone ([17](17_changelog.md) §149).
