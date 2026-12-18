@@ -5326,3 +5326,10 @@ trading, and the observation carried order flow only as per-frame sums.
   (`num_gpus_per_learner` 0.25), `results/` and `episode_data/` written into the mount as uid
   1000. With #439's checks, everything #379 listed passes; the hardening of #378 is verified
   ([29](29_fixed_issues.md), [19](19_docker.md)).
+
+## 151. Stage 0 of the self-play plan: specifications only (2026-12-18)
+
+- **New folder `packages/cda_selfplay/`, specifications only.** The owner's self-play RSI design and build plan (kept outside this repository) replace cda_rsi's L0 track (decision 16) and are built here (decision 17). Stage 0 writes every test and rule before any code: the judge (profit accounting, known-truth markets, the population split, cross-play scoring, the pass bar, the exploiter test, the sealed split, the panel refresh), the instruments (behaviour census, probes, plasticity monitors, alarms, stylized-fact bands, trade floor), the core loops, the statistics (each stage's primary test, the seed plan, counting, an e-value pacing rule, a provisional power calculation), and the L3 research process. Provisional numbers and the stage that fixes each are listed in its `docs/stage0.md`. No code, tests or configuration changed, so no count moves.
+- **`packages/cda_rsi/docs/stage1b.md` marked superseded.** Neither option will be built; the draft is kept as written.
+- **Issues #206, #370 and #371 retargeted** to the self-play plan's Probe 2 and its first encoder comparison.
+
