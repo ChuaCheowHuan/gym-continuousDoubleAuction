@@ -5316,3 +5316,13 @@ trading, and the observation carried order flow only as per-frame sums.
   each and are removed; cda_disco_rl's `tests/test_ci.py` held nothing else and is deleted. Unit
   suite 2,286, suite 2,426; cda_rsi 712, cda_disco_rl 122 tests.
   [14](14_perspective_ai_engineer.md)'s code size is 125,114 lines across 555 files.
+
+## 150. The hardened Docker images run on the GPU (2026-12-18)
+
+- **#379 and #377 closed.** With `--gpus all` on Huan's PC (NVIDIA GeForce RTX 4060, 8 GB, Docker 29
+  in WSL2), the ML image built for #439 sees CUDA (`torch.cuda.is_available()` True, CUDA 12.9),
+  and `python -m gym_continuousDoubleAuction.train.train --iters 1`, with master `20a2d21` mounted,
+  exits 0 in 102 s: 16,384 env steps, NAV conserved, the `gpu` profile's learner
+  (`num_gpus_per_learner` 0.25), `results/` and `episode_data/` written into the mount as uid
+  1000. With #439's checks, everything #379 listed passes; the hardening of #378 is verified
+  ([29](29_fixed_issues.md), [19](19_docker.md)).
