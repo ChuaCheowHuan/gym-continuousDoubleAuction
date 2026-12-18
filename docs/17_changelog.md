@@ -5360,3 +5360,9 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Pro-rata matching** in the JAX book, checked against gym-CDA's `OrderBook(matching_rule="pro_rata")` on 1,800 random orders per seed; an episode uses it with probability `pro_rata_prob` (0 by default).
 - 35 new tests (50 in the package); with every range on, accounting, each seat's own cap and the tick grid hold after every step. The default market gives the same measurements as before. It runs about a quarter slower on the GPU (31,079 and 144,162 env steps a second with 64 and 512 markets) because the book computes the pro-rata allocation on every order. `docs/stage1b.md` section 6.
 
+## 157. The self-play instruments: Stage 1b part 2 (2026-12-18)
+
+- `packages/cda_selfplay/cda_selfplay/instruments.py`: accounting and position alarms, P&L attribution by counterparty, the behaviour census and its pass rule, the five gated stylized facts, the trade floor, ridge probes against shuffled baselines, Probe 3's lean-move and pos-gap, plasticity monitors and learned-model alarms. The market keeps a per-episode `Record` of counters for them, which changes no trade.
+- 11 tests on cases whose answer is known (61 in the package). On the default market with random agents: accounting holds; the census fails, as it should (every learning seat looks like a maker, no informed taker or executor appears); Probe 1 reads the value for high-signal seats and not for no-signal ones; volatility clustering is in band in only 19% of markets.
+- Four definitions changed from the Stage 0 text after measuring, recorded in `docs/stage1b.md` section 7 and an amendment to `docs/instruments.md`: two-sided quoting counts posted quotes, information alignment uses position, the census is judged against a random baseline, and probes floor held-out scores at zero. Need targets are now drawn from each seat's action grid so they can be met.
+

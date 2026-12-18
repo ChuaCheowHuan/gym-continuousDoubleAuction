@@ -7,7 +7,7 @@ Stage 1b is built in three parts:
 | Part | What | Status |
 | --- | --- | --- |
 | **1. The market and its checks** | The core market in JAX, its config, and the Stage 1b market checks | **Done (this file)** |
-| 2. The instruments | Census, probes, plasticity monitors, alarms, stylized facts, trade floor ([instruments.md](instruments.md)) | Not started |
+| 2. The instruments | Census, probes, plasticity monitors, alarms, stylized facts, trade floor ([instruments.md](instruments.md)) | **Done (section 7)** |
 | 3. The training loop | The core PPO loop (L0.1) on this market, which must reproduce the told-value seat's earnings before any counted run | Not started |
 
 Marks: (measured) = from the tests and runs below; (inferred) = reasoning to be checked.
@@ -146,4 +146,61 @@ Its fees now include its tier. It is still not told how many seats take part.
 - volatile regimes raise the value's volatility.
 
 **Switching these on.** As with seat counts (section 5), each range is a config change. It belongs to the market sampler once Stage 2's market trades, or to the L1.1 curriculum. Some combinations are held back for the sealed test (judge.md section 4).
+
+## 7. Part 2: the instruments (2026-12-18)
+
+[`cda_selfplay/instruments.py`](../cda_selfplay/instruments.py) implements [instruments.md](instruments.md) and the accounting of [judge.md](judge.md) section 1. Every instrument reads finished episodes on the host and changes nothing.
+
+To feed them, the market keeps a per-episode `Record` (`State.rec`) of counters that change nothing:
+
+- who bought from whom, and the notional paid;
+- passive fills and the spread they captured against the step's mid;
+- contracts quoted;
+- taker slippage;
+- steps in which a seat posted both a bid and an ask;
+- sums for the information-alignment and inventory-reversion estimates;
+- each seat's position at its deadline;
+- per-step series of the mid, the touch imbalance and the fill count.
+
+| Instrument | Functions |
+| --- | --- |
+| Accounting and its alarms | `check_accounting`: positions sum to zero exactly, and cash plus fees to zero within 1 tick plus one millionth of the notional traded (float32). `check_positions`: no seat past its own cap |
+| Attribution | `attribution`: trading P&L, fees, rule P&L and P&L by counterparty, a seat × seat matrix. `rule_pnl_alarm` (10%) and `pnl_by_class` |
+| Census | `census`: the six measures and each seat's cell. `census_pass`: each named cell in at least 80% of markets, with diversity reported |
+| Stylized facts and floors | `stylized_facts` and `market_facts`: the five gated facts. `facts_in_bands`; `trade_floor`. Target completion is in the census |
+| Probes | `probe`: ridge, regression or classes, against 5 shuffled-label probes. `lean_move` and `pos_gap` for Probe 3 |
+| Plasticity and model alarms | `dormant_share` (ReDo), `grad_norms`, `fixed_probe_fit`, `collapse_alarm`, `model_exploitation_alarm` |
+
+**Tests** ([`tests/test_instruments.py`](../tests/test_instruments.py), 11; 61 in the package). Each instrument is checked on a case whose answer is known:
+
+- **Accounting.** It holds on random play, and a ledger tampered by 25 ticks, or a seat put past its cap, raises.
+- **Attribution.** It adds up, and trading is zero-sum pair by pair.
+- **Census.** A seat scripted to stay flat and quote a tick either side is classed a maker, the told-value seat an informed taker, and a seat that goes straight to its target a need-driven executor.
+- **Stylized facts.** Clustered, heavy-tailed data passes; a dead market fails every band.
+- **Probe 1.** It reads the value from high-signal seats' observations and not from no-signal seats'.
+- **Probe 3** and the plasticity and model alarms are checked on synthetic data.
+
+**Measured on the default market with random agents** (32 episodes; this is the baseline Stage 2 is judged against):
+
+| Instrument | Result |
+| --- | --- |
+| Accounting | Holds. Largest residual 0.63 ticks; largest rule P&L 0.13 ticks |
+| Census | Every learning seat is classed a maker; no informed taker or executor appears. **The census fails**, as it should for a random population |
+| Trade floor | Met in every market: about 81 fills per learning seat per 50 steps |
+| Probe 1 | Reads the value for all 5 high-signal seats (held-out R² 0.24 to 0.77), and for none of the 3 no-signal seats (0.0) |
+| Stylized facts, share of markets in band | Heavy tails 94%; volatility clustering 19%; no predictable drift 56%; bid-ask bounce 59%; order flow moves price 100% |
+
+**What the measurements change.** Six points differ from the Stage 0 text. They are recorded here and in an amendment note in [instruments.md](instruments.md):
+
+1. **Two-sided quoting** counts steps in which a seat *posted* both a bid and an ask, not steps that end with both resting. A real maker's quotes are often filled within the step: the scripted maker's were filled 93% of the time, so the old measure scored it 13 to 16%.
+2. **Information alignment** is the correlation of a seat's *position* with value − mid, not of its per-step trading. A patient informed trader builds a position and holds it: the told seat traded in 8 of 512 steps, so its trading correlated −0.06 with the edge while its position correlated 0.36.
+3. **The census is judged against a random-population baseline.** Random learning seats meet the maker thresholds by chance: they post both sides in about 64% of steps, and any passive fill away from the mid shows positive capture. So Stage 2 counts a cell as having emerged only when trained agents fill it clearly more often than the random baseline above does.
+4. **Need targets are drawn from each seat's action grid** (within `target_max`). A seat can only hold its grid positions, steps of 10 at the default cap, so an integer target such as 13 could never be met. The told-value and random-seat results of section 2 are unchanged.
+5. **Probes standardize features, and a held-out score below zero counts as zero.** Unregularized ridge on 85 features overfits shuffled labels, to an R² of about −1.6 ± 1.2, which no real signal could beat by 3 standard deviations.
+6. **The fixed-probe learning test** fits a closed-form ridge head instead of 200 gradient steps. It measures the same thing, and needs no optimizer.
+
+**Not yet:**
+
+- **The 29-statistic dashboard of cda_rsi's calibration.** It reads recorded books, so it needs a converter from this market's record; that comes with the light realism check after Stage 2 (decision 21).
+- **The stylized-fact bands.** Volatility clustering fails in most random markets, so the bands stay provisional until Stage 2 measures trained markets.
 

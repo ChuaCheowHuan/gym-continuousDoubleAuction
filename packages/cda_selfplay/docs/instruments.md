@@ -102,3 +102,13 @@ Stage 2 tightens the bands, by owner decision 21, once the light realism check h
 
 - **Trade floor.** At random share 2% or less, at least one trade per learning seat per 50 steps, on average over an episode (provisional).
 - **Target completion.** Need-driven agents reach at least 95% of their targets by their deadlines, at a cost that falls over training. The cost is the price impact paid, against the mid at the start of execution.
+
+## Amended 2026-12-18, after Stage 1b part 2
+
+The Stage 0 text above is kept as written. Building and measuring the instruments changed four things; the reasons are in [stage1b.md](stage1b.md) section 7:
+
+- **Two-sided quoting** counts steps in which a seat posted both a bid and an ask.
+- **Information alignment** is the correlation of a seat's position with value − mid.
+- **The census passes** only when trained agents fill a cell clearly more often than a random population does.
+- **Probes** standardize features, and a held-out score below zero counts as zero.
+
