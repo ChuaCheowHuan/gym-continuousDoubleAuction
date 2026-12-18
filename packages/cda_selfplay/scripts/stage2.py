@@ -26,7 +26,8 @@ def main(argv=None) -> None:
     p.add_argument("--plan", type=str, required=True)
     p.add_argument("--out", type=str, required=True)
     a = p.parse_args(argv)
-    raw = open(a.plan, "rb").read()
+    with open(a.plan, "rb") as fh:
+        raw = fh.read()
     digest = hashlib.sha256(raw).hexdigest()
     plan = json.loads(raw)
     os.makedirs(a.out, exist_ok=True)

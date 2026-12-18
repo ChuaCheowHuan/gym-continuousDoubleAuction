@@ -130,7 +130,7 @@ def final_eval(cfg, act, params, key, n) -> dict:
     cells = strict_cells(s, cfg, cen)
     completion, cost = _target_metrics(s, cfg)
     rate, floor_ok = ins.trade_floor(s, cfg)
-    facts = [ins.market_facts(jax.tree.map(lambda x: x[i], s)) for i in range(n)]
+    facts = [ins.market_facts(jax.tree.map(lambda x, i=i: x[i], s)) for i in range(n)]
     med = {k: float(np.nanmedian([f[k] for f in facts])) for k in ins.BANDS}
     navs = np.asarray(jax.vmap(mk.nav)(s))[:, :L]
     high = np.asarray(s.quality) == mk.HIGH
