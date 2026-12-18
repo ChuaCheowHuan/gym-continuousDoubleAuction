@@ -61,6 +61,13 @@ The core market alone, random play, 10 seats (measured; RTX 4060 in WSL2):
 
 For comparison, gym-CDA's env alone runs at 1,151 a second with 8 agents ([stage1a.md](stage1a.md)). That makes the core market about 36 times faster with 64 markets, and 174 times faster with 512 (inferred from the two measurements).
 
+**Since the per-episode settings were added (section 6), measured 2026-12-18:**
+
+- 64 markets: 31,079 env steps a second;
+- 512 markets: 144,162 env steps a second.
+
+That is about a quarter slower. The book now computes the pro-rata allocation on every order and selects between it and FIFO, and each seat carries its own fee rate. Turning ranges on costs nothing extra: 34,222 and 145,127 with six ranges on. The market is still about 27 to 125 times gym-CDA's env.
+
 ## 4. How to run it
 
     # not pip-installable yet: a package with a pyproject.toml needs its own CI workflow,
@@ -91,4 +98,52 @@ The range can be switched on as a market-sampler setting once Stage 2's market t
 - a seat sitting out gets no reward.
 
 Removing the masking makes the last two fail.
+
+## 6. Per-episode settings and starting capital (added 2026-12-18, all off by default)
+
+Every setting below can vary per episode. Set its entry in `episode_ranges` (in `core_market.json`) to `[low, high]` and it is drawn uniformly at every reset, into `State.ep` (an `EpisodeParams`). The market then reads it from there. Integer settings draw integers, both ends included. With every entry `null`, the default, every episode takes the base values and the market is unchanged (P6): the told-value and random-seat measurements of section 2 come out the same.
+
+| Setting | What varies |
+| --- | --- |
+| `value_step_sd`, `jump_prob`, `jump_sd` | How much and how often the hidden value moves |
+| `regime_switch_prob`, `regime_high_mult` | Volatility regimes within an episode. Each step the value can switch between a calm and a volatile state, and in the volatile one its step and jump sizes are multiplied. Off as a base too (probability 0, multiplier 1) |
+| `signal_p_none`, `signal_p_high`, `signal_sd_low`, `signal_sd_high` | The mix of signal qualities and their noise; low quality takes the probability that is left |
+| `maker_fee_bps`, `taker_fee_bps` | The fee schedule |
+| `fee_tier_spread` | Fee tiers: each seat's fees are multiplied by its own factor in [1 − spread, 1 + spread]. 0 as a base |
+| `capital_mult` | **Starting capital per seat**, as a multiple of `start_cash`, drawn per seat. Its budget rule: the seat's position cap is `round(position_cap × multiple)`, at least 1, and its targets scale with it. 1.0 as a base |
+| `position_cap`, `quote_size`, `max_market_order` | Mechanics. The cap range must stay within the base cap |
+| `tick_size` | The price grid. Quotes, random orders and the reference price sit on multiples of it. 1 as a base |
+| `episode_len` | The horizon. The range must stay within the base length, which sizes the arrays. Deadlines and the time left scale with it |
+| `random_order_prob_max`, `random_max_size`, `random_max_offset` | The random seats' activity and orders |
+| `risk_max`, `target_prob`, `target_max`, `target_penalty`, `deadline_min_frac` | The ranges of the need traits |
+| `pro_rata_prob` | The chance an episode matches pro-rata instead of FIFO. 0 as a base |
+
+**Pro-rata matching** is new in the JAX book (`book.submit(..., rule=PRO_RATA)`). It follows gym-CDA's `matching_rule="pro_rata"`:
+
+- the levels an order sweeps through fill completely;
+- at the level it only partly takes, each resting order gets its floor share by size;
+- the leftover contracts go one each to the oldest orders.
+
+The equivalence test now runs both rules against gym-CDA's `OrderBook` on 1,800 random orders each. Taking out the leftover rule makes the 3 pro-rata cases fail.
+
+**The observation** gains 4 fields per seat (85 in all):
+
+- its capital;
+- its cap;
+- the tick size;
+- whether this episode matches pro-rata.
+
+Its fees now include its tier. It is still not told how many seats take part.
+
+**Tests** (`tests/test_dynamic_market.py`, 32 tests; 50 in the package; all pass on Windows, and on the GPU in WSL2 except the gym-CDA comparison, which is skipped where gym-CDA is not installed):
+
+- with no range set, every episode takes the base values;
+- each of the 25 ranges draws inside its ends and varies;
+- capital and fee tiers differ between seats, and the cap follows the capital;
+- the pro-rata share follows its probability;
+- with every range on at once, and seats sitting out, after every step: positions sum to zero, cash plus fees sums to zero, no seat passes its own cap, no order is dropped, and every resting price sits on its episode's tick grid. Ignoring the capital-based cap makes this test fail;
+- an episode ends at its drawn length;
+- volatile regimes raise the value's volatility.
+
+**Switching these on.** As with seat counts (section 5), each range is a config change. It belongs to the market sampler once Stage 2's market trades, or to the L1.1 curriculum. Some combinations are held back for the sealed test (judge.md section 4).
 
