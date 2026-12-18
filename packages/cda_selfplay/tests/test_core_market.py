@@ -144,3 +144,40 @@ def test_observation_shape_and_finite():
     o = mk.observe(CFG, s)
     assert o.shape == (CFG.learning_seats, mk.obs_dim(CFG))
     assert bool(jnp.all(jnp.isfinite(o)))
+
+
+def test_every_seat_takes_part_by_default():
+    s = mk.reset(CFG, jax.random.PRNGKey(5))
+    assert bool(jnp.all(s.active))
+
+
+def test_variable_seat_counts_draw_within_range_and_vary():
+    cfg = cfgmod.load(learning_seats_min=2, random_seats_min=0)
+    L = cfg.learning_seats
+    states = jax.vmap(lambda k: mk.reset(cfg, k))(jax.random.split(jax.random.PRNGKey(6), 200))
+    n_l = np.asarray(jnp.sum(states.active[:, :L], axis=1))
+    n_r = np.asarray(jnp.sum(states.active[:, L:], axis=1))
+    assert n_l.min() >= 2 and n_l.max() <= L and len(set(n_l)) > 3
+    assert n_r.min() >= 0 and n_r.max() <= cfg.random_seats and len(set(n_r)) > 1
+
+
+def test_seats_sitting_out_never_trade_and_accounting_holds():
+    cfg = cfgmod.load(episode_len=64, learning_seats_min=2, random_seats_min=0)
+    states, pnl, (possum, posmax, resid) = _episodes(cfg, False, 16, jax.random.PRNGKey(7))
+    off = ~states.active
+    assert bool(jnp.any(off))
+    for field in (states.pos, states.cash, states.fees_paid):
+        assert float(jnp.max(jnp.abs(jnp.where(off, field, 0)))) == 0.0
+    assert int(jnp.max(possum)) == 0
+    assert int(jnp.max(posmax)) <= cfg.position_cap
+    trades = int(jnp.max(states.trades))
+    assert float(jnp.max(resid)) <= 0.05 * max(trades, 1)
+
+
+def test_a_seat_sitting_out_gets_no_reward():
+    cfg = cfgmod.load(learning_seats_min=1)
+    s = mk.reset(cfg, jax.random.PRNGKey(8))
+    s = s._replace(active=s.active.at[0].set(False))
+    for i in range(20):
+        s, reward, _, _ = mk.step(cfg, s, _random_actions(cfg, jax.random.PRNGKey(100 + i)))
+        assert float(reward[0]) == 0.0

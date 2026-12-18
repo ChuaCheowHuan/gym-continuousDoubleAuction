@@ -2,7 +2,11 @@
 
 What the design's section 3 calls the core, as one fixed-size, `jit`-able step:
 
-* **Seats.** `learning_seats` PPO seats, then `random_seats` random agents.
+* **Seats.** Up to `learning_seats` PPO seats, then up to `random_seats` random agents.
+  At each reset the number of each kind taking part is drawn from its configured
+  range, which random seats sit out is drawn too, and a seat that sits out sends
+  no orders and gets no reward that episode. With each range's minimum equal to its
+  maximum (the default) every seat takes part.
 * **Information.** A scripted hidden value (a random walk with jumps, in ticks).
   Each learning seat draws a signal quality per episode (none, low, high) and sees
   the value plus fresh noise of that quality every step.
@@ -53,6 +57,7 @@ class State(NamedTuple):
     tape: jax.Array  # f32 [K, 3]: price, size, aggressor side (+1 buy, -1 sell)
     signal: jax.Array  # f32 [L], this step's signals
     trades: jax.Array  # i32, fills this episode
+    active: jax.Array  # bool [S], seats taking part this episode
     t: jax.Array  # i32
     key: jax.Array
 
@@ -80,7 +85,7 @@ def _signal(cfg, key, value, quality):
 @functools.partial(jax.jit, static_argnums=0)
 def reset(cfg: MarketConfig, key) -> State:
     L, S = cfg.learning_seats, cfg.n_seats
-    ks = jax.random.split(key, 9)
+    ks = jax.random.split(key, 10)
     quality = jax.random.choice(ks[0], 3, (L,), p=jnp.array(cfg.signal_probs))
     lo = int(cfg.deadline_min_frac * cfg.episode_len)
     value = jnp.float32(cfg.start_price)
@@ -100,9 +105,21 @@ def reset(cfg: MarketConfig, key) -> State:
         tape=jnp.zeros((cfg.tape_len, 3), jnp.float32),
         signal=_signal(cfg, ks[6], value, quality),
         trades=jnp.int32(0),
+        active=_draw_active(cfg, ks[8]),
         t=jnp.int32(0),
         key=ks[7],
     )
+
+
+def _draw_active(cfg: MarketConfig, key):
+    """Which seats take part this episode: a count drawn per kind, the seats chosen at random."""
+    L, R = cfg.learning_seats, cfg.random_seats
+    k1, k2, k3, k4 = jax.random.split(key, 4)
+    n_l = jax.random.randint(k1, (), cfg.learning_seats_min, L + 1)
+    n_r = jax.random.randint(k2, (), cfg.random_seats_min, R + 1)
+    rank_l = jnp.argsort(jax.random.uniform(k3, (L,)))
+    rank_r = jnp.argsort(jax.random.uniform(k4, (R,)))
+    return jnp.concatenate([rank_l < n_l, rank_r < n_r])
 
 
 def ref_price(book: jb.Book, last):
@@ -247,7 +264,9 @@ def step(cfg: MarketConfig, s: State, actions):
         c_learn = _learner_turn(cfg, c, seat, a, ref)
         c_rand = _random_turn(cfg, c, seat, rkeys[seat], s.rand_p, ref)
         is_learner = seat < L
-        return jax.tree.map(lambda x, y: jnp.where(is_learner, x, y), c_learn, c_rand), None
+        c_new = jax.tree.map(lambda x, y: jnp.where(is_learner, x, y), c_learn, c_rand)
+        # A seat sitting out this episode leaves the market as it found it.
+        return jax.tree.map(lambda x, y: jnp.where(s.active[seat], x, y), c_new, c), None
 
     c0 = (s.book, s.cash, s.pos, s.fees_paid, s.last, s.tape, s.trades)
     (book, cash, pos, fees, last, tape, trades), _ = jax.lax.scan(turn, c0, order)
@@ -278,6 +297,7 @@ def step(cfg: MarketConfig, s: State, actions):
         - s.risk * pl * pl
         - jnp.where(at_deadline, cfg.target_penalty * shortfall, 0.0)
     )
+    reward = jnp.where(s.active[:L], reward, 0.0)
     done = t >= cfg.episode_len
     return s2, reward, done, after
 

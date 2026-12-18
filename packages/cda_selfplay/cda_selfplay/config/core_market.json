@@ -1,7 +1,10 @@
 {
   "_description": "Every value of the core market (Stage 1b, decision 25). config.py reads this file; Python holds no literal defaults. Keys starting with _ are documentation; unknown keys raise. Values marked provisional in docs/stage0.md are fixed by the stage named there.",
+  "_note_seats": "learning_seats and random_seats are the most seats of each kind; arrays are sized to them. At each reset the number active is drawn uniformly from [*_min, *], and the rest sit out that episode (no orders, no trades, no reward). Off by default: each minimum equals its maximum, so every seat is active, as before.",
   "learning_seats": 8,
+  "learning_seats_min": 8,
   "random_seats": 2,
+  "random_seats_min": 2,
   "episode_len": 512,
   "start_price": 1000,
   "start_cash": 1000000.0,
