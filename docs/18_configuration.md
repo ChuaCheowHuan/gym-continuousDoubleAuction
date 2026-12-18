@@ -312,7 +312,7 @@ with no visible buyer, not a measured impact.
 | Key | Value | Meaning |
 |---|---|---|
 | `min_size` | 1 | Smallest order size. Also the offset added to every size, since 0 is not a valid order |
-| `mkt_max_size` | 100 | Upper bound on market order size |
+| `mkt_max_size` | 100 | The configured ceiling for a market order, reached only at `size` 2.0. At the default `size_high` of 1.0 the largest order is about half of it (51); `env.mkt_order_max` and `env.limit_order_max` give the reachable maxima ([#435](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/435)) |
 | `limit_size_multiple` | 10 | Limit orders may be this many times larger than market orders |
 
 `limit_max_size` and the two `*_size_mul` values are **derived**, not configured.
