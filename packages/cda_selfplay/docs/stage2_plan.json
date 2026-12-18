@@ -1,0 +1,79 @@
+{
+  "_description": "Stage 2's pre-registered plan (docs/statistics.md section 2), frozen before any Stage 2 training on 2026-12-18. scripts/stage2.py reads it and logs its sha-256; docs/stage2.md records the digest.",
+  "stage": 2,
+  "written": "2026-12-18",
+  "primary_test": "In the last curriculum phase, each of the six criteria holds on at least seeds_required of the population seeds; Stage 2 passes when all six do.",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "seeds_required": 7,
+  "market": "config/core_market.json as packaged (every per-episode range off, all seats taking part)",
+  "ppo": "config/ppo.json as packaged",
+  "ppo_overrides": {},
+  "curriculum": {
+    "phases": [
+      {
+        "name": "a",
+        "overrides": {
+          "signal_probs": [
+            0.5,
+            0.0,
+            0.5
+          ],
+          "maker_fee_bps": 0.0,
+          "taker_fee_bps": 0.0
+        }
+      },
+      {
+        "name": "b",
+        "overrides": {
+          "maker_fee_bps": 20.0,
+          "taker_fee_bps": 40.0
+        }
+      },
+      {
+        "name": "c",
+        "overrides": {}
+      }
+    ],
+    "eval_every": 50,
+    "eval_episodes": 16,
+    "advance_after": 3,
+    "completion_target": 0.9,
+    "max_early_phase_iterations": 1000,
+    "final_phase_iterations": 2000
+  },
+  "final_eval_episodes": 64,
+  "evaluation": "Each seed's final policy plays final_eval_episodes fresh episodes of the last phase, greedy (most likely action) for every learning seat, with the random seats' order probability set to 0 (judge.md: bars at 0 to 2% random share).",
+  "criteria": {
+    "target_completion": 0.95,
+    "cost_falling": true,
+    "inventories_bounded": true,
+    "trade_floor": 1.0,
+    "stylized_facts": true,
+    "census_presence": 0.8
+  },
+  "criteria_text": {
+    "target_completion": "Mean target completion of the seats holding a target is at least 0.95.",
+    "cost_falling": "Need-driven seats' taker cost (slippage) at the last evaluation of the last phase is below the first evaluation of that phase.",
+    "inventories_bounded": "No seat passes its position cap (the cap enforces this; it is checked, not assumed).",
+    "trade_floor": "Median fills per active learning seat per 50 steps across the evaluation markets is at least 1.",
+    "stylized_facts": "The median over the evaluation markets of each of the five gated facts lies inside its band (instruments.md section 5).",
+    "census": "Each of maker, informed taker and need-driven executor has a learning seat in at least census_presence of the markets that can hold it (rules below)."
+  },
+  "census_rules": {
+    "maker": "Posted both sides in at least half the steps, spread capture per passive contract greater than its own maker fee per contract in ticks, inventory half-life at most 20 steps. The fee condition is added because random quoting meets the Stage 0 maker thresholds (stage1b.md section 7).",
+    "informed": "Correlation of position with value minus mid at least 0.2; presence counted among markets with at least one high-signal learning seat.",
+    "executor": "Holds a target and reaches at least 0.95 of it by its deadline; presence counted among markets with at least one target-holding learning seat.",
+    "baseline": "The same rules on a random-acting population in the same evaluation market are reported beside the result."
+  },
+  "measured_for_stage3": "The informed seats' mean P&L per seed (E_inf) and its spread across seeds, and the learners' mean P&L, for the Stage 3 power calculation (statistics.md section 6).",
+  "if_it_fails": "Core fixes first (pressure to trade, trait spread, random share), then up to 2 L3 research candidates (loops.md budgets); each is a counted arm reported to the owner before it runs."
+}
