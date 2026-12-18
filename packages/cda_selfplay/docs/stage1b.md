@@ -63,7 +63,9 @@ For comparison, gym-CDA's env alone runs at 1,151 a second with 8 agents ([stage
 
 ## 4. How to run it
 
-    pip install -e packages/cda_selfplay        # or PYTHONPATH=packages/cda_selfplay
+    # not pip-installable yet: a package with a pyproject.toml needs its own CI workflow,
+    # which only the owner can push; until then the tests' conftest puts the folder on sys.path
+    export PYTHONPATH=packages/cda_selfplay
     python -m pytest packages/cda_selfplay/tests -q -o addopts=""
 
 On the GPU, use WSL2 with `jax[cuda12]` and `optax` installed. The book's equivalence test also needs gym-CDA installed: the gym-CDA route stays unchanged and runnable (decision 25).
