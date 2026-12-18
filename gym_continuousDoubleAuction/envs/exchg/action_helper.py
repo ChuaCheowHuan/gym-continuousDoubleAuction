@@ -418,6 +418,24 @@ class Action_Helper(SharedState):
         """
         return self._set_price(self.min_tick, "bid", self.k_rows - 1, 0)
 
+    @property
+    def mkt_order_max(self) -> int:
+        """The largest market order the `size` head can request, in contracts.
+
+        `mkt_max_size` is reached only at `size` 2.0; at the default `size_high` of 1.0 the
+        largest order is about half of it (issue #418, decided on #434). Read this, not the
+        config, for the reachable maximum. It goes through `_set_size`, as an order does.
+        """
+        return self._set_size("market", [self._act["size_high"]]) + self.min_size
+
+    @property
+    def limit_order_max(self) -> int:
+        """The largest limit or modify order the `size` head can request, in contracts.
+
+        As `mkt_order_max`, against `limit_max_size`.
+        """
+        return self._set_size("limit", [self._act["size_high"]]) + self.min_size
+
     def _neutral_price_offset(self):
         """The 'join' offset code: the middle of the price_offset codes."""
         return self._act["price_offset_n"] // 2
