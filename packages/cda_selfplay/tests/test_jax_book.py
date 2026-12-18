@@ -68,10 +68,12 @@ def _gym_fills(trades):
     ]
 
 
+@pytest.mark.parametrize("rule", ["fifo", "pro_rata"])
 @pytest.mark.parametrize("seed", [0, 1, 2])
-def test_fills_and_book_match_gym_cda(seed):
+def test_fills_and_book_match_gym_cda(seed, rule):
     rng = np.random.default_rng(seed)
-    ob = OrderBook(matching_rule="fifo")
+    ob = OrderBook(matching_rule=rule)
+    jrule = jb.FIFO if rule == "fifo" else jb.PRO_RATA
     book = jb.empty(256)
     for step in range(600):
         r = rng.random()
@@ -95,8 +97,12 @@ def test_fills_and_book_match_gym_cda(seed):
         if kind == jb.LIMIT:
             quote["price"] = price
         trades, _ = ob.process_order(quote, False, False)
-        book, fills, _, _ = _submit(book, side, kind, price, qty, owner)
-        assert _jax_fills(fills) == _gym_fills(trades), f"seed {seed}, order {step}"
+        book, fills, _, _ = _submit(book, side, kind, price, qty, owner, jrule)
+        assert sorted(_jax_fills(fills)) == sorted(_gym_fills(trades)), (
+            f"{rule} seed {seed}, order {step}"
+        )
+        if rule == "fifo":
+            assert _jax_fills(fills) == _gym_fills(trades), f"seed {seed}, order {step}"
     assert int(book.overflow) == 0
     assert _jax_resting(book) == _gym_resting(ob)
 
