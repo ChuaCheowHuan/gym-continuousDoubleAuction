@@ -26,6 +26,34 @@ def test_ppo_config_rejects_unknown_and_out_of_range():
         cfgmod.load_ppo(clip=1.5)
 
 
+@pytest.mark.parametrize("offset", [-1, 0, 1])
+def test_relative_actions_cover_grid_and_respect_deadline(offset):
+    cfg = cfgmod.load()
+    assert cfg.progress_coefficient == 0 and cfg.target_penalty == 0.05
+    assert cfg.urgency_window == cfg.relative_window == 20
+    init, _, act = ppo.make(cfg, PCFG)
+    runner = init(jax.random.PRNGKey(8))
+    s = runner.states
+    s = s._replace(
+        t=jnp.full_like(s.t, 150),
+        target=jnp.broadcast_to(jnp.array([30, -30, 40, -40, 30, 30, 30, 30]), s.target.shape),
+        deadline=150 + jnp.broadcast_to(jnp.array([20, 1, 1, 1, 21, 0, -1, 1]), s.target.shape),
+        has_target=jnp.broadcast_to(jnp.arange(8) != 7, s.target.shape),
+    )
+    layer = runner.params["pi"][-1]
+    layer["w"] = jnp.zeros_like(layer["w"])
+    layer["b"] = jnp.arange(layer["b"].size, dtype=jnp.float32).at[10 + offset].set(100)
+    acts, obs, heads, _ = act(runner.params, s, runner.key, True)
+    anchors = np.array([8, 2, 9, 1, 5, 5, 5, 5])
+    np.testing.assert_array_equal(acts[0, :, 0], anchors + offset)
+    for i, anchor in enumerate(anchors):
+        np.testing.assert_array_equal(heads[0][0, i], layer["b"][10 - anchor : 21 - anchor])
+    np.testing.assert_array_equal(heads[1][0, 0], layer["b"][21:26])
+    np.testing.assert_array_equal(heads[2][0, 0], layer["b"][26:])
+    d = cfgmod.load(relative_window=0)
+    np.testing.assert_array_equal(obs, jax.vmap(lambda state: mk.observe(d, state))(s))
+
+
 def test_the_told_market_tells_seat_zero_only():
     s = kt.reset_told(CFG, jax.random.PRNGKey(0))
     assert int(s.quality[0]) == mk.HIGH and bool(jnp.all(s.quality[1:] == mk.NONE))

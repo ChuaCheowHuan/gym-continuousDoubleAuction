@@ -34,6 +34,8 @@ def init_params(cfg: MarketConfig, pcfg: PPOConfig, key):
     d = mk.obs_dim(cfg)
     h = pcfg.hidden
     n_out = sum(mk.action_dims(cfg))
+    if cfg.relative_window:
+        n_out += cfg.target_bins - 1
     ks = jax.random.split(key, 6)
     return {
         "pi": [
@@ -57,8 +59,26 @@ def features(params, obs):
     return x
 
 
-def forward(cfg: MarketConfig, params, obs):
+def action_anchor(cfg, states):
+    """Bin corresponding to zero offset, computed before the market turns."""
+    remaining = states.deadline - states.t[..., None]
+    live = states.has_target & (remaining > 0) & (remaining <= cfg.relative_window)
+    grid = mk.targets(cfg, states.ep.cap[..., : cfg.learning_seats])
+    nearest = jnp.argmin(jnp.abs(grid - states.target[..., None]), axis=-1)
+    return jnp.where(live, nearest, cfg.target_bins // 2)
+
+
+def forward(cfg: MarketConfig, params, obs, anchor=None):
     logits = features(params, obs) @ params["pi"][-1]["w"] + params["pi"][-1]["b"]
+    if cfg.relative_window:
+        # Each legal absolute bin gets exactly one score, indexed by its signed
+        # offset. Never sample an impossible offset or clip it to a boundary.
+        n = cfg.target_bins
+        if anchor is None:
+            raise ValueError("Relative inventory actions require a decision-time anchor")
+        indices = n - 1 + jnp.arange(n) - anchor[..., None]
+        legal = jnp.take_along_axis(logits[..., : 2 * n - 1], indices, axis=-1)
+        logits = jnp.concatenate([legal, logits[..., 2 * n - 1 :]], axis=-1)
     x = obs
     for layer in params["vf"][:-1]:
         x = jnp.tanh(x @ layer["w"] + layer["b"])
@@ -137,7 +157,7 @@ def make(
     def act(params, states, key, greedy=False):
         """Actions for every learning seat [E, L, 3]: the network for controlled seats, random otherwise."""
         obs = jax.vmap(lambda s: mk.observe(cfg, s))(states)
-        heads, value = forward(cfg, params, obs)
+        heads, value = forward(cfg, params, obs, action_anchor(cfg, states))
         k1, k2 = jax.random.split(key)
         ks = jax.random.split(k1, len(heads))
         if greedy:
@@ -162,11 +182,12 @@ def make(
             key, k = jax.random.split(key)
             acts, obs, heads, value = act(r.params, states, k)
             logp, _ = logp_entropy(heads, acts)
+            anchor = action_anchor(cfg, states)
             states, reward, done, pnl, active = jax.vmap(step_auto)(states, acts)
             mask = active[:, :L] & jnp.asarray(ctrl)[None, :]
             ep_pnl = jnp.where(done[:, None], pnl[:, :L] * jnp.asarray(ctrl)[None, :], 0.0)
             out = (
-                obs[:, cidx],
+                (obs[:, cidx], anchor[:, cidx]),
                 acts[:, cidx],
                 logp[:, cidx],
                 value[:, cidx],
@@ -179,7 +200,7 @@ def make(
 
         (states, key), traj = jax.lax.scan(one, (r.states, r.key), None, length=T)
         obs_last = jax.vmap(lambda s: mk.observe(cfg, s))(states)
-        _, last_v = forward(cfg, r.params, obs_last)
+        _, last_v = forward(cfg, r.params, obs_last, action_anchor(cfg, states))
         return r._replace(states=states, key=key), traj, last_v[:, cidx]
 
     def gae(traj, last_v):
@@ -199,10 +220,10 @@ def make(
         return adv, adv + value
 
     def loss_fn(params, mb):
-        obs, acts, old_logp, old_v, adv, ret, m = mb
+        (obs, anchor), acts, old_logp, old_v, adv, ret, m = mb
         w = m.astype(jnp.float32)
         n = jnp.maximum(w.sum(), 1.0)
-        heads, v = forward(cfg, params, obs)
+        heads, v = forward(cfg, params, obs, anchor)
         logp, ent = logp_entropy(heads, acts)
         mean = (adv * w).sum() / n
         std = jnp.sqrt((((adv - mean) ** 2) * w).sum() / n)

@@ -26,6 +26,8 @@
   "progress_window": 20,
   "_note_urgency": "D adds the signed gap scaled by the order limit and deadline urgency. Use zero for the original B/C observation width.",
   "urgency_window": 20,
+  "_note_relative": "E scores legal inventory bins by distance in bins from the assigned target during the last relative_window steps. Zero restores D's absolute action head.",
+  "relative_window": 20,
   "deadline_min_frac": 0.25,
   "_note_fees": "Retail-like: 0.40% for a resting order, 0.80% for a taking one (decision 3).",
   "maker_fee_bps": 40.0,

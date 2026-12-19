@@ -452,3 +452,22 @@ python -m cda_selfplay.diagnostic --plan docs/stage2_plan.json --run "$RUN" --ou
 python scripts/diagnostic_summary.py "$OUT-decisions"
 ```
 
+## 9. Option E, registered before training on 2026-12-19
+
+One counted arm from scratch on seeds 0–7. Keep D's observations and B's
+reward, including the separate 0.05 deadline charge and no C progress payment.
+Keep section 1's PPO settings, schedule and six criteria, each requiring seven
+of eight seeds. Compare completion, slippage, trade floor and advancement with
+D, C, B and PR #450.
+
+During the final 20 steps through the deadline, score desired inventory as
+an offset from the assigned target. Otherwise use zero as the reference.
+The policy has 21 inventory scores for offsets of −10 through +10 grid bins.
+For each decision only the 11 offsets leading to legal positions enter the
+categorical distribution. A +30 target permits offsets of −80 through +20 lots.
+The center score aims at +30. No action is forced. Both quote heads, the
+market order cap and the exchange's absolute position grid are unchanged.
+The larger output layer changes initialization even with matching seeds.
+PPO stores the decision-time reference for its updates. Set relative_window
+to zero to restore the previous policy shape for older checkpoints.
+
