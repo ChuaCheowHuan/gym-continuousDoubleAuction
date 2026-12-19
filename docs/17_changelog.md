@@ -5413,3 +5413,9 @@ target completion and another phase a stall on every seed.
 
 The [paired replays](../packages/cda_selfplay/docs/stage2.md) measure market order
 direction, fills and deadline quote effects. Option B and the judge stay unchanged.
+
+## 164. Stage 2 option C (2026-12-19)
+
+Added a net progress reward over the last 20 steps through each target deadline
+and four timing tests. The [three-run comparison](../packages/cda_selfplay/docs/stage2.md)
+shows no improvement over B at iteration 1,000. All eight seeds stalled in phase a.

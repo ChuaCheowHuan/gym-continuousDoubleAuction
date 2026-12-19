@@ -199,3 +199,46 @@ Use the same frozen plan, PPO, curriculum and six criteria as section 1, each
 requiring seven of eight seeds. Compare phase a completion, slippage and trade
 floor with both earlier runs. The plan digest covers the plan, not the reward code.
 
+### Result on 2026-12-19
+
+**Failed.** All eight seeds exhausted 1,000 iterations in phase a. No evaluation
+reached 90% completion. The six criteria each score 0/8 because no seed reached
+the phase c judge. See the [verdict](stage2_option_c_results.json),
+[per-seed comparison](stage2_comparison.csv) and [ledger](stage2_arms.json).
+
+| Phase a measure | PR #450 | Option B | Option C |
+| --- | ---: | ---: | ---: |
+| Mean completion at iteration 1,000 | 19.1% | 49.4% | 49.3% |
+| Mean completion over all evaluations | 19.1% | 40.4% | 42.4% |
+| Highest single completion | 33.7% | 55.9% | 55.4% |
+| Mean taker slippage at iteration 1,000 (tick-lots) | 2,336 | 2,443 | 2,506 |
+| Evaluations meeting the floor in all 16 markets | 131/160 | 139/160 | 140/160 |
+| Seeds advancing | 0/8 | 0/8 | 0/8 |
+
+Each row in the CSV summarizes one seed's 20 evaluations, every 50 iterations.
+The histories match the progress logs for all 480 observations. Final means give
+each seed equal weight. Slippage is cumulative per target seat per episode, so
+more volume can raise it. Phase a carries no fees.
+
+C beat the original on final completion on all eight seeds (+30.2 percentage
+points). Against B it gained on four and lost on four, averaging −0.11 percentage
+points with 2.6% higher mean final slippage. Excluding B's resumed seed 2 leaves
+the difference at −0.17 points. Averaged across the training evaluations, C gained
+on every seed (+2.05 points overall). That gain did not persist at the endpoint.
+
+Use B as the reference for the next experiment. The undiscounted progress payments
+sum to 0.05 times the opening gap minus 0.05 times the closing gap. For a fixed
+opening gap they give the same total for early and late progress. PPO discounts
+the payments, so this identity alone cannot explain the result. Before changing
+reward strength again, check whether the desired-position action responds to a
+change in the displayed target or time remaining with the market held fixed.
+
+Run commit `870b91c` took 67 minutes 17 seconds on the RTX 4060 in one attempt
+with JAX memory preallocation disabled. For B, use `b1886dc` or set
+`progress_coefficient` to zero. The original baseline is `a764c77`.
+To reproduce C from the package directory, set OUT to a fresh output path and run
+
+```sh
+XLA_PYTHON_CLIENT_PREALLOCATE=false python scripts/stage2.py --plan docs/stage2_plan.json --out "$OUT"
+```
+

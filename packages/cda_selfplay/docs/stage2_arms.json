@@ -21,6 +21,17 @@
       "source": "stage2_option_b_results.json",
       "note": "Stage 2 curriculum, seeds 0-7. All stalled in phase a.",
       "date": "2026-12-19"
+    },
+    {
+      "arm": "stage2-option-c",
+      "panel_version": 1,
+      "digest": "96056d5caebbbb6b5dd5335940bbd20224e14744bfeca0bf5a3df9347a24d751",
+      "decision": "fail",
+      "edge": null,
+      "seeds": 8,
+      "source": "stage2_option_c_results.json",
+      "note": "870b91c. Option B plus 0.05 per lot of net progress in the final 20 steps. All seeds stalled in phase a.",
+      "date": "2026-12-19"
     }
   ],
   "replications": []
