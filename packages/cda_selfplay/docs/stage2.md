@@ -188,3 +188,14 @@ python -m cda_selfplay.diagnostic --plan docs/stage2_plan.json --run "$RUN" --ou
 python scripts/diagnostic_summary.py "$OUT"
 ```
 
+## 5. Option C, registered before training on 2026-12-19
+
+One counted arm from scratch on seeds 0–7. Keep B and the separate 0.05 charge per
+lot of absolute deadline error. For each targeted seat in the final 20 steps through
+the deadline, add 0.05 times the decrease in absolute target error from the start
+to the end of the step. An increase costs the same per lot. The scale matches the
+deadline charge. No forced trades, extra liquidity or quote restrictions.
+Use the same frozen plan, PPO, curriculum and six criteria as section 1, each
+requiring seven of eight seeds. Compare phase a completion, slippage and trade
+floor with both earlier runs. The plan digest covers the plan, not the reward code.
+

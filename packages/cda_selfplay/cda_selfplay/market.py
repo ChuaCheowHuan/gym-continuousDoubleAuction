@@ -544,9 +544,14 @@ def _step(cfg, s, actions, probe):
     at_deadline = s.has_target & (t == s.deadline)
     # Track the target through its deadline, then return to a flat inventory goal.
     deviation = jnp.where(s.has_target & (t <= s.deadline), shortfall, pl)
+    # Compare step boundaries so fills on resting quotes also affect progress.
+    remaining = s.deadline - s.t
+    in_window = s.has_target & (remaining > 0) & (remaining <= cfg.progress_window)
+    progress = jnp.abs(s.target - s.pos[:L]).astype(jnp.float32) - shortfall
     reward = (
         (after[:L] - before) * cfg.reward_scale
         - s.risk * deviation * deviation
+        + jnp.where(in_window, cfg.progress_coefficient * progress, 0.0)
         - jnp.where(at_deadline, ep.target_penalty * shortfall, 0.0)
     )
     reward = jnp.where(s.active[:L], reward, 0.0)

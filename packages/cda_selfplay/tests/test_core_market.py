@@ -197,6 +197,35 @@ def test_inventory_reference_and_deadline_charge(step):
     np.testing.assert_allclose(pnl - reward[:3], expected, atol=1e-6)
 
 
+@pytest.mark.parametrize("remaining", [21, 20, 1, 0])
+def test_progress_uses_all_fills_in_last_twenty_steps(remaining):
+    cfg = cfgmod.load(random_order_prob_max=0.0)
+    s = mk.reset(cfg, jax.random.PRNGKey(18))
+    # Post bids, then sell into them. Both passive and active fills move inventory.
+    actions = jnp.zeros((cfg.learning_seats, 3), dtype=jnp.int32)
+    bids = actions.at[:, 0].set(cfg.target_bins // 2).at[:, 1].set(1)
+    s = mk.step(cfg, s, bids)[0]
+    s = s._replace(
+        has_target=jnp.ones_like(s.has_target),
+        target=jnp.full_like(s.target, -30),
+        deadline=jnp.full_like(s.deadline, s.t + remaining),
+    )
+    end, reward, _, _ = mk.step(cfg, s, actions)
+    pos = np.asarray(end.pos[: cfg.learning_seats])
+    assert pos.min() < 0 < pos.max()
+    gap = np.abs(-30 - pos)
+    pnl = (mk.nav(end) - mk.nav(s))[: cfg.learning_seats] * cfg.reward_scale
+    expected = pnl - s.risk * (gap if remaining > 0 else pos) ** 2
+    if remaining == 1:
+        expected -= 0.05 * gap
+    if 1 <= remaining <= 20:
+        expected += 0.05 * (30 - gap)
+    np.testing.assert_allclose(reward, expected, atol=1e-6)
+    untargeted = s._replace(has_target=jnp.zeros_like(s.has_target))
+    plain = mk.step(cfg, untargeted, actions)[1]
+    np.testing.assert_allclose(plain, pnl - s.risk * pos**2, atol=1e-6)
+
+
 def test_a_seat_sitting_out_gets_no_reward():
     cfg = cfgmod.load(learning_seats_min=1)
     s = mk.reset(cfg, jax.random.PRNGKey(8))
