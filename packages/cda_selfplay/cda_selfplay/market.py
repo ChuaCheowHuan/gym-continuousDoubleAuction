@@ -428,6 +428,18 @@ def _apply(ep: EpisodeParams, c, side, kind, price, qty, seat, mid):
     return book, cash, pos, fees, last, tape, trades, rec
 
 
+def gap_quote_rule(s, window):
+    """Only shrink proposed quotes. Use the position at submission, after earlier fills."""
+    remaining = s.deadline - s.t
+    live = s.has_target & (remaining > 0) & (remaining <= window)
+
+    def limit(seat, pos, qty, direction):
+        room = direction * (s.target[seat] - pos)
+        return jnp.where(live[seat], jnp.clip(room, 0, qty), qty)
+
+    return limit
+
+
 def _learner_turn(cfg, ep, c, seat, action, ref, probe, quote_rule=None):
     book = jb.cancel_owner(c[0], seat)
     c = (book,) + c[1:]
@@ -517,6 +529,8 @@ def step(cfg: MarketConfig, s: State, actions):
 
 def _step(cfg, s, actions, probe, quote_rule=None):
     """Optional evaluation hook after market execution, before the seat posts quotes."""
+    if quote_rule is None and cfg.gap_quote_window:
+        quote_rule = gap_quote_rule(s, cfg.gap_quote_window)
     L, S = cfg.learning_seats, cfg.n_seats
     ep = s.ep
     key, k_perm, k_val, k_jump, k_jumpsz, k_rand, k_sig, k_reg = jax.random.split(s.key, 8)

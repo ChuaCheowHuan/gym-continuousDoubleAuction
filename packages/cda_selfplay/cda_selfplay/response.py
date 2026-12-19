@@ -131,14 +131,16 @@ def main():
     raw = args.plan.read_bytes()
     plan = json.loads(raw)
     cur = plan["curriculum"]
-    cfg = stage2.phase_config(cur["phases"][0], urgency_window=0, relative_window=0)
+    cfg = stage2.phase_config(
+        cur["phases"][0], urgency_window=0, relative_window=0, gap_quote_window=0
+    )
     init, _, act = ppo.make(cfg, config.load_ppo(**plan["ppo_overrides"]))
     like = init(jax.random.PRNGKey(0))
     replay = make_replay(cfg, act, cur["eval_episodes"])
     probe, grid = make_probe(cfg)
     roots = {name: args.runs / f"stage2-option-{name}" / "out" for name in ("b", "c")}
     if args.include_d:
-        d_cfg = stage2.phase_config(cur["phases"][0], relative_window=0)
+        d_cfg = stage2.phase_config(cur["phases"][0], relative_window=0, gap_quote_window=0)
         d_probe, _ = make_probe(d_cfg)
         roots["d"] = args.runs / "stage2-option-d" / "out"
     for root in roots.values():

@@ -649,3 +649,14 @@ python scripts/diagnostic_summary.py "$OUT"
 python -m cda_selfplay.frozen_panels --plan docs/stage2_plan.json --run "$E" --out "$OUT/panels.csv" --gap-window 20
 ```
 
+## 12. Option F, registered before training on 2026-12-19
+
+One counted arm from scratch on seeds 0–7 with section 1's plan digest, PPO,
+curriculum and six criteria, each requiring seven of eight seeds. Apply section
+11's quote rule in training and evaluation over the last 20 steps through the
+deadline. Retain E's relative actions, D's urgency observation, B's inventory
+reference and the 0.05 deadline charge. C stays disabled. Market orders are
+unchanged. No forced targeting or synthetic liquidity. Compare the trained
+policies with E and all previous runs. The frozen E replay is a separate
+diagnostic. Setting gap_quote_window to zero restores E.
+

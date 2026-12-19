@@ -45,7 +45,7 @@ def main():
     summary = json.loads((args.run / "summary.json").read_text())
     assert summary["plan_sha256"] == hashlib.sha256(raw).hexdigest()
     cur = plan["curriculum"]
-    cfg = stage2.phase_config(cur["phases"][0])
+    cfg = stage2.phase_config(cur["phases"][0], gap_quote_window=0)
     init, _, act = ppo.make(cfg, config.load_ppo(**plan["ppo_overrides"]))
     like = init(jax.random.PRNGKey(0))
 

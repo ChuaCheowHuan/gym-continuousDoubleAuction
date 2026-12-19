@@ -108,6 +108,36 @@ def test_gap_quotes_only_limit_live_targets(remaining):
     assert int(rule(0, 28, 0, 1)) == 0
 
 
+def test_training_step_uses_frozen_gap_quote_rule_and_can_restore_e():
+    import dataclasses
+
+    import jax.numpy as jnp
+    import numpy as np
+
+    from cda_selfplay import diagnostic, market as mk
+
+    cfg = stage2.phase_config(TINY["curriculum"]["phases"][0], random_order_prob_max=0.0)
+    s = mk.reset(cfg, jax.random.PRNGKey(8))
+    s = s._replace(
+        has_target=jnp.arange(8) != 7,
+        target=jnp.array([10, -10, 10, -10, 10, 10, -10, 10]),
+        deadline=jnp.array([20, 1, 21, 0, 5, 1, 1, 1]),
+        pos=s.pos.at[:8].set(jnp.array([8, -8, 8, -8, 10, 13, -13, 8])),
+    )
+    # Only seat 0 posts. Its desired position is 10 but the empty book gives no fill.
+    s = s._replace(active=s.active.at[1:].set(False))
+    actions = jnp.zeros((cfg.learning_seats, 3), jnp.int32).at[0].set(jnp.array([6, 1, 1]))
+    trained = mk.step(cfg, s, actions)
+    assert int(trained[0].book.qty.sum()) == 2
+    assert cfg.gap_quote_window == cfg.relative_window == cfg.urgency_window == 20
+    assert cfg.target_penalty == 0.05 and cfg.progress_coefficient == 0
+    e = dataclasses.replace(cfg, gap_quote_window=0)
+    assert int(mk.step(e, s, actions)[0].book.qty.sum()) == 2 * cfg.quote_size
+    expected = mk._step(e, s, actions, None, diagnostic.gap_quote_rule(s, 20))[0]
+    for x, y in zip(jax.tree.leaves(trained), jax.tree.leaves(expected)):
+        np.testing.assert_allclose(x, y, atol=1e-6)
+
+
 def test_gap_quote_uses_position_after_partial_market_fill():
     import jax.numpy as jnp
 

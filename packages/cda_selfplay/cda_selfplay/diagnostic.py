@@ -25,16 +25,7 @@ def backstop(cash, pos, seat, request, fill, enabled, ref):
     return cash.at[seat].add(-ref * extra), pos.at[seat].add(extra)
 
 
-def gap_quote_rule(s, window):
-    """Only shrink proposed quotes. Use the position at submission, after earlier fills."""
-    remaining = s.deadline - s.t
-    live = s.has_target & (remaining > 0) & (remaining <= window)
-
-    def limit(seat, pos, qty, direction):
-        room = direction * (s.target[seat] - pos)
-        return jnp.where(live[seat], jnp.clip(room, 0, qty), qty)
-
-    return limit
+gap_quote_rule = mk.gap_quote_rule
 
 
 def make_replay(
@@ -101,6 +92,7 @@ def main():
     parser.add_argument("--window", type=int, required=True)
     parser.add_argument("--urgency-window", type=int, help="Training window for D checkpoints")
     parser.add_argument("--relative-window", type=int, help="Training window for E checkpoints")
+    parser.add_argument("--trained-gap-window", type=int, help="Training window for F checkpoints")
     parser.add_argument("--earlier", type=int, help="Also replay with a longer urgency window")
     parser.add_argument(
         "--gap-quotes", action="store_true", help="Compare E with gap-limited quotes"
@@ -123,6 +115,7 @@ def main():
         cur["phases"][0],
         urgency_window=args.urgency_window or 0,
         relative_window=args.relative_window or 0,
+        gap_quote_window=args.trained_gap_window or 0,
     )
     assert cfg.maker_fee_bps == cfg.taker_fee_bps == 0 and args.window > 0
     pcfg = config.load_ppo(**plan["ppo_overrides"])
