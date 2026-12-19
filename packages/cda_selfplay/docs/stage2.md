@@ -719,3 +719,108 @@ same 160 evaluation batches, checking shortfalls, exact matches and turnover.
 Investigate seed 0's 66.7% endpoint and the seed 3 discrepancy before deciding
 on another training change. Keep the acceptance criteria fixed.
 
+## 13. Trained F versus frozen E with F quotes (2026-12-19)
+
+**Retain F as the reference.** The full comparison reverses section 12's
+endpoint impression. F won 89 of 160 pairs and improved five of eight seed
+means. Gains varied from −2.15 percentage points on seed 2 to +3.41 on
+seed 1. The extra trading cost warrants attention.
+
+Both final checkpoints stayed fixed on each seed's 20 original evaluation keys
+(16 markets per key). The [seed summary](stage2_matched_execution.csv) uses
+equal batch weights for means and pooled counts for the 10,246 paired target
+seats. Completion and cost reproduced all 160 archived E-with-F rows and all
+eight archived F endpoints. The intervening F training evaluations used
+different weights and are excluded from this comparison.
+
+| Measure | Frozen E with F quotes | Trained F |
+| --- | ---: | ---: |
+| Mean completion | 85.87% | 86.65% |
+| Batches ≥90% | 31 | 46 |
+| All 16 markets met trade floor | 145 | 149 |
+| Both checks | 30 | 46 |
+| Exact / overshot / short | 3,769 / 3,897 / 2,580 | 4,628 / 3,324 / 2,294 |
+| Mean absolute error (lots) | 7.06 | 6.61 |
+| Shortfall / excess per seat (lots) | 4.07 / 2.99 | 3.93 / 2.68 |
+| Episode taker lots per seat | 700 | 825 |
+| Episode slippage per seat | 2,677 | 3,182 |
+| Ticks per taker lot | 3.824 | 3.852 |
+| Final 20 steps aiming at target | 14.14% | 23.47% |
+| Final 20 steps round-tripped market lots per seat | 10.36 | 12.61 |
+
+Round trips count the smaller of buy and sell fills. F's 18.9% higher
+slippage accompanied 17.9% higher volume. **Stage 2 remains failed.**
+Frozen F produced streaks of four and three on seeds 1 and 4 respectively,
+while frozen E produced none. Replay streaks cannot advance a training run.
+The actual F training history had 19 qualifying batches and no advances.
+
+### Seed 0 and the final markets
+
+Crossing all eight trained F policies with all eight final market batches
+gave the same ranking at the bottom for every policy. Seed 0's markets
+averaged 74.13%, versus 85.15–90.83% for the other batches. The seed 0 policy
+scored 66.68% there, compared with 75.20% for the other policies on that
+batch. It averaged 86.58% on the other seven batches, where the other
+policies averaged 88.20%. Both the market draw and the policy mattered.
+
+Of its 61 target seats, 11 finished flat or on the wrong side. In market 7
+(zero-based), targets of +10, −40, +10, +40 and +40 ended at 0, −10, −5,
+−10 and −8. While short in the last 20 steps, seats across this batch
+requested 107.2 lots toward the target on average, filled 11.5 of those,
+and requested 71.1 lots away. Requested volume includes repeated attempts.
+
+### What changed the outcome?
+
+These exploratory probes cover only the eight matched **final** batches.
+All retain F quotes. Direct sets desired inventory to the target during the
+last 20 steps. Guaranteed fills supply missing market lots off-book. The
+preference adds one to the target bin's score before greedy selection.
+
+| F probe | Seed 0 | Mean | ≥90% | Both checks |
+| --- | ---: | ---: | ---: | ---: |
+| Unchanged | 66.68% | 85.02% | 2 | 2 |
+| Preference | 67.50% | 85.00% | 1 | 1 |
+| Guaranteed fills | 78.28% | 86.87% | 2 | 2 |
+| Direct | 91.24% | 94.83% | 8 | 7 |
+| Direct with guaranteed fills | 100% | 100% | 8 | 7 |
+
+Direct also reduced mean slippage from 3,291 to 3,101 on the existing book.
+Seed 0 still missed the trade floor in one market. Guaranteed fills show
+remaining liquidity constraints even when the direction is right. These
+interventions change subsequent market states, so their effects need not add.
+
+### Seed 3 repeatability
+
+The original 85.71% and 2,680.47 slippage reproduced in the standard GPU
+evaluation and in the traced replay. Three further fresh GPU processes
+produced identical actions. Switching GPU matrix precision to `highest`
+gave 84.04% and 2,703.79. CPU actions matched that higher-precision run.
+The first difference occurred at step index 2, market 8, seat 4. With identical
+observations, ask bins 3 and 4 scored 0.714336 and 0.713902 by default, then
+0.714372 and 0.714711 at higher precision. The ordering flipped, and 25,958
+individual action components differed across the episode. This demonstrates
+numerical sensitivity. The earlier 83.76% remains unexplained. Keep the
+logged verdict and record device, JAX versions and precision in future runs.
+
+### Next experiment
+
+Test a training-only auxiliary loss on the inventory head for active target
+seats in the last 20 steps. Use the assigned target bin as the label, with a
+small predeclared weight on its cross-entropy alongside PPO. Leave greedy
+evaluation free to choose any legal inventory. This tests whether learning to
+aim directly closes the gap seen in the probes. The fixed preference alone
+did little. Retain B, the 0.05 charge, D, E, F and the registered gates.
+Track exact hits, overshoots, taker volume, slippage and the trade floor.
+Check reproducibility on the same device before comparing a new arm.
+
+From the package root, set RUNS to the parent of the two training directories
+and OUT to a fresh output directory. The paired CSV and aligned seat arrays
+come from the first command. The second produces the endpoint probes.
+Repeat the trace with `--highest` or `JAX_PLATFORMS=cpu` and distinct filenames.
+
+```sh
+python -m cda_selfplay.matched_execution --plan docs/stage2_plan.json --runs "$RUNS" --out "$OUT"
+python -m cda_selfplay.matched_execution --plan docs/stage2_plan.json --runs "$RUNS" --out "$OUT" --endpoints
+python -m cda_selfplay.decision_trace --plan docs/stage2_plan.json --run "$RUNS/stage2-option-f/out" --out "$OUT/default.npz"
+```
+

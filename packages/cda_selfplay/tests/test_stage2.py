@@ -159,6 +159,49 @@ def test_gap_quote_uses_position_after_partial_market_fill():
     assert int(plain[0].qty.sum()) == 2 * cfg.quote_size
 
 
+def test_matched_execution_separates_shortfall_overshoot_and_reversals():
+    import numpy as np
+
+    from cda_selfplay.matched_execution import seat_metrics
+
+    # Two steps. Buy 8 then sell 3, sell 12 then hold, or buy 10 in one fill.
+    trace = np.zeros((2, 3, 6), dtype=int)
+    trace[:, :, 2] = [[8, -12, 10], [-3, 0, 0]]
+    trace[:, :, 1] = trace[:, :, 2]
+    trace[1, :, 0] = trace[1, :, 3] = [8, -12, 10]
+    trace[:, :, 4] = [10, -10, 10]
+    out = seat_metrics(trace, np.array([10, -10, 10]), np.array([5, -12, 10]))
+    np.testing.assert_array_equal(out["completion"], [0.5, 1, 1])
+    np.testing.assert_array_equal(out["shortfall"], [5, 0, 0])
+    np.testing.assert_array_equal(out["excess"], [0, 2, 0])
+    np.testing.assert_array_equal(out["reverse_lots"], [3, 0, 0])
+
+
+def test_preference_probe_only_changes_live_inventory_and_can_be_overridden(monkeypatch):
+    from types import SimpleNamespace
+
+    import jax.numpy as jnp
+    import numpy as np
+
+    from cda_selfplay import matched_execution as replay
+
+    s = SimpleNamespace(
+        t=jnp.array([5]),
+        deadline=jnp.array([[25, 26, 5, 6, 7]]),
+        has_target=jnp.array([[True, True, True, False, True]]),
+    )
+    cfg = SimpleNamespace(relative_window=20, target_bins=3)
+    monkeypatch.setattr(replay.ppo, "action_anchor", lambda cfg, s: jnp.ones_like(s.deadline))
+    actions = jnp.tile(jnp.array([0, 2, 3]), (1, 5, 1))
+    scores = jnp.tile(jnp.array([0.6, 0.0, 0.0]), (1, 5, 1)).at[0, 4, 0].set(2.0)
+
+    def act(*args):
+        return actions, None, (scores,), None
+
+    result = replay.prefer_target(cfg, act)(None, s, None, True)[0]
+    np.testing.assert_array_equal(result, actions.at[0, 0, 0].set(1))
+
+
 def test_earlier_urgency_preserves_deadline_and_market_settings():
     import dataclasses
 

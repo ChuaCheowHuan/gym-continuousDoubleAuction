@@ -5463,3 +5463,10 @@ The market now limits quotes to the remaining target gap in the final 20
 steps through the deadline. The [six-run comparison](../packages/cda_selfplay/docs/stage2.md)
 records 85.0% mean final completion and 19 successful evaluations. No seed
 held the required three-evaluation streak.
+
+## 172. Matched Stage 2 execution replays (2026-12-19)
+
+The [paired comparison](../packages/cda_selfplay/docs/stage2.md) covers all
+160 evaluation keys, crosses final policies with market batches, and traces
+precision-sensitive decisions. Trained F averaged 86.65% versus 85.87% for
+frozen E with F quotes. Training and acceptance criteria remain unchanged.
