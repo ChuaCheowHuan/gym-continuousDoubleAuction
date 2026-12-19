@@ -1,6 +1,7 @@
 """Replay frozen phase-a policies. Run python -m cda_selfplay.diagnostic --help."""
 
 import argparse
+import dataclasses
 import hashlib
 import json
 from pathlib import Path
@@ -12,13 +13,19 @@ import numpy as np
 from . import config, market as mk, ppo, stage2
 
 
+def earlier_config(cfg, window):
+    if not 0 < cfg.urgency_window < window <= cfg.episode_len:
+        raise ValueError("Earlier urgency requires a longer window and an existing urgency input")
+    return dataclasses.replace(cfg, urgency_window=window)
+
+
 def backstop(cash, pos, seat, request, fill, enabled, ref):
     """External counterparty for residual market quantity, off tape, zero fees."""
     extra = jnp.where(enabled, request - fill, 0)
     return cash.at[seat].add(-ref * extra), pos.at[seat].add(extra)
 
 
-def make_replay(cfg, act, n, window):
+def make_replay(cfg, act, n, window, record_decision=False):
     size = cfg.learning_seats
 
     def step(s, a, force, liquid, protect):
@@ -39,7 +46,11 @@ def make_replay(cfg, act, n, window):
             return (c[0], cash, inventory) + c[3:], jnp.stack([pos, request, fill])
 
         (new, *_), (order, trace) = mk._step(cfg, s, a, probe)
-        return new, trace[jnp.argsort(order)[:size]]
+        trace = trace[jnp.argsort(order)[:size]]
+        if record_decision:
+            desired = jnp.take_along_axis(grid, a[:, :1], axis=1)
+            trace = jnp.concatenate([trace, s.pos[:size, None], desired], axis=1)
+        return new, trace
 
     @jax.jit
     def run(params, key, force, liquid, protect):
@@ -61,36 +72,63 @@ def main():
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--window", type=int, required=True)
+    parser.add_argument("--urgency-window", type=int, help="Training window for D checkpoints")
+    parser.add_argument("--earlier", type=int, help="Also replay with a longer urgency window")
+    parser.add_argument(
+        "--decisions", action="store_true", help="Control only with decision inventory"
+    )
     args = parser.parse_args()
     raw = args.plan.read_bytes()
     plan = json.loads(raw)
     summary = json.loads((args.run / "summary.json").read_text())
     assert hashlib.sha256(raw).hexdigest() == summary["plan_sha256"]
     cur = plan["curriculum"]
-    cfg = stage2.phase_config(cur["phases"][0], urgency_window=0)
+    cfg = stage2.phase_config(cur["phases"][0], urgency_window=args.urgency_window or 0)
     assert cfg.maker_fee_bps == cfg.taker_fee_bps == 0 and args.window > 0
-    init, _, act = ppo.make(cfg, config.load_ppo(**plan["ppo_overrides"]))
+    pcfg = config.load_ppo(**plan["ppo_overrides"])
+    init, _, act = ppo.make(cfg, pcfg)
     like = init(jax.random.PRNGKey(0))
-    replay = make_replay(cfg, act, cur["eval_episodes"], args.window)
+    replay = make_replay(cfg, act, cur["eval_episodes"], args.window, args.decisions)
+    modes = [
+        ("base", False, False, False),
+        ("liquid", False, True, False),
+        ("direct", True, False, False),
+        ("both", True, True, False),
+        ("guard", False, False, True),
+        ("protected", True, False, True),
+    ]
+    if args.decisions:
+        modes = modes[:1]
+    elif args.earlier is not None:
+        early = earlier_config(cfg, args.earlier)
+        early_act = ppo.make(early, pcfg)[2]
+        earlier = make_replay(cfg, early_act, cur["eval_episodes"], args.window)
+        modes.append(("earlier", False, False, False))
     args.out.mkdir(parents=True, exist_ok=True)
     for seed in plan["seeds"]:
         path = args.run / f"seed_{seed}" / "ckpt"
         ck = stage2._load_ckpt(str(path), like.params, like.opt_state)
         assert ck["phase"] == 0 and ck["iteration"] == cur["max_early_phase_iterations"]
         key = jax.random.fold_in(jax.random.PRNGKey(seed), ck["iteration"])
-        for mode, force, liquid, protect in [
-            ("base", False, False, False),
-            ("liquid", False, True, False),
-            ("direct", True, False, False),
-            ("both", True, True, False),
-            ("guard", False, False, True),
-            ("protected", True, False, True),
-        ]:
-            s, trace = replay(ck["params"], key, force, liquid, protect)
+        for mode, force, liquid, protect in modes:
+            run = earlier if mode == "earlier" else replay
+            s, trace = run(ck["params"], key, force, liquid, protect)
             completion, cost = stage2._target_metrics(s, cfg)
+            # Capturing the trace can change numerical decisions in compiled rollouts.
+            # Verify the reference and the timing comparison without instrumentation.
+            official = {}
+            if mode in ("base", "earlier"):
+                official = stage2.quick_eval(
+                    cfg,
+                    early_act if mode == "earlier" else act,
+                    stage2._to_jnp(ck["params"]),
+                    key,
+                    cur["eval_episodes"],
+                )
             if mode == "base":
                 last = ck["history"][-1]
-                np.testing.assert_allclose([completion, cost], [last["completion"], last["cost"]])
+                for metric in ("completion", "cost", "floor_ok"):
+                    np.testing.assert_allclose(official[metric], last[metric])
             np.savez_compressed(
                 args.out / f"{seed}_{mode}.npz",
                 trace=trace,
@@ -101,6 +139,10 @@ def main():
                 position=s.rec.deadline_pos,
                 window=args.window,
                 completion=completion,
+                cost=cost,
+                official_completion=official.get("completion", np.nan),
+                official_cost=official.get("cost", np.nan),
+                urgency_window=args.earlier if mode == "earlier" else cfg.urgency_window,
             )
             print(seed, mode, completion, flush=True)
 

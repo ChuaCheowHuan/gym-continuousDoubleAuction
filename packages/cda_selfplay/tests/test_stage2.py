@@ -80,6 +80,22 @@ def test_backstop_only_fills_residual_and_preserves_order_cap():
         assert float(new_cash[i]) == -1000 * expected
 
 
+def test_earlier_urgency_preserves_deadline_and_market_settings():
+    import dataclasses
+
+    from cda_selfplay import diagnostic
+
+    cfg = stage2.phase_config(TINY["curriculum"]["phases"][0], urgency_window=4)
+    early = diagnostic.earlier_config(cfg, 8)
+    assert early.urgency_window == 8
+    assert dataclasses.replace(early, urgency_window=4) == cfg
+    for window in (0, 4):
+        with pytest.raises(ValueError):
+            diagnostic.earlier_config(cfg, window)
+    with pytest.raises(ValueError):
+        diagnostic.earlier_config(dataclasses.replace(cfg, urgency_window=0), 8)
+
+
 def test_diagnostic_control_matches_market_and_intervention_is_deadline_scoped():
     import jax.numpy as jnp
     import numpy as np
@@ -107,6 +123,11 @@ def test_diagnostic_control_matches_market_and_intervention_is_deadline_scoped()
     np.testing.assert_array_equal(trace[:-1], 0)
     cap = cfg.max_market_order
     np.testing.assert_array_equal(forced.rec.deadline_pos, np.clip(forced.target, -cap, cap))
+    decisions = diagnostic.make_replay(cfg, flat, 2, 1, record_decision=True)
+    _, detailed = decisions(None, key, True, True, False)
+    np.testing.assert_array_equal(detailed[..., :3], trace)
+    np.testing.assert_array_equal(detailed[-1, ..., 3], 0)
+    np.testing.assert_array_equal(detailed[-1, ..., 4], forced.target)
 
 
 def test_the_packaged_curriculum_loads_and_rejects_unknown_keys(tmp_path):

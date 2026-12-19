@@ -376,3 +376,79 @@ later quotes undo progress. Test earlier urgency only if late execution is
 the bottleneck. Stage 3 stays on hold. The plan allows core fixes first, then
 up to two approved L3 research candidates, each counted separately.
 
+## 8. Option D execution replay (2026-12-19)
+
+**Keep D as the reference. Starting earlier helped modestly. The largest gain
+from a single intervention came from consistently choosing the assigned target.**
+The frozen D policies replayed their original 128 markets with 507 target seats.
+No training or gate change took place. Each row averages the eight seeds equally.
+See [the seed results](stage2_d_execution.csv).
+
+| Replay | Mean completion | Seeds at or above 90% |
+| --- | ---: | ---: |
+| D as trained | 72.7% | 0 |
+| Start urgency 40 steps before the deadline instead of 20 | 75.5% | 0 |
+| Guarantee market fills | 74.5% | 0 |
+| Suppress the adverse quote on the deadline step | 74.3% | 0 |
+| Direct inventory actions to the target on the existing book | 88.4% | 2 |
+| Direct actions and suppress the adverse deadline quote | 91.0% | 5 |
+| Direct actions and guarantee fills | 97.0% | 8 |
+
+The interventions follow section 4. Only the earlier replay changes the input
+ramp. It keeps the real deadlines fixed and uses the original weights. The other
+interventions use the original 20-step window. Orders change subsequent market
+states, so these effects cannot be added. None of these replays is a gate pass.
+
+**Timing.** With 20, 10 and 5 steps left, mean completion immediately before
+the seat's turn was 43.5%, 58.4% and 67.9% for D versus 63.4%, 72.4% and
+73.1% for the earlier ramp. The 19.8-point lead with 20 steps left shrank
+to 2.8 points at the deadline. Five seeds improved, three declined. Mean
+episode slippage rose from 2,553 to 2,632 tick-lots. This does not establish
+what retraining would do, but gives little evidence that timing is the primary
+constraint. No longer-window training arm was launched.
+
+**Orders and fills.** On the deadline turn, 351 seats were short. Of those,
+212 requested a trade toward the target, 117 away and 22 none. Of the 212,
+130 got no market fill, 34 got partial fills and 48 filled in full. This is a
+real constraint. Guaranteeing every requested market fill also executes trades
+in the wrong direction, so its modest net effect does not rule out thin depth.
+Directing orders improved all eight seeds. On top of that change, guaranteed
+fills added 8.5 points. The policy and available counterparties interact.
+
+**Quotes.** After the deadline market order, further trades reduced completion
+for 35 seats and increased it for 51. Across seeds, the mean fell from 72.8%
+to 72.7%. Suppressing just the adverse quote added 1.6 points in a separate
+replay. Neither result points to quotes as the main cause.
+
+**Control checks.** An initial instrumented seed 5 control returned 71.7%
+versus the saved 72.7%. The original evaluator reproduced the saved result.
+The completed run therefore also measured the control and earlier ramp with
+the original evaluator separately. All eight controls matched saved completion,
+slippage and floor, and all 16 traced completion and slippage values matched
+the separate evaluations. Excluding seed 5 leaves 72.7% versus 75.2%.
+The earlier discrepancy's cause remains unconfirmed.
+
+**Decision timing.** The [decision traces](stage2_d_decisions.csv) reproduced
+all control positions, requests and fills. Of the 117 wrong-way requests, 112
+had unchanged inventory between observation and turn. Already at observation,
+115 choices pointed away from the target, two requested no change and none
+pointed toward it. Stale inventory explains very little of this pattern.
+
+**Next decision.** Keep D as the reference and the judge fixed. Investigate
+how the desired-position action is learned. One candidate for a separate arm
+is a target-relative position choice near the deadline, where the neutral action
+means aiming at the assigned target. Preserve access to the full action grid
+and test execution costs and overshoot. No such policy was trained. Stage 3
+remains on hold.
+
+To reproduce, set RUN to D's checkpoint root and OUT to a fresh trace directory.
+The CSV uses the original evaluator for the two official columns. The other
+columns come from the traces. Synthetic fills have no comparable slippage.
+
+```sh
+python -m cda_selfplay.diagnostic --plan docs/stage2_plan.json --run "$RUN" --out "$OUT" --window 20 --urgency-window 20 --earlier 40
+python scripts/diagnostic_summary.py "$OUT"
+python -m cda_selfplay.diagnostic --plan docs/stage2_plan.json --run "$RUN" --out "$OUT-decisions" --window 20 --urgency-window 20 --decisions
+python scripts/diagnostic_summary.py "$OUT-decisions"
+```
+
