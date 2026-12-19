@@ -5424,3 +5424,10 @@ shows no improvement over B at iteration 1,000. All eight seeds stalled in phase
 
 The [matched observation probe](../packages/cda_selfplay/docs/stage2.md) compares
 target, countdown and risk sensitivity for frozen B and C policies on both histories.
+
+## 166. Stage 2 option D (2026-12-19)
+
+Added the deadline-weighted target gap to B's observations and disabled C's
+progress reward. The [four-run comparison and matched probe](../packages/cda_selfplay/docs/stage2.md)
+show improved deadline response and 72.7% mean final completion. All eight
+seeds stalled in phase a.

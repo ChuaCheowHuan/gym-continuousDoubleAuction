@@ -51,6 +51,8 @@ def test_response_changes_only_the_requested_observation():
     cfg = stage2.phase_config(TINY["curriculum"]["phases"][0], target_prob=1.0)
     s = mk.reset(cfg, jax.random.PRNGKey(7))
     obs = mk.observe(cfg, s)
+    old = stage2.phase_config(TINY["curriculum"]["phases"][0], target_prob=1.0, urgency_window=0)
+    np.testing.assert_allclose(response.with_urgency(cfg, mk.observe(old, s)), obs)
     for field, value, state in [
         ("target", -20, s._replace(target=s.target.at[:].set(-20))),
         ("remaining", 5, s._replace(deadline=s.deadline.at[:].set(5))),

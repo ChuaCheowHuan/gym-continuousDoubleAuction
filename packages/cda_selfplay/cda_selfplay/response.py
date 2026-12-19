@@ -51,6 +51,12 @@ def make_replay(cfg, act, n):
     return replay
 
 
+def with_urgency(cfg, obs):
+    """Insert D's feature into fixed phase-a observations from B or C."""
+    extended = jnp.concatenate([obs[..., :-17], jnp.zeros_like(obs[..., :1]), obs[..., -17:]], -1)
+    return change(cfg, extended, "remaining", jnp.rint(obs[..., -8] * cfg.episode_len))
+
+
 def make_probe(cfg):
     grid = mk.targets(cfg, cfg.position_cap)
 
@@ -120,6 +126,7 @@ def main():
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--runs", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--include-d", action="store_true", help="Also query D on B/C histories")
     args = parser.parse_args()
     raw = args.plan.read_bytes()
     plan = json.loads(raw)
@@ -130,6 +137,10 @@ def main():
     replay = make_replay(cfg, act, cur["eval_episodes"])
     probe, grid = make_probe(cfg)
     roots = {name: args.runs / f"stage2-option-{name}" / "out" for name in ("b", "c")}
+    if args.include_d:
+        d_cfg = stage2.phase_config(cur["phases"][0])
+        d_probe, _ = make_probe(d_cfg)
+        roots["d"] = args.runs / "stage2-option-d" / "out"
     for root in roots.values():
         summary = json.loads((root / "summary.json").read_text())
         assert summary["plan_sha256"] == hashlib.sha256(raw).hexdigest()
@@ -142,6 +153,8 @@ def main():
             for name, root in roots.items()
         }
         for source, ck in checks.items():
+            if source == "d":
+                continue  # Keep the same matched states as the original B/C probe.
             assert ck["phase"] == 0 and ck["iteration"] == cur["max_early_phase_iterations"]
             key = jax.random.fold_in(jax.random.PRNGKey(seed), ck["iteration"])
             end, obs = replay(ck["params"], key)
@@ -151,7 +164,11 @@ def main():
             )
             mask = np.asarray(end.has_target & (end.deadline - 1 + 128 <= cfg.episode_len))
             for policy, model in checks.items():
-                outputs = probe(model["params"], obs)
+                if policy == "d":
+                    assert model["phase"] == 0 and model["iteration"] == ck["iteration"]
+                    outputs = d_probe(model["params"], with_urgency(d_cfg, obs))
+                else:
+                    outputs = probe(model["params"], obs)
                 for row in measure(outputs, grid, mask, cfg.max_market_order):
                     rows.append(dict(seed=seed, source=source, policy=policy, **row))
             print(seed, source, mask.sum(), flush=True)

@@ -320,3 +320,59 @@ is zero. There are no order overrides. Compare with PR #450, B and C.
 The extra input changes the first layer's shape, so equal seeds do not imply
 identical initial weights. For B/C checkpoints use urgency_window zero.
 
+### Result on 2026-12-19
+
+**D failed Stage 2.** All eight seeds stalled after 1,000 iterations of phase a.
+The runner scores all six criteria 0/8 when no seed reaches phase c. That leaves
+actual retail-fee performance unmeasured. Commit `af11bb9` trained locally on
+the RTX 4060 in 65 minutes 39 seconds in one attempt. All four runs logged
+the section 1 plan digest. The [results](stage2_option_d_results.json),
+[ledger](stage2_arms.json) and [per-seed comparison](stage2_comparison.csv)
+record the outcome. All 640 evaluation records matched the seed histories.
+
+| Phase a measure | PR #450 | B | C | D |
+| --- | ---: | ---: | ---: | ---: |
+| Mean completion at iteration 1,000 | 19.1% | 49.4% | 49.3% | 72.7% |
+| Mean completion across evaluations | 19.1% | 40.4% | 42.4% | 65.6% |
+| Highest single evaluation | 33.7% | 55.9% | 55.4% | 84.7% |
+| Mean final slippage (tick-lots) | 2,336 | 2,443 | 2,506 | 2,553 |
+| Evaluations meeting the floor in all 16 markets | 131/160 | 139/160 | 140/160 | 137/160 |
+| Seeds advancing | 0/8 | 0/8 | 0/8 | 0/8 |
+
+D improved final completion on every matched seed against all three baselines.
+Relative to B, mean completion rose 23.3 percentage points and cumulative final
+slippage rose 4.5%. These totals do not measure cost per lot.
+
+### Did the signal change decisions?
+
+Yes. We reran section 6 with `--include-d`, querying D on the same B/C histories
+and recalculating its derived feature when the displayed gap or countdown changed.
+The previous B/C means reproduced within 0.00001. See [responses](stage2_response.csv).
+
+| Matched change | B order changed | C order changed | D order changed |
+| --- | ---: | ---: | ---: |
+| Target −40 to +40 | 63.27% | 61.68% | 89.04% |
+| Steps 20 to 1 | 0.13% | 0.00% | 52.75% |
+| Risk 10% to 90% of maximum | 9.20% | 9.23% | 10.35% |
+
+Among short seats the probability D assigned to a market order toward the target
+rose from 37.7% to 70.7% as time fell from 20 steps to one. These are intended
+orders on matched observations. They do not tell us what filled in D's markets.
+
+### Advancement and next step
+
+The 90% curriculum rule first appears in [Stage 0's L1.1 schedule](loops.md)
+at `7db7edc` (PR #442), before the Stage 2 plan. No calibration for that exact
+number was found. Each targeted seat contributes its signed deadline position
+divided by its signed target, clipped to [0, 1]. This gives equal weight to
+small and large targets and prevents overshoots from covering another seat's
+shortfall. The gate checks sustained execution as well as market activity.
+Only two of D's 160 evaluations reached 80%, neither reached 85%. Even an 80%
+cutoff would not yield three consecutive successes in these histories.
+
+Keep D as the diagnostic reference. Before another training arm, replay D's
+own trajectories to measure when orders begin, how much fills, and how often
+later quotes undo progress. Test earlier urgency only if late execution is
+the bottleneck. Stage 3 stays on hold. The plan allows core fixes first, then
+up to two approved L3 research candidates, each counted separately.
+
