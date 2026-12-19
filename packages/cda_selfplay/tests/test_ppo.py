@@ -82,13 +82,18 @@ def test_an_iteration_runs_and_changes_the_policy():
     assert ppo.features(r.params, obs).shape == (PCFG.n_envs, CFG.learning_seats, PCFG.hidden)
 
 
-def test_uncontrolled_seats_act_at_random_and_are_left_out_of_the_loss():
+@pytest.mark.parametrize("window", [0, 20])
+def test_uncontrolled_seats_act_at_random_and_are_left_out_of_the_loss(window):
+    cfg = cfgmod.load(episode_len=16, relative_window=window)
     controlled = (True,) + (False,) * (CFG.learning_seats - 1)
-    init, iterate, act = ppo.make(CFG, PCFG, controlled)
+    init, iterate, act = ppo.make(cfg, PCFG, controlled)
     r = init(jax.random.PRNGKey(4))
-    # A network that always picks bin 0 shows up only in the controlled seat.
+    # Decreasing scores prefer legal bin 0 for every target, even when the
+    # most negative raw offset is outside the allowed range.
     params = jax.tree.map(lambda x: x, r.params)
-    params["pi"][-1]["b"] = params["pi"][-1]["b"].at[0].set(1e6)
+    layer = params["pi"][-1]
+    layer["w"] = jnp.zeros_like(layer["w"])
+    layer["b"] = -jnp.arange(layer["b"].size, dtype=jnp.float32)
     acts, *_ = act(params, r.states, jax.random.PRNGKey(5), greedy=True)
     assert bool(jnp.all(acts[:, 0, 0] == 0))
     assert float(jnp.mean(acts[:, 1:, 0] == 0)) < 0.5
