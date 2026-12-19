@@ -97,9 +97,11 @@ whichever app you are.
 
 ## Skills
 
-Project skills are in `.agents/skills/`, which Codex reads. `.claude/skills/` is a copy for Claude
-Code: never edit it. After changing a skill run `python tools/sync_skills.py` and commit both
-folders (`test_sync_skills` fails when they differ). The full proposal, with the ones not yet built,
+Project skills are in `.agents/skills/`, which Codex reads; `.claude/skills/` is a copy for Claude
+Code. Both apps create and edit a repository skill only in `.agents/skills/`, then run
+`python tools/sync_skills.py` and commit both folders. Never create or edit one in `.claude/skills/`,
+even where a tool puts it there by default. The script stops without copying if that folder holds
+work `.agents/skills/` does not, and `test_sync_skills` fails when the two differ. The full proposal, with the ones not yet built,
 is `docs/27_agent_skills.md`.
 
 ## Files outside the repository
