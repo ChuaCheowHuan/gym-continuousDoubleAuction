@@ -128,7 +128,8 @@ Counts re-measured with `--collect-only`.
 | `test_compare.py` | 20 | The encoder comparison driver's aggregation: means and standard deviations across seeds, the separation rule and its three-seed floor, the rendered table and its caveats; `--set` coerces a fractional `tick_size` to float and names the field on an unparseable scalar (#355) |
 | `test_export.py` | 20 | `train.export`'s pure half: which module is the winner, the no-champion and foreign-layout messages, and what the written record carries (docs/26 §26.9.2) |
 | `test_lint.py` | 4 | The package, `tools/` and the skill scripts are ruff-clean under the `pyproject.toml` rule set (`F`, `E9`, `B`, `PLE`, `SIM115`, `RUF012`, `RUF013`), and the lint reaches the directories it claims to; any message fails the suite (S4-6, #249, #360); no test puts a working-directory-relative path on `sys.path` (#341) |
-| `test_links.py` | 8 | `tools/check_links.py` reports no broken link in the docs, the skills and the repo files they name (#250) |
+| `test_links.py` | 9 | `tools/check_links.py` reports no broken link in the docs, `AGENTS.md`, `CLAUDE.md`, the skills and the repo files they name (#250) |
+| `test_sync_skills.py` | 4 | `CLAUDE.md` only imports `AGENTS.md`; `.claude/skills` is in step with `.agents/skills` (`tools/sync_skills.py --check`); an edited skill is reported, then copied whole; a skill only in `.claude/skills` is reported and kept |
 | `test_pnl_split_and_markouts.py` | 39 | Realised and unrealised P&L against the NAV identity in random play, fill counters, forced fills excluded, mark-outs, and the callback and config wiring (#286) |
 | `test_composition.py` | 23 | Reward, episode status, info and liquidation as composed components: out of the MRO, usable alone with explicit inputs, the env's old attributes still forwarded, and `SharedState` / `AccountState` naming real attributes (#152) |
 | `test_trade_history.py` | 16 | The recent-trade block (`trade_history`, [05](05_observation_space.md) §3.6): off by default with the width unchanged, placed before the private block with the mask still the tail, empty at reset, the newest print equal to the last tape entry and shared by every agent, ageing on a quiet step, keeping the newest N and clearing on reset, no clipping under random play, every refused length, `ObsLayout` reading past it, the layout stamp, and `TrainConfig` |
@@ -172,7 +173,7 @@ Counts re-measured with `--collect-only`.
 | `test_local_ci.py` | 24 | `tools/local_ci.py`, the pre-push local CI (§7): gym-CDA's checks run on every push, a package's when its folder, its workflow or `.gitmodules` changes (cda_cbp also when cda_jepa changes; cda_rsi when its folder or a package it installs changes), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, and a branch deleted from the checkout is pruned from the test clone, and a gym-CDA change runs every package; a worktree is cloned and fetched from its own git dir, through `/mnt/<drive>` in WSL (#437) |
 | `test_dev_env.py` | 6 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): every package under `packages/` is installed, all editable in one pip call with the lock file, the lock file's torch line left out, the CPU and CUDA torch builds, and pip's cache off with git checking out LF |
 | `test_pins.py` | 9 | Each pin has one value (CONTRIBUTING §3): torch read from `requirements-lock.txt` by the workflows and `tools/` (and the same in the Docker image), ruff and pyflakes pinned to one version each, the same mypy for gym-CDA and cda_cbp, the local CI's `--ci-pins` refs equal to the workflows' pinned jobs, and cda_cbp's CI pin equal to its `gymcda` extra |
-| **unit total** | **2,286** | |
+| **unit total** | **2,291** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -1036,8 +1037,19 @@ in §8:
 python -m pytest gym_continuousDoubleAuction/test -q --ignore=gym_continuousDoubleAuction/test/integration --cov
 ```
 
-A second job, **`packaging`**, covers what none of those can see: what a *user* gets from
-`pip install`. Every step above installs the full `requirements.txt` from a checkout, so none of them would
+Two more jobs run beside it on every pull request:
+
+- **`lint`** runs `ruff format --check .` and `ruff check` over the whole repository in under a
+  minute. cda_cbp, cda_disco_rl and cda_rsi select no ruff rules, so they are held to pyflakes'
+  (`--select F`), the standard of their own workflows.
+- **`selfplay`** runs `packages/cda_selfplay/tests` on CPU JAX. The package has no
+  `pyproject.toml` yet, so it has no workflow of its own, and nothing ran its tests before.
+  `tools/local_ci.py` does not run this job.
+
+No job calls an AI service: a review by Claude Code or Codex is a comment, never a check.
+
+The **`packaging`** job covers what none of the others can see: what a *user* gets from
+`pip install`. The `test` job installs the full `requirements.txt` from a checkout, so it would not
 notice a dependency missing from `install_requires` or a config file missing from the wheel
 ([29](29_fixed_issues.md#s3-6--install_requires-does-not-match-the-imports-verified-fixed) S3-6, S3-18). The job builds the wheel, asserts it
 carries `config/*.json`, installs it into a clean venv, and — from a directory with no checkout in
@@ -1058,8 +1070,8 @@ and cda_disco_rl from the same commit, as it offers them as an encoder and as me
 ### Local CI before a push
 
 `tools/local_ci.py`, run by `.githooks/pre-push` once a clone has `git config core.hooksPath
-.githooks`, runs the CI of what a push changes before it leaves the machine. gym-CDA's two jobs
-above run on every push, as `tests.yml` does. Each package under `packages/` runs the steps of its
+.githooks`, runs the CI of what a push changes before it leaves the machine. gym-CDA's `test` and
+`packaging` jobs above run on every push, as `tests.yml` does. Each package under `packages/` runs the steps of its
 own workflow when its folder, its workflow, `.gitmodules` or gym-CDA's own code changes, as their
 `paths` filters do. cda_cbp also runs when cda_jepa changes, since its tests install it, and
 cda_rsi when one of the three packages it installs changes.

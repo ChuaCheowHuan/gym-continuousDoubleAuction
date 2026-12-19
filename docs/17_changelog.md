@@ -5376,3 +5376,18 @@ trading, and the observation carried order flow only as per-frame sums.
 - `packages/cda_selfplay`: the Stage 2 runner (`stage2.py`, `scripts/stage2.py`; resumable, with checkpoints as npz plus JSON), the L1.1 curriculum (`config/curriculum.json`), and the frozen plan `docs/stage2_plan.json` (sha-256 96056d5c…), committed before training. Three tests (69 in the package).
 - **The run failed** (`docs/stage2.md` section 2, `docs/stage2_results.json`): all 8 seeds stalled in curriculum phase a, with need-driven target completion at 0.14 to 0.34 against the 0.9 needed to advance, so no seed reached the judged phase. Diagnosis, to be confirmed: the per-step inventory penalty outweighs the one-step target penalty, so staying flat beats meeting a target. Core fixes come next, each a counted arm reported to the owner first.
 
+## 160. One set of agent files for Claude Code and Codex (2026-12-19)
+
+- **`AGENTS.md` holds the rules; `CLAUDE.md` is the one line `@AGENTS.md`.** Either app may build a
+  task while the other reviews it, so no rule may live where only one of them looks. Rules 1 to 8
+  keep their numbers, so text citing "CLAUDE.md rule N" still holds. New sections: the roles
+  (`claude/*` and `codex/*` branches, the builder named on the PR, the reviewer only comments, the
+  owner merges), no skill, plugin or MCP server installed without asking the owner,
+  avoiding clashes between open PRs, what to run before a push, the folder outside
+  the repository, and review rules. The packages' own `CLAUDE.md` files are unchanged.
+- **The project skills moved to `.agents/skills/`**, where Codex looks. `tools/sync_skills.py` copies
+  them to `.claude/skills/`, and `test_sync_skills.py` (4 tests) fails when the two differ.
+  `check_links.py` reads `AGENTS.md` (+1 test). Unit total 2,286 to 2,291.
+- **`tests.yml` gains two jobs on every pull request:** `lint` (ruff over the whole repository) and
+  `selfplay` (cda_selfplay's 69 tests on CPU JAX, which no workflow ran). No job calls an AI
+  service.
