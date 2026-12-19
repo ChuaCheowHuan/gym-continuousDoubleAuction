@@ -147,7 +147,7 @@ class State(NamedTuple):
 
 
 def obs_dim(cfg: MarketConfig) -> int:
-    return 2 * cfg.depth_levels + 4 + 3 * cfg.tape_len + 17
+    return 2 * cfg.depth_levels + 4 + 3 * cfg.tape_len + 17 + int(cfg.urgency_window > 0)
 
 
 def action_dims(cfg: MarketConfig):
@@ -304,6 +304,13 @@ def ref_price(book: jb.Book, last, tick=1):
     return (jnp.round(ref / tick) * tick).astype(jnp.int32)
 
 
+def urgent_gap(window, gap, limit, remaining, has_target):
+    """Signed gap in market orders, ramping up to full weight on the deadline step."""
+    live = has_target & (remaining > 0) & (remaining <= window)
+    weight = (window + 1 - remaining) / window
+    return jnp.where(live, jnp.clip(gap / limit, -1, 1) * weight, 0.0)
+
+
 def observe(cfg: MarketConfig, s: State):
     """[L, obs_dim] observations: the shared book and tape, then each seat's own block."""
     L = cfg.learning_seats
@@ -360,6 +367,15 @@ def observe(cfg: MarketConfig, s: State):
         ],
         axis=1,
     )
+    if cfg.urgency_window:
+        urgency = urgent_gap(
+            cfg.urgency_window,
+            s.target - s.pos[:L],
+            ep.max_market_order,
+            s.deadline - s.t,
+            s.has_target,
+        )
+        own = jnp.concatenate([urgency[:, None], own], axis=1)
     return jnp.concatenate([jnp.broadcast_to(shared, (L, shared.shape[0])), own], axis=1)
 
 

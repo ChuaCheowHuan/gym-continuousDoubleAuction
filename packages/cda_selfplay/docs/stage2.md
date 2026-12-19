@@ -308,3 +308,15 @@ numeric response by policy and pair, excluding counts and identifiers.
 python -m cda_selfplay.response --plan docs/stage2_plan.json --runs "$RUNS" --out response.csv
 ```
 
+## 7. Option D, registered before training on 2026-12-19
+
+One counted arm on seeds 0–7 from scratch with section 1's frozen plan, PPO,
+curriculum and six pass criteria. Relative to B, add one private observation.
+For a seat with 1 to 20 steps remaining, multiply its signed gap divided by
+the market order limit and clipped to [−1, 1] by (21 − steps remaining) / 20.
+Otherwise the feature is zero. Keep target-relative inventory risk through
+the deadline and the 0.05 per-lot deadline charge. C's progress coefficient
+is zero. There are no order overrides. Compare with PR #450, B and C.
+The extra input changes the first layer's shape, so equal seeds do not imply
+identical initial weights. For B/C checkpoints use urgency_window zero.
+

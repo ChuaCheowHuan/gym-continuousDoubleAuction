@@ -20,7 +20,17 @@ def change(cfg, obs, field, value):
         "remaining": (-8, cfg.episode_len),
         "risk": (-11, 1),  # fraction of risk_max
     }[field]
-    return obs.at[..., index].set(value / scale)
+    obs = obs.at[..., index].set(value / scale)
+    if cfg.urgency_window:
+        urgency = mk.urgent_gap(
+            cfg.urgency_window,
+            jnp.rint((obs[..., -9] - obs[..., -17]) * cfg.position_cap),
+            cfg.max_market_order,
+            jnp.rint(obs[..., -8] * cfg.episode_len),
+            obs[..., -10] > 0,
+        )
+        obs = obs.at[..., -18].set(urgency)
+    return obs
 
 
 def make_replay(cfg, act, n):
@@ -114,7 +124,7 @@ def main():
     raw = args.plan.read_bytes()
     plan = json.loads(raw)
     cur = plan["curriculum"]
-    cfg = stage2.phase_config(cur["phases"][0])
+    cfg = stage2.phase_config(cur["phases"][0], urgency_window=0)
     init, _, act = ppo.make(cfg, config.load_ppo(**plan["ppo_overrides"]))
     like = init(jax.random.PRNGKey(0))
     replay = make_replay(cfg, act, cur["eval_episodes"])

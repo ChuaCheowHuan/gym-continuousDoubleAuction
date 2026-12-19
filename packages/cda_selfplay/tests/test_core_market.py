@@ -197,9 +197,27 @@ def test_inventory_reference_and_deadline_charge(step):
     np.testing.assert_allclose(pnl - reward[:3], expected, atol=1e-6)
 
 
+def test_urgency_is_signed_clipped_and_only_live_in_final_twenty_steps():
+    assert CFG.progress_coefficient == 0 and CFG.target_penalty == 0.05
+    s = mk.reset(CFG, jax.random.PRNGKey(18))
+    s = s._replace(
+        t=jnp.int32(150),
+        deadline=150 + jnp.array([21, 20, 11, 1, 0, 1, 1, 1]),
+        has_target=jnp.arange(8) != 5,
+        target=jnp.array([30, 30, -10, -40, 30, 30, 10, 10]),
+        pos=s.pos.at[:8].set(jnp.array([0, 0, 0, 0, 0, 0, 15, 10])),
+        ep=s.ep._replace(max_market_order=jnp.int32(10)),
+    )
+    obs = mk.observe(CFG, s)
+    np.testing.assert_allclose(obs[:, -18], [0, 0.05, -0.5, -1, 0, 0, -0.5, 0])
+    b = cfgmod.load(urgency_window=0)
+    np.testing.assert_array_equal(np.delete(obs, -18, axis=1), mk.observe(b, s))
+    assert mk.obs_dim(CFG) == mk.obs_dim(b) + 1
+
+
 @pytest.mark.parametrize("remaining", [21, 20, 1, 0])
 def test_progress_uses_all_fills_in_last_twenty_steps(remaining):
-    cfg = cfgmod.load(random_order_prob_max=0.0)
+    cfg = cfgmod.load(random_order_prob_max=0.0, progress_coefficient=0.05)
     s = mk.reset(cfg, jax.random.PRNGKey(18))
     # Post bids, then sell into them. Both passive and active fills move inventory.
     actions = jnp.zeros((cfg.learning_seats, 3), dtype=jnp.int32)
@@ -221,6 +239,11 @@ def test_progress_uses_all_fills_in_last_twenty_steps(remaining):
     if 1 <= remaining <= 20:
         expected += 0.05 * (30 - gap)
     np.testing.assert_allclose(reward, expected, atol=1e-6)
+    d = cfgmod.load(random_order_prob_max=0.0)
+    b = cfgmod.load(random_order_prob_max=0.0, urgency_window=0)
+    np.testing.assert_array_equal(mk.step(d, s, actions)[1], mk.step(b, s, actions)[1])
+    if 1 <= remaining <= 20:
+        np.testing.assert_allclose(reward - mk.step(d, s, actions)[1], 0.05 * (30 - gap), atol=1e-6)
     untargeted = s._replace(has_target=jnp.zeros_like(s.has_target))
     plain = mk.step(cfg, untargeted, actions)[1]
     np.testing.assert_allclose(plain, pnl - s.risk * pos**2, atol=1e-6)

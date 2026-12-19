@@ -68,6 +68,7 @@ class MarketConfig:
     target_penalty: float
     progress_coefficient: float
     progress_window: int
+    urgency_window: int
     deadline_min_frac: float
     maker_fee_bps: float
     taker_fee_bps: float
@@ -121,6 +122,7 @@ class MarketConfig:
         check("target_penalty", self.target_penalty >= 0)
         check("progress_coefficient", 0 <= self.progress_coefficient <= 1e3)
         check("progress_window", type(self.progress_window) is int and self.progress_window > 0)
+        check("urgency_window", type(self.urgency_window) is int and self.urgency_window >= 0)
         check("deadline_min_frac", 0 < self.deadline_min_frac <= 1)
         check("maker_fee_bps", 0 <= self.maker_fee_bps <= 1000)
         check("taker_fee_bps", 0 <= self.taker_fee_bps <= 1000)

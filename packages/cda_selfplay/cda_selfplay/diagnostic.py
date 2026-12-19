@@ -67,7 +67,7 @@ def main():
     summary = json.loads((args.run / "summary.json").read_text())
     assert hashlib.sha256(raw).hexdigest() == summary["plan_sha256"]
     cur = plan["curriculum"]
-    cfg = stage2.phase_config(cur["phases"][0])
+    cfg = stage2.phase_config(cur["phases"][0], urgency_window=0)
     assert cfg.maker_fee_bps == cfg.taker_fee_bps == 0 and args.window > 0
     init, _, act = ppo.make(cfg, config.load_ppo(**plan["ppo_overrides"]))
     like = init(jax.random.PRNGKey(0))
