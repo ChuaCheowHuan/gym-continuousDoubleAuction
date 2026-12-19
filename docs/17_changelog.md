@@ -5450,3 +5450,9 @@ All eight seeds stalled in phase a.
 The [frozen replays](../packages/cda_selfplay/docs/stage2.md) separate taker
 volume from cost per lot, measure overshoot and passive fills, and repeat the
 evaluation batches with each final policy held fixed.
+
+## 170. Option F quote sizing replay (2026-12-19)
+
+The [frozen E comparison](../packages/cda_selfplay/docs/stage2.md) tests
+limiting quotes to the remaining target gap and measures depth and fills.
+Training, the default market behavior and the judge remain unchanged.

@@ -80,6 +80,55 @@ def test_backstop_only_fills_residual_and_preserves_order_cap():
         assert float(new_cash[i]) == -1000 * expected
 
 
+@pytest.mark.parametrize("remaining", [21, 20, 1, 0])
+def test_gap_quotes_only_limit_live_targets(remaining):
+    import jax.numpy as jnp
+    import numpy as np
+
+    from cda_selfplay import diagnostic, market as mk
+
+    cfg = stage2.phase_config(TINY["curriculum"]["phases"][0], random_order_prob_max=0.0)
+    s = mk.reset(cfg, jax.random.PRNGKey(8))
+    s = s._replace(
+        t=jnp.int32(1),
+        deadline=jnp.full_like(s.deadline, remaining + 1),
+        has_target=jnp.arange(8) != 7,
+        target=jnp.array([30, 30, 30, -30, -30, -30, 20, 30]),
+    )
+    rule = diagnostic.gap_quote_rule(s, 20)
+    pos = jnp.array([28, 30, 33, -28, -30, -33, 0, 28])
+    bid = rule(jnp.arange(8), pos, 5, 1)
+    ask = rule(jnp.arange(8), pos, 5, -1)
+    if 1 <= remaining <= 20:
+        np.testing.assert_array_equal(bid, [2, 0, 0, 0, 0, 3, 5, 5])
+        np.testing.assert_array_equal(ask, [0, 0, 3, 2, 0, 0, 0, 5])
+    else:
+        np.testing.assert_array_equal(bid, 5)
+        np.testing.assert_array_equal(ask, 5)
+    assert int(rule(0, 28, 0, 1)) == 0
+
+
+def test_gap_quote_uses_position_after_partial_market_fill():
+    import jax.numpy as jnp
+
+    from cda_selfplay import book, diagnostic, market as mk
+
+    cfg = stage2.phase_config(TINY["curriculum"]["phases"][0], target_prob=1.0)
+    s = mk.reset(cfg, jax.random.PRNGKey(9))
+    s = s._replace(pos=s.pos.at[0].set(25), target=s.target.at[0].set(30))
+    resting = book.submit(s.book, book.ASK, book.LIMIT, 1001, 3, 1)[0]
+    carry = (resting, s.cash, s.pos, s.fees_paid, s.last, s.tape, s.trades, s.rec)
+    action = jnp.array([8, 1, 1])
+    result, _ = mk._learner_turn(
+        cfg, s.ep, carry, 0, action, 1000, None, diagnostic.gap_quote_rule(s, 20)
+    )
+    assert int(result[2][0]) == 28
+    assert int(result[0].qty[book.BID].sum()) == 2
+    assert int(result[0].qty[book.ASK].sum()) == 0
+    plain, _ = mk._learner_turn(cfg, s.ep, carry, 0, action, 1000, None)
+    assert int(plain[0].qty.sum()) == 2 * cfg.quote_size
+
+
 def test_earlier_urgency_preserves_deadline_and_market_settings():
     import dataclasses
 

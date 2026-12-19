@@ -10,7 +10,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from . import config, market as mk, ppo, stage2
+from . import config, instruments, market as mk, ppo, stage2
 
 
 def earlier_config(cfg, window):
@@ -25,7 +25,21 @@ def backstop(cash, pos, seat, request, fill, enabled, ref):
     return cash.at[seat].add(-ref * extra), pos.at[seat].add(extra)
 
 
-def make_replay(cfg, act, n, window, record_decision=False, detailed=False, guard_window=False):
+def gap_quote_rule(s, window):
+    """Only shrink proposed quotes. Use the position at submission, after earlier fills."""
+    remaining = s.deadline - s.t
+    live = s.has_target & (remaining > 0) & (remaining <= window)
+
+    def limit(seat, pos, qty, direction):
+        room = direction * (s.target[seat] - pos)
+        return jnp.where(live[seat], jnp.clip(room, 0, qty), qty)
+
+    return limit
+
+
+def make_replay(
+    cfg, act, n, window, record_decision=False, detailed=False, guard_window=False, gap_quotes=False
+):
     size = cfg.learning_seats
 
     def step(s, a, force, liquid, protect):
@@ -35,7 +49,7 @@ def make_replay(cfg, act, n, window, record_decision=False, detailed=False, guar
         idx = jnp.argmin(jnp.abs(grid - s.target[:, None]), axis=1)
         a = a.at[:, 0].set(jnp.where(live & force, idx, a[:, 0]))
         # Suppress the adverse quote on the last step or throughout the diagnostic window.
-        guard = live & protect & (guard_window | (remaining == 1))
+        guard = live & protect & (guard_window | (remaining == 1)) & (not gap_quotes)
         a = a.at[:, 1].set(jnp.where(guard & (s.target < 0), 0, a[:, 1]))
         a = a.at[:, 2].set(jnp.where(guard & (s.target > 0), 0, a[:, 2]))
 
@@ -45,7 +59,14 @@ def make_replay(cfg, act, n, window, record_decision=False, detailed=False, guar
             cash, inventory = backstop(c[1], c[2], seat, request, fill, enabled, ref)
             return (c[0], cash, inventory) + c[3:], jnp.stack([pos, request, fill])
 
-        (new, *_), (order, (trace, after_quotes)) = mk._step(cfg, s, a, probe)
+        rule = gap_quote_rule(s, window) if gap_quotes else None
+
+        def limit(seat, pos, qty, direction):
+            return jnp.where(protect, rule(seat, pos, qty, direction), qty)
+
+        (new, *_), (order, (trace, after_quotes)) = mk._step(
+            cfg, s, a, probe, limit if gap_quotes else None
+        )
         index = jnp.argsort(order)[:size]
         trace = trace[index]
         if record_decision or detailed:
@@ -53,6 +74,8 @@ def make_replay(cfg, act, n, window, record_decision=False, detailed=False, guar
             trace = jnp.concatenate([trace, s.pos[:size, None], desired], axis=1)
         if detailed:
             trace = jnp.concatenate([trace, after_quotes[index, None]], axis=1)
+        if gap_quotes:
+            return new, (trace, new.book.qty.sum(-1))
         return new, trace
 
     @jax.jit
@@ -80,6 +103,9 @@ def main():
     parser.add_argument("--relative-window", type=int, help="Training window for E checkpoints")
     parser.add_argument("--earlier", type=int, help="Also replay with a longer urgency window")
     parser.add_argument(
+        "--gap-quotes", action="store_true", help="Compare E with gap-limited quotes"
+    )
+    parser.add_argument(
         "--guard-window",
         action="store_true",
         help="Compare full-window quote protection with control",
@@ -103,7 +129,13 @@ def main():
     init, _, act = ppo.make(cfg, pcfg)
     like = init(jax.random.PRNGKey(0))
     replay = make_replay(
-        cfg, act, cur["eval_episodes"], args.window, detailed=True, guard_window=args.guard_window
+        cfg,
+        act,
+        cur["eval_episodes"],
+        args.window,
+        detailed=True,
+        guard_window=args.guard_window,
+        gap_quotes=args.gap_quotes,
     )
     modes = [
         ("base", False, False, False),
@@ -113,7 +145,9 @@ def main():
         ("guard", False, False, True),
         ("protected", True, False, True),
     ]
-    if args.guard_window:
+    if args.gap_quotes:
+        modes = [modes[0], ("gap", False, False, True), ("directgap", True, False, True)]
+    elif args.guard_window:
         modes = [modes[0], ("window", False, False, True)]
     elif args.decisions:
         modes = modes[:1]
@@ -134,6 +168,11 @@ def main():
         for mode, force, liquid, protect in modes:
             run = earlier if mode == "earlier" else replay
             s, trace = run(ck["params"], key, force, liquid, protect)
+            liquidity = {}
+            if args.gap_quotes:
+                trace, depth = trace
+                rate, floor = instruments.trade_floor(s, cfg)
+                liquidity = dict(depth=depth, rate=rate, floor=floor, quoted=s.rec.quoted_q)
             completion, cost = stage2._target_metrics(s, cfg)
             # Capturing the trace can change numerical decisions in compiled rollouts.
             # Verify the reference and the timing comparison without instrumentation.
@@ -167,6 +206,7 @@ def main():
                 official_completion=official.get("completion", np.nan),
                 official_cost=official.get("cost", np.nan),
                 urgency_window=args.earlier if mode == "earlier" else cfg.urgency_window,
+                **liquidity,
             )
             print(seed, mode, completion, flush=True)
 

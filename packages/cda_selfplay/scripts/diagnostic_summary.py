@@ -29,6 +29,21 @@ def summarize(data, liquid):
 
     np.testing.assert_allclose(score(end), data["completion"])
     timing = {}
+    if "depth" in data:
+        depth = data["depth"]
+        timing["resting_lots"] = depth.sum(-1).mean()
+        timing["two_sided_share"] = (depth > 0).all(-1).mean()
+        timing["floor_passes"] = data["floor"].sum()
+        timing["median_fill_rate"] = np.median(data["rate"])
+        timing["non_target_quoted"] = data["quoted"][:, : has.shape[1]][~has].mean()
+        remaining = data["deadline"] - np.arange(len(depth))[:, None, None]
+        affected = (has & (remaining > 0) & (remaining <= window)).any(-1)
+        timing["affected_steps"] = affected.sum()
+        timing["affected_resting_lots"] = depth[affected].sum()
+        timing["affected_two_sided"] = (depth[affected] > 0).all(-1).sum()
+        other = affected[..., None] & ~has
+        timing["other_requested"] = np.abs(data["trace"][..., 1][other]).sum()
+        timing["other_filled"] = np.abs(data["trace"][..., 2][other]).sum()
     if trace.shape[-1] >= 5:
         observed, desired = trace[-1, :, 3:5].T
         wrong = short[-1] & (request[-1] * np.sign(target) < 0)

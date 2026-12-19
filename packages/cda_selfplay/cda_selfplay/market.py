@@ -428,7 +428,7 @@ def _apply(ep: EpisodeParams, c, side, kind, price, qty, seat, mid):
     return book, cash, pos, fees, last, tape, trades, rec
 
 
-def _learner_turn(cfg, ep, c, seat, action, ref, probe):
+def _learner_turn(cfg, ep, c, seat, action, ref, probe, quote_rule=None):
     book = jb.cancel_owner(c[0], seat)
     c = (book,) + c[1:]
     pos = c[2][seat]
@@ -444,9 +444,13 @@ def _learner_turn(cfg, ep, c, seat, action, ref, probe):
     offs = jnp.array(cfg.quote_offsets, jnp.int32) * ep.tick_size
     ob, oa = offs[action[1]], offs[action[2]]
     bid_qty = jnp.where(ob > 0, jnp.minimum(ep.quote_size, cap - pos), 0)
+    if quote_rule is not None:
+        bid_qty = quote_rule(seat, pos, bid_qty, 1)
     c = _apply(ep, c, jb.BID, jb.LIMIT, ref - ob, jnp.maximum(bid_qty, 0), seat, ref)
     pos = c[2][seat]
     ask_qty = jnp.where(oa > 0, jnp.minimum(ep.quote_size, cap + pos), 0)
+    if quote_rule is not None:
+        ask_qty = quote_rule(seat, pos, ask_qty, -1)
     c = _apply(ep, c, jb.ASK, jb.LIMIT, ref + oa, jnp.maximum(ask_qty, 0), seat, ref)
     both = ((bid_qty > 0) & (ask_qty > 0)).astype(jnp.float32)
     rec = c[7]
@@ -511,7 +515,7 @@ def step(cfg: MarketConfig, s: State, actions):
     return _step(cfg, s, actions, None)[0]
 
 
-def _step(cfg, s, actions, probe):
+def _step(cfg, s, actions, probe, quote_rule=None):
     """Optional evaluation hook after market execution, before the seat posts quotes."""
     L, S = cfg.learning_seats, cfg.n_seats
     ep = s.ep
@@ -523,7 +527,7 @@ def _step(cfg, s, actions, probe):
 
     def turn(c, seat):
         a = actions[jnp.minimum(seat, L - 1)]
-        c_learn, trace = _learner_turn(cfg, ep, c, seat, a, ref, probe)
+        c_learn, trace = _learner_turn(cfg, ep, c, seat, a, ref, probe, quote_rule)
         if probe is not None:
             trace = (trace, c_learn[2][seat])  # after any crossing quotes, before later fills
         c_rand = _random_turn(ep, c, seat, rkeys[seat], s.rand_p, ref)

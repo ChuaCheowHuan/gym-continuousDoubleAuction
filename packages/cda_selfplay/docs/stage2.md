@@ -582,3 +582,70 @@ for mode in base guard d; do python scripts/diagnostic_summary.py "$OUT/$mode" >
 python -m cda_selfplay.frozen_panels --plan "$plan" --run "$e" --out "$OUT/panels.csv"
 ```
 
+## 11. Option F replay with frozen E policies (2026-12-19)
+
+**Test F in training next.** F improved completion on 147 of 160 matched
+batches and raised the mean for every seed. No seed met the two early-phase
+conditions three times in a row. This replay did not train a policy, change
+the judge or advance Stage 2.
+
+During the final 20 steps through its deadline, a targeted seat can bid only
+when below its target and ask only when above it. Each new quote is limited to
+the smaller of the proposed quantity and the remaining gap at submission.
+At the target it posts neither side. This rule uses actual inventory after
+market fills. It never creates a quote or modifies the policy's market orders.
+Earlier resting quotes can still fill before the seat cancels them on its turn.
+
+### All 160 original batches
+
+Each final E policy replayed its 20 original batches of 16 phase a markets.
+The [paired rows](stage2_f_panels.csv) use frozen E as the control in both
+arms. The original column records historical training scores for context.
+All frozen controls matched section 10. These markets were reused.
+
+| Measure | E | E with F |
+| --- | ---: | ---: |
+| Mean completion | 81.31% | 85.87% |
+| Exact inventory matches out of 10,246 targets | 1,731 | 3,769 |
+| Overshoots | 4,195 | 3,897 |
+| Mean absolute error (lots) | 8.47 | 7.06 |
+| Mean cumulative slippage per target seat (tick-lots) | 2,717 | 2,677 |
+| Mean slippage per taker lot (ticks) | 3.816 | 3.824 |
+| Markets meeting the floor out of 2,560 | 2,542 | 2,543 |
+| Batches meeting both advancement conditions | 5 | 30 |
+| Longest streak within one seed | 1 | 2 |
+
+Means weight batches equally. Counts pool seats or markets. F reached 90%
+in 31 batches, one of which missed the floor. Seeds 2 and 4 each sustained
+two consecutive successes. The mean of the within-batch median fill rates
+fell from 19.80 to 19.32 per active learner per 50 steps.
+
+### Final-batch execution and liquidity
+
+Across the eight final batches, each control reproduced the archived E order
+trace. The [execution results](stage2_f_execution.csv) show completion rising
+from 81.2% to 88.1%, exact matches from 88 to 193 of 507, and overshoots
+falling from 207 to 204. Seats reaching full completion during the window
+then finishing short fell from 104 to 27. Both arms met the floor in 125 of
+128 markets. Mean cumulative slippage rose from 2,899 to 2,919 tick-lots here.
+
+On the 9,351 market steps with at least one live window, end-of-step resting
+depth fell from 38.09 to 35.54 lots (−6.7%). Both sides had resting orders
+on 32.66% versus 32.40% of these steps. Learners without targets filled
+40,289 of 352,329 requested market lots (11.4%) versus 41,158 of 346,480
+(11.9%). Less depth did not reduce their aggregate fill share in this sample.
+Monitor depth, quote participation and the maker census during any training run.
+
+A separate diagnostic (directgap) also forced the desired inventory to the
+target during the window. It reached 93.4% mean completion and 436 exact
+matches. This override is excluded from F and the 160-batch comparison.
+
+To reproduce from the package root, set E to the E checkpoint root and OUT
+to a fresh directory. Regular training and scoring still use E.
+
+```sh
+python -m cda_selfplay.diagnostic --plan docs/stage2_plan.json --run "$E" --out "$OUT" --window 20 --urgency-window 20 --relative-window 20 --gap-quotes
+python scripts/diagnostic_summary.py "$OUT"
+python -m cda_selfplay.frozen_panels --plan docs/stage2_plan.json --run "$E" --out "$OUT/panels.csv" --gap-window 20
+```
+
