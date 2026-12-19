@@ -123,11 +123,12 @@ def test_diagnostic_control_matches_market_and_intervention_is_deadline_scoped()
     np.testing.assert_array_equal(trace[:-1], 0)
     cap = cfg.max_market_order
     np.testing.assert_array_equal(forced.rec.deadline_pos, np.clip(forced.target, -cap, cap))
-    decisions = diagnostic.make_replay(cfg, flat, 2, 1, record_decision=True)
+    decisions = diagnostic.make_replay(cfg, flat, 2, 1, detailed=True)
     _, detailed = decisions(None, key, True, True, False)
     np.testing.assert_array_equal(detailed[..., :3], trace)
     np.testing.assert_array_equal(detailed[-1, ..., 3], 0)
     np.testing.assert_array_equal(detailed[-1, ..., 4], forced.target)
+    np.testing.assert_array_equal(detailed[-1, ..., 5], forced.rec.deadline_pos)
 
 
 def test_the_packaged_curriculum_loads_and_rejects_unknown_keys(tmp_path):

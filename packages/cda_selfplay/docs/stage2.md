@@ -507,3 +507,78 @@ against all 800 evaluation rows and saved histories. Each run logged the same
 section 1 plan digest. See [E's result](stage2_option_e_results.json) and
 the [arms ledger](stage2_arms.json).
 
+## 10. Frozen E execution and score variability (2026-12-19)
+
+**Keep E as the reference.** Order choices and liquidity interact. Giving
+every requested market order a fill moved completion only 0.15 percentage
+points. Directing inventory choices to the target on the existing book added
+6.30 points. Combining those changes added 15.12 points. These are diagnostic
+overrides on 128 original phase a markets, with no training or gate changes.
+All eight E controls reproduced final completion, floor and slippage.
+
+| Replay | Mean completion | Seeds ≥90% | Exact / 507 | Overshot / 507 | Mean absolute error (lots) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| E | 81.2% | 0 | 88 | 207 | 8.92 |
+| Guarantee market fills | 81.4% | 1 | 79 | 268 | 11.78 |
+| Suppress adverse quote at deadline | 83.5% | 0 | 103 | 230 | 8.84 |
+| Suppress it throughout final 20 steps | 86.6% | 2 | 122 | 256 | 8.85 |
+| Direct to target | 87.5% | 1 | 276 | 42 | 3.88 |
+| Direct and suppress adverse deadline quote | 90.8% | 5 | 329 | 47 | 3.15 |
+| Direct and guarantee fills | 96.3% | 8 | 405 | 24 | 0.91 |
+
+See the [paired replays](stage2_e_execution.csv) and [20-step quote test](stage2_e_window.csv).
+Means give equal weight to seeds. Counts pool seats. Overrides follow section 4.
+The adverse quote is an ask for a positive target or a bid for a negative one.
+Suppressing it can worsen overshoot. These interventions change later market
+states and cannot be treated as independent contributions or Stage 2 passes.
+
+**Orders and passive fills.** Of 227 seats short at the deadline turn, 181
+requested progress, 42 requested the opposite and four requested no change.
+Of the 181, 110 received no immediate market fill, 35 partial and 36 full.
+After the seat finished submitting orders, passive fills lowered completion
+for 47 seats and raised it for five. The mean fell from 82.77% to 81.20%.
+Over the last 20 steps, 104 seats reached full completion at a step end but
+finished short. This includes reversals by any mechanism. Overshoots receive
+full completion yet still incur the absolute-error charge. E overshot by
+1,695 lots in total. Full-window quote suppression increased that to 2,412.
+
+**Cost.** The [D comparison](stage2_d_cost.csv) uses seeds 0–4, 6 and 7.
+Their original D positions, requests and fills matched exactly. D seed 5's
+instrumented replay twice produced 71.72% versus the saved 72.74%, a discrepancy
+also seen in section 8. The cause is unresolved. Exclude it from both arms.
+Across the seven pairs, mean taker volume per target seat rose from 633.2
+to 739.6 lots (+16.8%) while mean slippage rose from 2,459 to 2,852 tick-lots
+(+16.0%). Dividing mean cost by mean volume gives 3.88 versus 3.86 ticks per lot.
+Including the divergent replay gives 3.90 versus 3.85. Volume explains the
+increase. The counter includes crossing limits and all episode steps, matching
+the cost numerator. Synthetic fills are excluded from cost comparisons.
+
+**Why peaks fade.** Only final weights survive. For each seed we held those
+weights fixed across the 20 original batches of 16 evaluation markets. The
+[frozen scores](stage2_e_panels.csv) averaged 81.3%. Within-seed standard
+deviations ranged from 3.9 to 5.6 percentage points. Five batches cleared
+both conditions. Each next batch fell below 90%, even without a policy update.
+Market variation can produce this pattern. It does not explain every historical
+peak. On the three original passing batches, the frozen scores were 82.1%,
+84.7% and 91.9% for seeds 1, 4 and 5 respectively. Only the last still passed
+the completion threshold. These are reused markets, not independent validation.
+
+**Next decision.** Test a quote rule that limits order size to the remaining
+gap and avoids moving away from the target once reached. First run it as a
+frozen replay and check available depth, exact hits, overshoot, slippage per
+lot and the trade floor. Broad quote suppression alone mainly raised the
+capped score. Any training arm needs its own registration. Stage 3 stays on hold.
+
+To reproduce, set RUNS to the directory containing the Stage 2 runs and OUT
+to a fresh directory. Use Python from the self-play package root.
+
+```sh
+plan=docs/stage2_plan.json
+e="$RUNS/stage2-option-e/out"
+python -m cda_selfplay.diagnostic --plan "$plan" --run "$e" --out "$OUT/base" --window 20 --urgency-window 20 --relative-window 20
+python -m cda_selfplay.diagnostic --plan "$plan" --run "$e" --out "$OUT/guard" --window 20 --urgency-window 20 --relative-window 20 --guard-window
+python -m cda_selfplay.diagnostic --plan "$plan" --run "$RUNS/stage2-option-d/out" --out "$OUT/d" --window 20 --urgency-window 20 --decisions --seeds 0 1 2 3 4 6 7
+for mode in base guard d; do python scripts/diagnostic_summary.py "$OUT/$mode" > "$OUT/$mode.csv"; done
+python -m cda_selfplay.frozen_panels --plan "$plan" --run "$e" --out "$OUT/panels.csv"
+```
+

@@ -29,8 +29,8 @@ def summarize(data, liquid):
 
     np.testing.assert_allclose(score(end), data["completion"])
     timing = {}
-    if trace.shape[-1] == 5:
-        observed, desired = trace[-1, :, 3:].T
+    if trace.shape[-1] >= 5:
+        observed, desired = trace[-1, :, 3:5].T
         wrong = short[-1] & (request[-1] * np.sign(target) < 0)
         already_wrong = (target - observed) * (desired - observed) < 0
         timing["away_unchanged_inventory"] = np.sum(wrong & (observed == pos[-1]))
@@ -39,6 +39,29 @@ def summarize(data, liquid):
         timing["away_previously_toward"] = np.sum(
             wrong & ((target - observed) * (desired - observed) > 0)
         )
+    if trace.shape[-1] == 6:
+        start = trace[..., 3]
+        own_end = trace[..., 5]
+        step_end = np.concatenate([start[1:], end[None]], axis=0)
+
+        # Passive fills can occur before cancellation and after posting new quotes.
+        def points(p):
+            return np.clip(p / target, 0, 1)
+
+        passive = points(pos) - points(start) + points(step_end) - points(own_end)
+        timing["passive_window"] = passive.sum(0).mean()
+        timing["passive_deadline"] = passive[-1].mean()
+        timing["after_quotes"] = score(own_end[-1])
+        timing["overshoot"] = np.sum(end / target > 1)
+        timing["excess_lots"] = np.maximum((end - target) * np.sign(target), 0).sum()
+        timing["mean_abs_error"] = np.abs(end - target).mean()
+        timing["ever_full_then_short"] = np.sum((points(step_end).max(0) == 1) & (points(end) < 1))
+    if "taker_q" in data:
+        lots = data["taker_q"][has].sum()
+        slip = data["slip"][has].sum()
+        np.testing.assert_allclose(slip / len(target), data["cost"], rtol=1e-6)
+        timing["taker_lots_per_seat"] = "" if liquid else lots / len(target)
+        timing["ticks_per_lot"] = "" if liquid or not lots else slip / lots
     if "urgency_window" in data:
         timing["urgency_window"] = int(data["urgency_window"])
         timing["slippage"] = "" if liquid else float(data["cost"])

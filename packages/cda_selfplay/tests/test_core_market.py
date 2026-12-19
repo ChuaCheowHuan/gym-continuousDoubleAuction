@@ -231,6 +231,8 @@ def test_progress_uses_all_fills_in_last_twenty_steps(remaining):
     end, reward, _, _ = mk.step(cfg, s, actions)
     pos = np.asarray(end.pos[: cfg.learning_seats])
     assert pos.min() < 0 < pos.max()
+    np.testing.assert_array_equal(end.rec.maker_q - end.rec.taker_q, end.pos)
+    assert end.rec.taker_q.sum() == end.rec.maker_q.sum() > 0
     gap = np.abs(-30 - pos)
     pnl = (mk.nav(end) - mk.nav(s))[: cfg.learning_seats] * cfg.reward_scale
     expected = pnl - s.risk * (gap if remaining > 0 else pos) ** 2

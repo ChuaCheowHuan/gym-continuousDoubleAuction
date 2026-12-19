@@ -88,6 +88,7 @@ class Record(NamedTuple):
     flow_q: jax.Array  # f32 [S, S]: contracts seat i bought from seat j (negative = sold)
     flow_n: jax.Array  # f32 [S, S]: notional seat i paid to seat j (negative = received)
     maker_q: jax.Array  # f32 [S]: contracts filled as the resting side
+    taker_q: jax.Array  # f32 [S]: gross executed quantity on the same orders as slip
     spread_cap: jax.Array  # f32 [S]: sum over passive fills of (price - mid) x side sold, x qty
     quoted_q: jax.Array  # f32 [S]: contracts posted as limit orders
     slip: jax.Array  # f32 [S]: taker cost, sum of (price - mid) x side bought, x qty
@@ -109,6 +110,7 @@ def empty_record(cfg: MarketConfig) -> Record:
         flow_q=jnp.zeros((S, S), jnp.float32),
         flow_n=jnp.zeros((S, S), jnp.float32),
         maker_q=z,
+        taker_q=z,
         spread_cap=z,
         quoted_q=z,
         slip=z,
@@ -416,6 +418,7 @@ def _apply(ep: EpisodeParams, c, side, kind, price, qty, seat, mid):
         .at[f.owner, seat]
         .add(-sgn * qf * px),
         maker_q=rec.maker_q.at[f.owner].add(qf),
+        taker_q=rec.taker_q.at[seat].add(tq),
         spread_cap=rec.spread_cap.at[f.owner].add((px - midf) * sgn * qf),
         quoted_q=rec.quoted_q.at[seat].add(
             jnp.where(go & (kind == jb.LIMIT), qty, 0).astype(jnp.float32)
@@ -521,6 +524,8 @@ def _step(cfg, s, actions, probe):
     def turn(c, seat):
         a = actions[jnp.minimum(seat, L - 1)]
         c_learn, trace = _learner_turn(cfg, ep, c, seat, a, ref, probe)
+        if probe is not None:
+            trace = (trace, c_learn[2][seat])  # after any crossing quotes, before later fills
         c_rand = _random_turn(ep, c, seat, rkeys[seat], s.rand_p, ref)
         is_learner = seat < L
         c_new = jax.tree.map(lambda x, y: jnp.where(is_learner, x, y), c_learn, c_rand)
