@@ -5,15 +5,16 @@ description: Branch, commit, push and open a PR in this repository the way it is
 
 # Branch, commit and open a PR
 
-The rules are CLAUDE.md rules 2, 4, 5 and 7 and `docs/CONTRIBUTING.md`. This is the order to
+The rules are AGENTS.md (Roles, Avoiding clashes, rules 2, 4, 5 and 7) and `docs/CONTRIBUTING.md`. This is the order to
 apply them in, with the mistakes already made once.
 
 ## Steps
 
-1. **Start from `origin/master`.** `git fetch origin`, then a new branch from `origin/master`
-   (`git switch -c claude/<topic> origin/master`), never on top of a merged PR. When another
+1. **Start from `origin/master`.** Check `gh pr list` for open PRs that change the same files, and
+   stop if one does. `<app>` below is `claude` or `codex`. `git fetch origin`, then a new branch from `origin/master`
+   (`git switch -c <app>/<topic> origin/master`), never on top of a merged PR. When another
    session is using the checkout, work in a worktree instead:
-   `git worktree add ../<dir> -b claude/<topic> origin/master`. Worktrees share the stash, so
+   `git worktree add ../<dir> -b <app>/<topic> origin/master`. Worktrees share the stash, so
    set work aside with a WIP commit, not `git stash`.
 2. **Keep temp files out of the tree.** pytest on Windows can leave `pytest-of-<user>` and
    `cda-rsi-mirror-*` folders in the working tree; pass `--basetemp=<dir>` under a path listed
@@ -36,13 +37,15 @@ apply them in, with the mistakes already made once.
    `tools/local_ci.py` for what it changes and takes minutes; run it in the background.
    A change under `.github/workflows/` is refused for a token without the `workflow` scope:
    leave the file alone and put the exact edit in the PR body for the owner to apply.
-8. **Open the PR** with `gh pr create`: what changed and why, each issue it closes
+8. **Open the PR** with `gh pr create`: first line `Builder: Claude Code` or
+   `Builder: Codex`, then what changed and why, what still needs a GPU run, each issue it closes
    (`Fixes #N`), the measured before and after (test counts, timings), anything not re-run as
    an unchecked box, and the session's PR attribution line. After a later push, update the
    counts in the description.
 
 ## Guardrails
 
-- Do not open a PR from a review unless asked (CLAUDE.md rule 8).
+- Never merge: Huan does.
+- Do not open a PR from a review unless asked (AGENTS.md rule 8).
 - A number the user names may be the wrong issue (S2-14 is #109, not #99): look it up.
 - Leave another session's branch and PR alone; never force-push a branch you did not create.

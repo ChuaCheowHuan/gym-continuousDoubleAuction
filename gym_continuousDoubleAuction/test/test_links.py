@@ -63,13 +63,18 @@ class TestTheCheckerItself:
         out = _run(root)
         assert out.returncode == 1 and "CLAUDE.md" in out.stdout
 
+    def test_agents_md_is_checked(self, tmp_path):
+        root = self._tree(tmp_path, "ok\n", **{"AGENTS.md": "[x](docs/nope.md)\n"})
+        out = _run(root)
+        assert out.returncode == 1 and "AGENTS.md" in out.stdout
+
     def test_contributing_md_is_checked(self, tmp_path):
         root = self._tree(tmp_path, "ok\n", **{"docs__CONTRIBUTING.md": "[x](nope.md)\n"})
         assert "docs/CONTRIBUTING.md" in _run(root).stdout
 
     def test_a_skill_file_is_checked(self, tmp_path):
         root = self._tree(
-            tmp_path, "ok\n", **{".claude__skills__demo__SKILL.md": "[x](../../../docs/nope.md)\n"}
+            tmp_path, "ok\n", **{".agents__skills__demo__SKILL.md": "[x](../../../docs/nope.md)\n"}
         )
         out = _run(root)
         assert out.returncode == 1 and "SKILL.md" in out.stdout

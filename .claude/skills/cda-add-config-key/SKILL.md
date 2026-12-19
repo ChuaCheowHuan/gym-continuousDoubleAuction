@@ -5,7 +5,7 @@ description: Add a new configurable value (an env or training knob), or turn a l
 
 # Add a config key
 
-Values live only in `config/*.json` (CLAUDE.md rule 1). Adding the fee keys once touched about
+Values live only in `config/*.json` (AGENTS.md rule 1). Adding the fee keys once touched about
 a dozen places by hand. `EnvSettings` (issue #257) has since cut that down, and this is what is
 left.
 
