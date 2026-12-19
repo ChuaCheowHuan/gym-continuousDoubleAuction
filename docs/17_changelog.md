@@ -5393,3 +5393,11 @@ trading, and the observation carried order flow only as per-frame sums.
 - **`tests.yml` gains two jobs on every pull request:** `lint` (ruff over the whole repository) and
   `selfplay` (cda_selfplay's 69 tests on CPU JAX, which no workflow ran). No job calls an AI
   service.
+
+## 161. A `handoff` skill, both ways between Claude Code and Codex (2026-12-19)
+
+- **New project skill `handoff`** (`.agents/skills/handoff/`, copied to `.claude/skills/`): the app
+  that stops writes `.handoff/<topic>.md` on its branch (goal, done, left, decisions, commands and
+  results, open questions), commits it with the work and pushes; the other checks the note against
+  the repository, takes the branch over and deletes the note before the merge. `AGENTS.md` (Roles)
+  says who owns the branch. No code or test changed, so no count moves.
