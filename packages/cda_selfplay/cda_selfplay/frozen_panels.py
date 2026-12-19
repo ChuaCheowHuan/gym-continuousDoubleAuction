@@ -28,6 +28,7 @@ def execution_metrics(s, cfg):
         floor_passes=int(floor.sum()),
         fill_rate=np.median(rate),
         ticks_per_lot=slip / lots if lots else np.nan,
+        taker_lots_per_seat=lots / len(pos) if len(pos) else np.nan,
     )
 
 
@@ -37,6 +38,11 @@ def main():
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument(
+        "--final-only", action="store_true", help="Only the saved checkpoint's batch"
+    )
+    windows = parser.add_mutually_exclusive_group()
+    windows.add_argument("--trained-gap-window", type=int, help="Window used to train F")
+    windows.add_argument(
         "--gap-window", type=int, help="Also test gap-limited quotes for this many steps"
     )
     args = parser.parse_args()
@@ -45,7 +51,7 @@ def main():
     summary = json.loads((args.run / "summary.json").read_text())
     assert summary["plan_sha256"] == hashlib.sha256(raw).hexdigest()
     cur = plan["curriculum"]
-    cfg = stage2.phase_config(cur["phases"][0], gap_quote_window=0)
+    cfg = stage2.phase_config(cur["phases"][0], gap_quote_window=args.trained_gap_window or 0)
     init, _, act = ppo.make(cfg, config.load_ppo(**plan["ppo_overrides"]))
     like = init(jax.random.PRNGKey(0))
 
@@ -65,13 +71,16 @@ def main():
         ck = stage2._load_ckpt(str(args.run / f"seed_{seed}" / "ckpt"), like.params, like.opt_state)
         assert ck["phase"] == 0 and ck["iteration"] == cur["max_early_phase_iterations"]
         for h in ck["history"]:
+            if args.final_only and h["iteration"] != ck["iteration"]:
+                continue
             key = jax.random.fold_in(jax.random.PRNGKey(seed), h["iteration"])
             s = play(ck["params"], key)
             completion, cost = stage2._target_metrics(s, cfg)
             floor = np.mean(instruments.trade_floor(s, cfg)[1])
             if h["iteration"] == ck["iteration"]:
                 np.testing.assert_allclose([completion, cost], [h["completion"], h["cost"]])
-            extra = {}
+                np.testing.assert_allclose(floor, h["floor_ok"])
+            extra = execution_metrics(s, cfg) if args.final_only else {}
             if args.gap_window is not None:
                 gap, _ = replay(ck["params"], key, False, False, True)
                 extra = execution_metrics(s, cfg)

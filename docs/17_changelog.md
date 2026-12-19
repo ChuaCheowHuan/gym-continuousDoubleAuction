@@ -5456,3 +5456,10 @@ evaluation batches with each final policy held fixed.
 The [frozen E comparison](../packages/cda_selfplay/docs/stage2.md) tests
 limiting quotes to the remaining target gap and measures depth and fills.
 Training, the default market behavior and the judge remain unchanged.
+
+## 171. Stage 2 training with option F (2026-12-19)
+
+The market now limits quotes to the remaining target gap in the final 20
+steps through the deadline. The [six-run comparison](../packages/cda_selfplay/docs/stage2.md)
+records 85.0% mean final completion and 19 successful evaluations. No seed
+held the required three-evaluation streak.

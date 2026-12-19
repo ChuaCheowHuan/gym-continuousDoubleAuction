@@ -660,3 +660,62 @@ unchanged. No forced targeting or synthetic liquidity. Compare the trained
 policies with E and all previous runs. The frozen E replay is a separate
 diagnostic. Setting gap_quote_window to zero restores E.
 
+### Result on 2026-12-19
+
+**Stage 2 failed.** F met both advancement conditions at 19 of 160
+evaluations, but no seed sustained three successes in a row. Every seed
+stalled in phase a after 1,000 iterations. The six criteria score 0/8 because
+the phase c judge was never reached. Retail-fee performance remains unknown.
+
+| Phase a measure | PR #450 | B | C | D | E | F |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mean completion at iteration 1,000 | 19.1% | 49.4% | 49.3% | 72.7% | 81.2% | 85.0% |
+| Mean completion across evaluations | 19.1% | 40.4% | 42.4% | 65.6% | 75.6% | 80.5% |
+| Best single evaluation | 33.7% | 55.9% | 55.4% | 84.7% | 91.0% | 96.1% |
+| Mean final slippage (tick-lots) | 2,336 | 2,443 | 2,506 | 2,553 | 2,899 | 3,291 |
+| Trade floor met in all 16 markets (out of 160) | 131 | 139 | 140 | 137 | 139 | 142 |
+| Both advancement conditions met (out of 160) | 0 | 0 | 0 | 0 | 3 | 19 |
+| Longest streak | 0 | 0 | 0 | 0 | 1 | 2 |
+
+F improved final completion on six of eight seeds versus E. Seven seeds
+reached 90% at least once. All 19 evaluations reaching 90% also met the
+trade floor. Seeds 1 and 4 each succeeded twice in a row, then scored 81%
+and 89% respectively with the floor still met. Removing the floor alone
+would have advanced no seeds.
+
+The RTX 4060 ran training commit `1d8e638` in 67 minutes 29 seconds in one
+attempt. The [six-run comparison](stage2_comparison.csv) was checked against
+all 960 evaluation rows and saved seed histories. Each run logged the same
+section 1 plan hash. See [F's verdict](stage2_option_f_results.json) and the
+[ledger](stage2_arms.json).
+
+### Did retraining help beyond the quote rule?
+
+These comparisons use only the eight final batches, 507 target seats in total.
+The middle column replays E's original weights with F's quote rule (section 11).
+
+| Measure | E | Frozen E with F quotes | Trained F |
+| --- | ---: | ---: | ---: |
+| Mean completion | 81.2% | 88.1% | 85.0% |
+| Exact hits | 88 | 193 | 226 |
+| Overshoots | 207 | 204 | 156 |
+| Mean absolute error (lots) | 8.92 | 6.98 | 7.08 |
+| Mean taker lots per target seat | 753 | 756 | 852 |
+| Mean slippage per taker lot (ticks) | 3.848 | 3.860 | 3.857 |
+
+Retraining increased exact hits and reduced overshoot, but left more seats
+short than the frozen intervention. The completion score caps overshoots
+at 100%. The 13.5% slippage increase over E accompanied 13.3% higher taker
+volume. These are means of seed-level quantities, including all episode steps.
+
+**Replay caveat.** The [execution details](stage2_trained_f_execution.csv)
+come from a batched JAX evaluation of the saved policies that matched the
+logged completion, slippage and floor on every seed. Separate replay attempts
+on seed 3 produced 83.76% versus the saved 85.71%. The cause remains unresolved.
+The verdict and training statistics above always use the original logs.
+
+**Next diagnostic.** Compare trained F with frozen E plus F quotes across the
+same 160 evaluation batches, checking shortfalls, exact matches and turnover.
+Investigate seed 0's 66.7% endpoint and the seed 3 discrepancy before deciding
+on another training change. Keep the acceptance criteria fixed.
+

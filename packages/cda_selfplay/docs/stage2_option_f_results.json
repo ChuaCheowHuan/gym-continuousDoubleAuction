@@ -1,0 +1,155 @@
+{
+  "plan_sha256": "96056d5caebbbb6b5dd5335940bbd20224e14744bfeca0bf5a3df9347a24d751",
+  "verdict": {
+    "criteria": {
+      "target_completion": {
+        "seeds_passed": 0,
+        "passed": false
+      },
+      "cost_falling": {
+        "seeds_passed": 0,
+        "passed": false
+      },
+      "inventories_bounded": {
+        "seeds_passed": 0,
+        "passed": false
+      },
+      "trade_floor": {
+        "seeds_passed": 0,
+        "passed": false
+      },
+      "stylized_facts": {
+        "seeds_passed": 0,
+        "passed": false
+      },
+      "census": {
+        "seeds_passed": 0,
+        "passed": false
+      }
+    },
+    "passed": false,
+    "per_seed": [
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": false,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": false,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": false,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": false,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": false,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": false,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": false,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": false,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      }
+    ]
+  },
+  "random_baseline": {
+    "presence": {
+      "maker": 0.0,
+      "informed": 0.6730769230769231,
+      "executor": 0.71875
+    }
+  },
+  "seeds": [
+    {
+      "seed": 0,
+      "stalled": true,
+      "iterations": 1000,
+      "phase_reached": "a"
+    },
+    {
+      "seed": 1,
+      "stalled": true,
+      "iterations": 1000,
+      "phase_reached": "a"
+    },
+    {
+      "seed": 2,
+      "stalled": true,
+      "iterations": 1000,
+      "phase_reached": "a"
+    },
+    {
+      "seed": 3,
+      "stalled": true,
+      "iterations": 1000,
+      "phase_reached": "a"
+    },
+    {
+      "seed": 4,
+      "stalled": true,
+      "iterations": 1000,
+      "phase_reached": "a"
+    },
+    {
+      "seed": 5,
+      "stalled": true,
+      "iterations": 1000,
+      "phase_reached": "a"
+    },
+    {
+      "seed": 6,
+      "stalled": true,
+      "iterations": 1000,
+      "phase_reached": "a"
+    },
+    {
+      "seed": 7,
+      "stalled": true,
+      "iterations": 1000,
+      "phase_reached": "a"
+    }
+  ]
+}
