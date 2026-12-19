@@ -38,8 +38,8 @@ class TestCiSmokeRunIsDescribedAsCiRunsIt:
     def test_the_workflow_runs_the_defaults(self):
         assert self._ci_command() == "python gym_continuousDoubleAuction/CDA_rand.py"
 
-    def test_claude_md_quotes_the_command_ci_runs(self):
-        assert self._ci_command() in Path("CLAUDE.md").read_text(encoding="utf-8")
+    def test_agents_md_quotes_the_command_ci_runs(self):
+        assert self._ci_command() in Path("AGENTS.md").read_text(encoding="utf-8")
 
 
 class TestCiRunsTheIntegrationSuiteOnce:

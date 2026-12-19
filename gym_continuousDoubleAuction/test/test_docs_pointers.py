@@ -67,8 +67,8 @@ class TestDoc27DoesNotDescribeBuiltThingsAsMissing:
     def _built_skills():
         return sorted(
             d
-            for d in os.listdir(".claude/skills")
-            if os.path.isfile(f".claude/skills/{d}/SKILL.md")
+            for d in os.listdir(".agents/skills")
+            if os.path.isfile(f".agents/skills/{d}/SKILL.md")
         )
 
     @staticmethod
@@ -82,7 +82,7 @@ class TestDoc27DoesNotDescribeBuiltThingsAsMissing:
         skills = self._built_skills()
         assert skills
         for name in skills:
-            assert f".claude/skills/{name}/SKILL.md" in self._entry(text, name), name
+            assert f".agents/skills/{name}/SKILL.md" in self._entry(text, name), name
 
     def test_and_carries_no_second_copy_of_its_steps(self):
         text = Path(self.DOC).read_text(encoding="utf-8")

@@ -1,6 +1,6 @@
 """Seeded random play over a grid of market configs, checking the ledger every step.
 
-    python .claude/skills/cda-ledger-invariants/scripts/scan_ledger.py [--seeds 160] [--steps 80]
+    python .agents/skills/cda-ledger-invariants/scripts/scan_ledger.py [--seeds 160] [--steps 80]
 
 For each of {sequential, batch} x {fees 0, 100 bps} x {liquidation off, market_adl} it plays
 `--seeds` seeded episodes with uniformly random actions and checks, after every step:

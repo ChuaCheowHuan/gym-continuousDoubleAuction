@@ -43,9 +43,9 @@ On a CPU-only machine, install the CPU torch wheel first ([00_getting_started.md
 | **Config is the only source of values** | Values live in `config/*.json` and are read through `config_loader`. No literal defaults in Python. A new key goes in both `env_defaults.json` and `train_config.json`. Never edit `gym_continuousDoubleAuction/config/`: it is a gitignored build copy | [18_configuration.md](18_configuration.md) |
 | **Test first, and show it failing** | A fix lands with a regression test that fails on the previous source: `git stash push -- gym_continuousDoubleAuction/envs`, run the test, `git stash pop` | [10_testing.md](10_testing.md) |
 | **Atomic commits** | One fix per commit, in the order code, then tests, then docs | |
-| **Reproduce before you fix** | A claim from a review, a linter or a bot is reproduced on the current source before anything is built on it | [`cda-verify-finding`](../.claude/skills/cda-verify-finding/SKILL.md) |
+| **Reproduce before you fix** | A claim from a review, a linter or a bot is reproduced on the current source before anything is built on it | [`cda-verify-finding`](../.agents/skills/cda-verify-finding/SKILL.md) |
 | **History is append-only** | [16_verification_log.md](16_verification_log.md) and [17_changelog.md](17_changelog.md) record what was true when they were written. New facts get a new section; old ones are not edited to match the code | |
-| **Counts move together** | A new test file changes the unit total, the suite total, the code size in [14](14_perspective_ai_engineer.md) and the inventory in [10](10_testing.md) | [`cda-doc-sync`](../.claude/skills/cda-doc-sync/SKILL.md) |
+| **Counts move together** | A new test file changes the unit total, the suite total, the code size in [14](14_perspective_ai_engineer.md) and the inventory in [10](10_testing.md) | [`cda-doc-sync`](../.agents/skills/cda-doc-sync/SKILL.md) |
 
 ## 3. Check before you push
 
@@ -62,7 +62,7 @@ The suite also runs:
 - `pyflakes` over the package, `tools/` and the skill scripts, so an unused import fails;
 - `mypy` over `envs/`, which must have zero errors;
 - `ruff format --check .`;
-- the link checker, over `README.md` and `docs/`, `CLAUDE.md` and the skills.
+- the link checker, over `README.md` and `docs/`, `AGENTS.md`, `CLAUDE.md` and the skills.
 
 `pytest --cov` fails below the floor set in `pyproject.toml`.
 

@@ -12,11 +12,12 @@ needs checked into the repo (the helper scripts used in those passes lived in a 
 directory and were rewritten each time); **Guardrails** are the mistakes already made once.
 
 **Where things live.** This proposal stays here, in `docs/`, because it is read and linked like the
-other documents. A skill, once built, goes in `.claude/skills/<name>/SKILL.md`, the project-level
-location Claude Code loads from, and carries its own scripts in `.claude/skills/<name>/scripts/`.
+other documents. A skill, once built, goes in `.agents/skills/<name>/SKILL.md`, the project-level
+location Codex loads from, and carries its own scripts in `.agents/skills/<name>/scripts/`;
+`tools/sync_skills.py` copies it to `.claude/skills/`, where Claude Code looks.
 Only a script that several skills run lives outside them, in a top-level `tools/`: today that is
 the link checker (`cda-doc-sync` and `cda-branch-and-pr` run it, and `test_links.py` does in CI). The
-rules in §1 go in a root `CLAUDE.md`, which is loaded every session. When a skill exists, its entry
+rules in §1 go in a root `AGENTS.md`, which every session loads (`CLAUDE.md` imports it). When a skill exists, its entry
 below should shrink to a pointer to it.
 
 ---
@@ -25,7 +26,7 @@ below should shrink to a pointer to it.
 
 | # | Skill | Payoff | Effort | Why this position |
 |---|---|---|---|---|
-| 0 | **Built:** `CLAUDE.md` | high | 1 hour | Every skill below assumes it exists |
+| 0 | **Built:** `AGENTS.md` | high | 1 hour | Every skill below assumes it exists |
 | 1 | **Built:** `cda-doc-sync` | high | 1 day | Test counts and observation widths had drifted across more than a dozen files; the cheapest recurring chore to automate |
 | 2 | **Built:** `cda-verify-finding` | high | half a day | Of about 64 raw findings in the last full review, 24 were confirmed; the rest were false positives, unreachable, or already tracked |
 | 3 | **Built:** `cda-ledger-invariants` | high | 1 day | The only tool that found S2-14, S2-15 and the crossed-book bug; now a script and a procedure |
@@ -41,9 +42,10 @@ That is the repository's main maintenance cost, because [15](15_findings_and_rec
 
 ---
 
-## 1. First, a `CLAUDE.md`
+## 1. First, an `AGENTS.md`
 
-`CLAUDE.md` at the repository root is loaded every session, alongside `.claude/settings.json` and
+`AGENTS.md` at the repository root is loaded every session (by Claude Code through the one-line
+`CLAUDE.md`), alongside `.claude/settings.json` and
 a session-start hook that builds a Python 3.12 venv. It was built from a list in this section,
 each point from something that went wrong once; **the file is the current statement**, so it is
 not repeated here. Change it there.
@@ -54,7 +56,7 @@ not repeated here. Change it there.
 
 ### `cda-doc-sync`
 
-**Built:** [`.claude/skills/cda-doc-sync/SKILL.md`](../.claude/skills/cda-doc-sync/SKILL.md), with
+**Built:** [`.agents/skills/cda-doc-sync/SKILL.md`](../.agents/skills/cda-doc-sync/SKILL.md), with
 `scripts/facts.py` and `scripts/claims.py` beside it and the shared `tools/check_links.py`. Read the
 skill for the procedure; it is the one description of it.
 
@@ -68,7 +70,7 @@ documented nowhere ([#249](https://github.com/ChuaCheowHuan/gym-continuousDouble
 
 ### `cda-verify-finding`
 
-**Built:** [`.claude/skills/cda-verify-finding/SKILL.md`](../.claude/skills/cda-verify-finding/SKILL.md).
+**Built:** [`.agents/skills/cda-verify-finding/SKILL.md`](../.agents/skills/cda-verify-finding/SKILL.md).
 Read the skill for the procedure; it is the one description of it.
 
 **Evidence.** Of about 64 raw findings in the last full review, 22 issues were filed (some
@@ -84,7 +86,7 @@ skill exists to catch.
 
 ### `cda-ledger-invariants`
 
-**Built:** [`.claude/skills/cda-ledger-invariants/SKILL.md`](../.claude/skills/cda-ledger-invariants/SKILL.md),
+**Built:** [`.agents/skills/cda-ledger-invariants/SKILL.md`](../.agents/skills/cda-ledger-invariants/SKILL.md),
 with `scripts/scan_ledger.py`. Read the skill for the procedure; it is the one description of it.
 
 **Evidence.** Seeded random play found what no example test had: 11 and 29 overdrawn agent-steps of
@@ -96,7 +98,7 @@ rewritten each pass. Its first run as a skill (2026-11-08) was clean on every ro
 
 ### `cda-issue-triage`
 
-**Built:** [`.claude/skills/cda-issue-triage/SKILL.md`](../.claude/skills/cda-issue-triage/SKILL.md).
+**Built:** [`.agents/skills/cda-issue-triage/SKILL.md`](../.agents/skills/cda-issue-triage/SKILL.md).
 Read the skill for the procedure; it is the one description of it.
 
 It replaces the `cda-findings-sync` proposal. That one bulk-filed the register as issues (135 of
@@ -109,7 +111,7 @@ an agent, the decision comments, and the `agent` / `req_human` label (the label 
 
 ### `cda-add-config-key`
 
-**Built:** [`.claude/skills/cda-add-config-key/SKILL.md`](../.claude/skills/cda-add-config-key/SKILL.md).
+**Built:** [`.agents/skills/cda-add-config-key/SKILL.md`](../.agents/skills/cda-add-config-key/SKILL.md).
 Read the skill for the procedure; it is the one description of it.
 
 **Evidence.** The fee keys touched `config/env_defaults.json`, `config/train_config.json`,
@@ -121,7 +123,7 @@ constructor and `env_config` steps.
 
 ### `cda-branch-and-pr`
 
-**Built:** [`.claude/skills/cda-branch-and-pr/SKILL.md`](../.claude/skills/cda-branch-and-pr/SKILL.md)
+**Built:** [`.agents/skills/cda-branch-and-pr/SKILL.md`](../.agents/skills/cda-branch-and-pr/SKILL.md)
 (2026-12-18). Read the skill for the procedure; it is the one description of it.
 
 **Evidence.** The 2026-12-18 review session re-derived every step by hand: a worktree because
@@ -203,7 +205,7 @@ skill for turning it on and reading its metrics belongs in that package (its ski
 |---|---|
 | `code-review` | Whole-codebase passes **in slices** (orderbook/account/agent; exchg/env; train core; model; probe/pretrain/visualize), with `--max-findings all`; a single run over the package hit session limits |
 | `simplify` | Carrying out a refactor issue after it is accepted. It *applies* changes, so only on a branch |
-| `init` | The `CLAUDE.md` in §1 |
+| `init` | The `AGENTS.md` in §1 |
 | `session-start-hook` | Already present as `.claude/hooks/session-start.sh` (Python 3.12 venv, CPU torch from PyPI because the pytorch.org host is unreachable from the sandbox) |
 | `skill-creator` | Writing and evaluating the skills above |
 | `update-config` / `fewer-permission-prompts` | An allowlist for the read-only commands these skills run (`pytest --collect-only`, `git log`, `gh api` GETs) |
@@ -212,6 +214,6 @@ skill for turning it on and reading its metrics belongs in that package (its ski
 
 - **A training-launch skill.** [26](26_runbook.md) is already the operator's page and every command
   in it was run; a skill would restate it. Keep the runbook current (skill 1) instead.
-- **A generic "run the tests" skill.** One line in `CLAUDE.md` covers it.
+- **A generic "run the tests" skill.** One line in `AGENTS.md` covers it.
 - **A plotting skill.** `visualize.run_all` regenerates every chart; the reusable part is the
   reward-term colour table, which a test already pins (`test_visualize_reward_terms.py`).

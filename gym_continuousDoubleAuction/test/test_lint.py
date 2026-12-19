@@ -49,9 +49,9 @@ def test_tools_and_skill_scripts_are_ruff_clean():
     they are absent, as in an installed wheel."""
     import pytest
 
-    targets = [p for p in (REPO_ROOT / "tools", REPO_ROOT / ".claude" / "skills") if p.is_dir()]
+    targets = [p for p in (REPO_ROOT / "tools", REPO_ROOT / ".agents" / "skills") if p.is_dir()]
     if not targets:
-        pytest.skip("tools/ and .claude/skills are not part of an installed package")
+        pytest.skip("tools/ and .agents/skills are not part of an installed package")
     _assert_clean(_lint(targets))
 
 
@@ -59,8 +59,8 @@ def test_the_lint_reaches_the_directories_it_claims_to():
     """A target list that silently resolved to nothing would make the test above pass."""
     assert (REPO_ROOT / "tools" / "check_links.py").is_file() or not (REPO_ROOT / "tools").exists()
     assert (
-        list((REPO_ROOT / ".claude" / "skills").glob("*/scripts/*.py"))
-        or not (REPO_ROOT / ".claude" / "skills").exists()
+        list((REPO_ROOT / ".agents" / "skills").glob("*/scripts/*.py"))
+        or not (REPO_ROOT / ".agents" / "skills").exists()
     )
 
 

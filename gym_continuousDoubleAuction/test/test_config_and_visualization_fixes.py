@@ -95,7 +95,7 @@ class TestConfigDirIgnoresAForeignConfigDirectory:
 class TestDocSyncSkillDoesNotWriteToTheFilesystemRoot:
     """#265: `"$TMPDIR/facts.json"` expands to `/facts.json` when `TMPDIR` is unset."""
 
-    SKILL = ".claude/skills/cda-doc-sync/SKILL.md"
+    SKILL = ".agents/skills/cda-doc-sync/SKILL.md"
 
     def test_every_tmpdir_use_has_a_default(self):
         import re

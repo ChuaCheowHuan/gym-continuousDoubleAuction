@@ -15,7 +15,7 @@ that made the next batch raise `KeyError` (`docs/29_fixed_issues.md`). The Hypot
 1. **Before** (only when changing the source): `git stash push -- gym_continuousDoubleAuction/envs`,
    run step 2, `git stash pop`. Keep the table.
 2. **Run the scan:**
-   `CDA_LOG_LEVEL=WARNING python .claude/skills/cda-ledger-invariants/scripts/scan_ledger.py`
+   `CDA_LOG_LEVEL=WARNING python .agents/skills/cda-ledger-invariants/scripts/scan_ledger.py`
    (defaults: 160 seeds x 80 steps, 4 agents, 3,000 cash, prices 20 to 60; about 2 minutes).
    For a thin-cash stress, add `--seeds 60 --agents 8 --cash 300 --steps 150`.
    It covers `{sequential, batch} x {fees 0, 100 bps} x {liquidation off, market_adl}` and
