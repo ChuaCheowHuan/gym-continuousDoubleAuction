@@ -5401,3 +5401,10 @@ trading, and the observation carried order flow only as per-frame sums.
   results, open questions), commits it with the work and pushes; the other checks the note against
   the repository, takes the branch over and deletes the note before the merge. `AGENTS.md` (Roles)
   says who owns the branch. No code or test changed, so no count moves.
+
+## 162. Stage 2 option B (2026-12-19)
+
+Targeted seats now measure inventory risk from their target through the deadline.
+Three regression cases cover the timing and the unchanged deadline charge.
+The [eight-seed comparison](../packages/cda_selfplay/docs/stage2.md) records higher
+target completion and another phase a stall on every seed.

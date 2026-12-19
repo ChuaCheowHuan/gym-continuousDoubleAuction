@@ -77,3 +77,59 @@ So for most seats holding both traits, staying flat costs less than meeting the 
 
 **What this does not show.** Nothing about whether makers, informed takers or edge emerge: the judged phase was never reached. The plan's next step applies: core fixes first, each a counted arm reported to the owner before it runs.
 
+## 3. Option B (2026-12-19) failed to advance
+
+The only training change from [PR #450](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/pull/450)
+was the inventory reference. Through the deadline, a targeted seat pays
+`risk × (position − target)²` each step. Otherwise it pays `risk × position²`.
+The deadline still adds 0.05 per lot of absolute error. This rewards early execution.
+The frozen plan above, PPO, market settings and seeds 0–7 stayed fixed.
+See [results](stage2_option_b_results.json) and the [Stage 2 ledger](stage2_arms.json).
+Version 1 in this local ledger denotes the original Stage 2 evaluation protocol.
+
+**All eight stalled in phase a.** No evaluation reached 90% completion, even when all
+16 markets met the trade floor. Advancement needs both for three consecutive evaluations.
+The runner scores all six criteria 0/8 because phase c was never evaluated.
+
+Each row compares the same seed at iteration 1,000. Best is the maximum across 20
+evaluations. Floor counts evaluations with all 16 markets above or at the floor.
+Cost is mean cumulative taker slippage for target seats in tick-lots per episode,
+so it can increase with volume. Phase a has no fees.
+
+| Seed | Original % | B % | B best % | Original cost | B cost | Original floor | B floor |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 14.3 | 46.3 | 50.8 | 2223 | 2056 | 16 | 14 |
+| 1 | 14.9 | 46.3 | 52.5 | 2135 | 2701 | 16 | 19 |
+| 2 | 29.7 | 52.6 | 55.1 | 2160 | 2628 | 17 | 17 |
+| 3 | 15.0 | 48.0 | 51.4 | 1830 | 2531 | 16 | 19 |
+| 4 | 16.6 | 45.9 | 54.3 | 2386 | 2556 | 16 | 18 |
+| 5 | 20.5 | 53.0 | 53.0 | 2844 | 2484 | 16 | 19 |
+| 6 | 26.1 | 55.9 | 55.9 | 2938 | 3195 | 17 | 17 |
+| 7 | 15.4 | 47.1 | 50.4 | 2170 | 1392 | 17 | 16 |
+
+Mean final completion rose from 19.1% to 49.4% (+30.3 percentage points).
+Mean final cost rose from 2,336 to 2,443 (+4.6%), rising on five seeds.
+Across all 160 evaluations per arm, the floor held in 131 originally and 139 with B.
+These descriptive comparisons use both runs' progress.jsonl logs. The original
+summary matched the archived result byte for byte.
+
+The RTX 4060 run took 103 minutes 29 seconds including one exit 139. The launcher
+resumed seed 2 at iteration 550 with saved parameters and optimizer state but a fresh
+market. All 160 evaluation points are present exactly once. Excluding seed 2, mean
+final completion rose from 17.5% to 48.9% and no seed advanced.
+
+### Next decision
+
+Stay in Stage 2. The change helped every seed, but the result does not isolate
+reward strength from execution constraints. First compare intended orders, fills
+and signed inventory gaps by time remaining, risk coefficient and target size.
+Check slippage per filled lot alongside total cost. If seats rarely try to close
+gaps, test stronger trading pressure as a separate counted arm. If they try and
+cannot fill, examine counterparties and available depth before changing incentives.
+Keep the judge fixed. Report each proposed arm to the owner before running it.
+
+The RSI build plan and design call for core fixes first, then up to two approved
+L3 research candidates if needed. After a Stage 2 pass, run the one-time recorded
+market realism report, freeze populations and use the measured earnings spread
+to set the Stage 3 power calculation and gate before training a candidate.
+

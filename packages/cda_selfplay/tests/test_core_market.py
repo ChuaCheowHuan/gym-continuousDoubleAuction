@@ -174,6 +174,29 @@ def test_seats_sitting_out_never_trade_and_accounting_holds():
     assert float(jnp.max(resid)) <= 0.05 * max(trades, 1)
 
 
+@pytest.mark.parametrize("step", [1, 2, 3])
+def test_inventory_reference_and_deadline_charge(step):
+    cfg = cfgmod.load(random_order_prob_max=0.0)
+    s = mk.reset(cfg, jax.random.PRNGKey(9))
+    # No quotes or fills. Check a partial buy, a completed sell and an untargeted seat.
+    s = s._replace(
+        t=jnp.int32(step - 1),
+        pos=s.pos.at[:3].set(jnp.array([10, -20, 10])),
+        has_target=s.has_target.at[:3].set(jnp.array([True, True, False])),
+        target=s.target.at[:3].set(jnp.array([30, -20, 30])),
+        deadline=s.deadline.at[:3].set(2),
+        risk=s.risk.at[:3].set(1e-5),
+    )
+    actions = jnp.zeros((cfg.learning_seats, 3), dtype=jnp.int32)
+    after, reward, _, _ = mk.step(cfg, s, actions)
+    np.testing.assert_array_equal(after.pos, s.pos)
+    pnl = (mk.nav(after) - mk.nav(s))[:3] * cfg.reward_scale
+    expected = np.array([400, 0, 100] if step <= 2 else [100, 400, 100]) * 1e-5
+    if step == 2:
+        expected[0] += 20 * 0.05
+    np.testing.assert_allclose(pnl - reward[:3], expected, atol=1e-6)
+
+
 def test_a_seat_sitting_out_gets_no_reward():
     cfg = cfgmod.load(learning_seats_min=1)
     s = mk.reset(cfg, jax.random.PRNGKey(8))

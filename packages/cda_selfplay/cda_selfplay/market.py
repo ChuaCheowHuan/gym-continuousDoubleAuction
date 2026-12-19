@@ -534,9 +534,11 @@ def step(cfg: MarketConfig, s: State, actions):
     pl = pos[:L].astype(jnp.float32)
     shortfall = jnp.abs(s.target - pos[:L]).astype(jnp.float32)
     at_deadline = s.has_target & (t == s.deadline)
+    # Track the target through its deadline, then return to a flat inventory goal.
+    deviation = jnp.where(s.has_target & (t <= s.deadline), shortfall, pl)
     reward = (
         (after[:L] - before) * cfg.reward_scale
-        - s.risk * pl * pl
+        - s.risk * deviation * deviation
         - jnp.where(at_deadline, ep.target_penalty * shortfall, 0.0)
     )
     reward = jnp.where(s.active[:L], reward, 0.0)
