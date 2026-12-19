@@ -73,6 +73,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--window", type=int, required=True)
     parser.add_argument("--urgency-window", type=int, help="Training window for D checkpoints")
+    parser.add_argument("--relative-window", type=int, help="Training window for E checkpoints")
     parser.add_argument("--earlier", type=int, help="Also replay with a longer urgency window")
     parser.add_argument(
         "--decisions", action="store_true", help="Control only with decision inventory"
@@ -84,7 +85,9 @@ def main():
     assert hashlib.sha256(raw).hexdigest() == summary["plan_sha256"]
     cur = plan["curriculum"]
     cfg = stage2.phase_config(
-        cur["phases"][0], urgency_window=args.urgency_window or 0, relative_window=0
+        cur["phases"][0],
+        urgency_window=args.urgency_window or 0,
+        relative_window=args.relative_window or 0,
     )
     assert cfg.maker_fee_bps == cfg.taker_fee_bps == 0 and args.window > 0
     pcfg = config.load_ppo(**plan["ppo_overrides"])

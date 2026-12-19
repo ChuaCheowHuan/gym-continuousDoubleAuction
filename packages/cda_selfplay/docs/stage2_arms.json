@@ -43,6 +43,17 @@
       "source": "stage2_option_d_results.json",
       "note": "af11bb9. B plus signed urgency-weighted gap during last 20 steps. All stalled in phase a.",
       "date": "2026-12-19"
+    },
+    {
+      "arm": "stage2-option-e",
+      "panel_version": 1,
+      "digest": "96056d5caebbbb6b5dd5335940bbd20224e14744bfeca0bf5a3df9347a24d751",
+      "decision": "fail",
+      "edge": null,
+      "seeds": 8,
+      "source": "stage2_option_e_results.json",
+      "note": "0ab8dbd. D plus target-relative inventory scores in final 20 steps. All stalled in phase a.",
+      "date": "2026-12-19"
     }
   ],
   "replications": []

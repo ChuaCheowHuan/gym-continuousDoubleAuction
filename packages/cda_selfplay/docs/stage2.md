@@ -471,3 +471,39 @@ The larger output layer changes initialization even with matching seeds.
 PPO stores the decision-time reference for its updates. Set relative_window
 to zero to restore the previous policy shape for older checkpoints.
 
+### Result on 2026-12-19
+
+**Failed.** E was the first run to meet the phase a learning target at individual
+evaluations. No seed sustained it for three consecutive evaluations. All eight
+stalled at 1,000 iterations. The runner scores each final criterion 0/8 because
+the retail-fee phase was never reached. No conclusions about phase c follow.
+
+| Phase a measure | PR #450 | B | C | D | E |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mean completion at iteration 1,000 | 19.1% | 49.4% | 49.3% | 72.7% | 81.2% |
+| Mean completion over training evaluations | 19.1% | 40.4% | 42.4% | 65.6% | 75.6% |
+| Best single evaluation | 33.7% | 55.9% | 55.4% | 84.7% | 91.0% |
+| Mean final slippage (tick-lots) | 2,336 | 2,443 | 2,506 | 2,553 | 2,899 |
+| Trade floor met in all 16 markets (out of 160) | 131 | 139 | 140 | 137 | 139 |
+| Both advancement conditions met (out of 160) | 0 | 0 | 0 | 0 | 3 |
+| Seeds advancing | 0 | 0 | 0 | 0 | 0 |
+
+Seed 1 scored 90.48% at iteration 550, seed 4 scored 91.02% at 950 and
+seed 5 scored 90.54% at 700. All three met the floor. Completion alone
+prevented a streak even if the floor had been ignored. The thresholds stayed
+fixed throughout.
+
+E improved final completion over D on all eight seeds, by 8.5 percentage
+points on average. Mean final slippage rose 13.6%, with increases on seven
+seeds. This measures cumulative cost per target seat in fee-free episodes.
+It cannot distinguish higher volume from higher cost per filled lot. Before
+changing the policy again, compare these two quantities and inspect missed
+fills and overshoots on E's own histories. For E checkpoint replays pass
+`--urgency-window 20 --relative-window 20` to the diagnostic in section 8.
+
+Training commit `0ab8dbd` ran locally on the RTX 4060 in 67 minutes 57 seconds
+without a restart. The [five-run comparison](stage2_comparison.csv) was checked
+against all 800 evaluation rows and saved histories. Each run logged the same
+section 1 plan digest. See [E's result](stage2_option_e_results.json) and
+the [arms ledger](stage2_arms.json).
+

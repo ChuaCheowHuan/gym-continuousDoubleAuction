@@ -5437,3 +5437,10 @@ seeds stalled in phase a.
 The [frozen replays](../packages/cda_selfplay/docs/stage2.md) compare earlier
 urgency, liquidity, target choices and deadline quotes. Recorded inventory at
 decision and execution to check for stale observations.
+
+## 168. Stage 2 option E (2026-12-19)
+
+The policy now scores legal inventory choices relative to the assigned target
+in the last 20 steps. The [five-run comparison](../packages/cda_selfplay/docs/stage2.md)
+records 81.2% mean final completion and three isolated successful evaluations.
+All eight seeds stalled in phase a.
