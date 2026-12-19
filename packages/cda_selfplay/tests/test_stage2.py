@@ -42,6 +42,24 @@ TINY = {
 }
 
 
+def test_response_changes_only_the_requested_observation():
+    import numpy as np
+
+    from cda_selfplay import market as mk
+    from cda_selfplay import response
+
+    cfg = stage2.phase_config(TINY["curriculum"]["phases"][0], target_prob=1.0)
+    s = mk.reset(cfg, jax.random.PRNGKey(7))
+    obs = mk.observe(cfg, s)
+    for field, value, state in [
+        ("target", -20, s._replace(target=s.target.at[:].set(-20))),
+        ("remaining", 5, s._replace(deadline=s.deadline.at[:].set(5))),
+        ("risk", 0.25, s._replace(risk=s.risk.at[:].set(cfg.risk_max / 4))),
+    ]:
+        changed = response.change(cfg, obs, field, value)
+        np.testing.assert_allclose(changed, mk.observe(cfg, state))
+
+
 def test_backstop_only_fills_residual_and_preserves_order_cap():
     import jax.numpy as jnp
 

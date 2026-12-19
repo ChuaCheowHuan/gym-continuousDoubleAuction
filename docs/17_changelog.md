@@ -5419,3 +5419,8 @@ direction, fills and deadline quote effects. Option B and the judge stay unchang
 Added a net progress reward over the last 20 steps through each target deadline
 and four timing tests. The [three-run comparison](../packages/cda_selfplay/docs/stage2.md)
 shows no improvement over B at iteration 1,000. All eight seeds stalled in phase a.
+
+## 165. Stage 2 policy responses (2026-12-19)
+
+The [matched observation probe](../packages/cda_selfplay/docs/stage2.md) compares
+target, countdown and risk sensitivity for frozen B and C policies on both histories.

@@ -242,3 +242,69 @@ To reproduce C from the package directory, set OUT to a fresh output path and ru
 XLA_PYTHON_CLIENT_PREALLOCATE=false python scripts/stage2.py --plan docs/stage2_plan.json --out "$OUT"
 ```
 
+## 6. Matched policy responses (2026-12-19)
+
+**B responds to the target, weakly to risk and barely to the countdown. C shows
+the same pattern.** Keep B as the reference. These are frozen policy queries,
+with no intervention in training, scoring or the order book.
+
+For each seed we replayed both iteration 1,000 policies in their original 16
+phase a markets. All 16 seed-policy pairs reproduced final completion and
+slippage. We took the observation just before the deadline step for 342 of 507
+target seats per run. These seats could still have 128 steps remaining without
+exceeding the episode. We queried both policies on both sets of observations,
+giving 684 paired comparisons per policy. The two histories share initial draws.
+They are not independent replicates.
+
+We changed one private input at a time. Position, cash, signals, book, tape and
+episode clock stayed fixed. Each percentage below averages the two histories
+and eight seeds equally. The order is the greedy desired position minus observed
+inventory, clipped to ±20 lots. Changes include size and direction. Trades before
+the seat acts can still change the actual order, and orders may go unfilled.
+
+| Input change | B order changed | C order changed | B probability mass shifted | C probability mass shifted |
+| --- | ---: | ---: | ---: | ---: |
+| Target −40 to +40 | 63.27% | 61.68% | 61.26% | 60.33% |
+| Target −10 to +10 | 20.91% | 19.84% | 19.82% | 19.04% |
+| Target +10 to +40 | 30.26% | 30.68% | 29.35% | 29.50% |
+| Target −10 to −40 | 31.28% | 31.62% | 29.44% | 30.03% |
+| Steps 128 to 1 | 1.82% | 1.86% | 1.94% | 1.82% |
+| Steps 20 to 1 | 0.13% | 0.00% | 0.29% | 0.27% |
+| Risk 10% to 90% of maximum | 9.20% | 9.23% | 10.03% | 9.66% |
+
+Probability mass shifted is total variation distance between desired-position
+distributions. See [mean responses](stage2_response.csv). For target changes,
+signed measures count desired positions with the assigned sign. For time and
+risk changes, toward measures use only seats short in the target direction.
+Adverse quote probability is the chance of selecting a nonzero ask for a buy
+target or bid for a sell target. Expected error uses desired positions before fills.
+
+- Reversing the 40-lot target moved the mean desired position by only 12.93 lots
+  for B and 13.23 for C. A changed order need not be a correct order.
+- From 20 steps to one, B changed one intended order out of 684 and C changed
+  none. On both histories separately the rate stayed below 0.3%. For short
+  seats, the probability of requesting progress moved from 36.66% to 36.57%
+  for B and 37.85% to 37.77% for C. Neither policy became more urgent.
+- Raising risk from 0.000002 to 0.000018 lowered expected absolute position
+  error by 0.81 lots for B and 0.58 for C, but the probability of requesting
+  progress among short seats fell by about three percentage points for each.
+
+**Proposed next experiment.** Start from B with C's coefficient zero. Add a
+single private input for a targeted seat with a live deadline. Multiply the
+signed target gap clipped to one market order and divided by the order limit
+by a linear urgency weight rising from 1/20 at 20 steps to 1 at the deadline.
+Use zero outside that window. The current clock changes by only 19/512 over
+those steps. The probe establishes low sensitivity, but cannot establish that
+clock scaling caused it. This feature tests that hypothesis without forcing
+orders. Register one arm, hold the reward, liquidity and judge fixed, and
+repeat both the matched probe and the full gate. Check slippage and overshoot
+alongside completion. No such arm has run.
+
+To regenerate per-seed rows from the package directory, point RUNS at the
+parent of stage2-option-b and stage2-option-c. The mean CSV averages each
+numeric response by policy and pair, excluding counts and identifiers.
+
+```sh
+python -m cda_selfplay.response --plan docs/stage2_plan.json --runs "$RUNS" --out response.csv
+```
+
