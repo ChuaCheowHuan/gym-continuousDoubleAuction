@@ -21,6 +21,9 @@ whichever app you are.
   `Builder: Codex`, then what changed, how it was tested, and what still needs a GPU run.
 - **Reviewer:** only comment. Report findings in the chat or on the PR; never commit or push to the
   builder's branch. Rule 8 says what becomes an issue.
+- **Handing over:** to pass unfinished work to the other app, either way, use the skill `handoff`. It
+  puts a note in `.handoff/<topic>.md` on the branch; the receiver then owns that branch, whatever
+  its prefix, and the giver stops committing to it. The note is deleted before the merge.
 - **Huan merges.** No agent merges or turns on auto-merge. An AI review is optional and is never a
   required check.
 
