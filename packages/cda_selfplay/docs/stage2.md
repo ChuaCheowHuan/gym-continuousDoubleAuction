@@ -133,3 +133,58 @@ L3 research candidates if needed. After a Stage 2 pass, run the one-time recorde
 market realism report, freeze populations and use the measured earnings spread
 to set the Stage 3 power calculation and gate before training a candidate.
 
+## 4. Why option B stalls (2026-12-19)
+
+**The learned order choices are the main bottleneck near the deadline.** Liquidity
+also matters once agents consistently ask for the right trades. This diagnostic
+cannot separate weak incentives from difficulty learning how to act on them.
+
+We replayed iteration 1,000 of each frozen option B policy on its original 16
+phase a markets (128 episodes, 507 target seats). Every control reproduced its
+saved completion and cost. The [seed results](stage2_diagnostic.csv) use the same
+evaluation keys and greedy policies. Each mean weights seeds equally. Replays
+change later market states, so these are paired interventions with feedback.
+
+| Replay | Mean completion | Seeds at or above 90% |
+| --- | ---: | ---: |
+| base, learned actions | 49.4% | 0 |
+| liquid, guarantee market fills | 48.2% | 0 |
+| direct, select the assigned target on the existing book | 87.2% | 0 |
+| both, direct and guarantee fills | 95.8% | 8 |
+| guard, suppress the adverse deadline quote alone | 51.7% | 0 |
+| protected, direct and guard on the existing book | 90.5% | 7 |
+
+The diagnostic window was the final 20 steps through each seat's deadline.
+Direct changes only the desired inventory action, preserving the 20-lot order
+cap. Liquid supplies the unfilled remainder of any targeted seat's market order
+at the reference price off tape, including orders going the wrong way. This
+synthetic counterparty is for diagnosis only. The two follow-up guard probes
+omit the ask for a positive target or bid for a negative target on the deadline
+step alone. All overrides are confined to replay.
+
+Of 405 seats still short when their deadline turn began, 147 requested a market
+trade toward the target, 179 requested the opposite and 79 requested none.
+The counts use actual inventory at the turn, after earlier trades in that step.
+They describe market orders, not intent to trade passively. Across the window,
+only 5,187 of 35,905 requested lots toward the target filled on the book in the
+control. Repeated requests can cover the same gap. With direct orders, mean
+completion just after the deadline market order was 90.6%. Subsequent quote
+fills brought it down to 87.2%. Completion caps overshoots at 100%. Only 351 of
+507 protected seats finished exactly on target.
+
+**Proposed next arm.** Retain B and the 0.05 deadline charge. Test a single
+additional reward for reducing absolute target error during the last 20 steps,
+with an equal debit for increasing it. Use end-of-step positions so passive
+fills count. Pre-register the coefficient, keep the book and judge fixed, and
+monitor costs and overshoots. No overrides in training or scoring. This replay
+does not establish a Stage 2 pass, which requires repeated advancement checks
+and the phase c judge. No new policy was trained or selected.
+
+From the package directory, with RUN pointing to the option B checkpoint root
+and OUT to a fresh diagnostic directory, reproduce with
+
+```sh
+python -m cda_selfplay.diagnostic --plan docs/stage2_plan.json --run "$RUN" --out "$OUT" --window 20
+python scripts/diagnostic_summary.py "$OUT"
+```
+

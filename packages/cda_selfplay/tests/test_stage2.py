@@ -42,6 +42,53 @@ TINY = {
 }
 
 
+def test_backstop_only_fills_residual_and_preserves_order_cap():
+    import jax.numpy as jnp
+
+    from cda_selfplay import diagnostic
+
+    pos = jnp.array([5, -5, 5])
+    cash = jnp.zeros(3)
+    for i, request, fill, enabled, expected in [
+        (0, 20, 5, True, 15),
+        (1, -20, -5, True, -15),
+        (2, 20, 5, False, 0),
+        (2, 5, 5, True, 0),
+    ]:
+        new_cash, new_pos = diagnostic.backstop(cash, pos, i, request, fill, enabled, 1000)
+        assert int(new_pos[i] - pos[i]) == expected
+        assert float(new_cash[i]) == -1000 * expected
+
+
+def test_diagnostic_control_matches_market_and_intervention_is_deadline_scoped():
+    import jax.numpy as jnp
+    import numpy as np
+
+    from cda_selfplay import diagnostic, ppo
+
+    cfg = stage2.phase_config(
+        TINY["curriculum"]["phases"][0],
+        target_prob=1.0,
+        deadline_min_frac=1.0,
+        random_order_prob_max=0.0,
+    )
+
+    def flat(params, states, key, greedy):
+        actions = jnp.zeros((2, cfg.learning_seats, 3), jnp.int32)
+        return (actions.at[:, :, 0].set(cfg.target_bins // 2), None, None, None)
+
+    key = jax.random.PRNGKey(3)
+    replay = diagnostic.make_replay(cfg, flat, 2, 1)
+    control, _ = replay(None, key, False, False, False)
+    expected = ppo.evaluate(cfg, flat, None, key, 2, greedy=True)
+    for x, y in zip(jax.tree.leaves(control), jax.tree.leaves(expected)):
+        np.testing.assert_allclose(x, y, rtol=1e-5)
+    forced, trace = replay(None, key, True, True, False)
+    np.testing.assert_array_equal(trace[:-1], 0)
+    cap = cfg.max_market_order
+    np.testing.assert_array_equal(forced.rec.deadline_pos, np.clip(forced.target, -cap, cap))
+
+
 def test_the_packaged_curriculum_loads_and_rejects_unknown_keys(tmp_path):
     cur = stage2.load_curriculum()
     assert [p["name"] for p in cur["phases"]] == ["a", "b", "c"]

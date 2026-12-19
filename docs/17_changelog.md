@@ -5408,3 +5408,8 @@ Targeted seats now measure inventory risk from their target through the deadline
 Three regression cases cover the timing and the unchanged deadline charge.
 The [eight-seed comparison](../packages/cda_selfplay/docs/stage2.md) records higher
 target completion and another phase a stall on every seed.
+
+## 163. Stage 2 frozen policy diagnostic (2026-12-19)
+
+The [paired replays](../packages/cda_selfplay/docs/stage2.md) measure market order
+direction, fills and deadline quote effects. Option B and the judge stay unchanged.

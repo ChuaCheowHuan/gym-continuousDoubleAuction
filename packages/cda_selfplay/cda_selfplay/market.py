@@ -409,7 +409,7 @@ def _apply(ep: EpisodeParams, c, side, kind, price, qty, seat, mid):
     return book, cash, pos, fees, last, tape, trades, rec
 
 
-def _learner_turn(cfg, ep, c, seat, action, ref):
+def _learner_turn(cfg, ep, c, seat, action, ref, probe):
     book = jb.cancel_owner(c[0], seat)
     c = (book,) + c[1:]
     pos = c[2][seat]
@@ -418,6 +418,9 @@ def _learner_turn(cfg, ep, c, seat, action, ref):
     delta = jnp.clip(tgt - pos, -ep.max_market_order, ep.max_market_order)
     side = jnp.where(delta > 0, jb.BID, jb.ASK)
     c = _apply(ep, c, side, jb.MARKET, 0, jnp.abs(delta), seat, ref)
+    trace = None
+    if probe is not None:
+        c, trace = probe(c, seat, ref, pos, delta)
     pos = c[2][seat]
     offs = jnp.array(cfg.quote_offsets, jnp.int32) * ep.tick_size
     ob, oa = offs[action[1]], offs[action[2]]
@@ -428,7 +431,7 @@ def _learner_turn(cfg, ep, c, seat, action, ref):
     c = _apply(ep, c, jb.ASK, jb.LIMIT, ref + oa, jnp.maximum(ask_qty, 0), seat, ref)
     both = ((bid_qty > 0) & (ask_qty > 0)).astype(jnp.float32)
     rec = c[7]
-    return c[:7] + (rec._replace(two_sided=rec.two_sided.at[seat].add(both)),)
+    return c[:7] + (rec._replace(two_sided=rec.two_sided.at[seat].add(both)),), trace
 
 
 def _random_turn(ep, c, seat, key, rand_p, ref):
@@ -486,6 +489,11 @@ def nav(s: State):
 @functools.partial(jax.jit, static_argnums=0)
 def step(cfg: MarketConfig, s: State, actions):
     """One step. `actions` int32 [L, 3]. Returns (state, reward [L], done, pnl [S] at the step's end)."""
+    return _step(cfg, s, actions, None)[0]
+
+
+def _step(cfg, s, actions, probe):
+    """Optional evaluation hook after market execution, before the seat posts quotes."""
     L, S = cfg.learning_seats, cfg.n_seats
     ep = s.ep
     key, k_perm, k_val, k_jump, k_jumpsz, k_rand, k_sig, k_reg = jax.random.split(s.key, 8)
@@ -496,15 +504,15 @@ def step(cfg: MarketConfig, s: State, actions):
 
     def turn(c, seat):
         a = actions[jnp.minimum(seat, L - 1)]
-        c_learn = _learner_turn(cfg, ep, c, seat, a, ref)
+        c_learn, trace = _learner_turn(cfg, ep, c, seat, a, ref, probe)
         c_rand = _random_turn(ep, c, seat, rkeys[seat], s.rand_p, ref)
         is_learner = seat < L
         c_new = jax.tree.map(lambda x, y: jnp.where(is_learner, x, y), c_learn, c_rand)
         # A seat sitting out this episode leaves the market as it found it.
-        return jax.tree.map(lambda x, y: jnp.where(s.active[seat], x, y), c_new, c), None
+        return jax.tree.map(lambda x, y: jnp.where(s.active[seat], x, y), c_new, c), trace
 
     c0 = (s.book, s.cash, s.pos, s.fees_paid, s.last, s.tape, s.trades, s.rec)
-    (book, cash, pos, fees, last, tape, trades, rec), _ = jax.lax.scan(turn, c0, order)
+    (book, cash, pos, fees, last, tape, trades, rec), trace = jax.lax.scan(turn, c0, order)
     regime = jnp.where(jax.random.uniform(k_reg) < ep.regime_switch_prob, ~s.regime, s.regime)
     vol = jnp.where(regime, ep.regime_high_mult, 1.0)
     jump = jnp.where(
@@ -543,7 +551,7 @@ def step(cfg: MarketConfig, s: State, actions):
     )
     reward = jnp.where(s.active[:L], reward, 0.0)
     done = t >= ep.episode_len
-    return s2, reward, done, after
+    return (s2, reward, done, after), (order, trace)
 
 
 @functools.partial(jax.jit, static_argnums=0)
