@@ -5386,8 +5386,10 @@ trading, and the observation carried order flow only as per-frame sums.
   avoiding clashes between open PRs, what to run before a push, the folder outside
   the repository, and review rules. The packages' own `CLAUDE.md` files are unchanged.
 - **The project skills moved to `.agents/skills/`**, where Codex looks. `tools/sync_skills.py` copies
-  them to `.claude/skills/`, and `test_sync_skills.py` (4 tests) fails when the two differ.
-  `check_links.py` reads `AGENTS.md` (+1 test). Unit total 2,286 to 2,291.
+  them to `.claude/skills/`, and `test_sync_skills.py` (6 tests) fails when the two differ. The script stops
+  before copying if `.claude/skills/` holds a skill, a file or a newer edit that `.agents/skills/`
+  does not, since Claude Code writes new skills there by default.
+  `check_links.py` reads `AGENTS.md` (+1 test). Unit total 2,286 to 2,293.
 - **`tests.yml` gains two jobs on every pull request:** `lint` (ruff over the whole repository) and
   `selfplay` (cda_selfplay's 69 tests on CPU JAX, which no workflow ran). No job calls an AI
   service.

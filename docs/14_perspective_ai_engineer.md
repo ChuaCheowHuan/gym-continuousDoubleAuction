@@ -17,7 +17,7 @@ average.
 
 | Signal | Measurement |
 |---|---|
-| Python code | 129,547 lines across 583 Python files, the five packages under `packages/` and the `.claude/skills` copies of the skill scripts included |
+| Python code | 129,596 lines across 583 Python files, the five packages under `packages/` and the `.claude/skills` copies of the skill scripts included |
 | Tests | Unit and integration suites, all passing; the per-file inventory and totals are in [10](10_testing.md) |
 | CI | GitHub Actions on Python 3.12: a `lint` job (ruff), a `test` job (unit → random smoke run → RLlib integration), a `selfplay` job (cda_selfplay on CPU JAX) and a `packaging` job that installs the built wheel into a clean venv |
 | Logging | `logging_setup`: levelled, worker-attributed, a rotating run log; a test fails the build on a bare `print` in `envs/` or `train/` |
