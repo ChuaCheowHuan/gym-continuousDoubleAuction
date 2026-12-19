@@ -824,3 +824,14 @@ python -m cda_selfplay.matched_execution --plan docs/stage2_plan.json --runs "$R
 python -m cda_selfplay.decision_trace --plan docs/stage2_plan.json --run "$RUNS/stage2-option-f/out" --out "$OUT/default.npz"
 ```
 
+## 14. Option G, registered before training on 2026-12-20
+
+One counted run from scratch on seeds 0–7 with section 1's unchanged plan,
+curriculum, advancement and six final criteria. Keep B, D, E, F and the 0.05
+deadline charge with C disabled. Add 0.01 times the mean cross-entropy of the
+assigned target bin in the inventory head over active controlled target seats
+with 1–20 steps remaining, zero for empty minibatches. The coefficient matches
+the entropy coefficient as a starting scale. Only training changes. Set
+target_aux_coef to zero for F. Compare phase-a outcomes with F through B
+and PR #450, reporting later phases separately if reached.
+

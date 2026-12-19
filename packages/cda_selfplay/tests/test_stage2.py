@@ -42,6 +42,51 @@ TINY = {
 }
 
 
+def test_g_only_teaches_active_targets_in_last_twenty_steps():
+    from types import SimpleNamespace
+
+    import jax.numpy as jnp
+    import numpy as np
+
+    from cda_selfplay import config, ppo
+
+    cfg = stage2.phase_config(TINY["curriculum"]["phases"][0])
+    assert config.load_ppo().target_aux_coef == 0.01
+    with pytest.raises(ValueError):
+        config.load_ppo(target_aux_coef=-1)
+    s = SimpleNamespace(
+        t=jnp.array([5]),
+        deadline=jnp.array([[25, 6, 26, 5, 10, 10]]),
+        has_target=jnp.array([[True, True, True, True, False, True]]),
+    )
+    live = ppo.live_targets(cfg, s)[0]
+    np.testing.assert_array_equal(live, [True, True, False, False, False, True])
+    mask = live & jnp.array([True] * 5 + [False])
+    labels = jnp.array([0, 2, 1, 1, 1, 1])
+    scores = jnp.zeros((6, 3))
+    loss, grad = jax.value_and_grad(ppo.target_loss)(scores, labels, mask)
+    assert float(loss) == pytest.approx(np.log(3))
+    assert grad[0, 0] < 0 and grad[1, 2] < 0
+    np.testing.assert_array_equal(grad[2:], 0)
+    assert float(ppo.target_loss(scores, labels, mask & False)) == 0
+
+
+def test_g_does_not_override_greedy_actions():
+    import numpy as np
+
+    from cda_selfplay import config, ppo
+
+    cfg = stage2.phase_config(TINY["curriculum"]["phases"][0], target_prob=1.0)
+    key = jax.random.PRNGKey(8)
+
+    def evaluate(coef):
+        init, _, act = ppo.make(cfg, config.load_ppo(n_envs=2, target_aux_coef=coef))
+        r = init(key)
+        return act(r.params, r.states, key, True)[0]
+
+    np.testing.assert_array_equal(evaluate(0.0), evaluate(0.01))
+
+
 def test_response_changes_only_the_requested_observation():
     import numpy as np
 

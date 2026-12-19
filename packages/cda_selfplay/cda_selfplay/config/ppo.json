@@ -9,6 +9,8 @@
   "vf_clip": 10.0,
   "vf_coef": 0.5,
   "ent_coef": 0.01,
+  "_target_aux": "G: mean inventory cross-entropy on live target seats. Zero restores F.",
+  "target_aux_coef": 0.01,
   "epochs": 4,
   "minibatches": 8,
   "_note_batch": "Each iteration collects n_envs markets x rollout_len steps; episodes continue across iterations and reset when they end.",

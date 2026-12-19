@@ -59,10 +59,20 @@ def features(params, obs):
     return x
 
 
+def live_targets(cfg, states):
+    remaining = states.deadline - states.t[..., None]
+    return states.has_target & (remaining > 0) & (remaining <= cfg.relative_window)
+
+
+def target_loss(scores, labels, mask):
+    """Mean cross-entropy over eligible inventory choices, zero for empty batches."""
+    loss = optax.softmax_cross_entropy_with_integer_labels(scores, labels)
+    return jnp.where(mask, loss, 0.0).sum() / jnp.maximum(mask.sum(), 1)
+
+
 def action_anchor(cfg, states):
     """Bin corresponding to zero offset, computed before the market turns."""
-    remaining = states.deadline - states.t[..., None]
-    live = states.has_target & (remaining > 0) & (remaining <= cfg.relative_window)
+    live = live_targets(cfg, states)
     grid = mk.targets(cfg, states.ep.cap[..., : cfg.learning_seats])
     nearest = jnp.argmin(jnp.abs(grid - states.target[..., None]), axis=-1)
     return jnp.where(live, nearest, cfg.target_bins // 2)
@@ -183,11 +193,12 @@ def make(
             acts, obs, heads, value = act(r.params, states, k)
             logp, _ = logp_entropy(heads, acts)
             anchor = action_anchor(cfg, states)
+            live = live_targets(cfg, states)
             states, reward, done, pnl, active = jax.vmap(step_auto)(states, acts)
             mask = active[:, :L] & jnp.asarray(ctrl)[None, :]
             ep_pnl = jnp.where(done[:, None], pnl[:, :L] * jnp.asarray(ctrl)[None, :], 0.0)
             out = (
-                (obs[:, cidx], anchor[:, cidx]),
+                (obs[:, cidx], anchor[:, cidx], live[:, cidx]),
                 acts[:, cidx],
                 logp[:, cidx],
                 value[:, cidx],
@@ -220,7 +231,7 @@ def make(
         return adv, adv + value
 
     def loss_fn(params, mb):
-        (obs, anchor), acts, old_logp, old_v, adv, ret, m = mb
+        (obs, anchor, live), acts, old_logp, old_v, adv, ret, m = mb
         w = m.astype(jnp.float32)
         n = jnp.maximum(w.sum(), 1.0)
         heads, v = forward(cfg, params, obs, anchor)
@@ -237,6 +248,8 @@ def make(
         vf = 0.5 * (jnp.maximum((v - ret) ** 2, (v_clipped - ret) ** 2) * w).sum() / n
         en = (ent * w).sum() / n
         total = pg + pcfg.vf_coef * vf - pcfg.ent_coef * en
+        if pcfg.target_aux_coef:
+            total += pcfg.target_aux_coef * target_loss(heads[0], anchor, live & m)
         return total, (pg, vf, en)
 
     def update(r: Runner, traj, adv, ret):

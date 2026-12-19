@@ -231,6 +231,7 @@ class PPOConfig:
     vf_clip: float
     vf_coef: float
     ent_coef: float
+    target_aux_coef: float
     epochs: int
     minibatches: int
     n_envs: int
@@ -250,6 +251,7 @@ class PPOConfig:
         check("vf_clip", self.vf_clip > 0)
         check("vf_coef", self.vf_coef >= 0)
         check("ent_coef", self.ent_coef >= 0)
+        check("target_aux_coef", 0 <= self.target_aux_coef < float("inf"))
         check("epochs", 1 <= self.epochs <= 100)
         check("minibatches", 1 <= self.minibatches <= 4096)
         check("n_envs", 1 <= self.n_envs <= 65536)
