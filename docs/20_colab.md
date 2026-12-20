@@ -152,8 +152,8 @@ The Colab platform entry splits the two output roots deliberately:
 
 | Output | Goes to | Survives a disconnect |
 |---|---|---|
-| `results/chkpt` — the newest 3 checkpoints, saved every 2 iterations | the Drive-backed repo | **yes** |
-| `episode_data/<run_id>/` — the per-step Parquet record | `/content/cda_episode_data` on the VM's local disk | no |
+| `runs/results/chkpt` — the newest 3 checkpoints, saved every 2 iterations | the Drive-backed repo | **yes** |
+| `/content/cda_episode_data/<run_id>/` — the per-step Parquet record | `/content/cda_episode_data` on the VM's local disk | no |
 
 The reason is size. An episode is **~34MB at `max_step=4096` and 8 agents** (measured), so recording
 all 64 episodes of a default run would write ~2.2GB. Pushing that through the Drive FUSE layer is
@@ -211,11 +211,11 @@ what a disconnect wants:
 ```json
 "run": {
   "is_restore": true,
-  "restore_path": "results/chkpt/iter_00008"
+  "restore_path": "runs/results/chkpt/iter_00008"
 }
 ```
 
-It names one save, not the directory holding them; pointing at `results/chkpt` raises and lists
+It names one save, not the directory holding them; pointing at `runs/results/chkpt` raises and lists
 what is available. There is no separate notebook knob — `PLATFORM` and `USE_GPU` remain the only
 two — but cell 4 prints the resolved `restore` line, so you can see which checkpoint a run will
 pick up before starting it. See [18_configuration.md](18_configuration.md) §5.2.
@@ -238,7 +238,7 @@ pick up before starting it. See [18_configuration.md](18_configuration.md) §5.2
 | `WARNING: restoring keeps the checkpoint's own config` | Config values were edited in the same pass as `is_restore`. A restore rebuilds from the checkpoint's config. | Expected, and the message names every ignored key. To train with the new values, set `is_restore` false or point `log_base_dir` at a new directory. |
 | `ValueError: Cannot restore: the configuration changes the shape of the problem` | `num_agents` or `n_hist` differs from the checkpoint, so the restored weights do not fit. | Revert the key, or start a fresh run. |
 | `checkpoint unreadable ... falling back to the previous one` | The newest save was killed partway through, or written by a different Ray version. | None needed — the restore already stepped back one checkpoint. |
-| `restore_path ... is not a checkpoint directory` | The path names the tree (`results/chkpt`) rather than one save inside it. | The message lists the checkpoints available, newest first. Copy one. |
+| `restore_path ... is not a checkpoint directory` | The path names the tree (`runs/results/chkpt`) rather than one save inside it. | The message lists the checkpoints available, newest first. Copy one. |
 | `restore_path is set ... but is_restore is false` | The two `run` keys disagree, so the pinned checkpoint would be ignored. | Set `is_restore` true, or `restore_path` back to `null`. |
 
 ---

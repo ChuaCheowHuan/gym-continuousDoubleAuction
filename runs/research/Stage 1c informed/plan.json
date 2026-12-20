@@ -1,0 +1,237 @@
+{
+  "version": "informed-1",
+  "splits": {
+    "development": 1610001,
+    "challenge": 1710001
+  },
+  "blocks": 8,
+  "markets": 64,
+  "required": 7,
+  "contracts": [
+    "legacy",
+    "v2"
+  ],
+  "conditions": {
+    "idle": [
+      0,
+      false
+    ],
+    "filtered_low": [
+      1,
+      true
+    ],
+    "filtered_high": [
+      2,
+      true
+    ]
+  },
+  "options": {
+    "A_natural": {
+      "flags": [
+        0,
+        false,
+        false,
+        true
+      ],
+      "cases": [
+        "idle",
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "B_natural": {
+      "flags": [
+        0,
+        true,
+        false,
+        true
+      ],
+      "cases": [
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "C_natural": {
+      "flags": [
+        0,
+        false,
+        true,
+        true
+      ],
+      "cases": [
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "D_natural": {
+      "flags": [
+        0,
+        true,
+        true,
+        true
+      ],
+      "cases": [
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "A_minimum": {
+      "flags": [
+        1,
+        false,
+        false,
+        true
+      ],
+      "cases": [
+        "idle",
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "B_minimum": {
+      "flags": [
+        1,
+        true,
+        false,
+        true
+      ],
+      "cases": [
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "C_minimum": {
+      "flags": [
+        1,
+        false,
+        true,
+        true
+      ],
+      "cases": [
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "D_minimum": {
+      "flags": [
+        1,
+        true,
+        true,
+        true
+      ],
+      "cases": [
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "A_coordinated": {
+      "flags": [
+        2,
+        false,
+        false,
+        true
+      ],
+      "cases": [
+        "idle",
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "B_coordinated": {
+      "flags": [
+        2,
+        true,
+        false,
+        true
+      ],
+      "cases": [
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "C_coordinated": {
+      "flags": [
+        2,
+        false,
+        true,
+        true
+      ],
+      "cases": [
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "D_coordinated": {
+      "flags": [
+        2,
+        true,
+        true,
+        true
+      ],
+      "cases": [
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "A_independent": {
+      "flags": [
+        3,
+        false,
+        false,
+        true
+      ],
+      "cases": [
+        "idle",
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "D_independent": {
+      "flags": [
+        3,
+        true,
+        true,
+        true
+      ],
+      "cases": [
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "A_customerA": {
+      "flags": [
+        0,
+        false,
+        false,
+        false
+      ],
+      "cases": [
+        "idle",
+        "filtered_low",
+        "filtered_high"
+      ]
+    },
+    "A_priorTrimmed": {
+      "flags": [
+        4,
+        false,
+        false,
+        false
+      ],
+      "cases": [
+        "idle"
+      ]
+    }
+  },
+  "skew": 0.4,
+  "response": 0.5,
+  "limit": 8,
+  "stress": [
+    16,
+    32
+  ],
+  "mark_steps": 5,
+  "supplier": "D",
+  "wait_steps": 5,
+  "exit_width": 16
+}

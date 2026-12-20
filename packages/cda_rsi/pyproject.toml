@@ -98,6 +98,8 @@ markers = ["slow: trains or rolls many episodes (deselect with -m 'not slow')"]
 
 [tool.ruff]
 line-length = 100
+# Versioned historical experiment records and drivers retain the original source.
+extend-exclude = ["docs/results"]
 
 [tool.ruff.format]
 quote-style = "preserve"

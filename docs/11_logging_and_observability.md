@@ -36,7 +36,7 @@ flowchart LR
     end
 
     subgraph CH["Channels"]
-        PARQ[("episode_data/run_id/<br/>episodes.pid.worker.n.parquet<br/>one row per episode-step-agent")]
+        PARQ[("runs/episode_data/run_id/<br/>episodes.pid.worker.n.parquet<br/>one row per episode-step-agent")]
         MET["metrics_logger<br/>custom metrics, §1.2"]
         LOGF[("run_dir/run.log<br/>+ run.pid.worker.log")]
         PROG[("run_dir/progress.jsonl<br/>one line per iteration")]
@@ -590,7 +590,7 @@ Everything above keeps the *processes of one run* from colliding; this keeps two
 Each run gets a directory under `log_base_dir`, named by `run_id`:
 
 ```
-results/                          <- log_base_dir
+runs/results/                     <- log_base_dir
   chkpt/iter_000010/              <- shared across runs, deliberately
   run_20260816_094500_a3f9/       <- run_dir
     progress.jsonl

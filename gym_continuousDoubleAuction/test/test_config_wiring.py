@@ -205,7 +205,9 @@ class TestEpisodeRecordPath:
         """Deliberate: `runtime_profiles.json` splits `results_root` from
         `episode_data_root` precisely so the bulky record can be kept off the
         filesystem the checkpoints must survive on."""
-        cfg = TrainConfig(episode_data_dir="episode_data")
+        cfg = TrainConfig()
+        assert cfg.episode_data_dir == "runs/episode_data"
+        assert cfg.log_base_dir == "runs/results"
         assert not cfg.episode_data_path.startswith(cfg.run_dir)
 
 

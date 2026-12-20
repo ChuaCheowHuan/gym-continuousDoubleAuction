@@ -20,7 +20,7 @@ def default_parquet_root():
     """Where the per-step record lives, resolved the same way the old
     `nav_json_path`/`nav_json_fallback` pair was: the configured path if it
     exists, else the same name one directory up, which is what running from
-    inside `visualize/` needs.
+    the package directory needs.
     """
     root = constant("visualize_paths", "episode_parquet_dir")
     if os.path.isdir(root):

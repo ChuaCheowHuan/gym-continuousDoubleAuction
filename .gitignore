@@ -13,17 +13,17 @@
 **/last_eps_steps
 venv
 .venv
-# The per-step episode record is written under ./episode_data/<run_id>/. The
-# path is absolute now (TrainConfig.episode_data_path), but it is still derived
-# from the working directory a run was launched from, so it lands at the repo
-# root as often as under gym_continuousDoubleAuction/.
-episode_data
-gym_continuousDoubleAuction/episode_data
-results
+# Legacy output paths and explicit overrides; the shipped defaults use runs/.
+/episode_data/
+/results/
+/gym_continuousDoubleAuction/episode_data/
+/gym_continuousDoubleAuction/results/
 gym_continuousDoubleAuction/*.txt
 gym_continuousDoubleAuction/*.json
 gym_continuousDoubleAuction/visualize/json/latest_episode_data.json
 gym_continuousDoubleAuction/visualize/json/latest_episode_data.txt
+# Generated chart output; earlier tracked PNG snapshots are under docs/history.
+/gym_continuousDoubleAuction/visualize/chart/*.png
 # Build artefacts. `python setup.py bdist_wheel` / `pip install .` stage into
 # build/ and drop the result in dist/; neither is source.
 build
@@ -35,3 +35,36 @@ gym_continuousDoubleAuction/config
 # Hypothesis example database, written beside the tests it drives
 .hypothesis
 .coverage
+
+# Generated run data, including package-local output.
+runs/
+# Version only the registered research source and audit records, plus historical launchers.
+!/runs/
+/runs/*
+!/runs/research/
+/runs/research/*
+!/runs/research/*.py
+!/runs/research/*.md
+!/runs/research/*/
+/runs/research/*/*
+!/runs/research/*/*.py
+!/runs/research/*/*.md
+!/runs/research/*/plan.json
+!/runs/research/*/*.sha256
+!/runs/stage2/
+!/runs/stage2-option-*/
+/runs/stage2/*
+/runs/stage2-option-*/*
+!/runs/stage2/run.sh
+!/runs/stage2-option-*/run.sh
+!/runs/stage2-option-h/check_g.py
+# Local linked worktrees
+/wt-option-b/
+/wt-stage0/
+# Local developer caches, environments and temporary files
+.ruff_cache/
+.mypy_cache/
+/.pip_tmp/
+/.tmp_claims_*/
+/.ruff_tool/
+/.venv-ci/

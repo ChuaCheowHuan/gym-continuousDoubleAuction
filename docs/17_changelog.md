@@ -5401,3 +5401,43 @@ trading, and the observation carried order flow only as per-frame sums.
   results, open questions), commits it with the work and pushes; the other checks the note against
   the repository, takes the branch over and deletes the note before the merge. `AGENTS.md` (Roles)
   says who owns the branch. No code or test changed, so no count moves.
+
+## 162. Local research workspace relocation (2026-12-20)
+
+- The primary checkout now contains the local `cda_research/`, `runs/`, `wt-option-b/`,
+  `wt-stage0/` and Ruff cache directories. `AGENTS.md` records the Windows/WSL root, the pinned
+  research checkout and the local Git exclusions. Docker contexts exclude the moved research
+  data, run outputs and worktrees. The frozen simulator, experiment registrations and run
+  digests are preserved.
+- The Windows RSI queue example, watchdog, launch documentation and isolation setup use the
+  current checkout and run paths. The watchdog default-path regression was strengthened. The
+  local Stage 1c reproduction guide and verifier use the relocated layout, including historical
+  evidence checks and a CPU regression entry point. Training stays paused; no launchers or
+  scheduled tasks were started.
+
+## 163. Archive superseded research plans and historical output (2026-12-20)
+
+- `cda_research/Self-play RSI design and implementation plan.md` is the active research roadmap.
+  The four superseded design/build documents and eight complete evidence bundles are grouped
+  in its local archive. The frozen Stage 1c protocol links through an archival pointer, preserving
+  all registered digests and raw panels.
+- The older August–September RLlib outputs were relocated under the local research archive,
+  retaining their original repository-root and package-root directory layout. The generated
+  December chart snapshots are retained in `docs/history/visualization-snapshots/2026-12-17/`;
+  newly generated PNGs at the existing output path are ignored. The visualization source,
+  configuration, runtime output conventions and fallback simulator remain available.
+- Relocation checked all seven Stage 1c digests, the saved arrays and historical G/H evidence,
+  all eight ZIP bundles, and the eight original chart blobs. The 34 visualization tests passed.
+  Training stays paused.
+
+## 164. Consolidate research documentation and local run output (2026-12-20)
+
+- The current plan, Stage 1c reports, paper v3 proposal and archived notes are consolidated
+  in `docs/research/`. Registered protocols, plans, reproduction scripts and checksums
+  are tracked under `runs/research/`, with exact registration bytes preserved by Git.
+- Saved raw arrays, generated CSVs, output archives, linked worktrees and developer caches
+  are ignored. The historical Stage 2 launchers are versioned for provenance. New default
+  RLlib output and visualization paths use `runs/`.
+- Package source and reference fixtures are retained. Verification passed all seven Stage 1c
+  digests (3,024 saved batches), 77 research regression tests and 66 visualization/configuration
+  tests. Training remains paused.

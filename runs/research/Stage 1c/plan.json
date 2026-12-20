@@ -1,0 +1,49 @@
+{
+  "version": "1c.1",
+  "source": "73f7cfeb2f067088ddbcea0656f3a860ddcc414f",
+  "blocks": 8,
+  "markets": 64,
+  "steps": 512,
+  "minimum": 7,
+  "keys": {
+    "development": 410001,
+    "challenge": 510001
+  },
+  "cases": [
+    "primary",
+    "one",
+    "narrow",
+    "no_signal",
+    "no_need",
+    "balanced",
+    "free",
+    "half",
+    "lower",
+    "flat"
+  ],
+  "contracts": [
+    "legacy",
+    "v2"
+  ],
+  "width": 16,
+  "narrow": 5,
+  "bound": 20,
+  "size": 5,
+  "values": [
+    12,
+    24,
+    32,
+    48
+  ],
+  "lower": [
+    0,
+    12,
+    24,
+    32
+  ],
+  "stress": [
+    16,
+    32
+  ],
+  "tolerance": 0.5
+}

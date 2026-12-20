@@ -51,4 +51,4 @@ def test_the_defaults_are_the_repository_layout(watchdog):
     assert args.runner_pattern == r"cda_rsi\.runner run"
     assert args.launcher_pattern == r"run_queue\.ps1"
     # the default is a Windows path; read it as one on any OS (os.path on Linux would not split it)
-    assert ntpath.basename(ntpath.normpath(args.runs)) == "runs"
+    assert ntpath.normpath(args.runs).endswith(r"gym-continuousDoubleAuction\runs")

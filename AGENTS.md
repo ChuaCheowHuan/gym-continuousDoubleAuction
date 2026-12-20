@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Multi-agent continuous double auction (Gymnasium / RLlib `MultiAgentEnv`, Ray 2.57 new API stack)
-with league self-play PPO. Documentation is in `docs/` (start at `docs/map.md`); the findings
+with league self-play PPO. Documentation is in `docs/` (start at `docs/map.md`; research starts at `docs/research/README.md`); the findings
 register is `docs/15_findings_and_recommendations.md` (open items only); every fixed problem is in
 `docs/29_fixed_issues.md`, under its original ID. A fix moves its finding from 15 to 29; the other
 docs describe the current code and link to 29 for a defect's history.
@@ -107,13 +107,37 @@ even where a tool puts it there by default. The script stops without copying if 
 work `.agents/skills/` does not, and `test_sync_skills` fails when the two differ. The full proposal, with the ones not yet built,
 is `docs/27_agent_skills.md`.
 
-## Files outside the repository
+## Local research workspace
 
-On Huan's PC this repository sits in `C:\Users\User\Documents\Code\GitHub\gym_CDA`
-(`/mnt/c/Users/User/Documents/Code/GitHub/gym_CDA` from WSL), beside backups, run outputs and
-research notes. Read them when a task needs them. Never delete, move or overwrite anything there
-without asking Huan first. Cloud sessions and CI do not have this folder, so no code or test may
-depend on it.
+On Huan's PC the primary checkout is `C:\Users\User\Documents\Code\GitHub\gym_CDA\gym-continuousDoubleAuction`
+(`/mnt/c/Users/User/Documents/Code/GitHub/gym_CDA/gym-continuousDoubleAuction` from WSL).
+The consolidated directory roles are:
+
+- `docs/`: project and research documentation. `docs/research/` holds the current plan,
+  readable protocols, reports, reproduction instructions and archived planning documents.
+- `runs/`: all local run evidence, generated outputs, checkpoints and result archives.
+  `runs/research/` holds the registered adapters, frozen protocol inputs, checksums, machine-readable
+  tables and evidence verifier. Existing `runs/stage1c-*` and Stage 2 run paths are preserved.
+- `packages/`: component source, tests, package-owned documentation and tracked reference
+  fixtures; these support the JAX simulator, RSI judge and runner, and RLlib fallback extensions.
+- `wt-option-b/` and `wt-stage0/`: independent local linked worktrees. Stage 1c reproduction
+  uses `wt-option-b` at `73f7cfeb2f067088ddbcea0656f3a860ddcc414f`.
+- `.ruff_cache/`: generated lint cache; the checkout also retains its `.venv`.
+
+Run outputs, nested worktrees and caches are excluded by `.gitignore`. Registered research
+scripts, protocol inputs, checksum manifests and historical launchers are tracked. Cloud
+sessions and CI cannot rely on local run data or linked worktrees. Read the files when a task needs them. Never
+delete, move or overwrite research evidence, run outputs or linked worktrees without Huan's
+authorization. Package-owned docs and tracked fixtures remain with their component because the
+package interfaces, tests and registered evaluators refer to them.
+For Stage 1c WSL reproduction use `wt-option-b/packages/cda_selfplay` under the primary checkout;
+`../../../runs/research` and `../../../runs` resolve to the registered inputs and raw run folders.
+The workspace guide is `docs/research/Research workspace.md`; its read-only verifier is
+`runs/research/verify_reproduction.py`. Keep frozen registration and runner bytes intact so their
+run digests continue to address the original arrays. The current roadmap is
+`docs/research/Self-play RSI design and implementation plan.md`. Superseded plans are under
+`docs/research/archive/`; completed evidence bundles and legacy outputs are under `runs/archive/`.
+Stage 2 and training are currently paused.
 
 ## Code review rules
 

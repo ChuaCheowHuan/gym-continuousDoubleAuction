@@ -3,7 +3,7 @@
 # Remove it with the runner:  Unregister-ScheduledTask -TaskName "RSI watchdog" -Confirm:$false
 param(
     [string]$TaskName = "RSI watchdog",
-    [string]$Runs = "C:\Users\User\Documents\Code\GitHub\gym_CDA\runs",
+    [string]$Runs = "C:\Users\User\Documents\Code\GitHub\gym_CDA\gym-continuousDoubleAuction\runs",
     [string]$RunnerTask = "RSI runner",
     # pythonw: no console window every 10 minutes
     [string]$Python = "C:\Users\User\Documents\Code\GitHub\gym_CDA\gym-continuousDoubleAuction\.venv\Scripts\pythonw.exe"

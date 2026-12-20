@@ -1,0 +1,41 @@
+{
+  "version": "signal-1",
+  "splits": {
+    "development": 610001,
+    "challenge": 710001
+  },
+  "blocks": 8,
+  "markets": 64,
+  "required": 7,
+  "contracts": [
+    "legacy",
+    "v2"
+  ],
+  "conditions": {
+    "idle": [
+      0,
+      false
+    ],
+    "raw_low": [
+      1,
+      false
+    ],
+    "raw_high": [
+      2,
+      false
+    ],
+    "filtered_low": [
+      1,
+      true
+    ],
+    "filtered_high": [
+      2,
+      true
+    ]
+  },
+  "stress": [
+    16,
+    32
+  ],
+  "mark_steps": 5
+}

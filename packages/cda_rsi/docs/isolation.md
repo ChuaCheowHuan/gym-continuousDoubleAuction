@@ -89,17 +89,18 @@ There are two routes. Both leave the Windows venv as it is.
 sudo apt install bubblewrap python3.12-venv
 python3.12 -m venv ~/rsi && . ~/rsi/bin/activate
 pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.13,<3"
-pip install -r /mnt/c/Users/User/Documents/Code/GitHub/gym_CDA/requirements.txt \
-    -e /mnt/c/Users/User/Documents/Code/GitHub/gym_CDA -e /mnt/c/<path to>/cda_rsi
+pip install -r /mnt/c/Users/User/Documents/Code/GitHub/gym_CDA/gym-continuousDoubleAuction/requirements.txt \
+    -e /mnt/c/Users/User/Documents/Code/GitHub/gym_CDA/gym-continuousDoubleAuction \
+    -e /mnt/c/Users/User/Documents/Code/GitHub/gym_CDA/gym-continuousDoubleAuction/packages/cda_rsi
 ```
 
 Then set `{"backend": "wsl", "python": "/home/<you>/rsi/bin/python"}`. The sandbox binds that venv
 and both checkouts read-only. Windows paths (`C:\...`) become `/mnt/c/...` inside.
 
-**Docker Desktop** (WSL2 engine): build the image from the folder that holds both checkouts:
+**Docker Desktop** (WSL2 engine): build from the `gym-continuousDoubleAuction` checkout:
 
 ```bash
-docker build -f cda_rsi/docker/sandbox.Dockerfile -t cda-rsi-sandbox --build-arg GYM_CDA_DIR=gym_CDA .
+docker build -f packages/cda_rsi/docker/sandbox.Dockerfile -t cda-rsi-sandbox --build-arg GYM_CDA_DIR=. --build-arg CDA_RSI_DIR=packages/cda_rsi .
 ```
 
 Then set `{"backend": "docker"}`. The host's checkouts are mounted over the image's copies, so a
