@@ -85,6 +85,16 @@ def test_h_quotes_both_sides_cancels_and_obeys_position_and_deadline_limits():
     assert float(filled[3][1]) == pytest.approx(3 * 1001 * 0.004)
 
 
+def test_h_paired_action_counts_as_both_sides_for_usage():
+    from cda_selfplay.h_execution import usage
+
+    actions = np.array([[[[0, 5, 0], [1, 0, 0], [2, 1, 1]]]])
+    row = usage(actions, np.array([[True, False, False]]), np.array([[0, 2, 2]]), 5)
+    assert row["paired"] == 1 / 3 and row["both"] == 2 / 3
+    assert row["paired_target"] == 1 and row["paired_high"] == 0
+    assert actions[0, 0, 0, 2] == 0
+
+
 def test_ppo_config_rejects_unknown_and_out_of_range():
     with pytest.raises(KeyError):
         cfgmod.load_ppo(not_a_key=1)
