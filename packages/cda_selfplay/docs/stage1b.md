@@ -252,3 +252,55 @@ Ticks per episode after fees, ± standard error. **The loop reproduces, and beat
 
 Stage 2, a market of learners that trades, comes next, on the owner's go.
 
+
+## 9. The JAX market against gym-CDA, component by component (2026-12-21)
+
+Everything below is read from the code and docs on both sides (2026-12-21). Costs and effort are (inferred), not measured. Section 2 holds the one thing that is measured: the money of the two ledgers agrees on fills, fees, position and mark-to-market profit.
+
+### 9.1 Counterparts
+
+| Component | JAX (`packages/cda_selfplay`) | gym-CDA counterpart |
+| --- | --- | --- |
+| Order book | `cda_selfplay/book.py` | `envs/orderbook/` |
+| Market and step | `market.py`: `reset`, `step`, `observe`, `nav` | `continuousDoubleAuction_env.py` and `envs/exchg/*` |
+| Accounting | `cash`, `pos` and `fees_paid` arrays updated in `market._apply` | `envs/account/` and `envs/agent/trader.py` |
+| Hidden value and signals | Inside `market.py`: a random walk with jumps, a signal quality per seat | `envs/exchg/exogenous.py` (a hidden fundamental and background traders), off by default |
+| Config | `config.py` and `config/core_market.json` | `config_loader` and `config/*.json` |
+| Training | `ppo.py`: one shared MLP, pure JAX | `train/`: RLlib PPO |
+| Self-play and curriculum | `stage2.py`: a fixed three-phase curriculum | `train/` league ([08](../../../docs/08_self_play_league.md)): trainable policies, frozen baselines, promoted champions |
+| Instruments and judge | `instruments.py`, `known_truth.py` | `train/probe/`, `train/evaluate.py`, `train/callbk/` |
+| Benchmark | `jax_bench/` | none |
+
+### 9.2 Differences
+
+| Aspect | JAX | gym-CDA |
+| --- | --- | --- |
+| Matching | Checked equal fill for fill, FIFO and pro-rata ([`test_jax_book.py`](../tests/test_jax_book.py)) | The reference. Also has sequential or batch clearing within a step |
+| Order book state | 64 fixed slots (`book_capacity`); an order that does not fit is dropped and counted | Sorted structures, no fixed capacity |
+| Prices and money | Integer ticks; `float32` money relative to the start | `Decimal`, exact |
+| What NAV is marked at | The **hidden value** (`nav()`: `cash + pos x value`) | The mid, else the last trade; the fundamental only with `terminal_valuation: "settlement"` |
+| Cash and escrow | None; cash may go negative | `cash_on_hold` escrow; an order is approved only against cash |
+| Risk control | A position cap, scaled by the seat's capital; the episode ends only at `episode_len` | Maintenance margin (default 0.3), liquidation in the book then auto-deleveraging, bankruptcy ends a trader's episode |
+| Fees | 0.40% resting, 0.80% taking, per-seat tiers | Per account; the default is 0 |
+| Seats and length | 8 learning seats plus 2 scripted random seats, 512 steps | 5 agents by default, 64 steps |
+| Action | 3 categorical heads: target position, bid offset, ask offset. Each turn it cancels its quotes, sends a market order, then quotes | 5 heads: category (9), order slot, size, price level, price offset. Places, modifies and cancels single orders |
+| Observation | 81 floats per learning seat: depth, touch, last 8 trades, own state and traits | 233 floats in `grid` mode: 4 frames of 48 plus a 41-float private block with the own book and an action mask |
+| Reward | `(NAV change) x reward_scale`, minus a quadratic inventory penalty, minus a shortfall penalty at a deadline | Six terms: `nav_term`, `order_penalty`, `trade_penalty`, `drawdown_penalty`, `passive_bonus`, `dead_action_penalty` |
+| Self-play | One shared network on every learning seat; the snapshot pool and exploiter are specified in [loops.md](loops.md) and not in the code | A league: trainable policies, frozen baselines, champion promotion |
+
+Two of these matter beyond the ledger. The reward base differs: the JAX reward is the change in profit at the hidden value, so a seat is paid for knowing the value at once, where gym-CDA pays it only as the book moves. And the JAX market has no way to remove a seat for losing money.
+
+### 9.3 If the JAX market is to carry gym-CDA's accounting
+
+- **Escrow.** The hold is derivable from the book (each seat's resting price x quantity), so it can be recomputed each step instead of stored. The work is order approval: gym-CDA's `can_pay_at_clearing` counts the sweep cost, the loss on cover, the resting maker fees and the fee rate. It would have to be vectorised, and an order can then be refused, which changes what an action means.
+- **Cost basis** is derived and feeds `entry_vwap` and the realised and unrealised split. It does not change profit, which stays `cash + position x price` (section 2). It is the cheap part.
+- **Liquidation** is the hard part: a cascade of a margin call, a close-out in the book at a bankruptcy price, then pro-rata auto-deleveraging, optionally over several steps. Under `jit` and `vmap` it needs a bounded number of rounds, extra state per seat and a per-seat end of episode. The sit-out mask (section 5) is a starting point.
+- **Exactness.** gym-CDA relies on `Decimal` so that conservation is exact. `float32` cannot do that (section 2 measured at most 0.5 ticks). Prices and quantities are integers, so notional is exact in integer ticks; only fees need rounding.
+- **Speed.** [jax_benchmark.md](jax_benchmark.md) section 3 already guessed a 2 to 5 times slowdown for a full port, with gym-CDA's liquidation engine named as part of what it does more. Decision 22's trigger and the Stage 1a hours would need re-measuring.
+- **The judge.** Rule P&L ([judge.md](judge.md) section 1) is marking, liquidation and flattening, with a 10% cap. With no liquidation it is near zero by construction, so that guard only starts to mean something once these exist.
+- **Capital.** A seat's capital sets its position cap today. With real cash it would set a budget, and the cap would become a consequence of it.
+- **Tests.** The accounting test could compare cash, hold, cost basis and NAV directly. Liquidation needs scenario tests, because a random order stream rarely reaches it.
+
+### 9.4 A cheaper option
+
+gym-CDA already has `exogenous` (a hidden fundamental and background traders), and `liquidation` and `maintenance_margin` are config keys. Part of this market's information and need structure may be expressible there. Whether gym-CDA can run with escrow off has not been checked.
