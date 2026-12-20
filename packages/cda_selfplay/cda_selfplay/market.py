@@ -101,6 +101,7 @@ class Record(NamedTuple):
     mid_hist: jax.Array  # f32 [T]: reference price at each step's end
     imb_hist: jax.Array  # f32 [T]: touch imbalance (bid - ask) / (bid + ask) at each step's end
     trades_hist: jax.Array  # f32 [T]: fills in each step
+    passive: jax.Array | None = None  # optional [S,3] passive inventory, gross cash, fees
 
 
 def empty_record(cfg: MarketConfig) -> Record:
@@ -411,6 +412,9 @@ def _apply(ep: EpisodeParams, c, side, kind, price, qty, seat, mid):
     qf = q.astype(jnp.float32)
     px = f.price.astype(jnp.float32)
     midf = jnp.asarray(mid, jnp.float32)
+    if rec.passive is not None:
+        flow = jnp.stack((-sgn * qf, sgn * notional, maker), axis=-1)
+        rec = rec._replace(passive=rec.passive.at[f.owner].add(flow))
     rec = rec._replace(
         flow_q=rec.flow_q.at[seat, f.owner].add(sgn * qf).at[f.owner, seat].add(-sgn * qf),
         flow_n=rec.flow_n.at[seat, f.owner]

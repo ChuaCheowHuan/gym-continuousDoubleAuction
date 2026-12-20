@@ -153,6 +153,73 @@ def test_gap_quotes_only_limit_live_targets(remaining):
     assert int(rule(0, 28, 0, 1)) == 0
 
 
+@pytest.mark.parametrize("buy", [True, False])
+def test_passive_trace_uses_fill_notional_and_preserves_market(buy):
+    import jax.numpy as jnp
+    import numpy as np
+
+    from cda_selfplay import book, market as mk
+
+    cfg = stage2.phase_config(TINY["curriculum"]["phases"][0], maker_fee_bps=40.0)
+    s = mk.reset(cfg, jax.random.PRNGKey(9))
+    side = book.BID if buy else book.ASK
+    px = 1005 if buy else 995
+    resting = book.submit(s.book, book.ASK if buy else book.BID, book.LIMIT, px, 3, 1)[0]
+
+    def take(rec):
+        carry = (resting, s.cash, s.pos, s.fees_paid, s.last, s.tape, s.trades, rec)
+        return mk._apply(s.ep, carry, side, book.MARKET, 0, 8, 0, 1000)
+
+    plain = take(s.rec)
+    traced = take(s.rec._replace(passive=jnp.zeros((cfg.n_seats, 3))))
+    sign = 1 if buy else -1
+    np.testing.assert_allclose(
+        traced[-1].passive[1], [-sign * 3, sign * 3 * px, 3 * px * 0.004], rtol=1e-6
+    )
+    np.testing.assert_array_equal(traced[-1].passive[0], 0)
+    restored = traced[:-1] + (traced[-1]._replace(passive=None),)
+    for a, b in zip(jax.tree.leaves(plain), jax.tree.leaves(restored), strict=True):
+        np.testing.assert_array_equal(a, b)
+
+
+def test_g_cross_rotations_balance_policy_and_seat():
+    import numpy as np
+
+    from cda_selfplay.g_cross import assignments
+
+    for count in (1, 2, 5):
+        rows = np.array([assignments(5, 8, r, count) for r in range(5)])
+        assert all(len(set(x)) == count for x in rows)
+        np.testing.assert_array_equal(np.sort(rows, axis=0), np.tile(np.arange(5)[:, None], (1, 8)))
+
+
+def test_g_quote_synchrony_compares_sides_not_offsets():
+    import numpy as np
+
+    from cda_selfplay.g_choices import quote_stats
+
+    actions = np.array([[[[1, 2, 0], [0, 1, 0]], [[0, 0, 2], [1, 0, 3]]]])
+    stats = quote_stats(actions)
+    assert stats["one"] == stats["unanimous"] == stats["within"] == 1
+    assert stats["market_both"] == stats["across"] == 0
+
+
+def test_g_quote_sampling_control_and_wide_remap():
+    import jax.numpy as jnp
+    import numpy as np
+
+    from cda_selfplay.g_panel import quote_choices
+
+    scores = jnp.zeros((32, 8, 5)).at[:, :, 4].set(0.1)
+    heads = (None, scores, scores)
+    key = jax.random.PRNGKey(1)
+    shared = quote_choices(heads, key, -2, 7)
+    assert (shared == shared[:, :1]).all()
+    assert (quote_choices(heads, key, -1, 7) != shared).any()
+    np.testing.assert_array_equal(quote_choices(heads, key, 0, 7), 4)
+    np.testing.assert_array_equal(quote_choices(heads, key, -3, 7), 7)
+
+
 def test_training_step_uses_frozen_gap_quote_rule_and_can_restore_e():
     import dataclasses
 
