@@ -52,6 +52,8 @@ The market, as the design's section 3 sets it:
 
 **Still to check in part 3.** The training loop reproduces the told-value seat's earnings.
 
+**The JAX money against gym-CDA's `envs/account`.** [`tests/test_accounting_vs_envs.py`](../tests/test_accounting_vs_envs.py), 5 tests (measured 2026-12-20, CPU JAX). The same market-style orders (cancel quotes, a market order, two quotes) go through `market._apply` and through gym-CDA's `Trader.place_order` on a real `OrderBook`, under FIFO and pro-rata, with per-seat fee tiers. After every round, with every account marked at that round's price, each seat's position, fees paid and profit (`NAV - init_nav` against `cash + position x price`) agree, and each ledger conserves money on its own terms. The largest profit gap was 0.02 ticks on about 350,000 traded, which is float32 rounding. The ledgers differ by design (JAX has no escrow, cost basis or liquidation), so the test does not compare those fields. The test fails if the JAX maker fee is 1% off, if the taker fee ignores the seat's tier, or if the maker fee is left out of cash.
+
 ## 3. Speed
 
 The core market alone, random play, 10 seats (measured; RTX 4060 in WSL2):
