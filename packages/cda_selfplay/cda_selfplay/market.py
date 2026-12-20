@@ -457,8 +457,13 @@ def _learner_turn(cfg, ep, c, seat, action, ref, probe, quote_rule=None):
     if probe is not None:
         c, trace = probe(c, seat, ref, pos, delta)
     pos = c[2][seat]
-    offs = jnp.array(cfg.quote_offsets, jnp.int32) * ep.tick_size
+    offsets = cfg.quote_offsets + ((cfg.paired_offset,) if cfg.paired_offset else ())
+    offs = jnp.array(offsets, jnp.int32) * ep.tick_size
     ob, oa = offs[action[1]], offs[action[2]]
+    if cfg.paired_offset:
+        # The extra bid index denotes a single joint proposal. F and caps still apply.
+        paired = action[1] == len(cfg.quote_offsets)
+        oa = jnp.where(paired, ob, oa)
     bid_qty = jnp.where(ob > 0, jnp.minimum(ep.quote_size, cap - pos), 0)
     if quote_rule is not None:
         bid_qty = quote_rule(seat, pos, bid_qty, 1)

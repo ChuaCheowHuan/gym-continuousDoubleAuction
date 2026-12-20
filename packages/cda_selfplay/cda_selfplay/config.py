@@ -77,6 +77,7 @@ class MarketConfig:
     position_cap: int
     target_bins: int
     quote_offsets: Tuple[int, ...]
+    paired_offset: int
     quote_size: int
     max_market_order: int
     random_order_prob_max: float
@@ -139,6 +140,11 @@ class MarketConfig:
             and all(o > 0 for o in self.quote_offsets[1:]),
         )
         check("quote_size", 1 <= self.quote_size <= self.position_cap)
+        check(
+            "paired_offset",
+            type(self.paired_offset) is int
+            and (self.paired_offset == 0 or self.paired_offset > max(self.quote_offsets)),
+        )
         check("max_market_order", 1 <= self.max_market_order <= 2 * self.position_cap)
         check("random_order_prob_max", 0 <= self.random_order_prob_max <= 1)
         check("random_max_size", self.random_max_size >= 1)

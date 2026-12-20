@@ -294,6 +294,8 @@ def train_seed(seed: int, out_dir: str, plan: dict, log=print) -> dict:
                 _save_ckpt(ckpt_path, ck)
                 if not last and ck["streak"] >= cur["advance_after"]:
                     break
+        if cfg.paired_offset:
+            _save_ckpt(os.path.join(seed_dir, f"exit_{p}"), ck)
         if not last and ck["streak"] < cur["advance_after"]:
             ck["stalled"] = True
             break

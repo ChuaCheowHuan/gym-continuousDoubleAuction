@@ -374,10 +374,19 @@ def test_the_packaged_curriculum_loads_and_rejects_unknown_keys(tmp_path):
         stage2.load_curriculum(str(bad))
 
 
-def test_a_seed_trains_resumes_and_is_judged(tmp_path):
+@pytest.mark.parametrize("paired_offset", [0, 16])
+def test_a_seed_trains_resumes_and_is_judged(tmp_path, paired_offset):
+    import copy
+
+    plan = copy.deepcopy(TINY)
+    for phase in plan["curriculum"]["phases"]:
+        phase["overrides"]["paired_offset"] = paired_offset
     out = str(tmp_path)
     rows = []
-    res = stage2.train_seed(0, out, TINY, rows.append)
+    res = stage2.train_seed(0, out, plan, rows.append)
+    if paired_offset:
+        assert (tmp_path / "seed_0" / "exit_0.npz").exists()
+        assert (tmp_path / "seed_0" / "exit_1.npz").exists()
     assert not res["stalled"] and res["phase_reached"] == "c"
     assert set(res["final"]) >= {
         "completion",
@@ -388,12 +397,12 @@ def test_a_seed_trains_resumes_and_is_judged(tmp_path):
     assert os.path.exists(os.path.join(out, "seed_0", "ckpt.npz"))
     # A finished seed is read back, not trained again.
     n = len(rows)
-    again_read = stage2.train_seed(0, out, TINY, rows.append)
+    again_read = stage2.train_seed(0, out, plan, rows.append)
     assert json.dumps(again_read, sort_keys=True) == json.dumps(res, sort_keys=True)
     assert len(rows) == n
     # With its result gone, the seed resumes from the checkpoint at the end of training.
     os.remove(os.path.join(out, "seed_0", "result.json"))
-    again = stage2.train_seed(0, out, TINY, rows.append)
+    again = stage2.train_seed(0, out, plan, rows.append)
     assert rows[n]["resumed_at_iteration"] == res["iterations"]
     assert again["iterations"] == res["iterations"]
     verdict = stage2.judge([again], TINY)

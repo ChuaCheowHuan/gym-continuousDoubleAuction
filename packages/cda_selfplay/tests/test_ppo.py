@@ -19,6 +19,72 @@ CFG = cfgmod.load(episode_len=16)
 PCFG = cfgmod.load_ppo(hidden=32, n_envs=4, rollout_len=8, minibatches=2, epochs=2)
 
 
+def test_h_joint_quote_is_one_outcome_with_exact_entropy():
+    bid = jnp.array([1.0, -1.0, 0.0, 0.2, 0.5])
+    ask = -bid
+    joint = ppo.joint_quotes(bid, ask, jnp.array([0.0]))
+    expected = np.append(
+        np.outer(jax.nn.softmax(bid), jax.nn.softmax(ask)).ravel() * 25 / 26, 1 / 26
+    )
+    np.testing.assert_allclose(jax.nn.softmax(joint), expected, rtol=1e-6)
+    actions = ppo.unpack_quotes(jnp.stack([jnp.zeros(26, dtype=int), jnp.arange(26)], -1), 5)
+    np.testing.assert_array_equal(actions[-1], [0, 5, 0])
+    logp, ent = ppo.logp_entropy([jnp.zeros((26, 1)), jnp.tile(joint, (26, 1))], actions)
+    np.testing.assert_allclose(jnp.exp(logp), expected, rtol=1e-6)
+    np.testing.assert_allclose(ent, -np.sum(expected * np.log(expected)), rtol=1e-6)
+    grad = jax.grad(lambda b: jax.nn.log_softmax(ppo.joint_quotes(b, ask, jnp.array([0.0])))[-1])(
+        bid
+    )
+    np.testing.assert_allclose(grad, 0, atol=1e-6)
+
+
+def test_h_greedy_can_choose_paired_or_original_quote_and_train():
+    cfg = cfgmod.load(episode_len=16, paired_offset=16)
+    init, iterate, act = ppo.make(cfg, PCFG)
+    r = init(jax.random.PRNGKey(8))
+    r, stats = iterate(r)
+    assert np.isfinite(float(stats.loss))
+    layer = r.params["pi"][-1]
+    layer["w"] = jnp.zeros_like(layer["w"])
+    for bias, want in [(50, [5, 0]), (-50, [2, 3])]:
+        layer["b"] = jnp.zeros_like(layer["b"]).at[23].set(5).at[29].set(5).at[-1].set(bias)
+        actions = act(r.params, r.states, r.key, True)[0]
+        np.testing.assert_array_equal(actions[0, 0, 1:], want)
+    assert CFG.paired_offset == 0
+    with pytest.raises(ValueError):
+        cfgmod.load(paired_offset=5)
+
+
+def test_h_quotes_both_sides_cancels_and_obeys_position_and_deadline_limits():
+    cfg = cfgmod.load(paired_offset=16)
+    s = mk.reset(cfg, jax.random.PRNGKey(7))
+
+    def turn(s, act):
+        carry = (s.book, s.cash, s.pos, s.fees_paid, s.last, s.tape, s.trades, s.rec)
+        return mk._learner_turn(
+            cfg, s.ep, carry, 0, jnp.array(act), 1000, None, mk.gap_quote_rule(s, 20)
+        )[0]
+
+    s = s._replace(has_target=s.has_target.at[0].set(False))
+    book = turn(s, [5, 5, 0])[0]
+    assert tuple(map(int, mk.jb.best(book))) == (984, 1016)
+    assert int(turn(s._replace(book=book), [5, 0, 0])[0].qty.sum()) == 0
+    cap = s._replace(pos=s.pos.at[0].set(49))
+    assert int(turn(cap, [10, 5, 0])[0].qty[mk.jb.BID].sum()) == 1
+    resting = mk.jb.submit(s.book, mk.jb.ASK, mk.jb.LIMIT, 1001, 3, 1)[0]
+    live = s._replace(
+        book=resting,
+        pos=s.pos.at[0].set(25),
+        has_target=s.has_target.at[0].set(True),
+        target=s.target.at[0].set(30),
+        deadline=s.deadline.at[0].set(1),
+    )
+    filled = turn(live, [8, 5, 0])
+    assert int(filled[2][0]) == 28
+    assert int(filled[0].qty.sum()) == int(filled[0].qty[mk.jb.BID].sum()) == 2
+    assert float(filled[3][1]) == pytest.approx(3 * 1001 * 0.004)
+
+
 def test_ppo_config_rejects_unknown_and_out_of_range():
     with pytest.raises(KeyError):
         cfgmod.load_ppo(not_a_key=1)

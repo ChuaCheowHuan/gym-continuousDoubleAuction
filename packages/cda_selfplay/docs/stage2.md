@@ -918,3 +918,18 @@ The [matched replays](stage2_g_diagnostic.md) isolate order flow, fees,
 signals, policy mixing and quote economics. G remains the reference.
 Stage 2 is still open. The proposed joint quote action has not been trained.
 
+## 16. Option H, registered before training on 2026-12-20
+
+One counted arm, from scratch on seeds 0–7, with the same section 1 plan,
+gates, fees, training budget and final judge. Use `scripts/stage2.py --option-h`.
+Keep B, D, E, F, G and the 0.05 deadline penalty. C remains disabled.
+Add a single optional proposal to quote both sides at 16 ticks in all phases.
+All traders retain all 25 ordinary combinations including abstention.
+The new logit competes with the normalized product of the original bid and
+ask distributions. Subtract log(25) from the paired score so equal raw
+scores give each proposal 1/26 probability. Sample and score the resulting
+26 outcomes directly. Greedy evaluation selects the most likely proposal.
+Inventory choices remain separate. Existing caps, cancellation, matching,
+fees and F apply after proposal selection. Archive each phase exit and
+compare common phase A evaluations and advancement against G through PR #450.
+

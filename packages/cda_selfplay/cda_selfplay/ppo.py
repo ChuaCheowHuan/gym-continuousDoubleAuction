@@ -34,6 +34,8 @@ def init_params(cfg: MarketConfig, pcfg: PPOConfig, key):
     d = mk.obs_dim(cfg)
     h = pcfg.hidden
     n_out = sum(mk.action_dims(cfg))
+    if cfg.paired_offset:
+        n_out += 1
     if cfg.relative_window:
         n_out += cfg.target_bins - 1
     ks = jax.random.split(key, 6)
@@ -78,6 +80,19 @@ def action_anchor(cfg, states):
     return jnp.where(live, nearest, cfg.target_bins // 2)
 
 
+def joint_quotes(bid, ask, gate):
+    """Conditional independent quotes plus one alternative. Flat scores start equiprobable."""
+    normal = jax.nn.log_softmax(bid)[..., :, None] + jax.nn.log_softmax(ask)[..., None, :]
+    n = bid.shape[-1] * ask.shape[-1]
+    return jnp.concatenate((normal.reshape((*bid.shape[:-1], n)), gate - np.log(n)), axis=-1)
+
+
+def unpack_quotes(actions, n):
+    """Flattened index n*n becomes the canonical pair code (n,0)."""
+    target, quote = actions[..., 0], actions[..., 1]
+    return jnp.stack((target, quote // n, quote % n), axis=-1)
+
+
 def forward(cfg: MarketConfig, params, obs, anchor=None):
     logits = features(params, obs) @ params["pi"][-1]["w"] + params["pi"][-1]["b"]
     if cfg.relative_window:
@@ -94,10 +109,16 @@ def forward(cfg: MarketConfig, params, obs, anchor=None):
         x = jnp.tanh(x @ layer["w"] + layer["b"])
     value = (x @ params["vf"][-1]["w"] + params["vf"][-1]["b"])[..., 0]
     splits = np.cumsum(mk.action_dims(cfg))[:-1].tolist()
+    if cfg.paired_offset:
+        inv, bid, ask, gate = jnp.split(logits, [*splits, logits.shape[-1] - 1], axis=-1)
+        return [inv, joint_quotes(bid, ask, gate)], value
     return jnp.split(logits, splits, axis=-1), value
 
 
 def logp_entropy(heads, actions):
+    if len(heads) == 2:
+        n = int(np.sqrt(heads[1].shape[-1] - 1))
+        actions = jnp.stack((actions[..., 0], actions[..., 1] * n + actions[..., 2]), axis=-1)
     logp = 0.0
     ent = 0.0
     for h, logits in enumerate(heads):
@@ -109,6 +130,16 @@ def logp_entropy(heads, actions):
 
 def random_actions(cfg: MarketConfig, key, shape):
     dims = mk.action_dims(cfg)
+    if cfg.paired_offset:
+        ki, kq = jax.random.split(key)
+        flat = jnp.stack(
+            (
+                jax.random.randint(ki, shape, 0, dims[0]),
+                jax.random.randint(kq, shape, 0, dims[1] ** 2 + 1),
+            ),
+            axis=-1,
+        )
+        return unpack_quotes(flat, dims[1]).astype(jnp.int32)
     ks = jax.random.split(key, len(dims))
     return jnp.stack(
         [jax.random.randint(ks[h], shape, 0, dims[h]) for h in range(len(dims))], axis=-1
@@ -176,6 +207,8 @@ def make(
             net = jnp.stack(
                 [jax.random.categorical(ks[i], h) for i, h in enumerate(heads)], axis=-1
             )
+        if cfg.paired_offset:
+            net = unpack_quotes(net, len(cfg.quote_offsets))
         rnd = random_actions(cfg, k2, net.shape[:-1])
         acts = jnp.where(jnp.asarray(ctrl)[None, :, None], net, rnd).astype(jnp.int32)
         return acts, obs, heads, value

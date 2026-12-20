@@ -38,6 +38,8 @@
   "position_cap": 50,
   "target_bins": 11,
   "quote_offsets": [0, 1, 2, 3, 5],
+  "_paired": "Optional symmetric two-sided quote in ticks. Zero keeps the original action space.",
+  "paired_offset": 0,
   "quote_size": 5,
   "max_market_order": 20,
   "_note_random": "Random seats: each step a random seat sends one order with a probability drawn per episode from [0, random_order_prob_max], which keeps them under about 10% of orders (decision 2).",
