@@ -1,5 +1,5 @@
 # Start or resume a cda_rsi run queue on Windows, under the watchdog (docs/runner.md).
-#   powershell -ExecutionPolicy Bypass -File run_queue.ps1 -Queue C:\...\gym_CDA\runs\queue.json
+#   powershell -ExecutionPolicy Bypass -File run_queue.ps1 -Queue C:\...\gym_CDA\gym-continuousDoubleAuction\runs\queue.json
 # Safe to start twice or at every logon: a second runner on the same state folder exits (3).
 param(
     [Parameter(Mandatory = $true)][string]$Queue,

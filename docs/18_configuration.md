@@ -554,10 +554,10 @@ string echoes everything as before); `capture_ray_logs` mirrors the run-log file
 logger so RLlib's diagnostics land beside the narrative they explain.
 
 **Visualize defaults** (`visualize_paths`). The paths the `visualize/` scripts read:
-`episode_parquet_dir` (default `episode_data`) with `episode_parquet_fallback` (`../episode_data`,
-tried when the first does not exist, as when run from inside `visualize/`), `training_log_dir`
-(`results`) with `training_log_fallback`, and `default_agent_id` (`agent_0`), the agent a chart plots
-when `--agent-id` is not given.
+`episode_parquet_dir` (default `runs/episode_data`) with `episode_parquet_fallback` (`../runs/episode_data`,
+tried when the first does not exist, as when run from the package directory), `training_log_dir`
+(`runs/results`) with `training_log_fallback` (`../runs/results`), and `default_agent_id` (`agent_0`), the agent a chart plots
+when `--agent-id` is not given. Chart PNGs and episode inspection dumps go to `runs/visualize/chart/` and `runs/visualize/json/` at the repository root by default.
 
 ---
 
@@ -600,7 +600,7 @@ The same group carries the four knobs on the per-step episode record:
 
 | Key | Flag | Meaning |
 |---|---|---|
-| `episode_data_dir` | `--no-episode-data` | Root of the record; `null` switches it off entirely, buffering included. Resolved to an absolute `<dir>/<run_id>` before it reaches the callback, because the callback is pickled into every env runner |
+| `episode_data_dir` | `--no-episode-data` | Root of the record (default `runs/episode_data`); `null` switches it off entirely, buffering included. Resolved to an absolute `<dir>/<run_id>` before it reaches the callback, because the callback is pickled into every env runner |
 | `episode_sample_every` | `--episode-sample-every` | Record one episode in N, chosen by `crc32` of the episode id so every runner picks the same subset |
 | `episode_max_bytes` | `--episode-max-bytes` | Cap on what **each writer** keeps, oldest deleted first but never the newest file (a cap smaller than one file is kept at one file and warned about, once); `0` keeps everything |
 | `episode_rows_per_file` | — | Rows buffered before a file is written. A floor, not a size: rows are handed over a whole episode at a time, so no episode is split across two files. The buffer is also written at the end of every sample, so a file can hold fewer rows than this |
@@ -678,7 +678,7 @@ baked into the checkpoint — see §5.3.
 | `chkpt_keep` | `--chkpt-keep` | How many saves to retain; `<= 0` keeps all |
 | `is_restore` | `--restore` | Resume from a checkpoint rather than starting from scratch |
 | `restore_path` | `--from-checkpoint` | Which checkpoint; `null` takes the newest readable one |
-| `log_base_dir` | `--log-base-dir` | Root for all run output. Holds `chkpt/` and one directory per run |
+| `log_base_dir` | `--log-base-dir` | Root for run logs and checkpoints (default `runs/results`). Holds `chkpt/` and one directory per run |
 | `run_id` | `--run-id` | Names this run's directory under `log_base_dir`; `null` generates one |
 | `log_level` | `--log-level` | **Ray's** level, handed to `PPOConfig.debugging` |
 | `cda_log_level` | — | **This package's** level; exported as `$CDA_LOG_LEVEL` so worker processes inherit it |
@@ -723,7 +723,7 @@ so they are the same numbers the checkpoint directories and the log lines carry.
 **Checkpoint layout.** Each save is its own directory:
 
 ```
-results/chkpt/
+runs/results/chkpt/
 ├── iter_00004/          ← an RLlib checkpoint, plus league_state.json
 ├── iter_00006/
 └── iter_00008/          ← the newest; what a restore picks
@@ -756,17 +756,17 @@ name before anything is unpickled, and a checkpoint from before the stamp loads 
 checkpoint, which is what a disconnect wants. Name one to go back further:
 
 ```bash
-python -m gym_continuousDoubleAuction.train.train --from-checkpoint results/chkpt/iter_00008
+python -m gym_continuousDoubleAuction.train.train --from-checkpoint runs/results/chkpt/iter_00008
 ```
 
 ```json
 "run": {
   "is_restore": true,
-  "restore_path": "results/chkpt/iter_00008"
+  "restore_path": "runs/results/chkpt/iter_00008"
 }
 ```
 
-It names **one save**, not the directory holding them; pointing at `results/chkpt` raises and
+It names **one save**, not the directory holding them; pointing at `runs/results/chkpt` raises and
 lists the checkpoints that are there, newest first. Two rules follow from what pinning is for:
 
 - **`restore_path` requires `is_restore`.** Set without it, the run would start from scratch and

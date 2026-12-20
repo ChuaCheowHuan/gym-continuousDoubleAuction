@@ -20,7 +20,7 @@ flowchart LR
     I["26.1 Install<br/>venv, requirements, pip -e"] --> C["26.2 Check<br/>pytest, CDA_rand"]
     C --> K["26.3 Configure<br/>config/*.json or --flags"]
     K --> T["26.4 Train<br/>train.train"]
-    T --> O["26.5 Outputs<br/>results/&lt;run_id&gt;, chkpt/, episode_data/"]
+    T --> O["26.5 Outputs<br/>runs/results/&lt;run_id&gt;, chkpt/, runs/episode_data/"]
     O --> W["26.6 Watch<br/>run.log, progress.jsonl"]
     W -->|"disconnect, collapse"| R["26.7 Resume<br/>--restore / --from-checkpoint"]
     R --> T
@@ -182,10 +182,10 @@ first, especially about `sample_timeout_s`: an iteration whose runners time out 
 
 ## 26.5 Where the outputs land
 
-From the two-iteration command above, launched in an empty directory:
+From the two-iteration command above, launched at the repository root:
 
 ```
-.
+runs/
 ├── results/
 │   ├── chkpt/                      shared across runs, NOT per run (see 26.7)
 │   │   ├── iter_00001/             an RLlib checkpoint + league_state.json
@@ -200,10 +200,10 @@ From the two-iteration command above, launched in an empty directory:
 
 | Output | What it is | Bounded by |
 |---|---|---|
-| `results/<run_id>/progress.jsonl` | Every iteration's result dict: `env_runners.*`, `learners.<module>.*`, `league.*`, timers | one line per iteration |
-| `results/<run_id>/run.log` | The narrative: NAV tables, league statistics, warnings, the ERROR before a strict stop. With `num_env_runners > 0` each runner writes its own `run.<pid>.log` beside it | `file_max_bytes` x `file_backup_count` |
-| `results/chkpt/iter_<n>/` | Full `Algorithm` save plus `league_state.json`, the champion bookkeeping | `chkpt_keep` newest kept, by mtime |
-| `episode_data/<run_id>/*.parquet` | The per-step record of every info field for one episode in `episode_sample_every` | `episode_max_bytes` per writer |
+| `runs/results/<run_id>/progress.jsonl` | Every iteration's result dict: `env_runners.*`, `learners.<module>.*`, `league.*`, timers | one line per iteration |
+| `runs/results/<run_id>/run.log` | The narrative: NAV tables, league statistics, warnings, the ERROR before a strict stop. With `num_env_runners > 0` each runner writes its own `run.<pid>.log` beside it | `file_max_bytes` x `file_backup_count` |
+| `runs/results/chkpt/iter_<n>/` | Full `Algorithm` save plus `league_state.json`, the champion bookkeeping | `chkpt_keep` newest kept, by mtime |
+| `runs/episode_data/<run_id>/*.parquet` | The per-step record of every info field for one episode in `episode_sample_every` | `episode_max_bytes` per writer |
 
 Set `--no-episode-data` to switch the record off entirely; it is ~34 MB per 4,096-step episode at
 8 agents ([11](11_logging_and_observability.md) §1.6, §5.2.2).
@@ -230,7 +230,7 @@ The three failure modes a returns curve cannot show, and the number that shows e
 ```bash
 python - <<'PY'
 import json
-for line in open("results/run_runbook/progress.jsonl"):
+for line in open("runs/results/run_runbook/progress.jsonl"):
     r = json.loads(line); er = r["env_runners"]
     print(r["training_iteration"], er.get("module_episode_returns_mean"),
           "pass", round(er.get("pass_action_fraction", float("nan")), 3),
@@ -242,7 +242,7 @@ PY
 
 ## 26.7 Resume a run
 
-Checkpoints are under `results/chkpt/`, **shared across runs on purpose**: a restore after a
+Checkpoints are under `runs/results/chkpt/`, **shared across runs on purpose**: a restore after a
 disconnect has to find the newest save whoever wrote it ([08](08_self_play_league.md) §8). Two
 consequences:
 
@@ -253,12 +253,12 @@ consequences:
   `--iters-is-delta` to run `num_iters` more from the restore point.
 
 ```bash
-# newest readable checkpoint under results/chkpt, same run directory as before
+# newest readable checkpoint under runs/results/chkpt, same run directory as before
 python -m gym_continuousDoubleAuction.train.train --restore --run-id run_runbook
 
 # a specific save, e.g. to roll back past a league that collapsed
 python -m gym_continuousDoubleAuction.train.train \
-    --from-checkpoint results/chkpt/iter_00001 --run-id run_runbook --iters 4
+    --from-checkpoint runs/results/chkpt/iter_00001 --run-id run_runbook --iters 4
 ```
 
 > **Only restore a checkpoint you produced or trust.** A checkpoint stores pickled code — RLlib
@@ -307,24 +307,26 @@ switching an extension such as Continual Backprop on means a fresh run in a new 
 
 ## 26.8 Inspect a finished run
 
-Every chart in `visualize/` from one command. It reads the newest run under `episode_data/` and
-`results/` relative to the working directory, and writes PNGs to
-`visualize_paths.chart_dir` — by default the package's own `visualize/chart/`, resolved from
+Every chart in `visualize/` from one command. It reads the newest run under `runs/episode_data/` and
+`runs/results/` relative to the working directory, and writes PNGs to
+`visualize_paths.chart_dir` — by default the repository's `runs/visualize/chart/`, resolved from
 the package directory rather than the working directory, so it works from the repository root.
 The text and JSON dumps of the latest episode (`inspect_latest_episode.py` and
 `inspect_latest_episode_json.py`) go to `visualize_paths.dump_dir` the same way, by default
-`visualize/json/`:
+`runs/visualize/json/`:
 
 ```bash
 python -m gym_continuousDoubleAuction.visualize.run_all
-python -m gym_continuousDoubleAuction.visualize.run_all --run-dir episode_data/run_runbook \
-    --training-run-dir results/run_runbook --agent-id agent_1 --episode-id <episode id>
+python -m gym_continuousDoubleAuction.visualize.run_all --run-dir runs/episode_data/run_runbook \
+    --training-run-dir runs/results/run_runbook --agent-id agent_1 --episode-id <episode id>
 python -m gym_continuousDoubleAuction.visualize.run_all --out-dir /tmp/charts
 ```
 
 `--episode-id` picks one episode from `--run-dir`; without it the most recent is plotted.
 `--out-dir` overrides the configured chart directory; a relative path is resolved against the
 package directory, like the configured one.
+
+The generated December 2026 reference charts are preserved in the [visualization snapshot archive](history/visualization-snapshots/2026-12-17/README.md). New chart PNGs are generated into the configured output directory and locally ignored by Git. The older August–September RLlib outputs on Huan's PC are archived under `runs/archive/legacy-rllib-output/`, with the original repository-root and package-root directory structures preserved. To inspect those recordings while training is paused, pass the corresponding archived `episode_data/<run_id>` and `results/<run_id>` paths explicitly, or restore the archived output directory structure. The Stage 1c and Stage 2 JAX run evidence remains in `runs/`.
 
 Produces `orderbook`, `nav`, `nav_drawdown`, `cumulative_rewards`, `reward_decomposition`,
 `execution_quality`, `modules` and `training` visualisations. The `modules` chart assumes the
@@ -348,11 +350,11 @@ once a run exists.
 ```bash
 # score untrained encoders on microstructure targets; a report, no training
 python -m gym_continuousDoubleAuction.train.probe --encoders mlp transformer \
-    --parquet episode_data/run_runbook
+    --parquet runs/episode_data/run_runbook
 
 # score a checkpoint's module alongside them
 python -m gym_continuousDoubleAuction.train.probe \
-    --checkpoint results/chkpt/iter_00002 --module-id policy_0
+    --checkpoint runs/results/chkpt/iter_00002 --module-id policy_0
 
 # with cda-jepa installed: pretrain a JEPA encoder on observations alone, then point a run at it
 python -m cda_jepa.pretrain --out pretrained/jepa --steps 300
@@ -404,9 +406,9 @@ and any champions play their parts; the trainable modules act through the same i
 the env runner uses.
 
 ```bash
-python -m gym_continuousDoubleAuction.train.evaluate --checkpoint results/chkpt/iter_00016 \
+python -m gym_continuousDoubleAuction.train.evaluate --checkpoint runs/results/chkpt/iter_00016 \
     --episodes 4 --seed 0 --out eval.json
-python -m gym_continuousDoubleAuction.train.evaluate --checkpoint results/chkpt/iter_00016 \
+python -m gym_continuousDoubleAuction.train.evaluate --checkpoint runs/results/chkpt/iter_00016 \
     --episodes 4 --seed 0 --deterministic --max-step 512
 ```
 
@@ -431,15 +433,15 @@ so the winner can be chosen without unpickling anything.
 ```bash
 # what this checkpoint holds: its modules, its champions, which scored best
 python -m gym_continuousDoubleAuction.train.export \
-    --checkpoint results/chkpt/iter_00016 --list
+    --checkpoint runs/results/chkpt/iter_00016 --list
 
 # the best champion's weights, as a plain torch file
 python -m gym_continuousDoubleAuction.train.export \
-    --checkpoint results/chkpt/iter_00016 --out champion.pt
+    --checkpoint runs/results/chkpt/iter_00016 --out champion.pt
 
 # a specific module instead
 python -m gym_continuousDoubleAuction.train.export \
-    --checkpoint results/chkpt/iter_00016 --module-id policy_1 --out policy_1.pt
+    --checkpoint runs/results/chkpt/iter_00016 --module-id policy_1 --out policy_1.pt
 ```
 
 The file is a `torch.save` of the `state_dict` plus the module id and class, the checkpoint and
@@ -476,7 +478,7 @@ applied inside the module, so nothing extra is needed for it.
 | `... Continual Backprop moved out of gym-continuousDoubleAuction into the cda-cbp package` | a config or `--set` still names a `cbp_*` key | move it to `extension_settings.cbp` without the prefix ([30](30_extensions.md) §8) |
 | `NavConservationError` stops the run | the ledger created or destroyed cash | a bug, not a tuning problem: keep the run directory and the episode Parquet, open an issue with `run.log`'s `NAV conservation VIOLATED` block |
 | `checkpoint is already at iteration N, at or past the target` | `num_iters` is a target and the restore is past it | raise `--iters` or pass `--iters-is-delta` |
-| `already holds N checkpoint(s) from an earlier run` | fresh run into a used `results/chkpt` | harmless now; dangerous with a later `--restore`. Move them or change `--log-base-dir` |
+| `already holds N checkpoint(s) from an earlier run` | fresh run into a used `runs/results/chkpt` | harmless now; dangerous with a later `--restore`. Move them or change `--log-base-dir` |
 | `champion_1` never appears, `league.promoted` stays 0 | `std_dev_multiplier` threshold never cleared, the best trainable traded under `min_champion_trades` (`league.refused_passive` is 1), or an idle opponent | read `league stats` lines; [08](08_self_play_league.md) §10 |
 | every `module_episode_returns_mean` is `-0.0` / tiny | rewards are fractions of starting NAV, so 1e-3 is a real move | expected; compare modules to each other, not to 1 |
 | `--render` prints nothing | render writes at DEBUG | `CDA_rand --render` raises the level itself; elsewhere set `cda_log_level` `DEBUG` |

@@ -129,9 +129,9 @@ every flag. The run writes:
 
 | What | Where |
 |---|---|
-| Run log and per-iteration metrics | `results/<run_id>/run.log`, `results/<run_id>/progress.jsonl` |
-| Checkpoints, shared across runs so a restart resumes | `results/chkpt/iter_<n>/` |
-| Per-step record of sampled episodes (Parquet) | `episode_data/<run_id>/` |
+| Run log and per-iteration metrics | `runs/results/<run_id>/run.log`, `runs/results/<run_id>/progress.jsonl` |
+| Checkpoints, shared across runs so a restart resumes | `runs/results/chkpt/iter_<n>/` |
+| Per-step record of sampled episodes (Parquet) | `runs/episode_data/<run_id>/` |
 
 The full output tree and what to watch while a run goes are in [26](26_runbook.md) §26.5–26.6.
 
@@ -140,7 +140,7 @@ The full output tree and what to watch while a run goes are in [26](26_runbook.m
 ```bash
 python -m gym_continuousDoubleAuction.visualize.run_all            # every chart
 python -m gym_continuousDoubleAuction.train.evaluate \
-    --checkpoint results/chkpt/iter_00016 --episodes 4               # play the trained policies
+    --checkpoint runs/results/chkpt/iter_00016 --episodes 4               # play the trained policies
 ```
 
 ## 0.7 Where to go next

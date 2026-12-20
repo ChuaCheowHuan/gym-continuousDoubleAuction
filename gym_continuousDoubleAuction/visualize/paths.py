@@ -2,8 +2,8 @@
 
 Issue #359: every chart script had a literal `visualize/chart/...` output path,
 so running `python -m ...visualize.run_all` from the repository root created a
-second `./visualize/chart/` there instead of updating the tracked charts under
-the package. The input side already reads `visualize_paths` from
+second `./visualize/chart/` there instead of writing to the configured chart
+directory under the repository runs tree. The input side already reads `visualize_paths` from
 `config/tunable_constants.json`; this is the same rule for the output side.
 
 A configured path is resolved against the package directory, not the current
@@ -16,8 +16,8 @@ from pathlib import Path
 from gym_continuousDoubleAuction.config_loader import constant
 
 #: `gym_continuousDoubleAuction/`, the directory the configured
-#: `visualize/chart` and `visualize/json` paths are relative to. Not
-#: `visualize/` itself: the configured values name the `visualize` component.
+#: chart and dump paths are relative to. Their defaults point to the
+#: repository-level runs directory.
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 
 

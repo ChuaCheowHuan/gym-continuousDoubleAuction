@@ -14,12 +14,17 @@
 **/eps
 **/my_tmp
 results
+runs
+docs/research
+wt-option-b
+wt-stage0
 
 # Python build/run detritus.
 **/__pycache__
 **/*.pyc
 **/*.egg-info
 .pytest_cache
+.ruff_cache
 .cache
 venv
 .venv

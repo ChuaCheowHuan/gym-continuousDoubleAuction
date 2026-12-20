@@ -100,7 +100,7 @@ flowchart TD
     BAKE --> RT
     RT --> CFG["config/runtime_profiles.json<br/>gpu: 2 CPUs, 1 GPU, num_env_runners=2, num_learners=0"]
     CFG --> RUN["CDA_train.ipynb, or<br/>python -m gym_continuousDoubleAuction.train.train"]
-    RUN --> OUT["results/&lt;run_id&gt;/ progress.jsonl + run.log<br/>results/chkpt/iter_* checkpoints<br/>episode_data/&lt;run_id&gt;/ Parquet record"]
+    RUN --> OUT["runs/results/&lt;run_id&gt;/ progress.jsonl + run.log<br/>runs/results/chkpt/iter_* checkpoints<br/>runs/episode_data/&lt;run_id&gt;/ Parquet record"]
 ```
 
 ---
@@ -118,7 +118,7 @@ flowchart TD
 **The mounted tree must be writable by uid 1000.** The image runs as `ubuntu` (uid 1000), and a
 bind mount keeps the host's ownership. On Linux that is already so when your own uid is 1000 (the
 usual first user); otherwise add `--user "$(id -u):$(id -g)"` to `docker run`, or training cannot
-write `results/` and `episode_data/` into the mount. Docker Desktop (Windows, macOS) maps
+write `runs/results/` and `runs/episode_data/` into the mount. Docker Desktop (Windows, macOS) maps
 ownership for you.
 
 ---
@@ -213,13 +213,13 @@ things worth keeping, all of them **relative to the working directory** — `/wo
 
 | Written | By |
 |---|---|
-| `episode_data/` — one pickle per episode | `SelfPlayCallback`, when `TrainConfig.episode_data_dir` is set |
-| `results/chkpt/iter_*/` | `save_checkpoint()` in `train()`, under `TrainConfig.checkpoint_dir` — `log_base_dir` + `chkpt`. The newest `chkpt_keep` are retained |
+| `runs/episode_data/` — one pickle per episode | `SelfPlayCallback`, when `TrainConfig.episode_data_dir` is set |
+| `runs/results/chkpt/iter_*/` | `save_checkpoint()` in `train()`, under `TrainConfig.checkpoint_dir` — `log_base_dir` + `chkpt`. The newest `chkpt_keep` are retained |
 
 `CDA_train.ipynb` gets there too: Jupyter starts a kernel in the *notebook's* directory, which is
 `/workspace/code/gym_continuousDoubleAuction`, so the notebook calls `runtime.chdir_to_repo()` to
 move to the `repo_path` its platform declares. Without that, notebook runs and
-`python -m ...train` runs would write to two different `results/` directories one level apart.
+`python -m ...train` runs would write to two different `runs/results/` directories one level apart.
 
 Mounting the repo root at `/workspace/code` means these land in your real working tree and survive.
 Both are already in [`.gitignore`](../.gitignore) and [`.dockerignore`](../.dockerignore), so they
@@ -242,7 +242,7 @@ WSL2.
 | `does not appear to be a Python project: neither 'setup.py' nor 'pyproject.toml' found` | Mounted the repo's parent instead of the repo root. | Run `docker run` from the repository root. |
 | `requires a different Python: 3.10.12 not in '>=3.12'` | Building on an Ubuntu 22.04 base, which ships Python 3.10. `setup.py` requires `>=3.12,<3.13`. | Use the 24.04 base in the current Dockerfile. Do not force with `--ignore-requires-python`: `pandas>=3.0` and `numpy>=2.5` have no 3.10 wheels. |
 | `Cannot uninstall pip 24.0, RECORD file not found` | PEP 668 system Python. | Already handled by the venv — rebuild with the current Dockerfile. |
-| `PermissionError` writing `results/` or `episode_data/` into the mount | The image runs as uid 1000 and the mounted tree belongs to another uid (Linux). | `docker run --user "$(id -u):$(id -g)" ...`, see §19.2. |
+| `PermissionError` writing `runs/results/` or `runs/episode_data/` into the mount | The image runs as uid 1000 and the mounted tree belongs to another uid (Linux). | `docker run --user "$(id -u):$(id -g)" ...`, see §19.2. |
 | Ray warns about `/dev/shm` and degraded performance | Docker's 64MB shm default. | `--shm-size=2g`. |
 | `torch.cuda.is_available()` is `False` | `--gpus all` omitted, or the toolkit is not installed. | Run the §19.4 check. |
 | The notebook prints `hardware profile : cpu` on a GPU box | Same cause as the row above — the profile follows `torch.cuda.is_available()`. | Run the §19.4 check. `USE_GPU=True` will *not* override it; it falls back and says so rather than placing a learner on a device that is not there. |

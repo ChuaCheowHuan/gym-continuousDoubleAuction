@@ -2,10 +2,10 @@
 # cda_rsi installed in editable mode at /opt/src, where the sandbox mounts the host's checkouts
 # read-only at run time, so the code a candidate trains with is the host's.
 #
-# Build from the folder that holds both checkouts (on Windows, in PowerShell or cmd):
+# Build from the gym-continuousDoubleAuction checkout (on Windows, in PowerShell or cmd):
 #
-#   docker build -f cda_rsi/docker/sandbox.Dockerfile -t cda-rsi-sandbox \
-#       --build-arg GYM_CDA_DIR=gym_CDA .
+#   docker build -f packages/cda_rsi/docker/sandbox.Dockerfile -t cda-rsi-sandbox \
+#       --build-arg GYM_CDA_DIR=. --build-arg CDA_RSI_DIR=packages/cda_rsi .
 #
 # GPU: --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cu128 and `gpu: true`.
 # Rebuild after a dependency changes; a source change needs no rebuild.

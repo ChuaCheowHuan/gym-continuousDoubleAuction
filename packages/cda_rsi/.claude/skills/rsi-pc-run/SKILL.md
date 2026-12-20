@@ -16,12 +16,12 @@ description: "Use when starting, monitoring or resuming a long cda_rsi training/
 1. Make sure the PR with the plan is merged. `git pull` the gym-CDA checkout `gym_CDA\gym-continuousDoubleAuction` (cda_rsi is `packages\cda_rsi` in it; the checkout has `core.autocrlf=false`, because CRLF breaks the freeze digest). Discard any stray local edits (e.g. arms_ledger.json) first.
 2. If a new entry point was added: `pip install -e packages/cda_rsi --no-deps` in the checkout's `.venv` (set `PIP_NO_CACHE_DIR=1` first; docs/runner.md).
 3. Check the evaluator digest matches the plan (`python -m cda_rsi.evaluator.freeze` prints it; plan.json has `evaluator_digest`) and that baselines are cached for that digest.
-4. Copy plan + queue.json into `gym_CDA\runs\out\<run>` and write a resumable driver (state on disk, skips finished work). The queue runner is `python -m cda_rsi.runner run <queue.json>`; status: `python -m cda_rsi.runner status <queue.json>` (docs/runner.md).
+4. Copy plan + queue.json into `gym_CDA\gym-continuousDoubleAuction\runs\out\<run>` and write a resumable driver (state on disk, skips finished work). The queue runner is `python -m cda_rsi.runner run <queue.json>`; status: `python -m cda_rsi.runner status <queue.json>` (docs/runner.md).
 
 ## Auto-resume
 - Run under the headless "RSI runner" scheduled task (`scripts/windows/register_task.ps1`: logon trigger, restarted up to 5 times, 5 min apart) plus the "RSI watchdog" task (`scripts/windows/register_watchdog.ps1`, running `rsi_watchdog.py` every 10 min) that restarts the runner if it is marked running but dead.
 - Stale checkpoint locks need no clearing: gym-CDA takes over a lock whose process is gone (gym-CDA #414, PR 415).
-- Env (set in queue.json's `env`, as in `scripts/windows/queue.example.json`): RAY_ENABLE_UV_RUN_RUNTIME_ENV=0, USERPROFILE=gym_CDA\runs\home, RAY_DEFAULT_OBJECT_STORE_MAX_MEMORY_BYTES=2000000000 (2 GB), OMP_NUM_THREADS=1.
+- Env (set in queue.json's `env`, as in `scripts/windows/queue.example.json`): RAY_ENABLE_UV_RUN_RUNTIME_ENV=0, USERPROFILE=gym_CDA\gym-continuousDoubleAuction\runs\home, RAY_DEFAULT_OBJECT_STORE_MAX_MEMORY_BYTES=2000000000 (2 GB), OMP_NUM_THREADS=1.
 - After the run ends, remove the auto-restart tasks (`Unregister-ScheduledTask -TaskName "RSI runner" -Confirm:$false`, and the watchdog).
 
 ## While running

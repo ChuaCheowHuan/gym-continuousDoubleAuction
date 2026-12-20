@@ -8,7 +8,7 @@ failing build.
 Each test writes a tiny Parquet run, points a script at it and asserts on what the script read:
 the data in the plotted lines, the files written, the rows selected. Output paths come from
 `visualize_paths.chart_dir` / `dump_dir` resolved against the package directory (#359), so an
-autouse fixture points the package root at `tmp_path`; the assertions then name the files
+autouse fixture creates a package directory inside `tmp_path`; the assertions name the files
 relative to it.
 """
 
@@ -53,18 +53,20 @@ N_HIST = 2
 
 @pytest.fixture(autouse=True)
 def _package_root_is_tmp_path(tmp_path, monkeypatch):
-    """The default output is the package's `visualize/` tree; write it in tmp_path."""
-    monkeypatch.setattr(paths, "PACKAGE_ROOT", tmp_path)
+    """Write generated output in an isolated repository-level runs directory."""
+    package = tmp_path / "gym_continuousDoubleAuction"
+    package.mkdir()
+    monkeypatch.setattr(paths, "PACKAGE_ROOT", package)
 
 
 class TestOutputPaths:
     def test_the_default_is_resolved_against_the_package_not_the_cwd(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path.parent)
-        assert paths.output_path("chart_dir", "x.png") == (
-            tmp_path / "visualize" / "chart" / "x.png"
+        assert paths.output_path("chart_dir", "x.png").resolve() == (
+            tmp_path / "runs" / "visualize" / "chart" / "x.png"
         )
-        assert paths.output_path("dump_dir", "x.json") == (
-            tmp_path / "visualize" / "json" / "x.json"
+        assert paths.output_path("dump_dir", "x.json").resolve() == (
+            tmp_path / "runs" / "visualize" / "json" / "x.json"
         )
 
     def test_an_explicit_out_dir_is_used_as_given(self, tmp_path):
@@ -125,9 +127,9 @@ def _write_run(directory, episodes):
 @pytest.fixture
 def run_dir(tmp_path, monkeypatch):
     """A run with two complete episodes (the newer is `ep_b`) and one fragment."""
-    monkeypatch.chdir(tmp_path)  # the scripts save to a relative visualize/chart/
+    monkeypatch.chdir(tmp_path)  # the scripts save to a relative runs/visualize/chart/
     yield _write_run(
-        tmp_path / "episode_data" / "run_1",
+        tmp_path / "runs" / "episode_data" / "run_1",
         [
             {"episode_id": "ep_a", "wall_time": 100.0},
             {"episode_id": "ep_b", "wall_time": 200.0},
@@ -196,9 +198,9 @@ class TestEpisodeData:
         self, tmp_path, monkeypatch
     ):
         monkeypatch.chdir(tmp_path)
-        assert episode_data.default_parquet_root() == "../episode_data"
-        (tmp_path / "episode_data").mkdir()
-        assert episode_data.default_parquet_root() == "episode_data"
+        assert episode_data.default_parquet_root() == "../runs/episode_data"
+        (tmp_path / "runs" / "episode_data").mkdir(parents=True)
+        assert episode_data.default_parquet_root() == "runs/episode_data"
 
 
 class TestChartsReadTheRightRows:
@@ -207,7 +209,7 @@ class TestChartsReadTheRightRows:
         lines = _lines()
         assert sorted(lines) == sorted(AGENTS)
         assert list(lines["agent_1"]) == [1000.0 + 2 * s for s in range(STEPS)]
-        assert os.path.isfile("visualize/chart/nav_visualization.png")
+        assert os.path.isfile("runs/visualize/chart/nav_visualization.png")
 
     def test_drawdown_has_a_panel_per_agent_and_the_gap_shaded(self, run_dir):
         visualize_nav.visualize_nav_drawdown(run_dir, "ep_b")
@@ -218,14 +220,14 @@ class TestChartsReadTheRightRows:
             0
         ].get_ydata()
         assert list(peak - nav) == [float(s) for s in range(STEPS)]  # agent_0: 2s - s
-        assert os.path.isfile("visualize/chart/nav_drawdown_visualization.png")
+        assert os.path.isfile("runs/visualize/chart/nav_drawdown_visualization.png")
 
     def test_cumulative_rewards_are_the_running_sum(self, run_dir):
         visualize_rewards.visualize_rewards(run_dir, "ep_b")
         assert list(_lines_of_figure()["agent_0"]) == list(
             np.cumsum([0.5 * s for s in range(STEPS)])
         )
-        assert os.path.isfile("visualize/chart/cumulative_rewards_visualization.png")
+        assert os.path.isfile("runs/visualize/chart/cumulative_rewards_visualization.png")
 
     def test_reward_decomposition_draws_every_term_plus_the_total(self, run_dir):
         visualize_rewards.visualize_reward_decomposition(run_dir, "ep_b", "agent_1")
@@ -236,11 +238,11 @@ class TestChartsReadTheRightRows:
     def test_a_missing_agent_prints_instead_of_plotting(self, run_dir, capsys):
         visualize_rewards.visualize_reward_decomposition(run_dir, "ep_b", "agent_9")
         assert "No rows for agent 'agent_9'" in capsys.readouterr().out
-        assert not os.path.exists("visualize/chart/reward_decomposition_visualization.png")
+        assert not os.path.exists("runs/visualize/chart/reward_decomposition_visualization.png")
 
     def test_execution_quality_saves_a_chart(self, run_dir):
         visualize_execution.visualize_execution_quality(run_dir, "ep_b", "agent_0", window=3)
-        assert os.path.isfile("visualize/chart/execution_quality_visualization.png")
+        assert os.path.isfile("runs/visualize/chart/execution_quality_visualization.png")
         cumulative = {l.get_label(): l.get_ydata() for l in plt.gcf().axes[0].get_lines()}
         assert list(cumulative["Trades (both sides)"]) == [2.0 * (s + 1) for s in range(STEPS)]
         assert list(cumulative["Orders rejected"]) == list(np.cumsum([s % 2 for s in range(STEPS)]))
@@ -259,7 +261,7 @@ class TestChartsReadTheRightRows:
         visualize_modules.visualize_modules(run_dir, num_trained_agents=2)
         out = capsys.readouterr().out
         assert "2 completed episode(s)" in out and "3 module(s)" in out
-        assert os.path.isfile("visualize/chart/modules_visualization.png")
+        assert os.path.isfile("runs/visualize/chart/modules_visualization.png")
 
     def test_modules_with_no_module_ids_says_so_and_draws_nothing(
         self, tmp_path, monkeypatch, capsys
@@ -271,7 +273,7 @@ class TestChartsReadTheRightRows:
         rows.to_parquet("run/episodes.0.parquet")
         visualize_modules.visualize_modules("run", num_trained_agents=2)
         assert "Every module_id is null" in capsys.readouterr().out
-        assert not os.path.exists("visualize/chart/modules_visualization.png")
+        assert not os.path.exists("runs/visualize/chart/modules_visualization.png")
 
 
 def _lines_of_figure():
@@ -360,7 +362,7 @@ class TestTraining:
         league = fig.axes[1]
         mean = [l for l in league.get_lines() if l.get_label() == "Mean return"][0]
         assert list(mean.get_ydata()) == [1.0, 2.0, 3.0]
-        assert os.path.isfile("visualize/chart/training_visualization.png")
+        assert os.path.isfile("runs/visualize/chart/training_visualization.png")
 
 
 class TestRunAllAndInspectors:
@@ -373,7 +375,7 @@ class TestRunAllAndInspectors:
             num_trained_agents=2,
             training_run_dir=progress,
         )
-        charts = sorted(os.listdir("visualize/chart"))
+        charts = sorted(os.listdir("runs/visualize/chart"))
         assert charts == [
             "cumulative_rewards_visualization.png",
             "execution_quality_visualization.png",
@@ -384,18 +386,18 @@ class TestRunAllAndInspectors:
             "reward_decomposition_visualization.png",
             "training_visualization.png",
         ]
-        assert all(os.path.getsize(f"visualize/chart/{c}") > 0 for c in charts)
+        assert all(os.path.getsize(f"runs/visualize/chart/{c}") > 0 for c in charts)
 
     def test_the_json_inspector_writes_the_latest_complete_episode(self, run_dir):
         inspect_latest_episode_json.inspect_latest_episode_json(run_dir)
-        with open("visualize/json/latest_episode_data.json") as fh:
+        with open("runs/visualize/json/latest_episode_data.json") as fh:
             records = json.load(fh)
         assert {r["episode_id"] for r in records} == {"ep_b"}
         assert len(records) == STEPS * len(AGENTS)
 
     def test_the_text_inspector_writes_the_same_episode(self, run_dir):
         inspect_latest_episode.inspect_latest_episode(run_dir)
-        text = Path("visualize/json/latest_episode_data.txt").read_text(encoding="utf-8")
+        text = Path("runs/visualize/json/latest_episode_data.txt").read_text(encoding="utf-8")
         assert text.startswith("--- Episode ep_b ---") and text.rstrip().endswith("End of File ---")
 
     def test_the_inspectors_report_a_missing_run_instead_of_raising(
@@ -405,4 +407,4 @@ class TestRunAllAndInspectors:
         inspect_latest_episode.inspect_latest_episode()
         inspect_latest_episode_json.inspect_latest_episode_json()
         assert capsys.readouterr().out.count("Error: no .parquet files") == 2
-        assert not os.path.exists("visualize/json")
+        assert not os.path.exists("runs/visualize/json")

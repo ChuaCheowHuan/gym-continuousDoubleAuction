@@ -21,7 +21,7 @@ import sys
 import time
 from typing import Optional
 
-DEFAULT_RUNS = r"C:\Users\User\Documents\Code\GitHub\gym_CDA\runs"
+DEFAULT_RUNS = r"C:\Users\User\Documents\Code\GitHub\gym_CDA\gym-continuousDoubleAuction\runs"
 CREATE_NO_WINDOW = 0x08000000
 
 

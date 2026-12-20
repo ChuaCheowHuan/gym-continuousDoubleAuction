@@ -60,7 +60,7 @@ setup with the Phase 3b LSTM rerun as its steps.
 ## On the Windows PC
 
 Everything runs from the gym-CDA checkout `gym_CDA\gym-continuousDoubleAuction` and its
-`.venv`; outputs go to `gym_CDA\runs`, outside the repository. [scripts/windows/](../scripts/windows/)
+`.venv`; outputs go to `gym_CDA\gym-continuousDoubleAuction\runs`, excluded locally from Git. [scripts/windows/](../scripts/windows/)
 has `run_queue.ps1` (runs the queue with the venv's python), `register_task.ps1` (a logon task with
 no time limit, restarted by Task Scheduler up to 5 times if the runner itself dies; the lock keeps it
 to one copy) and `register_watchdog.ps1` (every 10 minutes, `rsi_watchdog.py` restarts the run task
@@ -82,7 +82,7 @@ git checkout LF, as cda_jepa's byte check expects. To move a queue onto the runn
 1. Wait until nothing is running (the queue's `state\run.log` says `ALL_DONE`, or stop it).
 2. `git pull` the checkout. After a new entry point, `pip install -e packages/cda_rsi --no-deps`
    into `.venv`.
-3. Copy `queue.example.json` to `gym_CDA\runs\queue.json` and edit the steps.
+3. Copy `queue.example.json` to `gym_CDA\gym-continuousDoubleAuction\runs\queue.json` and edit the steps.
 4. Run `register_task.ps1 -Queue ...\runs\queue.json` and `register_watchdog.ps1`, then start it
    (`Start-ScheduledTask "RSI runner"`).
 5. Progress: `python -m cda_rsi.runner status ...\runs\queue.json`, or the queue's

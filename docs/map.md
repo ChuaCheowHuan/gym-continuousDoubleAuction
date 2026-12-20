@@ -4,6 +4,8 @@ The index of everything in this folder: what each document answers, and the orde
 for a given goal. The project itself is introduced in the top-level [README](../README.md); what it
 is, in depth, starts at [01_overview.md](01_overview.md).
 
+For the current JAX self-play RSI plan, Stage 1c findings and historical research, see [research documentation](research/README.md). See [packages](packages.md) for the component inventory and package-owned documentation.
+
 ## Documentation map
 
 ```mermaid

@@ -191,7 +191,7 @@ Counts re-measured with `--collect-only`.
 | `integration/test_sac_wiring.py` | 5 | A real SAC league: only the trainable modules update, a champion joins as a SAC module, the checkpoint restores and trains on, a PPO resume of it is refused, and a fresh run started from saved weights holds them |
 | **integration total** | **140** | |
 
-> **Side effects.** The suite writes no `episode_data/` into the working tree:
+> **Side effects.** The suite writes no `runs/episode_data/` into the working tree:
 > `test_nav_callback` builds its callback with `episode_data_dir=None`, and `test_episode_record`
 > writes into `tmp_path`. Both `episode_data` and `gym_continuousDoubleAuction/episode_data` are
 > in `.gitignore`, since a *training* run still writes there by default.

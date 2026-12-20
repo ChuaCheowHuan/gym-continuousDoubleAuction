@@ -5,7 +5,7 @@
     "OMP_NUM_THREADS": "1",
     "RAY_ENABLE_UV_RUN_RUNTIME_ENV": "0",
     "RAY_DEFAULT_OBJECT_STORE_MAX_MEMORY_BYTES": "2000000000",
-    "USERPROFILE": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\runs\\home",
+    "USERPROFILE": "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\gym-continuousDoubleAuction\\runs\\home",
     "CDA_RSI_TEST_LOG": "C:\\Users\\User\\.cda_rsi\\test_access.jsonl",
     "CDA_RSI_STALL_S": "3600",
     "CDA_RSI_CHUNK_RETRIES": "2"
@@ -21,18 +21,18 @@
     {
       "name": "p3b_lstm_search",
       "cmd": ["{python}", "-m", "cda_rsi.phase3b", "search", "--arms", "ppo", "appo",
-              "--out", "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\runs\\out\\p3b_lstm",
+              "--out", "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\gym-continuousDoubleAuction\\runs\\out\\p3b_lstm",
               "--workers", "4"],
-      "watch": ["C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\runs\\out\\p3b_lstm\\**\\progress.jsonl",
-                "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\runs\\out\\p3b_lstm\\**\\*.log"]
+      "watch": ["C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\gym-continuousDoubleAuction\\runs\\out\\p3b_lstm\\**\\progress.jsonl",
+                "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\gym-continuousDoubleAuction\\runs\\out\\p3b_lstm\\**\\*.log"]
     },
     {
       "name": "p3b_lstm_pbt",
       "cmd": ["{python}", "-m", "cda_rsi.phase3b", "pbt",
-              "--out", "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\runs\\out\\p3b_lstm",
+              "--out", "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\gym-continuousDoubleAuction\\runs\\out\\p3b_lstm",
               "--workers", "4"],
-      "watch": ["C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\runs\\out\\p3b_lstm\\**\\progress.jsonl",
-                "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\runs\\out\\p3b_lstm\\**\\*.log"]
+      "watch": ["C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\gym-continuousDoubleAuction\\runs\\out\\p3b_lstm\\**\\progress.jsonl",
+                "C:\\Users\\User\\Documents\\Code\\GitHub\\gym_CDA\\gym-continuousDoubleAuction\\runs\\out\\p3b_lstm\\**\\*.log"]
     }
   ]
 }

@@ -6,6 +6,9 @@ never rewritten (CLAUDE.md rule 6).
 
 ## Unreleased
 
+- **Local PC run paths moved inside `gym-continuousDoubleAuction/runs`.** The queue example,
+  watchdog default and runner instructions follow the relocated folder. The separate historical
+  results below record the paths used at that time. Training remains paused.
 - **The two cloning tests in `tests/test_l0.py` seed torch before building their module.** Its initial
   weights came from torch's global generator, so they depended on the tests that ran first, and
   `test_cloning_learns_where_a_limit_order_sits` failed about one run in nine (23 of 200 unseeded
