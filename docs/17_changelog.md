@@ -5478,3 +5478,10 @@ the final 20 steps with a training-only auxiliary loss. The
 [seven-run comparison](../packages/cda_selfplay/docs/stage2.md) records
 six seeds clearing A and one clearing B. Stage 2 failed. Trading activity
 frequently fell below the floor in the phases with fees.
+
+## 174. Frozen G liquidity and policy diagnostics (2026-12-20)
+
+The [G diagnostic](../packages/cda_selfplay/docs/stage2_g_diagnostic.md)
+checks random-order dependence, signal quality, fees, synchronized quotes,
+cross-play and supplier P&L. Optional passive-fill counters record actual
+maker fees during replay. The training path and judge remain unchanged.

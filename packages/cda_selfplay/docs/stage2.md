@@ -912,3 +912,9 @@ to fees and signal quality prevent attribution from these results alone.
 Check whether different traits elicit different behavior before testing
 independent networks. No change to the judge or policy architecture here.
 
+## 15. Frozen G diagnostics (2026-12-20)
+
+The [matched replays](stage2_g_diagnostic.md) isolate order flow, fees,
+signals, policy mixing and quote economics. G remains the reference.
+Stage 2 is still open. The proposed joint quote action has not been trained.
+
