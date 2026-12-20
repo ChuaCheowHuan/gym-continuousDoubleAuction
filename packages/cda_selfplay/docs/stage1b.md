@@ -60,7 +60,7 @@ The market, as the design's section 3 sets it:
 | --- | --- | --- |
 | `cash_on_hold` | Reserves cash against resting orders, so a trader cannot spend cash it does not have | No cash limit. Cash is money relative to the start and can go negative. A seat's exposure is limited by its position cap, which no order may pass, and the cap scales with the seat's starting capital |
 | `cost_basis` (with `position_val`) | Marks the open position to the market every step, to give NAV and the realised and unrealised split | Profit is `cash + position x price`. The test above shows this equals gym-CDA's `NAV - init_nav` at every mark, so the basis is bookkeeping that does not change the answer. Judge.md section 1 settles every position at the hidden value at the end |
-| Liquidation and bankruptcy | Closes a trader who can no longer cover its position, and ends its episode | Nothing to close. The position cap bounds what a seat can lose, an episode ends only at `episode_len`, and no seat is removed for losing |
+| Liquidation and bankruptcy | Closes a trader who can no longer cover its position. A trader whose NAV reaches zero is terminated alone: its orders are cancelled and it stays out for the rest of the episode, while every other trader keeps trading. The episode as a whole ends only when every trader is out or the horizon is reached | Nothing to close. The position cap bounds what a seat can lose, an episode ends only at `episode_len`, and no seat is removed for losing |
 
 **What this costs.** The JAX market is the same market for matching, fees and settlement, but not the same risk regime. Its seats never face a cash limit or a forced close-out, and the position cap is a blunter limit than margin. A policy trained or judged in JAX has not been tested against bankruptcy or liquidation pressure, which gym-CDA applies. A result that depends on that pressure needs a gym-CDA run, and the judge's Rule P&L line (liquidation, flattening) has no JAX counterpart. The money-equality test covers fills, fees, position and mark-to-market profit only; it does not cover this difference.
 
@@ -280,7 +280,7 @@ Everything below is read from the code and docs on both sides (2026-12-21). Cost
 | Prices and money | Integer ticks; `float32` money relative to the start | `Decimal`, exact |
 | What NAV is marked at | The **hidden value** (`nav()`: `cash + pos x value`) | The mid, else the last trade; the fundamental only with `terminal_valuation: "settlement"` |
 | Cash and escrow | None; cash may go negative | `cash_on_hold` escrow; an order is approved only against cash |
-| Risk control | A position cap, scaled by the seat's capital; the episode ends only at `episode_len` | Maintenance margin (default 0.3), liquidation in the book then auto-deleveraging, bankruptcy ends a trader's episode |
+| Risk control | A position cap, scaled by the seat's capital; the episode ends only at `episode_len` | Maintenance margin (default 0.3), liquidation in the book then auto-deleveraging. A trader whose NAV reaches zero is terminated alone (its orders are cancelled and it takes no further part); the other traders carry on, and the episode ends when all are out or at the horizon |
 | Fees | 0.40% resting, 0.80% taking, per-seat tiers | Per account; the default is 0 |
 | Seats and length | 8 learning seats plus 2 scripted random seats, 512 steps | 5 agents by default, 64 steps |
 | Action | 3 categorical heads: target position, bid offset, ask offset. Each turn it cancels its quotes, sends a market order, then quotes | 5 heads: category (9), order slot, size, price level, price offset. Places, modifies and cancels single orders |
@@ -294,7 +294,7 @@ Two of these matter beyond the ledger. The reward base differs: the JAX reward i
 
 - **Escrow.** The hold is derivable from the book (each seat's resting price x quantity), so it can be recomputed each step instead of stored. The work is order approval: gym-CDA's `can_pay_at_clearing` counts the sweep cost, the loss on cover, the resting maker fees and the fee rate. It would have to be vectorised, and an order can then be refused, which changes what an action means.
 - **Cost basis** is derived and feeds `entry_vwap` and the realised and unrealised split. It does not change profit, which stays `cash + position x price` (section 2). It is the cheap part.
-- **Liquidation** is the hard part: a cascade of a margin call, a close-out in the book at a bankruptcy price, then pro-rata auto-deleveraging, optionally over several steps. Under `jit` and `vmap` it needs a bounded number of rounds, extra state per seat and a per-seat end of episode. The sit-out mask (section 5) is a starting point.
+- **Liquidation** is the hard part: a cascade of a margin call, a close-out in the book at a bankruptcy price, then pro-rata auto-deleveraging, optionally over several steps. Under `jit` and `vmap` it needs a bounded number of rounds, extra state per seat and a per-seat exit that leaves the other seats trading. The sit-out mask (section 5) is a starting point.
 - **Exactness.** gym-CDA relies on `Decimal` so that conservation is exact. `float32` cannot do that (section 2 measured at most 0.5 ticks). Prices and quantities are integers, so notional is exact in integer ticks; only fees need rounding.
 - **Speed.** [jax_benchmark.md](jax_benchmark.md) section 3 already guessed a 2 to 5 times slowdown for a full port, with gym-CDA's liquidation engine named as part of what it does more. Decision 22's trigger and the Stage 1a hours would need re-measuring.
 - **The judge.** Rule P&L ([judge.md](judge.md) section 1) is marking, liquidation and flattening, with a 10% cap. With no liquidation it is near zero by construction, so that guard only starts to mean something once these exist.
@@ -304,3 +304,38 @@ Two of these matter beyond the ledger. The reward base differs: the JAX reward i
 ### 9.4 A cheaper option
 
 gym-CDA already has `exogenous` (a hidden fundamental and background traders), and `liquidation` and `maintenance_margin` are config keys. Part of this market's information and need structure may be expressible there. Whether gym-CDA can run with escrow off has not been checked.
+
+## 10. Audit: keep the JAX component or take gym-CDA's (2026-12-21)
+
+The test for each row is realism: which component behaves more like a real market, given what the market is for (a controlled market with a known hidden value, [section 9](#9-the-jax-market-against-gym-cda-component-by-component-2026-12-21)). The verdicts are a reading of the code and docs, not a measurement, and the realism judgement is the author's. **No code has been changed by this audit.** Each replacement below is a separate piece of work.
+
+| Component | More realistic | Verdict |
+| --- | --- | --- |
+| Matching rules | Equal (checked fill for fill) | Keep JAX. Nothing to replace |
+| Book capacity | gym-CDA (no limit; JAX drops an order when 64 slots are full and counts it) | Keep JAX. The Stage 1b checks assert no order is dropped, so the limit does not bind |
+| Prices | Equal (integer ticks on both sides) | Keep JAX |
+| Money precision | gym-CDA (`Decimal`, exact; JAX `float32`, at most 0.5 ticks off on 350,000 traded) | Replace later with integer-tick money. Low priority: no measured effect on any result |
+| Marking and reward base | gym-CDA for a per-step reward (a trader can mark only to the book, never to a hidden value). JAX for the end-of-episode settlement, which is what a cash-settled future pays | **Open decision.** Keep the settlement at the hidden value (gym-CDA has it as `terminal_valuation: "settlement"`). Whether the per-step reward should mark to the book instead changes what a told seat is paid for and needs the owner |
+| Cash and escrow | gym-CDA (a trader cannot spend cash it does not have) | **Replace.** Behind a config switch, so the present market stays reproducible |
+| Risk control, liquidation, bankruptcy | gym-CDA (margin, forced close-out, a trader who is broke is removed alone) | **Replace.** Keep the position cap as well: venues do impose position limits, and gym-CDA has none |
+| Fees | JAX (per-seat tiers exist on real venues). gym-CDA already takes a rate per account | Keep JAX. Map each seat's tier onto its `Account` rate |
+| Hidden value and signals | JAX (traders hold information unevenly). gym-CDA's `exogenous` informed traders are scripted and off by default | Keep JAX |
+| Need traits (inventory risk, target by a deadline) | JAX (gym-CDA has none) | Keep JAX |
+| Random seats | Equal in kind (gym-CDA's noise traders) | Keep JAX |
+| Arrival order within a step | Equal (random permutation on both) | Keep JAX |
+| Action | gym-CDA (individual orders: place, modify, cancel, a size, a price level). JAX's target position and two quote offsets is closer to an execution or market-making algorithm than to a trader | **Open decision, large.** Add the gym-CDA action as a second mode and keep the 3-head one until a run shows the difference matters. Replacing it outright invalidates the K1 check, the census and the curriculum |
+| Observation | Mixed. gym-CDA adds the own book and an action mask; JAX adds the signal, the traits and the cash | Take gym-CDA's own-book block and mask once the order-management action exists; keep JAX's signal and traits |
+| Reward | JAX (a profit change, an inventory risk cost and a deadline cost are economic; gym-CDA's order penalty, trade penalty, passive bonus, drawdown and dead-action penalty pay for behaviours, not outcomes) | Keep JAX |
+| Self-play | Not comparable. The JAX loops in [loops.md](loops.md) are specified and only the curriculum is built; gym-CDA's league is bound to RLlib | Keep JAX's design. Do not port gym-CDA's league; build the snapshot pool and exploiter as specified |
+| Instruments and judge | JAX only | Keep JAX |
+
+### What the replacements would cost (inferred)
+
+| Order | Replacement | Tests that come with it | What it invalidates |
+| --- | --- | --- | --- |
+| 1 | Cash and escrow, with order approval, behind a switch | [`test_accounting_vs_envs.py`](../tests/test_accounting_vs_envs.py) extended to compare cash, hold and NAV directly | The K1 result and section 2's numbers, for runs with the switch on |
+| 2 | Maintenance margin, liquidation and a per-seat exit | Scenario tests that reach a liquidation, because a random order stream seldom does | The same, and the sit-out semantics (section 5) |
+| 3 | Integer-tick money | The same test, with the tolerance tightened | Nothing measured |
+| 4 | The gym-CDA action and observation as a second mode | A book-level equivalence test on the order-management calls | Nothing while the 3-head mode stays the default |
+
+Orders 1 and 2 change the market a trained policy meets, so each needs its own K1 re-run and the owner's go before any counted run. Stage 2 and training are paused, which is the cheap time to make them. The Stage 1c reproduction uses a pinned checkout (`wt-option-b`) and is not affected by changes here.
