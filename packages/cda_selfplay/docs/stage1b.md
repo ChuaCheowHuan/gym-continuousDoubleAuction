@@ -54,6 +54,16 @@ The market, as the design's section 3 sets it:
 
 **The JAX money against gym-CDA's `envs/account`.** [`tests/test_accounting_vs_envs.py`](../tests/test_accounting_vs_envs.py), 5 tests (measured 2026-12-20, CPU JAX). The same market-style orders (cancel quotes, a market order, two quotes) go through `market._apply` and through gym-CDA's `Trader.place_order` on a real `OrderBook`, under FIFO and pro-rata, with per-seat fee tiers. After every round, with every account marked at that round's price, each seat's position, fees paid and profit (`NAV - init_nav` against `cash + position x price`) agree, and each ledger conserves money on its own terms. The largest profit gap was 0.02 ticks on about 350,000 traded, which is float32 rounding. The ledgers differ by design (JAX has no escrow, cost basis or liquidation), so the test does not compare those fields. The test fails if the JAX maker fee is 1% off, if the taker fee ignores the seat's tier, or if the maker fee is left out of cash.
 
+**Why the JAX ledger has no cash on hold, cost basis or liquidation.** This reads the code (`market.py`, `_apply`, `step`); the owner's decision record, kept outside this repository, is not cited, so treat it as the code's reasoning and not as a quoted decision. gym-CDA's `Account` needs those three fields because it is a cash-and-margin ledger. The JAX market does the same job with less, and each field is replaced by something the market already has:
+
+| gym-CDA field | What it is for there | What the JAX market has instead |
+| --- | --- | --- |
+| `cash_on_hold` | Reserves cash against resting orders, so a trader cannot spend cash it does not have | No cash limit. Cash is money relative to the start and can go negative. A seat's exposure is limited by its position cap, which no order may pass, and the cap scales with the seat's starting capital |
+| `cost_basis` (with `position_val`) | Marks the open position to the market every step, to give NAV and the realised and unrealised split | Profit is `cash + position x price`. The test above shows this equals gym-CDA's `NAV - init_nav` at every mark, so the basis is bookkeeping that does not change the answer. Judge.md section 1 settles every position at the hidden value at the end |
+| Liquidation and bankruptcy | Closes a trader who can no longer cover its position, and ends its episode | Nothing to close. The position cap bounds what a seat can lose, an episode ends only at `episode_len`, and no seat is removed for losing |
+
+**What this costs.** The JAX market is the same market for matching, fees and settlement, but not the same risk regime. Its seats never face a cash limit or a forced close-out, and the position cap is a blunter limit than margin. A policy trained or judged in JAX has not been tested against bankruptcy or liquidation pressure, which gym-CDA applies. A result that depends on that pressure needs a gym-CDA run, and the judge's Rule P&L line (liquidation, flattening) has no JAX counterpart. The money-equality test covers fills, fees, position and mark-to-market profit only; it does not cover this difference.
+
 ## 3. Speed
 
 The core market alone, random play, 10 seats (measured; RTX 4060 in WSL2):
