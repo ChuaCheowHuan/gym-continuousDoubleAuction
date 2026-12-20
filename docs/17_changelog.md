@@ -5485,3 +5485,10 @@ The [G diagnostic](../packages/cda_selfplay/docs/stage2_g_diagnostic.md)
 checks random-order dependence, signal quality, fees, synchronized quotes,
 cross-play and supplier P&L. Optional passive-fill counters record actual
 maker fees during replay. The training path and judge remain unchanged.
+
+## 175. Stage 2 option H (2026-12-20)
+
+The optional 16-tick paired quote advanced all eight seeds through A and
+five through B. The [eight-run comparison](../packages/cda_selfplay/docs/stage2.md)
+records a failed retail test. Traders rarely chose paired quotes after
+phase C training. The default action space still reproduces G.

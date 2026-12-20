@@ -1,0 +1,351 @@
+{
+  "plan_sha256": "96056d5caebbbb6b5dd5335940bbd20224e14744bfeca0bf5a3df9347a24d751",
+  "paired_offset": 16,
+  "verdict": {
+    "criteria": {
+      "target_completion": {
+        "seeds_passed": 0,
+        "passed": false
+      },
+      "cost_falling": {
+        "seeds_passed": 3,
+        "passed": false
+      },
+      "inventories_bounded": {
+        "seeds_passed": 5,
+        "passed": false
+      },
+      "trade_floor": {
+        "seeds_passed": 0,
+        "passed": false
+      },
+      "stylized_facts": {
+        "seeds_passed": 2,
+        "passed": false
+      },
+      "census": {
+        "seeds_passed": 0,
+        "passed": false
+      }
+    },
+    "passed": false,
+    "per_seed": [
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": false,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": true,
+        "inventories_bounded": true,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": true,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": true,
+        "trade_floor": false,
+        "stylized_facts": true,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": false,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": true,
+        "inventories_bounded": true,
+        "trade_floor": false,
+        "stylized_facts": true,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": false,
+        "inventories_bounded": false,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      },
+      {
+        "target_completion": false,
+        "cost_falling": true,
+        "inventories_bounded": true,
+        "trade_floor": false,
+        "stylized_facts": false,
+        "census": false
+      }
+    ]
+  },
+  "random_baseline": {
+    "presence": {
+      "maker": 0.0,
+      "informed": 0.5769230769230769,
+      "executor": 0.6875
+    }
+  },
+  "seeds": [
+    {
+      "seed": 0,
+      "stalled": true,
+      "iterations": 1150,
+      "phase_reached": "b"
+    },
+    {
+      "seed": 1,
+      "stalled": false,
+      "iterations": 3150,
+      "phase_reached": "c",
+      "final": {
+        "completion": 0.5459558823529411,
+        "cost": 132.66543579101562,
+        "max_abs_position_over_cap": 0.9,
+        "mean_abs_end_position_over_cap": 0.157421875,
+        "trade_floor_median_rate": 0.1708984375,
+        "trade_floor_share_met": 0.0,
+        "facts_median": {
+          "kurtosis": 140.44376936471218,
+          "vol_clustering": 0.2753749749906173,
+          "abs_acf10": 0.043064429045833894,
+          "bounce": -0.001964621465024361,
+          "flow_moves_price": 0.0716887740723132
+        },
+        "facts_in_band": {
+          "kurtosis": true,
+          "vol_clustering": true,
+          "abs_acf10": true,
+          "bounce": true,
+          "flow_moves_price": false
+        },
+        "presence": {
+          "maker": 0.0,
+          "informed": 0.8333333333333334,
+          "executor": 0.828125
+        },
+        "cell_share": {
+          "maker": 0.0,
+          "informed taker": 0.28125,
+          "need-driven executor": 0.19921875,
+          "other": 0.51953125
+        },
+        "informed_pnl_mean": -150.17767333984375,
+        "learner_pnl_mean": -125.90876770019531
+      },
+      "cost_first_last": [
+        1917.971435546875,
+        1125.699951171875
+      ]
+    },
+    {
+      "seed": 2,
+      "stalled": false,
+      "iterations": 2300,
+      "phase_reached": "c",
+      "final": {
+        "completion": 0.5176282051282052,
+        "cost": 214.44444274902344,
+        "max_abs_position_over_cap": 1.0,
+        "mean_abs_end_position_over_cap": 0.146875,
+        "trade_floor_median_rate": 0.1708984375,
+        "trade_floor_share_met": 0.015625,
+        "facts_median": {
+          "kurtosis": 90.03846851860081,
+          "vol_clustering": 0.24339405854177745,
+          "abs_acf10": 0.05873317068762989,
+          "bounce": -0.06909833844540149,
+          "flow_moves_price": 0.07984579710172575
+        },
+        "facts_in_band": {
+          "kurtosis": true,
+          "vol_clustering": true,
+          "abs_acf10": true,
+          "bounce": true,
+          "flow_moves_price": false
+        },
+        "presence": {
+          "maker": 0.0,
+          "informed": 0.7678571428571429,
+          "executor": 0.78125
+        },
+        "cell_share": {
+          "maker": 0.0,
+          "informed taker": 0.306640625,
+          "need-driven executor": 0.1796875,
+          "other": 0.513671875
+        },
+        "informed_pnl_mean": -120.12074279785156,
+        "learner_pnl_mean": -154.19149780273438
+      },
+      "cost_first_last": [
+        757.5294189453125,
+        1480.5
+      ]
+    },
+    {
+      "seed": 3,
+      "stalled": false,
+      "iterations": 2300,
+      "phase_reached": "c",
+      "final": {
+        "completion": 0.6044896640826872,
+        "cost": 167.51937866210938,
+        "max_abs_position_over_cap": 0.9,
+        "mean_abs_end_position_over_cap": 0.189453125,
+        "trade_floor_median_rate": 0.164794921875,
+        "trade_floor_share_met": 0.0,
+        "facts_median": {
+          "kurtosis": 122.75788954635121,
+          "vol_clustering": 0.2929880786706545,
+          "abs_acf10": 0.03177584045018436,
+          "bounce": -0.05620760360068338,
+          "flow_moves_price": 0.11159495596138069
+        },
+        "facts_in_band": {
+          "kurtosis": true,
+          "vol_clustering": true,
+          "abs_acf10": true,
+          "bounce": true,
+          "flow_moves_price": true
+        },
+        "presence": {
+          "maker": 0.0,
+          "informed": 0.7735849056603774,
+          "executor": 0.734375
+        },
+        "cell_share": {
+          "maker": 0.0,
+          "informed taker": 0.2890625,
+          "need-driven executor": 0.193359375,
+          "other": 0.517578125
+        },
+        "informed_pnl_mean": 82.37052917480469,
+        "learner_pnl_mean": -143.35150146484375
+      },
+      "cost_first_last": [
+        651.8985595703125,
+        1270.7646484375
+      ]
+    },
+    {
+      "seed": 4,
+      "stalled": true,
+      "iterations": 1150,
+      "phase_reached": "b"
+    },
+    {
+      "seed": 5,
+      "stalled": false,
+      "iterations": 2700,
+      "phase_reached": "c",
+      "final": {
+        "completion": 0.6646981627296589,
+        "cost": 366.5354309082031,
+        "max_abs_position_over_cap": 0.9,
+        "mean_abs_end_position_over_cap": 0.200390625,
+        "trade_floor_median_rate": 0.28076171875,
+        "trade_floor_share_met": 0.078125,
+        "facts_median": {
+          "kurtosis": 91.77122805181513,
+          "vol_clustering": 0.2109674727011365,
+          "abs_acf10": 0.04067197170645446,
+          "bounce": -0.002209783099024267,
+          "flow_moves_price": 0.11398886427237223
+        },
+        "facts_in_band": {
+          "kurtosis": true,
+          "vol_clustering": true,
+          "abs_acf10": true,
+          "bounce": true,
+          "flow_moves_price": true
+        },
+        "presence": {
+          "maker": 0.0,
+          "informed": 0.7818181818181819,
+          "executor": 0.8888888888888888
+        },
+        "cell_share": {
+          "maker": 0.0,
+          "informed taker": 0.330078125,
+          "need-driven executor": 0.2421875,
+          "other": 0.427734375
+        },
+        "informed_pnl_mean": 190.73329162597656,
+        "learner_pnl_mean": -236.85516357421875
+      },
+      "cost_first_last": [
+        1330.8055419921875,
+        1318.6153564453125
+      ]
+    },
+    {
+      "seed": 6,
+      "stalled": true,
+      "iterations": 1150,
+      "phase_reached": "b"
+    },
+    {
+      "seed": 7,
+      "stalled": false,
+      "iterations": 3000,
+      "phase_reached": "c",
+      "final": {
+        "completion": 0.5649935649935649,
+        "cost": 242.25868225097656,
+        "max_abs_position_over_cap": 0.8,
+        "mean_abs_end_position_over_cap": 0.153515625,
+        "trade_floor_median_rate": 0.18310546875,
+        "trade_floor_share_met": 0.046875,
+        "facts_median": {
+          "kurtosis": 99.25776171051675,
+          "vol_clustering": 0.21217248125143182,
+          "abs_acf10": 0.1240274730881078,
+          "bounce": -0.007165285294162699,
+          "flow_moves_price": 0.10397479293776617
+        },
+        "facts_in_band": {
+          "kurtosis": true,
+          "vol_clustering": true,
+          "abs_acf10": false,
+          "bounce": true,
+          "flow_moves_price": true
+        },
+        "presence": {
+          "maker": 0.0,
+          "informed": 0.7692307692307693,
+          "executor": 0.8125
+        },
+        "cell_share": {
+          "maker": 0.0,
+          "informed taker": 0.306640625,
+          "need-driven executor": 0.197265625,
+          "other": 0.49609375
+        },
+        "informed_pnl_mean": -235.64598083496094,
+        "learner_pnl_mean": -191.74478149414062
+      },
+      "cost_first_last": [
+        1802.0694580078125,
+        1266.3333740234375
+      ]
+    }
+  ]
+}

@@ -933,3 +933,81 @@ Inventory choices remain separate. Existing caps, cancellation, matching,
 fees and F apply after proposal selection. Archive each phase exit and
 compare common phase A evaluations and advancement against G through PR #450.
 
+### Result on 2026-12-20
+
+**Stage 2 failed.** H advanced all eight seeds through A on the first
+three checks. Five advanced through B and none passed the final test.
+Training commit `82ec74b` ran on the local RTX 4060 from 09:48:55 to
+12:13:37 (2 h 24 min 42 s, one attempt, JAX and jaxlib 0.12.1, default
+matrix precision). The original plan hash and judge were unchanged.
+The 16,900 iterations produced 338 scheduled evaluations. The saved
+histories agree with the logs, and recomputing the judge matched the
+[official result](stage2_option_h_results.json). See the [ledger](stage2_arms.json),
+[phase A comparison](stage2_comparison.csv) and [phase history](stage2_option_h_phases.csv).
+
+The common window covers 24 matched phase A evaluations per arm at
+iterations 50, 100 and 150. Exit scores weight seeds equally and can
+favor arms that stop on a qualifying streak. H's mean slippage at
+iteration 150 was 16,102 tick-lots per target seat versus 2,788 for G.
+
+| Arm | Mean through 150 | At A exit | Reached B | Reached C |
+| --- | ---: | ---: | ---: | ---: |
+| PR #450 | 24.25% | 19.06% | 0 | 0 |
+| B | 40.61% | 49.39% | 0 | 0 |
+| C | 42.93% | 49.28% | 0 | 0 |
+| D | 53.74% | 72.71% | 0 | 0 |
+| E | 59.12% | 81.20% | 0 | 0 |
+| F | 63.77% | 85.02% | 0 | 0 |
+| G | 77.04% | 91.77% | 6 | 1 |
+| H | 98.34% | 98.54% | 8 | 5 |
+
+B produced 44 joint successes in 114 checks versus G's 18 in 117.
+Seeds 0, 4 and 6 stalled in B. Seeds 1, 2, 3, 5 and 7 completed C.
+The final test required seven of eight seeds per criterion. Inventory
+passed on five, falling cost on three and stylized facts on two.
+Completion, activity and the census each passed on zero. No qualifying
+maker appeared in 320 final markets. On seed 1, the only common final
+seed, H scored 54.60% completion versus G's 72.33%.
+
+### Did traders keep using the paired quote?
+
+[Matched replays](stage2_option_h_execution.csv) use 64 markets per seed,
+the final evaluation keys and frozen weights saved at each phase exit.
+Sample proposals every 16 steps before caps and F limits. Each row below
+averages seeds in their own phase conditions. Rate averages the per-seed
+median fills per active learning seat per 50 steps.
+
+| Exit | Seeds | Random orders | Paired proposals | Completion | Rate | Maker presence |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| A | 8 | Off | 61.38% | 86.04% | 7.726 | 71.68% |
+| B | 8 | Off | 6.86% | 69.90% | 0.423 | 1.95% |
+| C | 5 | Off | 0.89% | 57.96% | 0.194 | 0% |
+| C | 5 | On | 3.70% | 91.22% | 3.536 | 0% |
+
+The C controls reproduced all five official completion, cost, activity
+and mean learner P&L results. With random orders off, high-signal B
+traders proposed paired quotes 23.48% of the time versus 0.59% without
+signals. Total passive volume per 64 markets fell from 220,491 lots in
+A to 15,978 in B. Mean realized passive spread net of maker fees in C
+was positive at 6.37 ticks per lot, but sparse fills did not sustain makers.
+
+Holding the B markets fixed without random orders, A weights chose paired
+quotes 45.57% of the time and lost 9,659 ticks per learner. B weights
+chose them 6.86% of the time and lost 186 ticks. Removing fees from B
+weights with the same signal mix left usage at 6.65%. The withdrawal
+persisted in learned behavior. Replay alone cannot isolate the training
+cause or assign the losses specifically to paired quotes.
+
+**Next diagnostic.** Keep G as the reference and H as a comparison.
+Before retraining, replay identical A and B checkpoints with one trader's
+market orders suppressed while leaving its quotes available. Measure
+inventory risk, fee-adjusted passive returns, taker costs and counterparty
+losses. Determine whether frequent aggressive rebalancing makes voluntary
+liquidity provision uneconomic. Keep the official judge unchanged.
+
+To reproduce the 90 replay rows, set RUN to H's checkpoint directory.
+
+```sh
+python -m cda_selfplay.h_execution --plan docs/stage2_plan.json --run "$RUN" --out usage.csv
+```
+
