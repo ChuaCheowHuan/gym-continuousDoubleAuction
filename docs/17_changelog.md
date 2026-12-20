@@ -5470,3 +5470,11 @@ The [paired comparison](../packages/cda_selfplay/docs/stage2.md) covers all
 160 evaluation keys, crosses final policies with market batches, and traces
 precision-sensitive decisions. Trained F averaged 86.65% versus 85.87% for
 frozen E with F quotes. Training and acceptance criteria remain unchanged.
+
+## 173. Stage 2 training with option G (2026-12-20)
+
+PPO now teaches active traders to aim at their assigned inventory during
+the final 20 steps with a training-only auxiliary loss. The
+[seven-run comparison](../packages/cda_selfplay/docs/stage2.md) records
+six seeds clearing A and one clearing B. Stage 2 failed. Trading activity
+frequently fell below the floor in the phases with fees.

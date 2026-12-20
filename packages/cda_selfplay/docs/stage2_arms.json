@@ -65,6 +65,17 @@
       "source": "stage2_option_f_results.json",
       "note": "1d8e638. E with quotes limited to the remaining target gap in the last 20 steps. All stalled in phase a.",
       "date": "2026-12-19"
+    },
+    {
+      "arm": "stage2-option-g",
+      "panel_version": 1,
+      "digest": "96056d5caebbbb6b5dd5335940bbd20224e14744bfeca0bf5a3df9347a24d751",
+      "decision": "fail",
+      "edge": null,
+      "seeds": 8,
+      "source": "stage2_option_g_results.json",
+      "note": "7c1af3e. F plus 0.01 inventory cross-entropy in final 20 steps. Six advanced to b, 1 reached c.",
+      "date": "2026-12-20"
     }
   ],
   "replications": []

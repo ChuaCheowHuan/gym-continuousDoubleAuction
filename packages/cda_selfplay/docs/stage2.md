@@ -835,3 +835,80 @@ the entropy coefficient as a starting scale. Only training changes. Set
 target_aux_coef to zero for F. Compare phase-a outcomes with F through B
 and PR #450, reporting later phases separately if reached.
 
+### Result on 2026-12-20
+
+**Stage 2 failed.** The RTX 4060 ran commit `7c1af3e` from 07:34:10 to
+09:24:22 local time (1 h 50 min 12 s, one attempt, JAX and jaxlib 0.12.1,
+default matrix precision). All 13,000 training iterations and 260 scheduled
+evaluations finished. The plan digest matched section 1. The 960 earlier
+evaluations and G's log matched the saved histories. Recomputing the judge
+from all eight seed results reproduced the [verdict](stage2_option_g_results.json).
+See the [ledger](stage2_arms.json).
+
+### Phase A comparison
+
+**Six of eight seeds advanced.** No earlier arm advanced any seed. Across
+the first 300 iterations, G gained 11.50 percentage points over F on the
+same 48 evaluation batches. At iteration 300, mean slippage fell from 5,071
+to 3,812 tick-lots. The 300-iteration comparison ends at the earliest
+observed phase transition, when every seed was still evaluated in A.
+
+| Arm | Mean through 300 | At 300 | Mean through phase A exit | At exit | Both checks | Advanced |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| PR #450 | 21.79% | 17.64% | 19.09% | 19.06% | 0/160 | 0/8 |
+| B | 38.70% | 35.78% | 40.40% | 49.39% | 0/160 | 0/8 |
+| C | 39.56% | 34.15% | 42.45% | 49.28% | 0/160 | 0/8 |
+| D | 57.49% | 62.77% | 65.64% | 72.71% | 0/160 | 0/8 |
+| E | 66.30% | 74.29% | 75.55% | 81.20% | 3/160 | 0/8 |
+| F | 71.53% | 81.66% | 80.48% | 85.02% | 19/160 | 0/8 |
+| G | 83.03% | 89.89% | 86.63% | 91.77% | 39/103 | 6/8 |
+
+Through-phase means weight each evaluation equally. Exit means weight each
+seed's last phase A evaluation equally. Earlier runs all exited at iteration
+1,000. G stopped A at 600, 300, 700, 300, 350, 1,000, 1,000 and 900 in
+seed order. Successful streaks trigger exit, so exit scores favor runs
+that advance. Over G's same 103 seed and iteration pairs, F averaged 77.99%
+and qualified 7 times. G met the trade floor 97 times. Seeds 5 and 6 met
+the floor every time but never sustained 90% completion three times running.
+
+The [seven-run table](stage2_comparison.csv) records phase A, one row per
+seed. The [phase breakdown](stage2_option_g_phases.csv) includes later phases.
+Each iteration collects 128 steps in 64 markets, each with eight traders
+sharing one policy and two random traders. An episode spans 512 steps.
+PPO uses four epochs of eight minibatches per iteration. Every 50 iterations
+there are 16 evaluation episodes. Phase C runs for 2,000 iterations before
+the separate 64-episode test with random orders off. The snapshot league
+is planned for Stage 4. The checkpoints here support resuming training.
+
+### Where progress stopped
+
+| Phase | Entered | Cleared | Stalled or failed | Evaluations |
+| --- | ---: | ---: | --- | ---: |
+| A | 8 | 6 | 5, 6 | 103 |
+| B | 6 | 1 | 0, 2, 3, 4, 7 | 117 |
+| C and final test | 1 | 0 | 1 | 40 plus final test |
+
+B averaged 90.30% completion across evaluations. Of 117 evaluations, 65
+reached 90%, 24 met the trade floor across all 16 markets and 18 met both.
+Seed 7 ended at 97.00% completion but never sustained two joint successes.
+Only seed 1 met both conditions three times running.
+
+In C, seed 1 met the all-market floor in only 1 of 40 evaluations with
+random orders enabled. Its last training evaluation scored 93.49%. On 64
+fresh episodes without random orders it scored 72.33% against 95% required.
+Median fills per active learning seat per 50 steps were 0.214 against 1
+required. No market had a qualifying maker. Bounce and price response to
+order flow missed their bands. Need-driven cost rose from 365.89 to 460.94
+between the first and last C evaluations. Inventory stayed within the cap.
+Only inventory passed for one seed. Each other criterion passed for zero.
+Each required seven, with stalled seeds counted as failures.
+
+**Next diagnostic.** Keep G as the reference. Replay fixed B checkpoints
+on matched markets crossing fees (zero or half) with signal mix (A or B).
+For seed 1, also toggle random orders on the same C evaluation keys.
+Measure two-sided quoting, passive fills, spread capture net of fees, role
+presence and completion. Different market draws and simultaneous changes
+to fees and signal quality prevent attribution from these results alone.
+Check whether different traits elicit different behavior before testing
+independent networks. No change to the judge or policy architecture here.
+
