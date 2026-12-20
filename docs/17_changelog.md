@@ -5441,3 +5441,16 @@ trading, and the observation carried order flow only as per-frame sums.
 - Package source and reference fixtures are retained. Verification passed all seven Stage 1c
   digests (3,024 saved batches), 77 research regression tests and 66 visualization/configuration
   tests. Training remains paused.
+
+## 165. The matching engine, ledger and traders import without Ray (2026-12-21)
+
+- `gym_continuousDoubleAuction/envs/__init__.py` no longer imports the Gymnasium env when the
+  package is imported. The env subclasses RLlib's `MultiAgentEnv`, so importing
+  `envs.orderbook`, `envs.account` or `envs.agent` loaded Ray as a side effect. The class is now
+  loaded on first use of the name `continuousDoubleAuctionEnv` (a module `__getattr__`), which is
+  what `gymnasium.make("continuousDoubleAuction-v0")` and
+  `from gym_continuousDoubleAuction.envs import continuousDoubleAuctionEnv` ask for.
+- `test_envs_import_without_ray.py` (4 tests, each import in a fresh interpreter) fails on the
+  previous source. The unit total in `docs/10_testing.md` is 2,297.
+- Not changed: `setup.py` still lists `ray[rllib]` in `install_requires`, and the env still needs
+  Ray. A Ray-free install is a separate change.
