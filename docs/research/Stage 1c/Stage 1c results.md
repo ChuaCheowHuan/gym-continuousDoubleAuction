@@ -1,6 +1,6 @@
 # Stage 1c · Can voluntary trading pay for both sides?
 
-20 December 2026 · **Both contracts failed. Keep training paused.** [Registration](Protocol.md) · [Settings](../../../runs/research/Stage%201c/plan.json) · [Design](../archive/superseded-plans/Self-play%20RSI%20v2%20design.md) · [Build plan](../archive/superseded-plans/Self-play%20RSI%20v2%20build%20plan.md)
+20 December 2026 · **Both contracts failed. Keep training paused.** [Registration](Protocol.md) · [Settings](../../../runs/archive/research/Stage%201c/plan.json) · [Design](../archive/superseded-plans/Self-play%20RSI%20v2%20design.md) · [Build plan](../archive/superseded-plans/Self-play%20RSI%20v2%20build%20plan.md)
 
 Neither tested contract supported all participants under the fixed trading rules at retail fees. A trader who treated a noisy observation as fair value traded frequently and paid heavily. Both suppliers benefited from that behavior. When that trader had no information and abstained, the suppliers lost on average after inventory risk. The most useful next experiment is to improve the script's price estimate before drawing a conclusion about the market itself.
 
@@ -75,19 +75,19 @@ The no-fee legacy result exposes a limitation of the gate. Positive total welfar
 
 ## Audit trail
 
-[Block outcomes](../../../runs/research/Stage%201c/blocks.csv) · [Summary](../../../runs/research/Stage%201c/summary.csv) · [Participant groups](../../../runs/research/Stage%201c/groups.csv) · [Array hashes](../../../runs/research/Stage%201c/arrays.sha256) · [Adapter](../../../runs/research/Stage%201c/stage1c.py) · [Analysis](../../../runs/research/Stage%201c/report.py) · [Historical checks](../../../runs/research/Stage%201c/check_reference.py)
+[Block outcomes](../../../runs/archive/research/Stage%201c/blocks.csv) · [Summary](../../../runs/archive/research/Stage%201c/summary.csv) · [Participant groups](../../../runs/archive/research/Stage%201c/groups.csv) · [Array hashes](../../../runs/archive/research/Stage%201c/arrays.sha256) · [Adapter](../../../runs/archive/research/Stage%201c/stage1c.py) · [Analysis](../../../runs/archive/research/Stage%201c/report.py) · [Historical checks](../../../runs/archive/research/Stage%201c/check_reference.py)
 
-The [contract tests](../../../runs/research/Stage%201c/test_stage1c.py), [exchange and path tests](../../../runs/research/Stage%201c/test_audit.py) and [saved-result tests](../../../runs/research/Stage%201c/test_results.py) exercise payment, sign, exposure, reversal, delayed risk, settlement depth, caps, replay, private inputs, matched keys, masks and gate arithmetic. Every simulated step checked cash plus marked inventory against fees, position conservation, caps, maker/taker volume, book overflow, termination, reward arithmetic and finite wealth. Total private increments were reconciled at settlement. The report independently checked matching paths, traits, customer holdings, fee controls and legacy benefits. Two analysis checks were corrected before reporting, to mask noncustomers and match the proper block. Neither changed an order or outcome.
+The [contract tests](../../../runs/archive/research/Stage%201c/test_stage1c.py), [exchange and path tests](../../../runs/archive/research/Stage%201c/test_audit.py) and [saved-result tests](../../../runs/archive/research/Stage%201c/test_results.py) exercise payment, sign, exposure, reversal, delayed risk, settlement depth, caps, replay, private inputs, matched keys, masks and gate arithmetic. Every simulated step checked cash plus marked inventory against fees, position conservation, caps, maker/taker volume, book overflow, termination, reward arithmetic and finite wealth. Total private increments were reconciled at settlement. The report independently checked matching paths, traits, customer holdings, fee controls and legacy benefits. Two analysis checks were corrected before reporting, to mask noncustomers and match the proper block. Neither changed an order or outcome.
 
 The adapter uses the original exchange and fee routines through a process-local turn hook. It leaves v1 source, optimizer state and checkpoints unchanged. The G/H action interface differs from the scripted contracts. Historical comparison is through the prior frozen replay, with 48 input hashes, 126 array hashes and 22 baseline reset batches rechecked. No G/H training or new evaluation against a learned v2 opponent took place.
 
-Run from wt-option-b/packages/cda_selfplay at the registered commit under WSL with the existing JAX 0.12.1 environment. The GPU run used the RTX 4060. The runner skips completed arrays by protocol and code digest. Use a fresh output root for an independent rerun. The tests include integration checks and expect the saved outputs.
+Run from .worktree/wt-option-b/packages/cda_selfplay at the registered commit under WSL with the existing JAX 0.12.1 environment. The GPU run used the RTX 4060. The runner skips completed arrays by protocol and code digest. Use a fresh output root for an independent rerun. The tests include integration checks and expect the saved outputs.
 
-The local research root is the primary `gym-continuousDoubleAuction` checkout. The registered sources and result tables are in `runs/research`, raw batches in `runs`, and the pinned worktree in `wt-option-b`. See the [workspace and verification guide](../Research%20workspace.md). In WSL the package working directory is prepared by:
+The local research root is the primary `gym-continuousDoubleAuction` checkout. The registered sources and result tables are in `runs/archive/research`, raw batches in `runs`, and the pinned worktree in `.worktree/wt-option-b`. See the [workspace and verification guide](../Research%20workspace.md). In WSL the package working directory is prepared by:
 
 ```bash
 REPO="/mnt/c/Users/User/Documents/Code/GitHub/gym_CDA/gym-continuousDoubleAuction"
-cd "$REPO/wt-option-b/packages/cda_selfplay"
+cd "$REPO/.worktree/wt-option-b/packages/cda_selfplay"
 source ~/venvs/jaxbench/bin/activate
 ```
 

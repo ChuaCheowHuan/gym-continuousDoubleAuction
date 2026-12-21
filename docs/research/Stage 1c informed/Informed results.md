@@ -2,7 +2,7 @@
 
 20 December 2026 · **Neither existing contract qualified. Training remains paused.**
 
-[Registration](Protocol.md) | [Scorecards](Scorecards.md) | [Paired effects](../../../runs/research/Stage%201c%20informed/differences.csv) | [V2 customer accounts](Customers.md) | [V3 contract proposal](V3%20proposal.md) | [Reproduction](Reproduction.md)
+[Registration](Protocol.md) | [Scorecards](Scorecards.md) | [Paired effects](../../../runs/archive/research/Stage%201c%20informed/differences.csv) | [V2 customer accounts](Customers.md) | [V3 contract proposal](V3%20proposal.md) | [Reproduction](Reproduction.md)
 
 Economically selective informed trading substantially reduced turnover and increased the informed trader's participation surplus. Under v2, it almost eliminated the aggregate deficit in natural markets and produced positive mean aggregate surplus with staged customer-order availability. The supplier gate still failed. Fixed-volume demand balancing improved legacy supplier inventory costs, while time-coordinated release offered an additional improvement. Neither contract achieved a single joint pass with an active filtered signal trader.
 

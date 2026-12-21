@@ -106,7 +106,7 @@ The immediate deliverable is independent specification of the v3 service paramet
 - [Final detailed results and findings](Stage%201c%20informed/Informed%20results.md)
 - [Registered experiment protocol](Stage%201c%20informed/Protocol.md)
 - [Scorecards covering both splits and qualities](Stage%201c%20informed/Scorecards.md)
-- [Audited summary and paired differences](../../runs/research/Stage%201c%20informed/summary.csv) and [paired effects](../../runs/research/Stage%201c%20informed/differences.csv)
+- [Audited summary and paired differences](../../runs/archive/research/Stage%201c%20informed/summary.csv) and [paired effects](../../runs/archive/research/Stage%201c%20informed/differences.csv)
 - [V2 customer account breakdown](Stage%201c%20informed/Customers.md)
 - [Reproduction and tests](Stage%201c%20informed/Reproduction.md)
 - [Complete latest evidence archive](../../runs/archive/evidence-bundles/Stage%201c%20informed%20evidence.zip) (270 MB, 1,152 raw market batches)

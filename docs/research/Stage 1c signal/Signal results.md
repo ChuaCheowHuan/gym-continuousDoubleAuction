@@ -2,7 +2,7 @@
 
 20 December 2026 · **Neither contract passed. Training remains paused.**
 
-[Protocol](Protocol.md) · [Reproduction and tests](Reproduction.md) · [Block results](../../../runs/research/Stage%201c%20signal/blocks.csv) · [Summary](../../../runs/research/Stage%201c%20signal/summary.csv) · [Paired differences](../../../runs/research/Stage%201c%20signal/differences.csv) · [Prior comparison](../Stage%201c/Stage%201c%20results.md)
+[Protocol](Protocol.md) · [Reproduction and tests](Reproduction.md) · [Block results](../../../runs/archive/research/Stage%201c%20signal/blocks.csv) · [Summary](../../../runs/archive/research/Stage%201c%20signal/summary.csv) · [Paired differences](../../../runs/archive/research/Stage%201c%20signal/differences.csv) · [Prior comparison](../Stage%201c/Stage%201c%20results.md)
 
 ## Decision
 

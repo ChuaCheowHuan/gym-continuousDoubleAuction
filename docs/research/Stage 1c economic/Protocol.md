@@ -1,6 +1,6 @@
 # Stage 1c economic feasibility registration
 
-> Reading copy. The [frozen registration](../../../runs/research/Stage%201c%20economic/Protocol.md) is retained with the run inputs and its original digest.
+> Reading copy. The [frozen registration](../../../runs/archive/research/Stage%201c%20economic/Protocol.md) is retained with the run inputs and its original digest.
 
 Frozen before simulation. Both economic contracts remain exactly as in the customer comparison. Suppliers use corrected D. Customer A is the baseline, D the filtered/waiting reference. Cross each with natural requested demand and matched requested demand. Two fresh splits of eight blocks of 64 markets of 512 steps. Retain idle and both filtered dedicated trader controls, 40/80 bps fees, price and risk processes, private benefit tiers, existing bounds and settlement marks. No optimizer, random orders, sealed data or parameter search.
 

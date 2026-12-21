@@ -2,7 +2,7 @@
 
 20 December 2026 · **Keep training paused. No rule passed either contract.**
 
-[Protocol](Protocol.md) · [Scorecards for both splits](Scorecards.md) · [Reproduction](Reproduction.md) · [Paired changes](../../../runs/research/Stage%201c%20supplier/differences.csv) · [Price audit](../../../runs/research/Stage%201c%20supplier/price_audit.csv)
+[Protocol](Protocol.md) · [Scorecards for both splits](Scorecards.md) · [Reproduction](Reproduction.md) · [Paired changes](../../../runs/archive/research/Stage%201c%20supplier/differences.csv) · [Price audit](../../../runs/archive/research/Stage%201c%20supplier/price_audit.csv)
 
 Each supplier separately failed the surplus test in every filtered block. The original joint screen and the additional signal safeguard gave the same verdict. All filtered blocks cleared the customer volume floor. Legacy customers had positive mean surplus throughout, including avoided penalties. V2 customers and the v2 market had negative mean surplus throughout. More continuous quoting did not solve either problem.
 

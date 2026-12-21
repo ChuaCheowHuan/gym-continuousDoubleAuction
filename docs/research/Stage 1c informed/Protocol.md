@@ -1,6 +1,6 @@
 # Stage 1c informed participation and demand-flow registration
 
-> Reading copy. The [frozen registration](../../../runs/research/Stage%201c%20informed/Protocol.md) is retained with the run inputs and its original digest.
+> Reading copy. The [frozen registration](../../../runs/archive/research/Stage%201c%20informed/Protocol.md) is retained with the run inputs and its original digest.
 
 Final behavioral diagnostic under the two existing contracts. Frozen before simulation. Preserve the original retail 40/80 bps fees, source simulator, 512-step horizon, private benefit tiers, risk draws, deadlines, position and order bounds, public price process, signal precision, terminal wealth mark, participation ledgers and both independent exit stresses (16 and 32 ticks). Suppliers use corrected D. Customers use D (filter and timing) except the separately identified A customer controls. No training, optimizer, random orders, sealed evaluation or calibration using observed challenge outcomes.
 

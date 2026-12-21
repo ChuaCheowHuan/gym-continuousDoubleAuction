@@ -1,6 +1,6 @@
 # Stage 1c corrected supplier protocol
 
-> Reading copy. The [frozen registration](../../../runs/research/Stage%201c%20corrected/Protocol.md) is retained with the run inputs and its original digest.
+> Reading copy. The [frozen registration](../../../runs/archive/research/Stage%201c%20corrected/Protocol.md) is retained with the run inputs and its original digest.
 
 Frozen before simulation. Inherit the [signal protocol](../Stage%201c%20signal/Protocol.md) including both contracts, unchanged customers, filter, 40/80 bps, no random orders, idle control and all joint gates including signal nonnegativity. Require at least seven of eight passing blocks separately in each split and filtered quality. Idle is diagnostic. No training, sealed panel, selection or retuning.
 

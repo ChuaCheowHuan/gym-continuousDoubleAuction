@@ -23,7 +23,7 @@ Three questions determine the order of work. Can participants benefit from tradi
 
 ### Why the project returned to feasibility
 
-Stages [0](../../wt-option-b/packages/cda_selfplay/docs/stage0.md), [1a](../../wt-option-b/packages/cda_selfplay/docs/stage1a.md) and [1b](../../wt-option-b/packages/cda_selfplay/docs/stage1b.md) established the evaluation design, simulator choice, market checks and instruments. The original [Stage 2 experiments](../../wt-option-b/packages/cda_selfplay/docs/stage2.md) failed. G remains the learning reference and H the strongest diagnostic. Five H seeds reached retail evaluation. Mean completion fell from 91.22% with random orders to 57.96% without them. None of 320 unsupported retail markets had a qualifying maker.
+Stages [0](../../.worktree/wt-option-b/packages/cda_selfplay/docs/stage0.md), [1a](../../.worktree/wt-option-b/packages/cda_selfplay/docs/stage1a.md) and [1b](../../.worktree/wt-option-b/packages/cda_selfplay/docs/stage1b.md) established the evaluation design, simulator choice, market checks and instruments. The original [Stage 2 experiments](../../.worktree/wt-option-b/packages/cda_selfplay/docs/stage2.md) failed. G remains the learning reference and H the strongest diagnostic. Five H seeds reached retail evaluation. Mean completion fell from 91.22% with random orders to 57.96% without them. None of 320 unsupported retail markets had a qualifying maker.
 
 In [frozen replays](RSI%20v2%20evidence/Feasibility.md), suppressing one uninformed trader's market orders while retaining its quotes improved its utility at all 21 H exits. Wide quotes improved execution but exposed suppliers to losses. The team therefore tested voluntary participation with scripts before funding another learning run. The replay cannot identify the training cause or prove that every possible policy fails.
 
@@ -65,7 +65,7 @@ The [final scorecards](Stage%201c%20informed/Scorecards.md) compare informed A (
 
 ### Reference implementation
 
-Use the [JAX core](../../wt-option-b/packages/cda_selfplay/cda_selfplay) in the gym-CDA repository on the WSL2 GPU. Retain gym-CDA and RLlib as the matching reference and fallback. Reuse the existing runner, experiment ledger and sealed-access log through their interfaces. Keep diagnostic adapters and old run directories reproducible.
+Use the [JAX core](../../.worktree/wt-option-b/packages/cda_selfplay/cda_selfplay) in the gym-CDA repository on the WSL2 GPU. Retain gym-CDA and RLlib as the matching reference and fallback. Reuse the existing runner, experiment ledger and sealed-access log through their interfaces. Keep diagnostic adapters and old run directories reproducible.
 
 | Component | Reference specification |
 |---|---|
@@ -156,7 +156,7 @@ Report requested and executed imbalance, fill timing by episode third, coverage,
 
 ## 5. Learning and financial evaluation
 
-**Conditional roadmap.** The following settings and thresholds are proposals inherited from the v2 plan. Register them against the chosen contract before use. The original [Stage 2 criteria](../../wt-option-b/packages/cda_selfplay/docs/stage2_plan.json) remain binding for any claim about the original deadline task. Decide before training whether that claim is a prerequisite for Stage 3. Passing a service test cannot establish deadline execution.
+**Conditional roadmap.** The following settings and thresholds are proposals inherited from the v2 plan. Register them against the chosen contract before use. The original [Stage 2 criteria](../../.worktree/wt-option-b/packages/cda_selfplay/docs/stage2_plan.json) remain binding for any claim about the original deadline task. Decide before training whether that claim is a prerequisite for Stage 3. Passing a service test cannot establish deadline execution.
 
 ### Reference learner
 
@@ -172,7 +172,7 @@ For terminal-preference accounting, the proposed per-step reward is `0.001 × (�
 |---|---|---|
 | **2a · Voluntary learning** | One shared network, eight seats, 64 parallel markets, 512 steps, 128-step rollouts, four PPO epochs, eight minibatches. Eight seeds, at most 1,000 iterations each. Evaluate every 50 iterations on 16 development markets. Score the fixed final checkpoint on 64 fresh greedy markets per seed with a matched sampling sensitivity. | Require seven of eight seeds jointly positive for customer and market surplus, positive supplier cohort P&L and surplus, median activity ≥1 fill per active seat per 50 steps and positive median fills in each episode third. Missing suppliers fail. |
 | **2b · Independent learning** | Compare shared weights with two networks of four seats, then eight independent networks only when informative. Match transitions, scenario keys, epochs and reuse. Rotate seats and swap half-populations in both directions. | Require a powered, preregistered improvement in paired cross-play surplus per seat while retaining 2a protections. Keep the simpler topology on an inconclusive result. A diagnosed synchronization failure may justify a separate 2b test. |
-| **2c · Robustness** | Eight fresh seeds with 64 markets each. Evaluate native and mixed populations at retail fees and zero random orders. Vary signal, demand, tick, volatility, horizon and opponent mix individually. | Require seven of eight seeds jointly passing 2a, all five [market statistic bands](../../wt-option-b/packages/cda_selfplay/docs/instruments.md) and ≥80% presence for each applicable behavior in eligible markets. Missing categories fail. Stop before candidate optimization on failure. |
+| **2c · Robustness** | Eight fresh seeds with 64 markets each. Evaluate native and mixed populations at retail fees and zero random orders. Vary signal, demand, tick, volatility, horizon and opponent mix individually. | Require seven of eight seeds jointly passing 2a, all five [market statistic bands](../../.worktree/wt-option-b/packages/cda_selfplay/docs/instruments.md) and ≥80% presence for each applicable behavior in eligible markets. Missing categories fail. Stop before candidate optimization on failure. |
 
 Define the supplier cohort on a separate 64-market characterization panel by policy and observable trait strata quoting both sides at least half the time with more passive than aggressive lots. Freeze membership before scoring and retain idle outcomes. Report agreement, role concentration, inventory tails and self-play versus cross-play deterioration. Report cost and samples per network separately. A 2a iteration represents 8,192 market steps and 65,536 seat decisions. Stop on invariant failure. A registered futility stop can end an arm after two failed seeds. Identify unrun seeds.
 
@@ -191,7 +191,7 @@ Before Stage 3, validate known-value, planted-signal, null and need-only control
 
 Keep at least three training, two validation, two held-out and one sealed population plus two sealed variants separate from all public development runs. Exclude any population inspected for design decisions. Increase the allocation before testing if power is inadequate. Average paired outcomes across matched populations per training seed. Report population sensitivity and uncertainty. Seats and episodes do not count as independent trained agents.
 
-The proposed Stage 3 schedule uses a three-seed futility check, a five-seed report without promotion and one eight-seed decision at one-sided α = 0.025, alongside the first-six sign rule. Later paired comparisons propose looks at three, five and eight seeds with futility first and α = 0.025 at each possible success look. Resolve these choices in the registration using the [statistical protocol](../../wt-option-b/packages/cda_selfplay/docs/statistics.md) and [financial judge](../../wt-option-b/packages/cda_selfplay/docs/judge.md). Stage 1c and Stage 2 pass counts are engineering screens.
+The proposed Stage 3 schedule uses a three-seed futility check, a five-seed report without promotion and one eight-seed decision at one-sided α = 0.025, alongside the first-six sign rule. Later paired comparisons propose looks at three, five and eight seeds with futility first and α = 0.025 at each possible success look. Resolve these choices in the registration using the [statistical protocol](../../.worktree/wt-option-b/packages/cda_selfplay/docs/statistics.md) and [financial judge](../../.worktree/wt-option-b/packages/cda_selfplay/docs/judge.md). Stage 1c and Stage 2 pass counts are engineering screens.
 
 ## 6. Research controls
 
