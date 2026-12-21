@@ -49,7 +49,7 @@ class continuousDoubleAuctionEnv:
     """A configured exchange. `config` is a gym-CDA env config dict (`num_of_agents`, `init_cash`,
     `max_step`, ...); every key it leaves out is read from `config/env_defaults.json`."""
 
-    def __init__(self, config=None, book_capacity=256, frames=None):
+    def __init__(self, config=None, book_capacity=None, frames=None):
         self.config = dict(config or {})
         self.cfg = xh.from_config(self.config, book_capacity=book_capacity)
         self.frames = frames
@@ -125,8 +125,44 @@ class continuousDoubleAuctionEnv:
         return jax.vmap(self.reset)(keys)
 
     def step_batch(self, states, actions, keys):
-        """`step_auto` over a batch of states, actions and keys."""
-        return jax.vmap(self.step_auto)(states, actions, keys)
+        """`step_auto` over a batch of states, actions and keys, with the same result for each
+        environment, but the fresh episodes are built only on a step at which some environment
+        ended (a `vmap` of `step_auto` builds them on every step to throw them away)."""
+        split = jax.vmap(jax.random.split)(keys)
+        k_step, k_reset = split[:, 0], split[:, 1]
+        new, out = jax.vmap(lambda s, a, k: xh.step(self.cfg, s, a, k, self.frames))(
+            states, actions, k_step
+        )
+        done = out.all_terminated | out.all_truncated
+        fresh, fresh_obs = jax.lax.cond(
+            done.any(),
+            lambda k: jax.vmap(lambda kk: xh.reset(self.cfg, kk, self.frames))(k),
+            lambda k: (new, out.obs),
+            k_reset,
+        )
+
+        def pick(a, b):
+            return jnp.where(done.reshape(done.shape + (1,) * (a.ndim - 1)), a, b)
+
+        states = jax.tree_util.tree_map(pick, fresh, new)
+        return states, AutoOut(
+            pick(fresh_obs, out.obs), out.obs, out.reward, out.reported, out.terminated, done,
+            out.all_terminated, out.all_truncated, out.info, out.fundamental,
+        )  # fmt: skip
+
+    def rollout_batch(self, states, key, n_steps):
+        """`rollout` for a batch of environments, as one `lax.scan` over `step_batch`. Returns
+        (final states, rewards [n_steps, envs, n_agents], done [n_steps, envs])."""
+        n = jax.tree_util.tree_leaves(states)[0].shape[0]
+
+        def body(states, k):
+            k_act, k_step = jax.random.split(k)
+            acts = jax.vmap(self.sample_action)(jax.random.split(k_act, n))
+            states, out = self.step_batch(states, acts, jax.random.split(k_step, n))
+            return states, (out.reward, out.done)
+
+        states, (rewards, done) = jax.lax.scan(body, states, jax.random.split(key, n_steps))
+        return states, rewards, done
 
     def rollout(self, state, key, n_steps):
         """`n_steps` of `step_auto` under uniformly random actions, as one `lax.scan`. Returns
