@@ -95,3 +95,19 @@ def entropy(logits, heads: Heads):
         total = total - jnp.sum(jnp.where(p > 0, p * lp, 0.0), axis=-1)
     _, log_std = parts["size"]
     return total + (0.5 + 0.5 * jnp.log(2.0 * jnp.pi) + log_std)
+
+
+def kl(logits_p, logits_q, heads: Heads):
+    """KL(p || q) summed over heads, p and q given by their logits: RLlib's `prev.kl(curr)`. A
+    category p gives no mass contributes nothing."""
+    p, q = split(logits_p, heads), split(logits_q, heads)
+    total = 0.0
+    for n in DISCRETE_HEADS:
+        lp = jax.nn.log_softmax(p[n], axis=-1)
+        lq = jax.nn.log_softmax(q[n], axis=-1)
+        pr = jnp.exp(lp)
+        total = total + jnp.sum(jnp.where(pr > 0, pr * (lp - lq), 0.0), axis=-1)
+    mp, sp = p["size"]
+    mq, sq = q["size"]
+    var_p, var_q = jnp.exp(2.0 * sp), jnp.exp(2.0 * sq)
+    return total + (sq - sp + (var_p + (mp - mq) ** 2) / (2.0 * var_q) - 0.5)

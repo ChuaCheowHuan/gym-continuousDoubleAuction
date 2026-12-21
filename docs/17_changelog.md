@@ -5708,3 +5708,14 @@ trading, and the observation carried order flow only as per-frame sums.
 - Equal to gym-CDA's RLlib module with its weights copied in, on real observations with real masks
   and on random ones: logits, value, log-probability and entropy. Eighteen of eighteen planted bugs
   failed the tests. The divergence register has entry 48.
+
+## 186. The JAX port, Phase 5b: PPO (2026-12-21)
+
+- `gym_continuousDoubleAuction_jax/train/gae.py` and `train/ppo.py`: GAE and the advantage
+  standardisation, the PPO loss (clipped surrogate, clipped value loss, entropy bonus, adaptive KL
+  penalty), the entropy schedule and the KL coefficient's adaptation, and Adam as torch's, with
+  `jax.grad` and `optax`. The settings RLlib's `PPOConfig` supplies are
+  `tunable_constants.json` -> `jax_ppo`, documented in `docs/18_configuration.md`.
+- Equal to a real RLlib `CDAPPOTorchLearner`: the loss and every gradient on real observations and
+  masks, six training steps with weight decay, GAE on random episodes, the schedules. Twenty-four of
+  twenty-four planted bugs failed the tests. The divergence register has entry 49.

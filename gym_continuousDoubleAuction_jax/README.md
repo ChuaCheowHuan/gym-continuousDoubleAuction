@@ -19,7 +19,8 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 3b-iii. The levels book mode | not started |
 | 4. Env wrapper (`reset`, `step_auto`, batching, `CDA_rand`) | done ([phase4.md](docs/phase4.md)) |
 | 5a. The policy (network, action distribution, mask) | done ([phase5.md](docs/phase5.md)) |
-| 5b to 5f. PPO, rollouts, the league, checkpoints, the run driver | not started |
+| 5b. PPO (GAE, the loss, schedules, Adam) | done ([phase5.md](docs/phase5.md)) |
+| 5c to 5f. Rollouts, the league, checkpoints, the run driver | not started |
 | 6. Tooling and docs | not started |
 | 7. The research layer (`cda_selfplay` as overlays) | not started |
 
