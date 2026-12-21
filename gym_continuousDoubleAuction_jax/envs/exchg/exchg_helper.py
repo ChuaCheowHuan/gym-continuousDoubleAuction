@@ -82,7 +82,7 @@ class ExchgConfig(NamedTuple):
         return self.n_agents + self.n_takers
 
 
-def from_config(override=None, book_capacity=256) -> ExchgConfig:
+def from_config(override=None, book_capacity=None) -> ExchgConfig:
     """The exchange's settings from `config/`, with `override` (an env config dict) laid over.
     Refuses what is not ported: the `levels` book mode and `market_variety`."""
     ov = dict(override or {})
@@ -97,6 +97,20 @@ def from_config(override=None, book_capacity=256) -> ExchgConfig:
     tick = float(get("tick_size"))
     exo = ex.from_config(exo_over, horizon=max_step_max, tick=tick)
     maker_bps, taker_bps = get("maker_fee_bps"), get("taker_fee_bps")
+    capacity = int(
+        config_loader.constant("jax_exchange", "book_capacity")
+        if book_capacity is None
+        else book_capacity
+    )
+    quotes = 0
+    if exo.enabled:
+        quotes = 2 * exo.levels * exo.n_makers + 2 * exo.replay_levels * int(exo.has_replay)
+    if capacity < 4 * n_agents + quotes:
+        raise ValueError(
+            f"book_capacity {capacity} is too small for {n_agents} agents and {quotes} background "
+            f"quotes a side; it must be at least {4 * n_agents + quotes} (tunable_constants.json, "
+            "jax_exchange.book_capacity)."
+        )
     reward_kw = {k: ov.pop(k) for k in rh.RewardConfig._fields if k in ov}
     liq_kw = {
         k: ov.pop(k)
@@ -107,7 +121,7 @@ def from_config(override=None, book_capacity=256) -> ExchgConfig:
     cfg = ExchgConfig(
         n_agents=n_agents,
         n_background=exo.n_seats if exo.enabled else 0,
-        book_capacity=book_capacity,
+        book_capacity=capacity,
         step_clearing=get("step_clearing"),
         matching_rule=RULES[get("matching_rule")],
         allow_multiple=bool(get("allow_multiple_orders_per_level")),

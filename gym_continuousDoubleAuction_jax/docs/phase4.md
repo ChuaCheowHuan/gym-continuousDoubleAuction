@@ -52,3 +52,21 @@ Compile time is 20 to 50 s (6 to 17 s on the CPU). Reading it:
 - **Batch clearing does not fit at that scale**: `step_clearing: "batch"` needs 14 GB at 4,096 environments and runs out of memory; at 256 environments it uses 927 MB (about 3.6 MB each, so about 2,000 on this card) at 1,034 steps/s.
 
 None of this is a defect against the plan, whose bar is the same behavior; it says where a speed pass would go before Phase 5 trains on it: the liquidation rounds (skip the close-out when no one is due, rather than compute it), the per-agent output loop (it builds every agent's info for every agent), and the book capacity (256 slots a side; the resting orders under random play are far fewer).
+
+### After the speed pass (measured 2026-12-21, the same card)
+
+Three changes, each kept equal to gym-CDA by the differential tests:
+1. **The liquidation loops run only while someone is due** (`while_loop` instead of `2 x traders` fixed rounds of a full close-out, and the pull of bankrupt traders' orders visits only the bankrupt). Under `vmap` a `cond` computes both branches, so the fixed rounds built a close-out every round for nobody; the liquidation pass fell from 154 ms to 1.4 ms of a 4,096-environment step.
+2. **A fresh episode is built only on a step at which some environment ended** (`step_batch`, `rollout_batch`; a `vmap` of `step_auto` built them every step to throw them away). The result for each environment is unchanged.
+3. **The book holds 64 orders a side, from `tunable_constants.json` -> `jax_exchange.book_capacity`, not 256** (a literal that had no place in Python, AGENTS.md rule 1). A step's cost grows with the capacity: 157 ms at 256, 49 ms at 64, 32 ms at 32 at 4,096 environments. Under random play over 1,024 environments and 256 steps the most orders resting on one side were 13 (4 agents), 19 (8) and 27 (16), and none was ever dropped at 64; the exchange refuses a capacity below 4 per agent plus the background traders' quotes (entry 47).
+
+| Backend | Environments | Steps/s before | Steps/s after |
+| --- | --- | --- | --- |
+| gym-CDA, Python, one core | 1 | 1,815 | 1,815 |
+| JAX on the CPU (12 threads) | 1 / 16 / 256 | 1,748 / 1,801 / 2,351 | 4,339 / 10,726 / 11,569 |
+| JAX on the GPU | 1 | 13 | 152 |
+| JAX on the GPU | 256 | 1,166 | 12,740 |
+| JAX on the GPU | 4,096 | 16,809 | 134,808 |
+| JAX on the GPU | 16,384 | 20,480 | 154,643 |
+
+At 4,096 environments that is 74 times gym-CDA on one core, and the JAX step on the CPU is now 2.4 times it. Other settings at 4,096 environments on the GPU: 8 agents 65,315 steps/s; `step_clearing: "batch"` 66,494 steps/s and 1.1 GB (it ran out of memory at 14 GB before); `gradual_adl` 133,631. What is left of a step (48 ms at 4,096): the arrival-order loop (`place_order`, every order type computed for every order) about 22 ms and the private observation (the action mask judges eight categories) about 16 ms; `bench/profile.py` reproduces the split.

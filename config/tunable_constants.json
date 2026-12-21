@@ -204,5 +204,10 @@
     "_source": "gym_continuousDoubleAuction_jax/envs/account/money.py",
     "_note": "The JAX version stores money as int64 counts of 10^-decimals of a tick-contract, so that equality with gym-CDA's Decimal ledger is exact (docs/parity_plan.md, decision 2). decimals is the scale: 8 holds a fee rate in basis points to 4 decimals exactly (a fee is notional x bps / 10^4) and leaves about 10^5 times of headroom over the default 10^6 starting cash. The money check refuses, at load, a fee rate with more decimals than the scale holds and a starting cash that could overflow.",
     "decimals": 8
+  },
+  "jax_exchange": {
+    "_source": "gym_continuousDoubleAuction_jax/envs/exchg/exchg_helper.py",
+    "_note": "book_capacity is how many resting orders each side of the JAX book can hold: the book is a fixed array, and the cost of a step grows with it (a step at 4,096 environments costs 157 ms at 256, 49 ms at 64, 32 ms at 32). Measured under random play over 1,024 environments and 256 steps, the most orders resting on one side were 13 with 4 agents, 19 with 8 and 27 with 16, and none was ever dropped at 64. An order that finds the side full is dropped and counted in the book's overflow. The exchange refuses a capacity below 4 per agent plus the quotes the background traders hold, so a bigger league has to raise it here.",
+    "book_capacity": 64
   }
 }

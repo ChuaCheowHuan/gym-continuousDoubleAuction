@@ -49,14 +49,19 @@ def bench_jax(args):
     for n in args.envs:
         keys = jax.random.split(jax.random.PRNGKey(0), n)
         states, _, _ = jax.jit(env.reset_batch)(keys)
-        roll = jax.jit(jax.vmap(lambda s, k: env.rollout(s, k, args.steps)), donate_argnums=())
-        ks = jax.random.split(jax.random.PRNGKey(1), n)
+        if args.vmap_rollout:  # one scan per environment, `step_auto` resetting every step
+            roll = jax.jit(jax.vmap(lambda s, k: env.rollout(s, k, args.steps)))
+            fresh_keys = lambda seed, n=n: jax.random.split(jax.random.PRNGKey(seed), n)  # noqa: E731
+        else:  # one scan over the batch, a fresh episode built only when one ends
+            roll = jax.jit(lambda s, k: env.rollout_batch(s, k, args.steps))
+            fresh_keys = lambda seed: jax.random.PRNGKey(seed)  # noqa: E731
+        ks = fresh_keys(1)
         t0 = time.perf_counter()
         jax.block_until_ready(roll(states, ks))
         compile_s = time.perf_counter() - t0
         times = []
         for r in range(args.repeats):
-            ks = jax.random.split(jax.random.PRNGKey(2 + r), n)
+            ks = fresh_keys(2 + r)
             t0 = time.perf_counter()
             jax.block_until_ready(roll(states, ks))
             times.append(time.perf_counter() - t0)
@@ -121,11 +126,12 @@ def main():
     ap.add_argument("--steps", type=int, default=100)
     ap.add_argument("--horizon", type=int, default=64)
     ap.add_argument("--init-cash", type=int, default=1000000)
-    ap.add_argument("--capacity", type=int, default=256)
+    ap.add_argument("--capacity", type=int, default=None, help="book slots a side (the config's)")
     ap.add_argument("--repeats", type=int, default=5)
     ap.add_argument(
         "--set", nargs="*", default=[], help='env config keys, e.g. liquidation=\'"off"\''
     )
+    ap.add_argument("--vmap-rollout", action="store_true", help="the older per-environment scan")
     ap.add_argument("--gym", action="store_true")
     ap.add_argument("--json", type=str, default=None)
     args = ap.parse_args()

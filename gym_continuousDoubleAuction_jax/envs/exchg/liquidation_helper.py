@@ -307,15 +307,19 @@ def _start_gradual(cfg, book, accs, liq, live, last2, i, mark2):
 
 
 def _pull_bankrupt_orders(book, accs, live):
-    """Take down the resting orders of every live trader whose NAV has run out."""
+    """Take down the resting orders of every live trader whose NAV has run out. Only those
+    traders are visited, in ID order, so a step in which nobody is bankrupt pays nothing."""
+    need = live & (accs.nav <= 0)
+    order = jnp.argsort(~need, stable=True)
+    count = need.sum().astype(jnp.int32)
 
-    def body(i, carry):
-        book, accs = carry
-        called = _margin_call(book, accs, i)
-        take = live[i] & (accs.nav[i] <= 0)
-        return jax.tree_util.tree_map(lambda new, old: jnp.where(take, new, old), called, carry)
+    def body(c):
+        k, book, accs = c
+        book, accs = _margin_call(book, accs, order[k])
+        return k + 1, book, accs
 
-    return jax.lax.fori_loop(0, live.shape[0], body, (book, accs))
+    _, book, accs = jax.lax.while_loop(lambda c: c[0] < count, body, (jnp.int32(0), book, accs))
+    return book, accs
 
 
 def liquidate(cfg: LiqConfig, book, accs, liq: Liq, live, last_price2) -> Result:
@@ -341,7 +345,10 @@ def liquidate(cfg: LiqConfig, book, accs, liq: Liq, live, last_price2) -> Result
         key = jnp.where(under_way, margin_ratio(accs, mark0), jnp.inf)
         order = jnp.lexsort((ids, key))
 
-        def slice_body(k, carry):
+        n_under = under_way.sum().astype(jnp.int32)
+
+        def slice_body(c):
+            k, carry = c
             book, accs, liq, last2 = carry
             i = order[k]
             m = mark_price2(cfg, book, last2)
@@ -365,11 +372,11 @@ def liquidate(cfg: LiqConfig, book, accs, liq: Liq, live, last_price2) -> Result
                     carry,
                 )
 
-            return jax.lax.cond(under_way[i], go, lambda c: c, carry)
+            return k + 1, go(carry)
 
-        carry = jax.lax.fori_loop(0, n, slice_body, carry)
+        _, carry = jax.lax.while_loop(lambda c: c[0] < n_under, slice_body, (jnp.int32(0), carry))
 
-    def round_body(_, carry):
+    def due_of(carry):
         book, accs, liq, last2 = carry
         mark = mark_price2(cfg, book, last2)
         liquidating = liq.steps_left > 0
@@ -377,22 +384,26 @@ def liquidate(cfg: LiqConfig, book, accs, liq: Liq, live, last_price2) -> Result
         due = live & (
             (liquidating & ~flat & (accs.nav <= 0)) | (~liquidating & in_breach(cfg, accs, mark))
         )
+        return due, mark
 
-        def act(carry):
-            book, accs, liq, last2 = carry
-            key = jnp.where(due, margin_ratio(accs, mark), jnp.inf)
-            i = jnp.lexsort((ids, key))[0]
-            gradual = (cfg.mode == "gradual_adl") & (accs.nav[i] > 0)
-            book2, accs2, liq2, last22 = jax.lax.cond(
-                gradual,
-                lambda c: _start_gradual(cfg, c[0], c[1], c[2], live, c[3], i, mark),
-                lambda c: _liquidate_one(cfg, c[0], c[1], c[2], live, c[3], i, mark),
-                (book, accs, liq, last2),
-            )
-            return book2, remark(cfg, book2, accs2, last22), liq2, last22
+    def round_body(c):
+        r, carry = c
+        book, accs, liq, last2 = carry
+        due, mark = due_of(carry)
+        key = jnp.where(due, margin_ratio(accs, mark), jnp.inf)
+        i = jnp.lexsort((ids, key))[0]
+        gradual = (cfg.mode == "gradual_adl") & (accs.nav[i] > 0)
+        book2, accs2, liq2, last22 = jax.lax.cond(
+            gradual,
+            lambda c: _start_gradual(cfg, c[0], c[1], c[2], live, c[3], i, mark),
+            lambda c: _liquidate_one(cfg, c[0], c[1], c[2], live, c[3], i, mark),
+            (book, accs, liq, last2),
+        )
+        return r + 1, (book2, remark(cfg, book2, accs2, last22), liq2, last22)
 
-        return jax.lax.cond(due.any(), act, lambda c: c, carry)
+    def keep_going(c):
+        return (c[0] < 2 * n) & due_of(c[1])[0].any()
 
-    book, accs, liq, last2 = jax.lax.fori_loop(0, 2 * n, round_body, carry)
+    _, (book, accs, liq, last2) = jax.lax.while_loop(keep_going, round_body, (jnp.int32(0), carry))
     book, accs = _pull_bankrupt_orders(book, accs, live)
     return Result(book, accs, liq, last2)
