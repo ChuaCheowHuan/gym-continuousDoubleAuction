@@ -26,3 +26,21 @@ Not in 2a: the trader (order approval, self-match prevention, batch settlement),
 - **The tests can fail.** A bug planted in the ledger, one at a time, failed the tests each time (10 of 10): a cover that pays nothing back, a flip that does not open the remainder, a resting party paid once not twice, a short valued like a long, maker and taker fees swapped, a partial close that keeps the basis, a fee not charged, an escrow not released, a peak never raised, and a fee rounded down.
 
 The package has 535 tests, all passing.
+
+## Phase 2b-i: the trader's decisions
+
+`envs/agent/trader.py`, the part of gym-CDA's `Trader` that reads the book and the account and decides, as pure functions of the `Book` and the `Accounts`:
+
+- **Which order.** `own_from_touch` (an owner's orders, best price first), `get_order_id` and `replaced_order`: the resting order a limit, modify or cancel is aimed at, with the slot rules and the multiple-orders-per-level flag.
+- **The cash check.** `resting_exposure`, `opening_size`, `sweep_cost`, `loss_on_cover`, `resting_cover_loss`, `resting_maker_fees`, `closing_escrow`, and `order_approved` putting them together. `can_pay_at_clearing` is the batch auction's affordability rule, and `make_affordable(book, accs)` is the callback `clear_batch` asks.
+- **Cancels.** `prevent_self_match` (cancel own orders the new one would cross, returning their reserve) and `cancel_all_orders`, each advancing the clock once per order as gym-CDA's cancels do.
+
+Not in 2b-i: placing an order end to end (`place_order`, `_create_order`, the market and limit placers, the modify and cancel routing), processing a trade for both parties, and settling a batch (`settle_batch`, with its rebase of a counter party filled away from its limit). Those are 2b-ii. Differences are entries 21 to 23.
+
+### How 2b-i is checked
+
+- **Against real traders.** gym-CDA traders act on a real book (market, limit, modify and cancel orders, with some traders short of cash). Eight worlds (4 seeds x the flag both ways), six checkpoints each: the book and the accounts are copied into arrays, and for every trader each term, the approval of six candidate orders, the order choice, and the affordability rule (queued and resting) equal gym-CDA's. The check refused orders more than 10 times and covered more than 100 candidates in the run.
+- **Built scenarios.** A short position whose cover realises a loss, with a resting bid that would cover it, so the two cover-loss terms are nonzero; and the fee reserve at, one unit above and one unit below the exact boundary.
+- **Cancels.** 5 worlds x 6 traders x 7 candidate orders for self-match prevention, and cancel-all for each trader, against gym-CDA on a copy of the book and the trader: the same orders cancelled, the same reserve returned, the same clock.
+- **The tests can fail.** A bug planted in the trader, one at a time, failed the tests each time (12 of 12): opening size ignoring resting exposure, a zero loss on cover, a zero closing escrow, zero resting maker fees, a zero resting cover loss, no fee reserve, a sweep that counts own orders, a replaced order's reserve ignored, a self-match that returns no reserve, a slot not clamped, a resting bid paying like a queued one, and a fee reserve rounded down.
+

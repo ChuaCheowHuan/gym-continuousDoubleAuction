@@ -5557,3 +5557,15 @@ trading, and the observation carried order flow only as per-frame sums.
   `realised_pnl` (a quotient) are held to a bound. Ten planted bugs each failed the tests. The
   divergence register has entries 18 to 20. The package has 535 tests. The trader is Phase 2b.
 
+## 173. The JAX port, Phase 2b-i: the trader's decisions (2026-12-21)
+
+- Added `gym_continuousDoubleAuction_jax/envs/agent/trader.py`: which resting order a limit,
+  modify or cancel is aimed at, every term of gym-CDA's cash check, `order_approved`,
+  `can_pay_at_clearing` (the batch auction's affordability rule, with `make_affordable` to hand it
+  to `clear_batch`), `prevent_self_match` and `cancel_all_orders`.
+- Equal to gym-CDA's `Trader` on 8 seeded worlds (every term, the approvals, the order choice,
+  the affordability rule), on two built scenarios (the cover-loss terms; the fee reserve at its
+  boundary) and on self-match prevention and cancel-all over 5 worlds. Twelve planted bugs each
+  failed the tests. The divergence register has entries 21 to 23. Placing an order end to end
+  and settling a batch are 2b-ii.
+
