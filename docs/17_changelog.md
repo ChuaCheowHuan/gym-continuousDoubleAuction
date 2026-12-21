@@ -5584,3 +5584,15 @@ trading, and the observation carried order flow only as per-frame sums.
   failed the tests (the two others are equivalent or unreachable, see phase2.md). The package has
   587 tests.
 
+## 175. The JAX port, Phase 3a: action decoding (2026-12-21)
+
+- Phase 3, gym-CDA's exchange layer, is split into 3a to 3f (action decoding, the observation,
+  reward and bankruptcy, liquidation, info and exogenous traders, the step). 3a is done:
+  `gym_continuousDoubleAuction_jax/envs/exchg/action_helper.py` decodes the five heads of every
+  agent's action into side, type, size, price and slot, builds the action mask from the cash check,
+  and orders the step's arrivals. Only the `grid` book mode is ported; `levels` needs the
+  observation (3b).
+- Equal to gym-CDA's `Action_Helper` on 600 random actions, a whole step, and the mask over 3 seeds
+  and a cash sweep. Eight planted bugs each failed the tests. The divergence register has entries 29
+  to 31. The package has 596 tests.
+

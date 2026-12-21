@@ -10,7 +10,8 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 2a. Account ledger | done ([phase2.md](docs/phase2.md)) |
 | 2b-i. Trader decisions | done ([phase2.md](docs/phase2.md)) |
 | 2b-ii. Placing and settling | done ([phase2.md](docs/phase2.md)) |
-| 3. Exchange | not started |
+| 3a. Action decoding | done ([phase3.md](docs/phase3.md)) |
+| 3b to 3f. Observation, reward and bankruptcy, liquidation, info and exogenous traders, the step | not started |
 | 4. Env wrapper | not started |
 | 5. Training, a faithful port of the league | not started |
 | 6. Tooling and docs | not started |

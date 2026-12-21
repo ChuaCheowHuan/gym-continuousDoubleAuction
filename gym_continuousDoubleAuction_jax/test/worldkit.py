@@ -321,3 +321,46 @@ class _World:
                 t.acc.mark_to_mkt(t.ID, mark)
             self.accs = _mark(self.accs, int(Decimal(mark) * 2))
         return sum(len(t) for t, _ in results.values()), len(self.lob.batch_unaffordable)
+
+
+def book_from_gym(lob, cap=64):
+    """A JAX book holding what a gym-CDA book holds."""
+    import jax.numpy as jnp
+
+    book = ob.empty(cap)
+    arrays = {k: np.zeros((2, cap), np.int32) for k in ("price", "qty", "time", "owner", "oid")}
+    for s, tree in ((0, lob.bids), (1, lob.asks)):
+        for i, (oid, o) in enumerate(tree.order_map.items()):
+            arrays["price"][s, i], arrays["qty"][s, i] = int(o.price), int(o.quantity)
+            arrays["time"][s, i], arrays["owner"][s, i] = int(o.timestamp), int(o.trade_id)
+            arrays["oid"][s, i] = int(oid)
+    return book._replace(
+        **{k: jnp.asarray(v) for k, v in arrays.items()},
+        clock=jnp.int32(lob.time),
+        next_oid=jnp.int32(lob.next_order_id),
+    )
+
+
+def accs_from_gym(traders):
+    """JAX accounts holding what gym-CDA's traders hold."""
+    import jax.numpy as jnp
+
+    accs = ja.reset(
+        [_u(t.acc.init_nav) for t in traders],
+        [money.rate_to_units(t.acc.maker_fee_bps) for t in traders],
+        [money.rate_to_units(t.acc.taker_fee_bps) for t in traders],
+    )
+    vwap = [_round_units(t.acc.entry_vwap) for t in traders]
+
+    def arr(field, conv):
+        return jnp.array([conv(getattr(t.acc, field)) for t in traders], jnp.int64)
+
+    return accs._replace(
+        cash=arr("cash", _u),
+        cash_on_hold=arr("cash_on_hold", _u),
+        position_val=arr("position_val", _u),
+        cost_basis=arr("cost_basis", _u),
+        net_position=arr("net_position", int),
+        nav=arr("nav", _u),
+        entry_vwap=jnp.array(vwap, jnp.int64),
+    )
