@@ -151,6 +151,82 @@ def orderbook_streams():
     return out
 
 
+def batch_scenarios():
+    """Seeded batch auctions: the operations, then what gym-CDA's `clear_batch` answered.
+
+    Each scenario builds a resting book, opens a batch, queues orders and modifies, and clears
+    with a reference price (twice the price, an integer; null for none) and an affordability rule
+    (a fill at price p of q contracts is affordable if q x p is within the owner's budget). The
+    answers are the trades of each queued order, what of it rests, who sat out, and the book.
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "batch_scenarios_helper", HERE.parent / "test_orderbook_batch.py"
+    )
+    helper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(helper)
+
+    out = []
+    for rule in ("fifo", "pro_rata"):
+        for seed in range(100, 120):
+            gym, _book, _batch, queued, ref2, budget, _r, log = helper._scenario(seed, rule, True)
+            ref = None if ref2 is None else Decimal(ref2) / 2
+            cleared = gym.clear_batch(
+                reference_price=ref,
+                affordable=lambda tid, side, qty, price, limit, oid, b=budget: (
+                    Decimal(qty) * price <= b[tid]
+                ),
+            )
+            answers = []
+            for _tid, trades, in_book in cleared:
+                answers.append(
+                    {
+                        "trades": [
+                            [t[0], t[1], list(t[2]), list(t[3]), t[4]]
+                            for t in helper._trades_gym(trades)
+                        ],
+                        "rest": [int(in_book["order_id"]), int(in_book["quantity"])]
+                        if in_book
+                        else [0, 0],
+                    }
+                )
+            out.append(
+                {
+                    "rule": rule,
+                    "seed": seed,
+                    "book_ops": log["book"],
+                    "queue_ops": log["queue"],
+                    "ref2": ref2,
+                    "budget": [budget[o] for o in range(6)],
+                    "answers": answers,
+                    "unaffordable_oids": sorted(int(q["order_id"]) for q in gym.batch_unaffordable),
+                    "clock": int(gym.time),
+                    "next_oid": int(gym.next_order_id),
+                    "sign": int(gym.last_batch_sign or 0),
+                    "resting": sorted(
+                        [
+                            side,
+                            int(oid),
+                            int(o.price),
+                            int(o.quantity),
+                            int(o.timestamp),
+                            int(o.trade_id),
+                        ]
+                        for side, tree in (("bid", gym.bids), ("ask", gym.asks))
+                        for oid, o in tree.order_map.items()
+                    ),
+                }
+            )
+    return out
+
+
+def _render_scenarios(scenarios) -> str:
+    """One scenario to a line."""
+    lines = ",\n".join(json.dumps(s, separators=(",", ":")) for s in scenarios)
+    return "[\n" + lines + "\n]\n"
+
+
 def _render_fees(cases) -> str:
     return json.dumps(cases, indent=1) + "\n"
 
@@ -170,6 +246,7 @@ def _render_streams(streams) -> str:
 FIXTURES = {
     "fees.json": (fee_cases, _render_fees),
     "orderbook_streams.json": (orderbook_streams, _render_streams),
+    "batch_scenarios.json": (batch_scenarios, _render_scenarios),
 }
 
 
