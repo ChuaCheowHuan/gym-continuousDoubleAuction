@@ -158,7 +158,16 @@ def exec_sequence(key, acting):
     return order.astype(jnp.int32), acting.sum().astype(jnp.int32)
 
 
-def action_mask(cfg: ActionConfig, book, accs, me, reference, last_price2, allow_multiple):
+def action_mask(
+    cfg: ActionConfig,
+    book,
+    accs,
+    me,
+    reference,
+    last_price2,
+    allow_multiple,
+    liquidation_steps_left=0,
+):
     """Which of the nine categories `me` could place now: gym-CDA's `action_mask_for`.
 
     A modify or cancel needs a resting order on its side. A market or limit order must pass the
@@ -190,6 +199,7 @@ def action_mask(cfg: ActionConfig, book, accs, me, reference, last_price2, allow
             0,
             allow_multiple,
             last_price2,
+            liquidation_steps_left,
         )
         needs_resting = (kind == jt.MODIFY) | (kind == jt.CANCEL)
         return jnp.where(needs_resting, resting[side] > 0, ok)

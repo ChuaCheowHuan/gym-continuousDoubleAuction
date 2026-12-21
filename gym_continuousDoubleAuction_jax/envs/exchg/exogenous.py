@@ -25,6 +25,7 @@ from ... import config_loader
 from ..account import account as ja
 from ..agent import trader as jt
 from ..orderbook import orderbook as ob
+from . import tape as tp
 
 _F = jnp.float64
 _I = jnp.int32
@@ -243,22 +244,17 @@ def _ceil_ticks(price, tick):
     return jnp.maximum(jnp.ceil(price / tick), 1).astype(_I)
 
 
-def _last_print(fills, last2):
-    k = jnp.argmax(jnp.where(fills.qty > 0, fills.rank, -1))
-    return jnp.where(fills.qty.sum() > 0, fills.price[k] * 2, last2)
-
-
 def _post(book, accs, last2, me, side, size, price, valid, allow_multiple):
     """A limit order for `me` if `valid` (gym-CDA's `_post`: nothing below a tick)."""
 
-    last2 = jnp.asarray(last2, _I)
+    last2 = tp.coerce(last2)
 
     def go(c):
         book, accs, last2 = c
         book, accs, fills, _ = jt.place_order(
-            book, accs, me, jt.LIMIT, side, size, price, 0, allow_multiple, last2
+            book, accs, me, jt.LIMIT, side, size, price, 0, allow_multiple, tp.last(last2)
         )
-        return book, accs, _last_print(fills, last2)
+        return book, accs, tp.update(last2, fills, side == ob.BID)
 
     return jax.lax.cond(valid & (price > 0), go, lambda c: c, (book, accs, last2))
 
@@ -371,7 +367,7 @@ def reset(
     random, over what the recording leaves after `episode_horizon` steps), the anchor, the first fundamental, and the makers' and the replay trader's first
     quotes. Returns (state, book, accs, last2, last_price): a replay moves `last_price` to the
     recording's mid on the grid, as gym-CDA's does."""
-    last2 = jnp.asarray(last2, _I)
+    last2 = tp.coerce(last2)
     row0 = jnp.int32(0)
     if frames is not None:
         rows = frames.bid_px.shape[0]
@@ -408,7 +404,7 @@ def before_actions(
     """Top of a step: advance the fundamental, requote, and return the takers' market orders for
     the step's shuffle (gym-CDA's `before_actions`). Returns (state, book, accs, last2, Orders);
     the informed traders' orders come before the noise traders'."""
-    last2 = jnp.asarray(last2, _I)
+    last2 = tp.coerce(last2)
     state = advance(cfg, state, draws, frames)
     book, accs, last2 = quote(
         cfg, state, frames, book, accs, last2, first_id, t_step + 1, allow_multiple

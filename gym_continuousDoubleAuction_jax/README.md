@@ -15,7 +15,8 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 3c. Reward, bankruptcy, terminal valuation | done ([phase3.md](docs/phase3.md)) |
 | 3d. Liquidation (margin, book close-out, ADL, gradual mode) | done ([phase3.md](docs/phase3.md)) |
 | 3e. The info record and the exogenous market | done ([phase3.md](docs/phase3.md)) |
-| 3b-iii, 3f. The levels book mode, the step | not started |
+| 3f. The step (`reset`, `step`) | done ([phase3.md](docs/phase3.md)) |
+| 3b-iii. The levels book mode | not started |
 | 4. Env wrapper | not started |
 | 5. Training, a faithful port of the league | not started |
 | 6. Tooling and docs | not started |
