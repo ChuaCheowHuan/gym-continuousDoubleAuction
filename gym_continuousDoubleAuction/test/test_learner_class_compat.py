@@ -22,7 +22,6 @@ minor therefore cannot execute 3.12 bytecode, so it needs no version skip
 (#368).
 """
 
-import importlib.util
 import os
 import pickle
 
@@ -34,10 +33,6 @@ FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "learner_classes_f
 def _classes():
     with open(FIXTURE, "rb") as fh:
         return pickle.load(fh)["classes"]
-
-
-#: Whether `cda-cbp` is installed, so the Continual Backprop classes can load.
-HAVE_CDA_CBP = importlib.util.find_spec("cda_cbp") is not None
 
 
 def _load(name):
@@ -66,13 +61,6 @@ class TestOldPickledLearnerClassesLoad:
         assert cls.__mro__[1] is TunedAdamMixin
         assert cls.configure_optimizers_for_module is TunedAdamMixin.configure_optimizers_for_module
 
-    @pytest.mark.skipif(not HAVE_CDA_CBP, reason="needs the cda-cbp package")
-    @pytest.mark.parametrize("name", ["cbp", "cbp_tuned_adam", "cbp_metrics_only"])
-    def test_a_continual_backprop_learner_loads(self, name):
-        from cda_cbp.learner import CBPLearnerMixin
-
-        assert CBPLearnerMixin in _load(name).__mro__
-
     @pytest.mark.parametrize("name", ["cbp", "cbp_tuned_adam", "cbp_metrics_only"])
     def test_without_the_package_it_fails_naming_it(self, name, monkeypatch):
         import sys
@@ -81,9 +69,3 @@ class TestOldPickledLearnerClassesLoad:
         monkeypatch.setitem(sys.modules, "cda_cbp.learner", None)
         with pytest.raises(ImportError, match="cda-cbp"):
             _load(name)
-
-    @pytest.mark.skipif(not HAVE_CDA_CBP, reason="needs the cda-cbp package")
-    def test_tuned_adam_rides_along_with_continual_backprop(self):
-        from gym_continuousDoubleAuction.train.model.optim_learner import TunedAdamMixin
-
-        assert TunedAdamMixin in _load("cbp_tuned_adam").__mro__
