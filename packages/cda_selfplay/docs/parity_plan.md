@@ -71,7 +71,8 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 3d. Liquidation | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the trigger, the bankruptcy price, the book close-out, pro rata ADL, the gradual mode, the cascade |
 | 3e. The info dict, the exogenous traders | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the info record, the fundamental, makers, informed and noise takers, the replay trader |
 | 3f. The step: mark price, marking, the order of work in a step | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): `reset` and `step` with sequential and batch clearing, the background traders, liquidation, both valuations, the outputs agent by agent. Phase 3 is done except 3b-iii (the levels mode) |
-| 4 to 7 | Not started |
+| 4. Env wrapper | **Done 2026-12-21** ([phase4.md](../../../gym_continuousDoubleAuction_jax/docs/phase4.md)): `reset`, `step`, `step_auto`, `sample_action`, batching under `vmap`, a scanned rollout, the layout stamp, `CDA_rand` |
+| 5 to 7 | Not started |
 
 ## 7. What the plan does not promise
 
