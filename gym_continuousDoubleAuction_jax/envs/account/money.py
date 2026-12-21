@@ -1,0 +1,76 @@
+"""Money as integers: int64 counts of 10^-DECIMALS of a tick-contract.
+
+gym-CDA keeps money as exact `Decimal`. Not all of it is whole ticks: a fee is
+`notional x bps / 10^4` with the rate a decimal in the config, and a mark at the book's midpoint
+is a half tick. Integers hold all of that exactly, so equality with gym-CDA is exact, not within
+a tolerance. The scale (`jax_money.decimals` in config/tunable_constants.json) is decision 2 of
+packages/cda_selfplay/docs/parity_plan.md.
+
+A fee rate in basis points is held as `rate_units = bps x 10^(DECIMALS - 4)`, an integer. For a
+fill of `notional_ticks` (an integer: price and quantity are whole), the fee in money units is
+`notional_ticks x rate_units`, with no division and no rounding.
+"""
+
+from decimal import Decimal
+from typing import Union
+
+from ...config_loader import constant
+
+DECIMALS: int = int(constant("jax_money", "decimals"))
+UNIT: int = 10**DECIMALS
+#: A fee is notional x bps / 10^4, so a rate in basis points keeps DECIMALS - 4 decimals of its own.
+RATE_DECIMALS: int = DECIMALS - 4
+INT64_MAX: int = 2**63 - 1
+#: The starting cash may use at most this much of the int64 range: the rest is room for a position
+#: to be valued above it and for sums over seats.
+CASH_LIMIT: int = 2**62
+
+Number = Union[int, str, Decimal]
+
+
+def _decimal(value: Number) -> Decimal:
+    return value if isinstance(value, Decimal) else Decimal(str(value))
+
+
+def _scaled(value: Number, decimals: int, what: str) -> int:
+    scaled = _decimal(value).scaleb(decimals)
+    if scaled != scaled.to_integral_value():
+        raise ValueError(
+            f"{what} {value!r} has more than {decimals} decimals, which the money scale cannot hold"
+        )
+    return int(scaled)
+
+
+def to_units(value: Number) -> int:
+    """`value` in money units, exactly; refused if it has too many decimals or overflows int64."""
+    units = _scaled(value, DECIMALS, "money value")
+    if abs(units) > INT64_MAX:
+        raise ValueError(f"money value {value!r} does not fit in int64 at {DECIMALS} decimals")
+    return units
+
+
+def from_units(units: int) -> Decimal:
+    """Money units back to the `Decimal` gym-CDA holds."""
+    return Decimal(int(units)).scaleb(-DECIMALS)
+
+
+def rate_to_units(bps: Number) -> int:
+    """A fee rate in basis points as the integer `fee_units` multiplies by."""
+    return _scaled(bps, RATE_DECIMALS, "fee rate")
+
+
+def fee_units(notional_ticks, rate_units):
+    """The fee on a fill, in money units. Both arguments are integers (or int64 arrays)."""
+    return notional_ticks * rate_units
+
+
+def check_config(init_cash: Number, maker_fee_bps: Number, taker_fee_bps: Number) -> None:
+    """Refuse a starting cash that could overflow and a fee rate the scale cannot hold."""
+    if abs(_decimal(init_cash)) * UNIT >= CASH_LIMIT:
+        raise ValueError(
+            f"init_cash {init_cash!r} at {DECIMALS} decimals could overflow int64 "
+            "(it must stay under 2^62 money units)"
+        )
+    to_units(init_cash)
+    rate_to_units(maker_fee_bps)
+    rate_to_units(taker_fee_bps)
