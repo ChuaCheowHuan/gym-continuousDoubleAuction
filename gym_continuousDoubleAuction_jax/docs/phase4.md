@@ -31,3 +31,24 @@ Planted bugs, one at a time (measured): 10 of 12 failed the tests; a thirteenth 
 ## Not done
 
 `train/`, the league and checkpoints (Phase 5), `visualize` and the probes (Phase 6), the research layer (Phase 7); the `levels` book mode (3b-iii) and `market_variety` (entry 43).
+
+## Speed (measured 2026-12-21, an RTX 4060 with 8 GB, WSL2, JAX 0.12.1)
+
+`bench/env.py` times `rollout` (random play under `step_auto`, one `lax.scan`, 4 agents, 64-step episodes) over a batch of environments, best of several runs; `--gym` times gym-CDA's env one call at a time. Environment steps per second:
+
+| Backend | Environments | Steps/s | Per env-step |
+| --- | --- | --- | --- |
+| gym-CDA, Python, one core | 1 | 1,815 | 551 us |
+| JAX on the CPU (12 threads) | 1 / 16 / 256 | 1,748 / 1,801 / 2,351 | 572 / 555 / 425 us |
+| JAX on the GPU | 1 | 13 | 72 ms |
+| JAX on the GPU | 16 / 256 / 1,024 | 77 / 1,166 / 4,458 | 13 ms / 858 us / 224 us |
+| JAX on the GPU | 4,096 | 16,809 | 59 us |
+| JAX on the GPU | 16,384 | 20,480 | 49 us |
+
+Compile time is 20 to 50 s (6 to 17 s on the CPU). Reading it:
+- **The GPU wins only at scale**: one step of the batch takes about 0.2 s at any size up to a few hundred environments (the step is a long chain of small kernels, so it is latency bound), and throughput rises with the batch until it saturates near 20,000 steps/s at 16,384 environments, about 11 times gym-CDA on one core and 8 times the CPU run. Memory is not the limit: 134 MB at 1,024 environments, 1.7 GB at 16,384.
+- **The JAX CPU run is no faster than gym-CDA**: the port's step is built for batches, and it computes every branch of every `cond` (what `vmap` does to it) where Python takes one.
+- **Where the time goes** (4,096 environments): the liquidation engine is 60% of a step (`liquidation: "off"` runs at 41,771 steps/s, 2.5 times faster: its `2 x traders` rounds each build a full close-out that a batch computes whether or not anyone is due). The cost per environment step grows with the agents, 8 agents running at 7,450 steps/s (2.3 times slower than 4).
+- **Batch clearing does not fit at that scale**: `step_clearing: "batch"` needs 14 GB at 4,096 environments and runs out of memory; at 256 environments it uses 927 MB (about 3.6 MB each, so about 2,000 on this card) at 1,034 steps/s.
+
+None of this is a defect against the plan, whose bar is the same behavior; it says where a speed pass would go before Phase 5 trains on it: the liquidation rounds (skip the close-out when no one is due, rather than compute it), the per-agent output loop (it builds every agent's info for every agent), and the book capacity (256 slots a side; the resting orders under random play are far fewer).

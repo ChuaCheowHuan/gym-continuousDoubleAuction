@@ -16,10 +16,13 @@ The traders sit at `first_id`, `first_id + 1`, ... in the order market makers, i
 replay. Prices are integer ticks; the fundamental and the anchor are floats in price units.
 """
 
-from typing import NamedTuple
+import csv
+import math
+from typing import Any, Mapping, NamedTuple
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from ... import config_loader
 from ..account import account as ja
@@ -30,6 +33,103 @@ from . import tape as tp
 _F = jnp.float64
 _I = jnp.int32
 KINDS = ("market_makers", "informed_traders", "noise_traders")
+
+
+PROCESSES = ("ou_jump", "replay")
+REPLAY_STARTS = ("random", "first")
+SIZE_MODES = ("max", "uniform")
+
+
+def _plain(value: Any) -> Any:
+    """A deep, mutable copy: config groups arrive as read-only mappings."""
+    if isinstance(value, Mapping):
+        return {k: _plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    return value
+
+
+def merged(defaults: Mapping[str, Any], override: Mapping[str, Any], where: str = "exogenous"):
+    """`override` laid over `defaults` key by key, refusing a key `defaults` lacks."""
+    out = _plain(defaults)
+    if not isinstance(override, Mapping):
+        raise ValueError(f"{where} must be a dict; got {override!r}.")
+    for key, value in override.items():
+        if key not in out:
+            raise ValueError(f"unknown key {where}.{key}. Valid keys: {sorted(out)}")
+        if isinstance(out[key], Mapping):
+            out[key] = merged(out[key], value, f"{where}.{key}")
+        else:
+            out[key] = value
+    return out
+
+
+def _number(where: str, value: Any, low: float, high: float = math.inf) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{where} must be a number; got {value!r}.")
+    if not low <= value <= high:
+        raise ValueError(f"{where} must be in [{low}, {high}]; got {value!r}.")
+
+
+def _count(where: str, value: Any, low: int = 0) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < low:
+        raise ValueError(f"{where} must be a whole number >= {low}; got {value!r}.")
+
+
+def validate(cfg: Mapping[str, Any]) -> None:
+    """Refuse an `exogenous` config the env cannot run, naming the key."""
+    if not isinstance(cfg.get("enabled"), bool):
+        raise ValueError(f"exogenous.enabled must be true or false; got {cfg.get('enabled')!r}.")
+    fun = cfg["fundamental"]
+    if fun["process"] not in PROCESSES:
+        raise ValueError(
+            f"exogenous.fundamental.process must be one of {PROCESSES}; got {fun['process']!r}."
+        )
+    _number("exogenous.fundamental.mean_reversion", fun["mean_reversion"], 0, 1)
+    _number("exogenous.fundamental.volatility_ticks", fun["volatility_ticks"], 0)
+    _number("exogenous.fundamental.jump_prob", fun["jump_prob"], 0, 1)
+    _number("exogenous.fundamental.jump_ticks", fun["jump_ticks"], 0)
+    for kind in KINDS:
+        group = cfg[kind]
+        _count(f"exogenous.{kind}.count", group["count"])
+        _number(f"exogenous.{kind}.cash", group["cash"], 0)
+        if group["count"] and not group["cash"] > 0:
+            raise ValueError(f"exogenous.{kind}.cash must be > 0; got {group['cash']!r}.")
+    _number("exogenous.noise_traders.arrival_prob", cfg["noise_traders"]["arrival_prob"], 0, 1)
+    _count("exogenous.noise_traders.max_size", cfg["noise_traders"]["max_size"], 1)
+    inf = cfg["informed_traders"]
+    _count("exogenous.informed_traders.lag_steps", inf["lag_steps"])
+    _number("exogenous.informed_traders.signal_noise_ticks", inf["signal_noise_ticks"], 0)
+    _number("exogenous.informed_traders.threshold_ticks", inf["threshold_ticks"], 0)
+    _count("exogenous.informed_traders.max_size", inf["max_size"], 1)
+    if inf["size_mode"] not in SIZE_MODES:
+        raise ValueError(
+            f"exogenous.informed_traders.size_mode must be one of {SIZE_MODES}; "
+            f"got {inf['size_mode']!r}."
+        )
+    _count("exogenous.informed_traders.max_position", inf["max_position"], 1)
+    mm = cfg["market_makers"]
+    _count("exogenous.market_makers.levels", mm["levels"], 1)
+    _count("exogenous.market_makers.half_spread_ticks", mm["half_spread_ticks"], 1)
+    _count("exogenous.market_makers.level_size", mm["level_size"], 1)
+    _number("exogenous.market_makers.inventory_skew_ticks", mm["inventory_skew_ticks"], 0)
+    rep = cfg["replay"]
+    if not isinstance(rep["path"], str):
+        raise ValueError(f"exogenous.replay.path must be a string; got {rep['path']!r}.")
+    _number("exogenous.replay.price_scale", rep["price_scale"], 0)
+    _number("exogenous.replay.size_scale", rep["size_scale"], 0)
+    if not rep["price_scale"] > 0 or not rep["size_scale"] > 0:
+        raise ValueError("exogenous.replay.price_scale and size_scale must be > 0.")
+    _count("exogenous.replay.levels", rep["levels"], 1)
+    _number("exogenous.replay.cash", rep["cash"], 0)
+    if rep["start"] not in REPLAY_STARTS:
+        raise ValueError(
+            f"exogenous.replay.start must be one of {REPLAY_STARTS}; got {rep['start']!r}."
+        )
+    if fun["process"] == "replay" and not rep["path"]:
+        raise ValueError("exogenous.fundamental.process 'replay' needs exogenous.replay.path.")
+    if rep["path"] and not rep["cash"] > 0:
+        raise ValueError(f"exogenous.replay.cash must be > 0; got {rep['cash']!r}.")
 
 
 class ExoConfig(NamedTuple):
@@ -83,10 +183,8 @@ class ExoConfig(NamedTuple):
 def from_config(override=None, horizon=None, tick=None) -> ExoConfig:
     """The settings from `config/` with `override` laid over, validated by gym-CDA's own
     `validate`. `horizon` is the longest an episode can be, `tick` the tick size."""
-    from gym_continuousDoubleAuction.envs.exchg import exogenous as gx
-
-    cfg = gx.merged(config_loader.env_default("exogenous"), override or {})
-    gx.validate(cfg)
+    cfg = merged(config_loader.env_default("exogenous"), override or {})
+    validate(cfg)
     fun, noise, inf = cfg["fundamental"], cfg["noise_traders"], cfg["informed_traders"]
     mm, rep = cfg["market_makers"], cfg["replay"]
     cash = []
@@ -136,12 +234,39 @@ class Frames(NamedTuple):
     ask_sz: jax.Array
 
 
-def load_frames(path, levels) -> Frames:
-    """Read a replay CSV with gym-CDA's own reader."""
-    from gym_continuousDoubleAuction.envs.exchg import exogenous as gx
+def read_frames(path, levels):
+    """Read a replay CSV (docs/31 section 4): `bid_px_k`, `bid_sz_k`, `ask_px_k`, `ask_sz_k`, k from
+    1; levels beyond what the file has, and empty cells, are NaN; other columns are ignored."""
+    with open(path, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    if not rows:
+        raise ValueError(f"replay file {path} has no rows.")
+    columns = set(rows[0])
+    if "bid_px_1" not in columns or "ask_px_1" not in columns:
+        raise ValueError(f"replay file {path} needs bid_px_1 and ask_px_1 columns.")
 
-    f = gx.load_frames(path, levels)
-    return Frames(*(jnp.asarray(a, _F) for a in (f.bid_px, f.bid_sz, f.ask_px, f.ask_sz)))
+    def table(name):
+        out = np.full((len(rows), levels), np.nan)
+        for k in range(levels):
+            col = f"{name}_{k + 1}"
+            if col not in columns:
+                continue
+            for i, row in enumerate(rows):
+                cell = row[col]
+                if cell not in ("", None):
+                    out[i, k] = float(cell)
+        return out
+
+    arrays = [table(n) for n in ("bid_px", "bid_sz", "ask_px", "ask_sz")]
+    for r in range(len(rows)):
+        if not (np.isfinite(arrays[0][r, 0]) or np.isfinite(arrays[2][r, 0])):
+            raise ValueError(f"replay row {r} has an empty book.")
+    return arrays
+
+
+def load_frames(path, levels) -> Frames:
+    """A replay file as `Frames`."""
+    return Frames(*(jnp.asarray(a, _F) for a in read_frames(path, levels)))
 
 
 def frames_mid(frames: Frames, row):

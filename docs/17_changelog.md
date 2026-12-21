@@ -5674,3 +5674,14 @@ trading, and the observation carried order flow only as per-frame sums.
   sizes, the horizon and the step an episode ends on; a batch of environments equals the same ones
   run singly across the auto-reset; a rollout conserves money. Ten of twelve planted bugs failed
   the tests (the two others are equivalent). The divergence register has entry 46.
+
+## 183. The JAX port: the environment's speed, and no run-time need for gym-CDA's env modules (2026-12-21)
+
+- `gym_continuousDoubleAuction_jax/bench/env.py` times the environment on the GPU, the CPU and
+  against gym-CDA. On an RTX 4060 (8 GB): about 20,000 environment steps/s at 16,384 environments,
+  about 11 times gym-CDA on one core; one environment on the GPU is slow (72 ms a step), and the
+  JAX CPU run is about gym-CDA's speed. The liquidation rounds are 60% of a step, and batch
+  clearing needs about 3.6 MB an environment. The numbers and the reading are in `phase4.md`.
+- `exogenous.py` now validates and reads its own config and replay files, so the package needs
+  nothing from gym-CDA's env modules at run time (the CUDA venv has no `tabulate`); a test holds the
+  validation and the reader equal to gym-CDA's.
