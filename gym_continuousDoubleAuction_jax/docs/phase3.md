@@ -6,7 +6,7 @@ Phase 3 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) is 
 | --- | --- | --- | --- |
 | 3a | `action_helper.py` | 570 | **done below** |
 | 3b | `state_helper.py` (the observation, the levels book mode) | 1,162 | **3b-i and 3b-ii done below** (the public part; the private block, the trade tape, the bounds); 3b-iii not started (the levels mode) |
-| 3c | `reward_helper.py`, `done_helper.py`, `terminal_value.py` | 510 | not started |
+| 3c | `reward_helper.py`, `done_helper.py`, `terminal_value.py` | 510 | **done below** |
 | 3d | `liquidation_helper.py` | 492 | not started |
 | 3e | `info_helper.py`, `exogenous.py` | 628 | not started |
 | 3f | `exchg_helper.py`, `venue.py`, `shared_state.py`: the step | 757 | not started |
@@ -68,3 +68,20 @@ Against a real gym-CDA env after every step (3 seeds' worth: 40 steps x 5 agents
 Planted bugs, one at a time (measured): 19 of 19 failed the tests. Three survived the first version of the tests (no clamp on the time left, no cap on the counts, a wrong clip count) and each was killed by a test added for it.
 
 Not done: the `levels` book mode (3b-iii), which changes the snapshot, the frame normalisation, the own book and the price mapping of the action layer.
+
+## 3c: reward, bankruptcy and terminal valuation
+
+Three files in `envs/exchg/`, each the counterpart of gym-CDA's:
+- `reward_helper.py` (`RewardModel`): `set_reward` for every trader at once. Six signed terms, in gym-CDA's order and summed left to right: the change in NAV over starting NAV (losses weighted by `loss_multiplier`), minus a charge per order and per trade, minus the coefficient times the signed change in drawdown, plus the passive-fill bonus, minus the dead-action charge. It returns the reward, the six terms and the drawdown level to carry to the next step. `nav` and `prev` override the NAV the change ends and starts at, for the terminal and liquidation valuations.
+- `done_helper.py` (`EpisodeStatus`): `set_done` terminates each trader whose NAV is zero or less, once, and cancels its resting orders (the escrow returns to its cash); `set_all_done` says whether every trader is out, whether the step is the horizon's last, and which agents are still active. The set of traders already out is a bool array the caller carries.
+- `terminal_value.py`: `terminal_navs` (each trader's NAV with its position closed against the book without trading, best price first, skipping its own orders, taker fee, haircut on what the book cannot take; `pro_rata` or `independent` sharing) and `settlement_nav`.
+
+Not in 3c: choosing when each valuation applies (the `terminal_valuation` and `step_valuation` switches in the step) and the exogenous fundamental that settlement pays at; both are 3e and 3f. Differences are entries 36 and 37 of the [register](parity_divergences.md).
+
+### How 3c is checked
+
+- **Reward** (`test/test_reward_and_done.py`): real gym-CDA traders with counters, previous NAV, peak NAV and drawdown set to varied values (gym-CDA clears the counters by the end of a step) go through `RewardModel.set_reward` and the JAX function with random coefficients, and the reward, each term and the drawdown carried on are compared to 1e-12, including the NAV overrides, a NAV above its recorded peak, and both signs of the loss weighting.
+- **Episode status:** bankrupt traders (one at exactly zero NAV, one already out and not terminated again) are terminated in both on a crowded book; the book, the cash and escrow, the flags and the done set are compared. `set_all_done` is compared over five horizon and trader-count cases.
+- **Terminal valuation** (`test/test_terminal_value.py`): positions set by hand on real traders against a book crowded with orders from every trader; every trader's NAV under both sharing rules, three haircuts and two fees, to one money unit. A separate test reaches each case the walk can meet (thin book, deep book, an empty side, a holder's own orders skipped, two holders on one side). Settlement NAV at four values.
+
+Planted bugs, one at a time (measured): 29 of 29 failed the tests. Three survived the first version (the previous-NAV override ignored, the drawdown not floored at zero, bankruptcy at NAV below rather than at or below zero) and each got a case.
