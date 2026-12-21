@@ -5627,3 +5627,15 @@ trading, and the observation carried order flow only as per-frame sums.
 - Equal to gym-CDA's `RewardModel` (1e-12), `EpisodeStatus` and `terminal_value` (one money unit)
   on real traders and books, including the cases the walk can meet. Twenty-nine of twenty-nine
   planted bugs failed the tests. The divergence register has entries 36 and 37.
+
+## 179. The JAX port, Phase 3d: liquidation (2026-12-21)
+
+- `gym_continuousDoubleAuction_jax/envs/exchg/liquidation_helper.py` ports `LiquidationEngine`: the
+  maintenance-margin trigger, the bankruptcy price, the margin call, the immediate-or-cancel close
+  in the book, pro rata auto-deleveraging at the trigger mark, the gradual mode, the re-marking
+  cascade, and the mark price. The engine's per-account state is `Liq`, carried by the caller.
+- Equal to gym-CDA's engine on real worlds in six configurations (books, ledgers, counters, last
+  print), with the mark, trigger, bankruptcy price and pro rata split compared on their own.
+  Thirty-two of thirty-two planted bugs failed the tests. The tests found that gym-CDA breaks exact
+  ties in the pro rata split by `Decimal` rounding noise rather than by ID; the port uses the ID.
+  The divergence register has entries 38 and 39.
