@@ -169,10 +169,10 @@ Counts re-measured with `--collect-only`.
 | `test_exogenous.py` | 41 | The `exogenous` key: off by default and drawing nothing, the merge and every refused value, the informed trader's `size_mode` (`max` sends the cap, `uniform` draws 1 to `max_size` and leaves every other draw unchanged), background accounts after the agents with the spaces unchanged, NAV conservation on every step under both clearing modes with fees, seeded repeats, the fundamental independent of the agents, the book tracking it and the informed trader profiting, settlement hand-worked for a long and a short, the replay book, its scaling, start and refusals ([31](31_exogenous_market.md)) |
 | `test_algorithms.py` | 36 | The `algorithm` menu ([32](32_algorithms.md)): PPO builds what it did, APPO and IMPALA their own config, Learner and module, APPO's target network masked like the live one, settings reaching the algorithm and nulls keeping RLlib's default, every refused key, the algorithm unrestorable and read from the config class, extensions PPO-only unless they list another, and `init_weights_from` checked |
 | `test_sac.py` | 11 | Hybrid-action SAC ([32](32_algorithms.md) §6) on the env's spaces: heads in the Dict's order and the "auto" entropy target, no masked category ever sampled, the actor's one-hot sample carrying gradients, replayed actions encoded, `_forward_train` giving RLlib's continuous loss its keys with the critic frozen for the actor, target networks, the menu entry, settings split between `.training()` and `.env_runners()` with SAC's learning rates, and the refusals (a non-`mlp` encoder, a key SAC does not take, a single-agent replay buffer) |
-| `test_local_ci.py` | 6 | `tools/local_ci.py`, the pre-push local CI (§7): gym-CDA's checks run on every push (the only area), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, and a branch deleted from the checkout is pruned from the test clone; a worktree is cloned and fetched from its own git dir, through `/mnt/<drive>` in WSL (#437) |
+| `test_local_ci.py` | 7 | `tools/local_ci.py`, the pre-push local CI (§7): gym-CDA's checks run on every push (the only area), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, a branch deleted from the checkout is pruned from the test clone, and untracked leftovers (a removed package's submodule checkouts included) are cleaned from it; a worktree is cloned and fetched from its own git dir, through `/mnt/<drive>` in WSL (#437) |
 | `test_dev_env.py` | 6 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): every package under `packages/` is installed, all editable in one pip call with the lock file, the lock file's torch line left out, the CPU and CUDA torch builds, and pip's cache off with git checking out LF |
 | `test_pins.py` | 6 | Each pin has one value (CONTRIBUTING §3): torch read from `requirements-lock.txt` by the workflows and `tools/` (and the same in the Docker image), ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
-| **unit total** | **2,219** | |
+| **unit total** | **2,220** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -199,7 +199,7 @@ Counts re-measured with `--collect-only`.
 
 ```mermaid
 mindmap
-  root((2,359 tests))
+  root((2,360 tests))
     Simulator
       orderbook 88
         the demo scripts as tests, a shadow model

@@ -5492,3 +5492,6 @@ trading, and the observation carried order flow only as per-frame sums.
   gym-CDA code that supports them (the extension loader's package names, the `jepa` encoder lookup).
 - Also restored LF line endings in `.gitignore`, `docs/10_testing.md` and `stage1b.md`, which earlier
   edits on Windows had saved with CRLF.
+- `tools/local_ci.py` cleans its test clone with `git clean -ffd`: a single `-f` skips a directory that
+  holds another repository, so the removed packages' submodule checkouts stayed in the clone and
+  `ruff format --check .` failed on them. `test_local_ci.py` has 7 tests; the unit total is 2,220.
