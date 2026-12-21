@@ -1,6 +1,6 @@
 # Customer strategy scorecards
 
-[Interpretation and units](Reproduction.md) · [Full data](../../../runs/research/Stage%201c%20customer/summary.csv)
+[Interpretation and units](Reproduction.md) · [Full data](../../../runs/archive/research/Stage%201c%20customer/summary.csv)
 
 Each line is an eight-block comparison. A is the existing customer, B filters, C considers waiting and D combines the two. Suppliers always use corrected supplier D. Low and high use the filtered trader. Idle is a control. Tick amounts are rounded after averaging. The gates use unrounded values.
 

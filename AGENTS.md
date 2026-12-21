@@ -115,13 +115,16 @@ The consolidated directory roles are:
 
 - `docs/`: project and research documentation. `docs/research/` holds the current plan,
   readable protocols, reports, reproduction instructions and archived planning documents.
-- `runs/`: all local run evidence, generated outputs, checkpoints and result archives.
-  `runs/research/` holds the registered adapters, frozen protocol inputs, checksums, machine-readable
-  tables and evidence verifier. Existing `runs/stage1c-*` and Stage 2 run paths are preserved.
+- `runs/`: local run output. Everything that existed before 2026-12-21 (run evidence, outputs,
+  checkpoints, result archives) is under `runs/archive/`; new runs write to the other folders in `runs/`.
+  `runs/archive/research/` holds the registered adapters, frozen protocol inputs, checksums,
+  machine-readable tables and evidence verifier. The Stage 1c and Stage 2 run folders keep their names.
 - `packages/`: component source, tests, package-owned documentation and tracked reference
   fixtures; these support the JAX simulator, RSI judge and runner, and RLlib fallback extensions.
-- `wt-option-b/` and `wt-stage0/`: independent local linked worktrees. Stage 1c reproduction
-  uses `wt-option-b` at `73f7cfeb2f067088ddbcea0656f3a860ddcc414f`.
+- `.worktree/`: the workspace folder for the independent local linked worktrees `wt-option-b` and
+  `wt-stage0`, and the link `.worktree/runs` to `runs/archive` that keeps the frozen runners' relative
+  run paths working. Stage 1c reproduction uses `.worktree/wt-option-b` at
+  `73f7cfeb2f067088ddbcea0656f3a860ddcc414f`.
 - `.ruff_cache/`: generated lint cache; the checkout also retains its `.venv`.
 
 Run outputs, nested worktrees and caches are excluded by `.gitignore`. Registered research
@@ -130,13 +133,15 @@ sessions and CI cannot rely on local run data or linked worktrees. Read the file
 delete, move or overwrite research evidence, run outputs or linked worktrees without Huan's
 authorization. Package-owned docs and tracked fixtures remain with their component because the
 package interfaces, tests and registered evaluators refer to them.
-For Stage 1c WSL reproduction use `wt-option-b/packages/cda_selfplay` under the primary checkout;
-`../../../runs/research` and `../../../runs` resolve to the registered inputs and raw run folders.
+For Stage 1c WSL reproduction use `.worktree/wt-option-b/packages/cda_selfplay` under the primary checkout;
+`../../../runs/research` and `../../../runs` resolve, through the `.worktree/runs` link, to the registered
+inputs and raw run folders in `runs/archive/`. The frozen runners hold those relative paths, so the link
+must exist (the workspace guide gives the commands) and the paths must not be edited.
 The workspace guide is `docs/research/Research workspace.md`; its read-only verifier is
-`runs/research/verify_reproduction.py`. Keep frozen registration and runner bytes intact so their
+`runs/archive/research/verify_reproduction.py`. Keep frozen registration and runner bytes intact so their
 run digests continue to address the original arrays. The current roadmap is
 `docs/research/Self-play RSI design and implementation plan.md`. Superseded plans are under
-`docs/research/archive/`; completed evidence bundles and legacy outputs are under `runs/archive/`.
+`docs/research/archive/`; completed evidence bundles and legacy outputs are under `runs/archive/` too.
 Stage 2 and training are currently paused.
 
 ## Code review rules

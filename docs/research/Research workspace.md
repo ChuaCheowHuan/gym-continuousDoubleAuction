@@ -7,29 +7,47 @@ The primary checkout separates research documentation from saved run evidence. H
 | Local item | Location relative to the primary checkout |
 |---|---|
 | Research plan, reports, scorecards and archived notes | `docs/research/` |
-| Registered protocols, simulation adapters, CSVs and checksums | `runs/research/` |
-| Saved market arrays, historical launchers and checkpoints | `runs/` |
-| Archived evidence bundles and RLlib outputs | `runs/archive/` |
+| Registered protocols, simulation adapters, CSVs and checksums | `runs/archive/research/` |
+| Saved market arrays, historical launchers and checkpoints | `runs/archive/` (the same folder is `.worktree/runs/`) |
+| Archived evidence bundles and RLlib outputs | `runs/archive/evidence-bundles/`, `runs/archive/legacy-rllib-output/` |
 | New default RLlib logs, checkpoints, episode records and visualizations | `runs/results/`, `runs/episode_data/`, `runs/visualize/` |
-| Pinned Stage 1c and G/H source and reference data | `wt-option-b/` at `73f7cfeb2f067088ddbcea0656f3a860ddcc414f` |
-| Earlier Stage 2 source | `wt-stage0/` at `a764c77c6233a8b641bc5bdff528496bd5e1ae71` |
+| Pinned Stage 1c and G/H source and reference data | `.worktree/wt-option-b/` at `73f7cfeb2f067088ddbcea0656f3a860ddcc414f` |
+| Earlier Stage 2 source | `.worktree/wt-stage0/` at `a764c77c6233a8b641bc5bdff528496bd5e1ae71` |
 | Local Windows environment and lint cache | `.venv/`, `.ruff_cache/` |
 
 The primary checkout is `C:\Users\User\Documents\Code\GitHub\gym_CDA\gym-continuousDoubleAuction` on Windows and `/mnt/c/Users/User/Documents/Code/GitHub/gym_CDA/gym-continuousDoubleAuction` in WSL.
 
+## The workspace folder `.worktree/`
+
+`.worktree/` holds the two linked worktrees, `wt-option-b` and `wt-stage0`, and one link, `.worktree/runs`, which points to `runs/archive/`. The link is not optional. The registered Stage 1c runners are frozen, and they address run data relative to a worktree's package folder: from `.worktree/wt-option-b/packages/cda_selfplay`, `../../../runs/research` and `../../../runs/stage1c` land in `.worktree/runs/`. Their bytes feed each run's digest, so the paths cannot be edited; the link makes them resolve to `runs/archive/`.
+
+Create the link once per checkout, from the primary checkout. On Windows:
+
+```powershell
+New-Item -ItemType Junction -Path .worktree\runs -Target runs\archive
+```
+
+In WSL (not yet tested against a link made on the Windows side; the verifier names the link if it does not resolve):
+
+```bash
+ln -s ../runs/archive "$REPO/.worktree/runs"
+```
+
+If the worktree folders are moved by hand, `git worktree repair .worktree/wt-option-b .worktree/wt-stage0` re-registers them. `verify_reproduction.py` checks the link, both pinned revisions, the launchers' paths and every saved digest.
+
 ## Research organization
 
-The [current design and implementation plan](Self-play%20RSI%20design%20and%20implementation%20plan.md) is the sole active research roadmap. The [archive index](archive/README.md) identifies the four superseded planning documents, the completed evidence ZIP bundles, older RLlib outputs and the archived generated chart snapshots. Readable Stage 1c protocols and scorecards are in this documentation tree. The byte-for-byte registered protocols, adapters, manifests and CSV data are in `runs/research/`; the raw Stage 1c directories remain in `runs/`. Two short pointer files preserve links from the frozen registered protocol to the archived v2 plan and the G/H feasibility report. Package-owned documentation and versioned evaluator fixtures are indexed in [Packages](../packages.md).
+The [current design and implementation plan](Self-play%20RSI%20design%20and%20implementation%20plan.md) is the sole active research roadmap. The [archive index](archive/README.md) identifies the four superseded planning documents, the completed evidence ZIP bundles, older RLlib outputs and the archived generated chart snapshots. Readable Stage 1c protocols and scorecards are in this documentation tree. The byte-for-byte registered protocols, adapters, manifests and CSV data are in `runs/archive/research/`; the raw Stage 1c directories remain in `runs/`. Two short pointer files preserve links from the frozen registered protocol to the archived v2 plan and the G/H feasibility report. Package-owned documentation and versioned evaluator fixtures are indexed in [Packages](../packages.md).
 
 ## Verify the saved research without re-running market simulations
 
-The [verification script](../../runs/research/verify_reproduction.py) resolves the workspace from its own location, checks both linked worktree revisions, resolves local Markdown file paths and anchors, verifies all prior G/H input and array checksums and rederives every Stage 1c run digest before checking the raw batch manifest. It also provides an optional regression entry point under the correct historical package working directory. Windows Git owns the linked worktree registry and stores drive-letter paths. The verifier resolves those pointers and their backlinks with `wslpath` under WSL, then reads the registered revision using the explicit Git metadata directory. Use Windows Git for worktree operations; the WSL Python experiments use the linked checkout directly. It never calls the training or scripted market runners.
+The [verification script](../../runs/archive/research/verify_reproduction.py) resolves the workspace from its own location, checks both linked worktree revisions, resolves local Markdown file paths and anchors, verifies all prior G/H input and array checksums and rederives every Stage 1c run digest before checking the raw batch manifest. It also provides an optional regression entry point under the correct historical package working directory. Windows Git owns the linked worktree registry and stores drive-letter paths. The verifier resolves those pointers and their backlinks with `wslpath` under WSL, then reads the registered revision using the explicit Git metadata directory. Use Windows Git for worktree operations; the WSL Python experiments use the linked checkout directly. It never calls the training or scripted market runners.
 
 From the primary checkout on Windows, the default verification requires only Python and Git.
 
 ```powershell
 Set-Location 'C:\Users\User\Documents\Code\GitHub\gym_CDA\gym-continuousDoubleAuction'
-.venv\Scripts\python.exe runs\research\verify_reproduction.py
+.venv\Scripts\python.exe runs\archive\research\verify_reproduction.py
 ```
 
 From WSL, use the existing JAX environment for the complete existing Stage 1c regression suite and historical reset checks. The checks use the CPU by default.
@@ -42,7 +60,7 @@ python "$REPO/runs/research/verify_reproduction.py" --tests
 
 ## Original registered reproduction commands
 
-Run their documented commands from `$REPO/wt-option-b/packages/cda_selfplay`. From there, `../../../runs/research` addresses the relocated registration and reproduction scripts; `../../../runs` addresses the saved raw data. Every frozen Stage 1c registration and simulation source still has its original digest, so the existing saved evidence directories remain authoritative. The individual reports document how to analyze or reproduce their registered panel. The verifier is the preferred check while work is paused.
+Run their documented commands from `$REPO/.worktree/wt-option-b/packages/cda_selfplay`. From there, `../../../runs/research` addresses the relocated registration and reproduction scripts; `../../../runs` addresses the saved raw data. Every frozen Stage 1c registration and simulation source still has its original digest, so the existing saved evidence directories remain authoritative. The individual reports document how to analyze or reproduce their registered panel. The verifier is the preferred check while work is paused.
 
 - [G/H feasibility replay](RSI%20v2%20evidence/Feasibility.md)
 - [Original Stage 1c](Stage%201c/Stage%201c%20results.md)
@@ -54,9 +72,9 @@ Run their documented commands from `$REPO/wt-option-b/packages/cda_selfplay`. Fr
 - [Informed participation and demand flow](Stage%201c%20informed/Reproduction.md)
 - [Stage 1c closeout](Stage%201c%20closeout.md)
 
-The historical `runs/stage2*/run.sh` launchers derive the primary checkout from their own paths and point to the moved worktrees and original output folders. Windows RSI queue examples and watchdog defaults point to the primary checkout's `runs/`. Their launch behavior is unchanged. These launchers can resume training and should be kept paused. Verification does not execute, schedule or register any of them. Previously recorded result metadata and archives retain the paths recorded at the time of the experiment; the relocatable checksum manifests address their current files independently of those historical strings.
+The historical `runs/archive/stage2*/run.sh` launchers derive the primary checkout from their own paths and point to the moved worktrees and original output folders. Windows RSI queue examples and watchdog defaults point to the primary checkout's `runs/`. Their launch behavior is unchanged. These launchers can resume training and should be kept paused. Verification does not execute, schedule or register any of them. Previously recorded result metadata and archives retain the paths recorded at the time of the experiment; the relocatable checksum manifests address their current files independently of those historical strings.
 
-The `stage2-option-b` through `stage2-option-g` launchers are historical and refer to the worktree whose branch was advanced during those experiments. That path currently holds the pinned H revision. A future authorized rerun of an earlier option would require the corresponding historical `codex/stage2-option-*` revision and validated plan/checkpoint compatibility. Path and syntax verification alone does not establish that an older training run can resume from the currently checked-out H code. The earlier Stage 2 launcher uses `wt-stage0`. All remain paused.
+The `stage2-option-b` through `stage2-option-g` launchers are historical and refer to the worktree whose branch was advanced during those experiments. That path currently holds the pinned H revision. A future authorized rerun of an earlier option would require the corresponding historical `codex/stage2-option-*` revision and validated plan/checkpoint compatibility. Path and syntax verification alone does not establish that an older training run can resume from the currently checked-out H code. The earlier Stage 2 launcher uses `.worktree/wt-stage0`. All remain paused.
 
 ## Relocation verification, 20 December 2026
 

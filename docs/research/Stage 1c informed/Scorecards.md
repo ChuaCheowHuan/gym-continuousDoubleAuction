@@ -1,6 +1,6 @@
 # Informed participation and demand-flow scorecards
 
-[Interpretation](Reproduction.md) | [Full summary](../../../runs/research/Stage%201c%20informed/summary.csv) | [Paired changes](../../../runs/research/Stage%201c%20informed/differences.csv)
+[Interpretation](Reproduction.md) | [Full summary](../../../runs/archive/research/Stage%201c%20informed/summary.csv) | [Paired changes](../../../runs/archive/research/Stage%201c%20informed/differences.csv)
 
 A is the existing filtered signal trader (idle rows are off). B considers waiting, C allows for modeled exit cost and D combines both. Suppliers and customers are corrected D, except the A-customer controls. Each line aggregates eight blocks. All registered gate counts use unrounded values.
 

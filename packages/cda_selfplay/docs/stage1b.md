@@ -338,4 +338,4 @@ The test for each row is realism: which component behaves more like a real marke
 | 3 | Integer-tick money | The same test, with the tolerance tightened | Nothing measured |
 | 4 | The gym-CDA action and observation as a second mode | A book-level equivalence test on the order-management calls | Nothing while the 3-head mode stays the default |
 
-Orders 1 and 2 change the market a trained policy meets, so each needs its own K1 re-run and the owner's go before any counted run. Stage 2 and training are paused, which is the cheap time to make them. The Stage 1c reproduction uses a pinned checkout (`wt-option-b`) and is not affected by changes here.
+Orders 1 and 2 change the market a trained policy meets, so each needs its own K1 re-run and the owner's go before any counted run. Stage 2 and training are paused, which is the cheap time to make them. The Stage 1c reproduction uses a pinned checkout (`.worktree/wt-option-b`) and is not affected by changes here.

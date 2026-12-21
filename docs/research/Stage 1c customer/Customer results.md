@@ -2,7 +2,7 @@
 
 20 December 2026 · **Keep training paused. Neither contract qualified.**
 
-[Registration](Protocol.md) · [Complete scorecards](Scorecards.md) · [V2 customer accounts](Customers.md) · [Paired differences](../../../runs/research/Stage%201c%20customer/differences.csv) · [Reproduction and tests](Reproduction.md)
+[Registration](Protocol.md) · [Complete scorecards](Scorecards.md) · [V2 customer accounts](Customers.md) · [Paired differences](../../../runs/archive/research/Stage%201c%20customer/differences.csv) · [Reproduction and tests](Reproduction.md)
 
 Filtering private observations and allowing customers to wait brought average v2 customer surplus close to zero. That improvement did not reliably clear the customer gate. The market still lost money in aggregate with the dedicated trader active. Neither supplier covered its costs in a single filtered block under either contract.
 
@@ -64,4 +64,4 @@ Legacy has a different problem. Aggregate surplus was positive, but under D low 
 
 ## Verification
 
-24,576 episodes, 12,582,912 market steps and 384 paired batches used fresh development and challenge keys. No optimizer, checkpoint or sealed evaluation was used. The 40/80 basis point schedule, private benefit tiers, inventory charges, target penalty and acceptance tests were unchanged. All [price and fee checks](../../../runs/research/Stage%201c%20customer/price_audit.csv) passed. Submitted prices ranged from 452 to 1,727 ticks. The 42 historical tests and 13 customer tests passed, including the independent control comparison, timing and capacity tests, signal isolation, fee reconstruction, exposure accounting, paired effects and gate recounts. Source formatting and lint checks passed for the new research folder.
+24,576 episodes, 12,582,912 market steps and 384 paired batches used fresh development and challenge keys. No optimizer, checkpoint or sealed evaluation was used. The 40/80 basis point schedule, private benefit tiers, inventory charges, target penalty and acceptance tests were unchanged. All [price and fee checks](../../../runs/archive/research/Stage%201c%20customer/price_audit.csv) passed. Submitted prices ranged from 452 to 1,727 ticks. The 42 historical tests and 13 customer tests passed, including the independent control comparison, timing and capacity tests, signal isolation, fee reconstruction, exposure accounting, paired effects and gate recounts. Source formatting and lint checks passed for the new research folder.

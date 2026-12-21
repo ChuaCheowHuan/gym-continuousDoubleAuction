@@ -1,6 +1,6 @@
 # Stage 1c customer registration
 
-> Reading copy. The [frozen registration](../../../runs/research/Stage%201c%20customer/Protocol.md) is retained with the run inputs and its original digest.
+> Reading copy. The [frozen registration](../../../runs/archive/research/Stage%201c%20customer/Protocol.md) is retained with the run inputs and its original digest.
 
 Frozen before execution. Inherit the [corrected comparison](../Stage%201c%20corrected/Protocol.md), substituting four customer strategies for the supplier factor. Both suppliers always follow corrected D. Use fresh paired development and challenge keys. Keep two contracts, 40/80 bps fees, all risk draws, private benefits, deadlines, targets, price process, exposure limits and the idle, filtered low and filtered high dedicated traders unchanged. No random orders, training, tuning or sealed data.
 

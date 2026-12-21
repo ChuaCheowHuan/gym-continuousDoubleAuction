@@ -1,6 +1,6 @@
 # V2 customer accounts
 
-[Pooled accounts by benefit and quality](../../../runs/research/Stage%201c%20informed/customer_groups.csv) | [Block accounts](../../../runs/research/Stage%201c%20informed/customer_blocks.csv)
+[Pooled accounts by benefit and quality](../../../runs/archive/research/Stage%201c%20informed/customer_groups.csv) | [Block accounts](../../../runs/archive/research/Stage%201c%20informed/customer_blocks.csv)
 
 Each row includes every original target holder across 512 markets. Means in ticks per holder; required value per lot is break-even at the observed fills.
 

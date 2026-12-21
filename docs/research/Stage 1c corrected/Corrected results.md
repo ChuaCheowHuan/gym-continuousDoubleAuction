@@ -2,7 +2,7 @@
 
 20 December 2026 · **Keep training paused. No option qualified under either contract.**
 
-[Protocol](Protocol.md) · [Supplier scorecards](Scorecards.md) · [V2 customer accounts](Customers.md) · [Price checks](../../../runs/research/Stage%201c%20corrected/price_audit.csv) · [Reproduction](Reproduction.md)
+[Protocol](Protocol.md) · [Supplier scorecards](Scorecards.md) · [V2 customer accounts](Customers.md) · [Price checks](../../../runs/archive/research/Stage%201c%20corrected/price_audit.csv) · [Reproduction](Reproduction.md)
 
 ## What changed
 
@@ -23,7 +23,7 @@ Challenge surplus per supplier, in ticks per episode, averaged across eight bloc
 
 Each rule needed at least seven joint passes out of eight separately for each filtered quality in both splits. Every combination recorded zero. Neither supplier achieved positive mean surplus in any filtered block. Every filtered block cleared customer volume. Legacy customers passed throughout with avoided penalties included. V2 customer and market surplus failed every block, including idle. The signal safeguard did not change the verdict.
 
-**C improved pricing. D reduced exposure further.** On low-quality challenge markets C improved average supplier surplus over A by 918 ticks under legacy and 1,101 under v2. D improved it by 958 and 1,243 ticks, respectively, in all eight paired blocks for each contract. Descriptive standard errors for D minus A were 50 ticks in each. The interaction D − B − C + A was −8 and −15 ticks (standard errors 27 and 24). See [paired differences](../../../runs/research/Stage%201c%20corrected/differences.csv).
+**C improved pricing. D reduced exposure further.** On low-quality challenge markets C improved average supplier surplus over A by 918 ticks under legacy and 1,101 under v2. D improved it by 958 and 1,243 ticks, respectively, in all eight paired blocks for each contract. Descriptive standard errors for D minus A were 50 ticks in each. The interaction D − B − C + A was −8 and −15 ticks (standard errors 27 and 24). See [paired differences](../../../runs/archive/research/Stage%201c%20corrected/differences.csv).
 
 Under v2 low, moving from C to D reduced supplier inventory cost from 547 to 377. Five-step net markout worsened from −5.62 to −6.25 per lot and marked net wealth fell from −279 to −306. D maintained two-sided depth for 95% of the final third versus 54% for A. With the signal trader idle, D's +55 became −746 under the independent 32-tick exit stress. The small idle gain does not support deployment.
 

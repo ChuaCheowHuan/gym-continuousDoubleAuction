@@ -2,7 +2,7 @@
 
 20 December 2026 · **Neither contract qualified. Keep training paused.**
 
-[Registration](Protocol.md) · [Economic assumptions and settlement](Economic%20interpretation.md) · [Scorecards](Scorecards.md) · [V2 customer accounts](Customers.md) · [Paired differences](../../../runs/research/Stage%201c%20economic/differences.csv) · [Reproduction](Reproduction.md)
+[Registration](Protocol.md) · [Economic assumptions and settlement](Economic%20interpretation.md) · [Scorecards](Scorecards.md) · [V2 customer accounts](Customers.md) · [Paired differences](../../../runs/archive/research/Stage%201c%20economic/differences.csv) · [Reproduction](Reproduction.md)
 
 Exact balance in requested customer inventory substantially reduced residual exposure. Legacy suppliers could profit with the dedicated informed trader idle, but remained unprofitable with either filtered signal quality. V2 customers under D passed the customer gate in every matched block, but suppliers lost money and aggregate surplus remained negative. This identifies distinct economic barriers that better customer timing alone cannot resolve.
 

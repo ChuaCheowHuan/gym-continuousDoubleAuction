@@ -20,6 +20,6 @@ Stage 1c is closed. Training remains paused. The v3 proposal is a paper design.
 | Economic feasibility | [Economic results](Stage%201c%20economic/Economic%20results.md) |
 | Informed participation and demand flow | [Informed results](Stage%201c%20informed/Informed%20results.md) |
 
-Each diagnostic directory contains its report and its available protocol, reproduction guide and scorecards. Registered protocol originals, analysis scripts and checksum manifests are versioned in `runs/research/`. Generated CSVs, saved raw results and archives live locally in `runs/` and are Git-ignored. Reproduction and evidence links require the original local run data and pinned worktrees.
+Each diagnostic directory contains its report and its available protocol, reproduction guide and scorecards. Registered protocol originals, analysis scripts and checksum manifests are versioned in `runs/archive/research/`. Generated CSVs, saved raw results and archives live locally in `runs/` and are Git-ignored. Reproduction and evidence links require the original local run data and pinned worktrees.
 
 [Research archive](archive/README.md) · [Package documentation](../packages.md) · [Documentation map](../map.md)

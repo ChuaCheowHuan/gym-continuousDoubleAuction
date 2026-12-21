@@ -205,7 +205,7 @@ cda_rsi still has an L0 track under the Dec 3 rule:
 
 ### Current status and operating rules
 
-The [Stage 2 report](../../../../wt-option-b/packages/cda_selfplay/docs/stage2.md) records the experiments from PR #450 through G. The [frozen plan](../../../../wt-option-b/packages/cda_selfplay/docs/stage2_plan.json) controls acceptance. G stays the reference. The current local checkout is on the Codex diagnostic branch.
+The [Stage 2 report](../../../../.worktree/wt-option-b/packages/cda_selfplay/docs/stage2.md) records the experiments from PR #450 through G. The [frozen plan](../../../../.worktree/wt-option-b/packages/cda_selfplay/docs/stage2_plan.json) controls acceptance. G stays the reference. The current local checkout is on the Codex diagnostic branch.
 
 | Phase | Signal probabilities (none / low / high) | Maker / taker fees in basis points | Training per seed | G outcome |
 | --- | --- | --- | --- | --- |
@@ -228,11 +228,11 @@ A and B require three consecutive evaluations with mean completion at least 90% 
 
 **After G.** The binding problem moved from deadline execution to sustaining voluntary liquidity. The final retail checkpoint reached 72.33% completion with random orders off. On the same markets, enabling random trading raised it to 93.52%. Removing fees alone reached 76.81%. Changing the signal mix alone reached 68.63%. The five B checkpoints showed the same dependence on random flow. These interventions measure the response of trained weights. They cannot predict the effect of retraining.
 
-See the [G diagnostic](../../../../wt-option-b/packages/cda_selfplay/docs/stage2_g_diagnostic.md) for quote economics, matched cross-play and limitations. The strongest evidence for a new quote choice is the gap between offering one side and being able to profitably offer both. A trader compelled to quote at the current five-tick maximum lost money. A wider paired quote helped one supplier, yet competition eroded the gain.
+See the [G diagnostic](../../../../.worktree/wt-option-b/packages/cda_selfplay/docs/stage2_g_diagnostic.md) for quote economics, matched cross-play and limitations. The strongest evidence for a new quote choice is the gap between offering one side and being able to profitably offer both. A trader compelled to quote at the current five-tick maximum lost money. A wider paired quote helped one supplier, yet competition eroded the gain.
 
 ### H outcome and next diagnostic
 
-H ran for 2 h 24 min 42 s. All eight seeds advanced through A. Seeds 0, 4 and 6 failed B. The five remaining seeds averaged 57.96% completion under retail fees without random orders. None met the final completion, activity or census criteria. The [eight-run report](../../../../wt-option-b/packages/cda_selfplay/docs/stage2.md) records the unchanged verdict and phase comparisons. Keep G as the reference. Before another arm, isolate the costs of taking liquidity while also posting quotes, including inventory risk and counterparty losses. Stage 3 remains closed.
+H ran for 2 h 24 min 42 s. All eight seeds advanced through A. Seeds 0, 4 and 6 failed B. The five remaining seeds averaged 57.96% completion under retail fees without random orders. None met the final completion, activity or census criteria. The [eight-run report](../../../../.worktree/wt-option-b/packages/cda_selfplay/docs/stage2.md) records the unchanged verdict and phase comparisons. Keep G as the reference. Before another arm, isolate the costs of taking liquidity while also posting quotes, including inventory risk and counterparty losses. Stage 3 remains closed.
 
 ### H protocol as registered before training
 

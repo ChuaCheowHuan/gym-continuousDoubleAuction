@@ -1,6 +1,6 @@
 # Supplier scorecards
 
-[Interpretation and units](Reproduction.md) · [Full data](../../../runs/research/Stage%201c%20corrected/summary.csv)
+[Interpretation and units](Reproduction.md) · [Full data](../../../runs/archive/research/Stage%201c%20corrected/summary.csv)
 
 Each line is an eight-block comparison. Low and high use the filtered trader. Idle is a control. Tick amounts are rounded after averaging. The gates use unrounded values.
 

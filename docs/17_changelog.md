@@ -5454,3 +5454,21 @@ trading, and the observation carried order flow only as per-frame sums.
   previous source. The unit total in `docs/10_testing.md` is 2,297.
 - Not changed: `setup.py` still lists `ray[rllib]` in `install_requires`, and the env still needs
   Ray. A Ray-free install is a separate change.
+
+## 166. Worktrees under `.worktree/`, saved runs under `runs/archive/` (2026-12-21)
+
+- The local worktrees `wt-option-b` and `wt-stage0` moved into `.worktree/`, and everything that
+  was in `runs/` moved into `runs/archive/`. The 77 tracked files (the registered research
+  source, checksums and the historical launchers) moved with `git mv`, so their bytes and every
+  run digest are unchanged. New run output still goes to the other folders in `runs/`.
+- The frozen Stage 1c runners address run data as `../../../runs/...` from a worktree's package
+  folder, and their bytes feed the run digests, so they were not edited. `.worktree/runs` is a link
+  to `runs/archive`, which makes those paths resolve. The link is local and ignored by Git; the
+  workspace guide gives the commands.
+- Updated for the new layout: `.gitignore`, `.gitattributes`, `.dockerignore`, `pyproject.toml`
+  (ruff excludes), `AGENTS.md`, the eight launchers (one `ROOT` line each), `verify_reproduction.py`
+  (workspace, link and depth checks), the report and replay helpers that counted directory depth,
+  and the research documents' paths and links. Archived plans had their link targets updated only.
+- Checked with the new verifier against the real data: both pinned revisions, the eight
+  launchers, 48 G/H inputs, 126 saved replay arrays, all seven Stage 1c digests (3,024 batches)
+  and 425 local Markdown links. Not run: `--tests` (needs JAX in WSL) and the link under WSL.

@@ -39,28 +39,31 @@ gym_continuousDoubleAuction/config
 # Generated run data, including package-local output.
 runs/
 # Version only the registered research source and audit records, plus historical launchers.
+# Everything archived lives under runs/archive/. New run output goes to the other folders in runs/.
 !/runs/
 /runs/*
-!/runs/research/
-/runs/research/*
-!/runs/research/*.py
-!/runs/research/*.md
-!/runs/research/*/
-/runs/research/*/*
-!/runs/research/*/*.py
-!/runs/research/*/*.md
-!/runs/research/*/plan.json
-!/runs/research/*/*.sha256
-!/runs/stage2/
-!/runs/stage2-option-*/
-/runs/stage2/*
-/runs/stage2-option-*/*
-!/runs/stage2/run.sh
-!/runs/stage2-option-*/run.sh
-!/runs/stage2-option-h/check_g.py
-# Local linked worktrees
-/wt-option-b/
-/wt-stage0/
+!/runs/archive/
+/runs/archive/*
+!/runs/archive/research/
+/runs/archive/research/*
+!/runs/archive/research/*.py
+!/runs/archive/research/*.md
+!/runs/archive/research/*/
+/runs/archive/research/*/*
+!/runs/archive/research/*/*.py
+!/runs/archive/research/*/*.md
+!/runs/archive/research/*/plan.json
+!/runs/archive/research/*/*.sha256
+!/runs/archive/stage2/
+!/runs/archive/stage2-option-*/
+/runs/archive/stage2/*
+/runs/archive/stage2-option-*/*
+!/runs/archive/stage2/run.sh
+!/runs/archive/stage2-option-*/run.sh
+!/runs/archive/stage2-option-h/check_g.py
+# Local linked worktrees, and the link that keeps their relative run paths working
+# (.worktree/runs -> ../runs/archive; see docs/research/Research workspace.md).
+/.worktree/
 # Local developer caches, environments and temporary files
 .ruff_cache/
 .mypy_cache/

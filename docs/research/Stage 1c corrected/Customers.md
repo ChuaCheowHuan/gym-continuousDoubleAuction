@@ -1,6 +1,6 @@
 # V2 customer accounts
 
-[Definitions](Reproduction.md) · [Pooled results](../../../runs/research/Stage%201c%20corrected/customer_groups.csv) · [Individual blocks](../../../runs/research/Stage%201c%20corrected/customer_blocks.csv)
+[Definitions](Reproduction.md) · [Pooled results](../../../runs/archive/research/Stage%201c%20corrected/customer_groups.csv) · [Individual blocks](../../../runs/archive/research/Stage%201c%20corrected/customer_blocks.csv)
 
 Each row covers 512 markets. Every target holder counts, including customers who abstained. The trader column describes the separate signal trader. The customer information columns refer to each customer's own estimate. Deltas between these subgroups are descriptive.
 

@@ -135,7 +135,7 @@ The trader can choose a bid and an ask independently. In the five B policies, pa
 
 The reason to test a joint choice is that widening only the furthest existing quote left the market one-sided. A forced supplier at 16 ticks earned positive average P&L in the one retail checkpoint, but two suppliers lost money on average. Trading also became expensive for counterparties. This is a hypothesis about voluntary entry and exit. It does not establish an optimal spread or a viable equilibrium.
 
-**H result.** All eight seeds reached B, five reached C and none passed the final test. The paired choice remained voluntary. With random orders disabled, traders chose it on 61.38% of sampled decisions after A, 6.86% after B and 0.89% after C. The [matched replay report](../../../../wt-option-b/packages/cda_selfplay/docs/stage2.md) records the economic trade-off. G remains the reference.
+**H result.** All eight seeds reached B, five reached C and none passed the final test. The paired choice remained voluntary. With random orders disabled, traders chose it on 61.38% of sampled decisions after A, 6.86% after B and 0.89% after C. The [matched replay report](../../../../.worktree/wt-option-b/packages/cda_selfplay/docs/stage2.md) records the economic trade-off. G remains the reference.
 
 ### What a policy means in the league
 

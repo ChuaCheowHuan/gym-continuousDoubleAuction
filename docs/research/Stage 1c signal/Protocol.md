@@ -1,8 +1,8 @@
 # Stage 1c signal test · 20 December 2026
 
-> Reading copy. The [frozen registration](../../../runs/research/Stage%201c%20signal/Protocol.md) is retained with the run inputs and its original digest.
+> Reading copy. The [frozen registration](../../../runs/archive/research/Stage%201c%20signal/Protocol.md) is retained with the run inputs and its original digest.
 
-Frozen before simulation. Use [settings](../../../runs/research/Stage%201c%20signal/plan.json) and [original registration](../Stage%201c/Protocol.md). Only the dedicated signal decision changes. Two contracts × five conditions × two fresh splits × eight matched blocks × 64 independent markets × 512 steps = 10,240 episodes. No training, tuning, script replacement after seeing results or use of the sealed panel.
+Frozen before simulation. Use [settings](../../../runs/archive/research/Stage%201c%20signal/plan.json) and [original registration](../Stage%201c/Protocol.md). Only the dedicated signal decision changes. Two contracts × five conditions × two fresh splits × eight matched blocks × 64 independent markets × 512 steps = 10,240 episodes. No training, tuning, script replacement after seeing results or use of the sealed panel.
 
 Pair the same initial traits, market path, customer signal draws and priority keys across conditions. Customers without private information still respond to the evolving book. The dedicated trader abstains or receives low or high precision observations with the same underlying noise draws. For each precision compare the existing raw estimate to a fixed scalar Kalman filter. Initialize at the public opening price with zero variance. Update only with the current private observation. Predict the next variance by adding the configured walk variance plus jump probability times jump variance. This is a Gaussian approximation to the jump process. Use the posterior mean in the identical order decision. No additional threshold or future information. Quotes, fees, exposures and legacy 0.05 charge stay fixed.
 
