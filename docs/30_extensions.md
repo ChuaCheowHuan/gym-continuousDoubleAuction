@@ -59,10 +59,10 @@ flowchart LR
 
 | Name | Package and repository | What it adds | Section |
 |---|---|---|---|
-| `discorl` | `cda-discorl`, [cda_disco_rl](../packages/cda_disco_rl/) | Learning mechanisms from *Discovering state-of-the-art reinforcement learning algorithms* (Oh et al., 2025), on [disco_rl](https://github.com/ChuaCheowHuan/disco_rl) | §7 |
-| `cbp` | `cda-cbp`, [cda_cbp](../packages/cda_cbp/) | Continual Backprop (Dohare et al., 2024), on [loss-of-plasticity](https://github.com/ChuaCheowHuan/loss-of-plasticity) | §8 |
-| `jepa` | `cda-jepa`, [cda_jepa](../packages/cda_jepa/) | The `jepa` encoder: an auxiliary JEPA loss, an action-conditioned world model and an offline pretrainer, on [ijepa](https://github.com/ChuaCheowHuan/ijepa) and [lejepa](https://github.com/ChuaCheowHuan/lejepa) | §9 |
-| `rsi_curriculum`, `rsi_learned_rule`, `rsi_evolved`, `rsi_lob_cnn`, and nine `rsi_*` L0 parts | `cda-rsi`, [cda_rsi](../packages/cda_rsi/) | The extensions a research loop enables in its own runs: a curriculum env wrapper, a learned policy objective, an evolved candidate's hooks, the `lob_cnn` encoder, and the training parts of its L0 arms and L2 search (auxiliary heads, charges, a KL anchor, a position limit, a privileged critic). Not meant to be enabled by hand | §10 |
+| `discorl` | `cda-discorl`, cda_disco_rl | Learning mechanisms from *Discovering state-of-the-art reinforcement learning algorithms* (Oh et al., 2025), on [disco_rl](https://github.com/ChuaCheowHuan/disco_rl) | §7 |
+| `cbp` | `cda-cbp`, cda_cbp | Continual Backprop (Dohare et al., 2024), on [loss-of-plasticity](https://github.com/ChuaCheowHuan/loss-of-plasticity) | §8 |
+| `jepa` | `cda-jepa`, cda_jepa | The `jepa` encoder: an auxiliary JEPA loss, an action-conditioned world model and an offline pretrainer, on [ijepa](https://github.com/ChuaCheowHuan/ijepa) and [lejepa](https://github.com/ChuaCheowHuan/lejepa) | §9 |
+| `rsi_curriculum`, `rsi_learned_rule`, `rsi_evolved`, `rsi_lob_cnn`, and nine `rsi_*` L0 parts | `cda-rsi`, cda_rsi | The extensions a research loop enables in its own runs: a curriculum env wrapper, a learned policy objective, an evolved candidate's hooks, the `lob_cnn` encoder, and the training parts of its L0 arms and L2 search (auxiliary heads, charges, a KL anchor, a position limit, a privileged critic). Not meant to be enabled by hand | §10 |
 
 The first three are general extensions. `cda_rsi` is a research package whose extensions serve its
 own loops (§10).
@@ -223,7 +223,7 @@ same test file pins it.
 - An encoder an extension provides counts as that extension enabled, in both fingerprints. A
   checkpoint written while this repository shipped `jepa` lists no extension, and the config that
   resumes it lists `"jepa"`; the two compare equal
-  ([`test_jepa_moved.py`](../gym_continuousDoubleAuction/test/test_jepa_moved.py)).
+  (`test_jepa_moved.py`).
 
 ## 6. Tests
 
@@ -244,10 +244,10 @@ The `cda-discorl` package imports what DeepMind's `disco_rl` provides (the Disco
 weights, the debiased moving average, the published settings) and keeps local only what has to be
 torch. Its own documentation covers each component, every setting, the metrics it logs and the
 comparison against PPO:
-[README](../packages/cda_disco_rl/README.md),
-[components](../packages/cda_disco_rl/docs/components.md),
-[configuration](../packages/cda_disco_rl/docs/configuration.md),
-[findings](../packages/cda_disco_rl/docs/findings.md).
+README,
+components,
+configuration,
+findings.
 
 ### 7.1 Install
 
@@ -335,12 +335,12 @@ Without one: `pip install "git+https://github.com/ChuaCheowHuan/gym-continuousDo
 ```
 
 The package documents the method and what was measured
-([continual_backprop.md](../packages/cda_cbp/docs/continual_backprop.md),
+(continual_backprop.md,
 which keeps the section numbers of this repository's former doc 25), every setting
-([settings.md](../packages/cda_cbp/docs/settings.md)), the `cbp_*`
-metrics ([metrics.md](../packages/cda_cbp/docs/metrics.md)) and how
+(settings.md), the `cbp_*`
+metrics (metrics.md) and how
 to move a config or resume a checkpoint from the built-in version
-([migration.md](../packages/cda_cbp/docs/migration.md)).
+(migration.md).
 
 What stayed here:
 
@@ -378,7 +378,7 @@ Without one: `pip install "git+https://github.com/ChuaCheowHuan/gym-continuousDo
 ```
 
 The package documents the research note
-([jepa.md](../packages/cda_jepa/docs/jepa.md), which keeps the
+(jepa.md, which keeps the
 section numbers of this repository's former doc 22), its settings, metrics, offline pretraining
 (`python -m cda_jepa.pretrain`) and the migration from the built-in version.
 
@@ -393,7 +393,7 @@ What stayed here, so nothing written before the move breaks:
 
 ## 10. cda_rsi
 
-[cda_rsi](../packages/cda_rsi/) studies recursive self-improvement on this
+cda_rsi studies recursive self-improvement on this
 market: a frozen evaluator, then loops that change the curriculum, the learner, the network and the
 code. It is not an extension to enable by hand; its loops write the config that enables these
 for the runs they start:
@@ -427,5 +427,5 @@ a sit-out gate earns it (one such candidate passed a sealed test, though on a si
 simulator then lost); PPO agents trained here, by hand-designed arms or by population-based
 search, have not yet earned it alone. They tend to stop trading or lean one way, and to lose
 in the markets without information by holding inventory to the end. Its documentation starts at its
-[README](../packages/cda_rsi/README.md) and
-[plan](../packages/cda_rsi/docs/RSI_RESEARCH_PLAN.md).
+README and
+plan.

@@ -204,7 +204,7 @@ probe's `--per-agent` mode shifts targets by rows, not steps ([#188](https://git
 
 ### `cda-cbp-check`
 
-Moved: Continual Backprop is the [cda-cbp](../packages/cda_cbp/) package, so a
+Moved: Continual Backprop is the cda-cbp package, so a
 skill for turning it on and reading its metrics belongs in that package (its skills are in
 `packages/cda_cbp/.claude/skills/`), not here.
 

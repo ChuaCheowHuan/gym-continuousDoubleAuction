@@ -662,7 +662,7 @@ not escrowed. The alternative, a liquidity margin call, was not built. `test_ove
 
 ### S2-16 · An open position is paid at the mark, however little the book would pay for it **[verified, fixed]**
 
-_Found by the cda_rsi Phase 0 evaluator ([cda_rsi docs/phase0.md](../packages/cda_rsi/docs/phase0.md))._
+_Found by the cda_rsi Phase 0 evaluator (cda_rsi docs/phase0.md)._
 
 An episode ends with every account marked at the mark, and nothing closes what is still open, so
 the reward pays for a position at a price no one bid. A 4-agent PPO league at 512-step episodes
@@ -687,7 +687,7 @@ valuation charges exactly the part the book cannot absorb. `test_terminal_valuat
 
 ### S2-17 · Training's NAV check left out the exogenous market's background traders **[verified, fixed]**
 
-_Found by the cda_rsi Phase 1 noise-floor run ([cda_rsi docs/phase1.md](../packages/cda_rsi/docs/phase1.md))._
+_Found by the cda_rsi Phase 1 noise-floor run (cda_rsi docs/phase1.md)._
 
 With `exogenous.enabled` the agents trade with background accounts ([31](31_exogenous_market.md)
 §2), so cash moves between the league and those accounts and only the sum over every account is
@@ -1466,7 +1466,7 @@ Layer discovery finds 0 replaceable layers in `lstm` (4 in `mlp` and `transforme
 message. It now logs a WARNING naming the module and the scope that fixes it, and
 `cbp_scope: "recurrent"` makes CBP cover the LSTM core: the top layer's hidden units, with the four
 gates' rows of `weight_ih` and `weight_hh` as incoming and the unit's column of `weight_hh` and of the
-head as outgoing ([25](25_continual_backprop.md) §3.4). That finds 2 layers per trainable module in
+head as outgoing (25 §3.4, a document removed with cda-cbp). That finds 2 layers per trainable module in
 `lstm` (1 under `vf_share_layers`) and changes nothing for any other encoder; it fires inside a real
 PPO update through RLlib's recurrent connectors. This makes the mechanism possible on `lstm`; it does
 not show that it helps there. (A league run on `lstm` used to fail at its first champion whatever CBP did; fixed, #278, changelog [17](17_changelog.md) §71.) Separately, `CBPLearnerMixin.get_state` added its per-layer
@@ -3033,8 +3033,8 @@ two entry points into this repository are exactly where that drift lives.
 
 ### From 22 · JEPA integration
 
-Source: [22_jepa_integration.md](22_jepa_integration.md).
-Bare section numbers (§) and "this document" in this group refer to [22](22_jepa_integration.md).
+Source: 22_jepa_integration.md (removed with the cda-jepa package).
+Bare section numbers (§) and "this document" in this group refer to that document.
 
 #### 22 §2.3 · The reward carried almost no signal
 
@@ -3147,8 +3147,8 @@ path, as `train.train` already did; `test_evaluate.py` and `test_pretrain.py` pi
 
 ### From 25 · Continual Backprop
 
-Source: [25_continual_backprop.md](25_continual_backprop.md).
-Bare section numbers (§) and "this document" in this group refer to [25](25_continual_backprop.md).
+Source: 25_continual_backprop.md (removed with the cda-cbp package).
+Bare section numbers (§) and "this document" in this group refer to that document.
 
 #### 25 §3.2 · The reward paid for passivity
 

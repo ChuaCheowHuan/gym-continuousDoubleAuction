@@ -4,7 +4,7 @@ The index of everything in this folder: what each document answers, and the orde
 for a given goal. The project itself is introduced in the top-level [README](../README.md); what it
 is, in depth, starts at [01_overview.md](01_overview.md).
 
-For the current JAX self-play RSI plan, Stage 1c findings and historical research, see [research documentation](research/README.md). See [packages](packages.md) for the component inventory and package-owned documentation.
+For the current JAX self-play RSI plan, Stage 1c findings and historical research, see [research documentation](research/README.md). The JAX package is documented in [cda_selfplay](../packages/cda_selfplay/README.md).
 
 ## Documentation map
 
@@ -182,7 +182,7 @@ docs/continual_backprop.md (its note and cadence caveat) →
 
 ## Retired and moved numbers
 
-21 (the logging review) is now [11](11_logging_and_observability.md) §5, and 24 (offline
-pretraining) is cda-jepa's docs/pretraining.md. [22](22_jepa_integration.md) (JEPA) and [25](25_continual_backprop.md) (Continual Backprop) moved to
-their packages; each keeps a one-paragraph page here with the new location, because code comments
-and the history files cite them. The numbers are not reused.
+21 (the logging review) is now [11](11_logging_and_observability.md) §5. 22 (JEPA), 24 (offline
+pretraining) and 25 (Continual Backprop) went with their packages (cda-jepa and cda-cbp), which
+were removed from this repository on 2026-12-21, and their pages here are deleted. Code comments
+and the history files still cite them. The numbers are not reused.
