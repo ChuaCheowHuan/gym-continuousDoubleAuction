@@ -5649,3 +5649,17 @@ trading, and the observation carried order flow only as per-frame sums.
   (the generator wrapped in a recorder), on real envs with the key on, including a replay of a
   recorded book. Thirty-one of thirty-one planted bugs failed the tests. The divergence register has
   entries 40 to 42.
+
+## 181. The JAX port, Phase 3f: the step (2026-12-21)
+
+- `gym_continuousDoubleAuction_jax/envs/exchg/exchg_helper.py` wires Phase 3 together: `reset` and
+  `step` as one pure function of an `EnvState`, an action and a step's random numbers (decode,
+  background traders, orders in arrival order under sequential or batch clearing, marking,
+  liquidation, the next frame, then each agent's observation, reward, bankruptcy and info).
+  `tape.py` replaces the book's tape; the exogenous and liquidation functions take it. The action
+  mask and the private block now know a frozen account.
+- Equal to a real gym-CDA env over whole episodes in six configurations (observations, rewards,
+  flags, info, books, every account), with cash taken mid-episode so each has margin calls and
+  bankruptcies. Twenty of twenty-six planted bugs failed the tests (the other six are equivalent
+  or covered elsewhere). The divergence register has entries 43 to 45. Phase 3 is done except the
+  `levels` book mode (3b-iii).

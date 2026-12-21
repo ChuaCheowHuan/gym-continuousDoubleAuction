@@ -70,7 +70,7 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 3c. Reward, bankruptcy, terminal valuation | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the six-term reward, the bankruptcy status with its cancels, the book and settlement valuations |
 | 3d. Liquidation | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the trigger, the bankruptcy price, the book close-out, pro rata ADL, the gradual mode, the cascade |
 | 3e. The info dict, the exogenous traders | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the info record, the fundamental, makers, informed and noise takers, the replay trader |
-| 3f. The step: mark price, marking, the order of work in a step | Not started |
+| 3f. The step: mark price, marking, the order of work in a step | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): `reset` and `step` with sequential and batch clearing, the background traders, liquidation, both valuations, the outputs agent by agent. Phase 3 is done except 3b-iii (the levels mode) |
 | 4 to 7 | Not started |
 
 ## 7. What the plan does not promise

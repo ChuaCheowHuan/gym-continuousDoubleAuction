@@ -9,7 +9,7 @@ Phase 3 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) is 
 | 3c | `reward_helper.py`, `done_helper.py`, `terminal_value.py` | 510 | **done below** |
 | 3d | `liquidation_helper.py` | 492 | **done below** |
 | 3e | `info_helper.py`, `exogenous.py` | 628 | **done below** |
-| 3f | `exchg_helper.py`, `venue.py`, `shared_state.py`: the step | 757 | not started |
+| 3f | `exchg_helper.py`, `venue.py`, `shared_state.py`: the step | 757 | **done below** |
 
 Marks: (measured) = from a run on 2026-12-21.
 
@@ -120,3 +120,25 @@ Not in 3e: building the background accounts into the step's account array (`seat
 - **Exogenous** (`test/test_exogenous.py`): a real gym-CDA env with the key on (2 makers, 2 informed, 3 noise traders, and a replay trader reading a recorded CSV with missing levels), with the generator wrapped in a recorder; the recorded numbers become the JAX `Draws` and, around every `reset` and every `before_actions`, the book, the accounts (cash, escrow, positions, counters), the fundamental's path, the last price and the takers' orders must be equal. Three seeds and both informed size modes, `ou_jump` with a random replay start and `replay` from the first row, the settlement expectation, the shape of the draws, and three edge cases: the fundamental floored at a tick, makers whose centre falls to zero, an informed trader at its position limit.
 
 Planted bugs, one at a time (measured): 31 of 31 failed the tests (three survived the first tests and each got a case; one planted bug could not be applied after reformatting and is not counted).
+
+## 3f: the step
+
+`envs/exchg/exchg_helper.py` is gym-CDA's `reset` and `step` (the env's and `Exchg_Helper`'s) with the pieces of 3a to 3e wired in. The state is one `EnvState` (book, accounts, liquidation state, done flags, observation history, background state, the tape, the last price, step and horizon, and what the reward and the step valuation carry from step to step); a step is a pure function of it, an `Action` (the five heads of every agent) and a step's random numbers.
+
+The order of a step, as gym-CDA's:
+1. **Decode** the agents' actions against the reference price of the book as it stands (a snapshot of the live book: gym-CDA's "stale snapshot" flag only ever says the book changed since its last one, so a fresh snapshot is the same number).
+2. **Background traders**: the fundamental moves, the makers and the replay trader requote, the takers' market orders join the agents'.
+3. **Orders** reach the book in the arrival order: each matching on arrival (`sequential`), or queued and cleared together at one price and settled (`batch`). A frozen account (a gradual liquidation under way) is refused.
+4. **Mark**: the last price follows the tape's last print and every account is marked at the mark price. **Liquidate** (3d), which re-marks after each close-out and so moves the last price again. **Peak NAV** recorded.
+5. **Next frame**: the book is summarised with the trades since the last frame (the `Tape`, then consumed).
+6. **Outputs**, agent by agent in ID order, for the agents still live: observation (the book it sees already lacks the orders a bankrupt agent before it had), reward (with the terminal or step valuation of 3c), the bankruptcy check (cancelling the agent's orders), info, and the per-step counters cleared. The episode terminates when every agent is out and truncates at the horizon.
+
+`reset_from` starts an episode from a given opening price and horizon; `reset` draws them from a key. `step_core` takes the arrival order and the background draws; `step` makes both from a key. `tape.py` replaces gym-CDA's `LOB.tape` (the last print and the trades since the last frame); the exogenous and liquidation functions of 3d and 3e take it in place of a bare last print and give back the same kind they were given.
+
+Not in 3f: `market_variety` (a different matching rule, clearing or fee drawn at every reset, entry 43) and the `levels` book mode (3b-iii). Differences are entries 43 to 45 of the [register](parity_divergences.md).
+
+### How 3f is checked
+
+`test/test_exchg_helper.py` runs a real gym-CDA env (6 agents) and the JAX exchange from the same opening price and horizon on the same actions. Each step gets the arrival order gym-CDA shuffled into and, with background traders, the numbers its generator drew (recorded and handed over). After the reset and after every step: every live agent's observation (float32, 1e-5), reward (1e-9) and the six reward terms, terminated and truncated flags, the active agents, the info fields, the book (every order and the clock), every ledger field and counter of every account, the done set and the last price are equal. Configurations: sequential clearing with fees, batch clearing, `pro_rata` matching with the gradual liquidation (six seeds), the terminal and step valuations (`liquidation` and `liquidation`, each combination), background traders with settlement, and a replayed book. Cash is taken from some agents mid-episode (the same in both), so that there are margin calls, liquidations and bankruptcies in every run.
+
+Planted bugs, one at a time (measured): 20 of 26 failed the tests. The six that did not are equivalent or covered elsewhere: the reference price rounded down rather than to nearest (the same at a tick of 1), the liquidation seeing every trader as live (a trader that is out is flat), a bankruptcy at NAV below rather than at or below zero (tested exactly in 3c), a bankruptcy counted again for a trader already out (the live test already excludes it), the bankrupt agent's orders left to the exchange's own cancel (the liquidation pass has pulled them), and the counters of a trader that is out cleared (they are zero).
