@@ -5685,3 +5685,15 @@ trading, and the observation carried order flow only as per-frame sums.
 - `exogenous.py` now validates and reads its own config and replay files, so the package needs
   nothing from gym-CDA's env modules at run time (the CUDA venv has no `tabulate`); a test holds the
   validation and the reader equal to gym-CDA's.
+
+## 184. The JAX port: the speed pass (2026-12-21)
+
+- The liquidation loops run while someone is due, not for a fixed number of rounds; a batch of
+  environments builds fresh episodes only on a step at which one ended (`step_batch`,
+  `rollout_batch`); the book holds 64 orders a side (`tunable_constants.json` ->
+  `jax_exchange.book_capacity`), not 256, and the exchange refuses a capacity too small for the
+  agents. `bench/profile.py` times the pieces of a step.
+- On an RTX 4060: 134,808 environment steps/s at 4,096 environments (it was 16,809), 154,643 at
+  16,384, 74 times gym-CDA on one core; batch clearing now fits (1.1 GB at 4,096). The JAX CPU run
+  is 2.4 times gym-CDA. Every differential test is unchanged and passes. The divergence register has
+  entry 47.
