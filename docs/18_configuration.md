@@ -567,6 +567,13 @@ and leaves about 10^5 times of headroom over the default starting cash; the pack
 rate with more decimals and a starting cash that could overflow. The decision is in
 `packages/cda_selfplay/docs/parity_plan.md`.
 
+**JAX book size** (`jax_exchange`: `book_capacity`, default `64`). Read only by `gym_continuousDoubleAuction_jax`
+(`envs/exchg/exchg_helper.py`): how many resting orders each side of its fixed-array book holds. The cost of a
+step grows with it, and under random play the most orders resting on one side were 13 with 4 agents, 19 with 8
+and 27 with 16. An order that finds its side full is dropped and counted in the book's `overflow`; the package
+refuses a capacity below 4 per agent plus the background traders' quotes. See
+`gym_continuousDoubleAuction_jax/docs/phase4.md`.
+
 ---
 
 ## 5. Training config
