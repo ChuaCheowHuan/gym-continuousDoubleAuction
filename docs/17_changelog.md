@@ -5596,3 +5596,13 @@ trading, and the observation carried order flow only as per-frame sums.
   and a cash sweep. Eight planted bugs each failed the tests. The divergence register has entries 29
   to 31. The package has 596 tests.
 
+## 176. The JAX port, Phase 3b-i: the public observation (2026-12-21)
+
+- `gym_continuousDoubleAuction_jax/envs/exchg/state_helper.py` ports the public part of gym-CDA's
+  observation in the `grid` book mode: the book snapshot, the L1, mid and reference prices, the
+  trade flow, the frame, the normalised frame and the stacked history. The private block, the
+  trade tape, the bounds and the `levels` mode are 3b-ii.
+- Equal to gym-CDA on three seeds of 40 steps, the reset state and a hand-built 150-order book:
+  frames and snapshots to 1e-12, the float32 stack to 1e-6. Twelve of thirteen planted bugs failed
+  the tests (the thirteenth is equivalent at the default tick of 1). The divergence register has
+  entries 32 and 33.

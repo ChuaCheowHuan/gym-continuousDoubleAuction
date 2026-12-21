@@ -5,7 +5,7 @@ Phase 3 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) is 
 | Part | gym-CDA file | Lines | State |
 | --- | --- | --- | --- |
 | 3a | `action_helper.py` | 570 | **done below** |
-| 3b | `state_helper.py` (the observation, the levels book mode) | 1,162 | not started |
+| 3b | `state_helper.py` (the observation, the levels book mode) | 1,162 | **3b-i done below** (the public part); 3b-ii not started (the private part, the trade tape, the bounds, the levels mode) |
 | 3c | `reward_helper.py`, `done_helper.py`, `terminal_value.py` | 510 | not started |
 | 3d | `liquidation_helper.py` | 492 | not started |
 | 3e | `info_helper.py`, `exogenous.py` | 628 | not started |
@@ -37,3 +37,17 @@ Not in 3a: the `levels` book mode, which reads the observation's snapshot of the
 - **The tests can fail.** A bug planted in the decoder, one at a time, failed the tests each time (8 of 8): a size rounded down, no price floor, an offset in the wrong direction, a market order using the limit size range, the wrong cheapest-bid level, an ask limit checked at the bid price, a modify checked against the wrong side, and passes not last. The two mask mutants survived the random states and were killed by the cash sweep.
 
 The package has 596 tests, all passing.
+
+## 3b-i: the public observation
+
+`envs/exchg/state_helper.py` holds what every agent sees of the market. Each step the book is summarised into a snapshot (the best `k_rows` price levels on each side, sizes summed per level), turned into a frame (the snapshot plus the mid, the spread in ticks, the mid's return since the last frame, and the signed volume, count and direction of the trades since the last frame), and the last `n_hist` frames are normalised against the current reference price and concatenated into one float32 vector. gym-CDA's pieces map as follows: `set_agg_LOB` is `snapshot` and `make_frame`; `_l1_prices`, `mid_price`, `_snap_to_tick`, `reference_price` and `_trade_flow` keep their names; `_normalise_frame` and `_grid_rows` are `normalise_frame`; `_stack` is `stack`; `reset_traders_agg_LOB` and `prep_next_state` are `reset_state` and `prep_next_state`, which carry the history as an `ObsState` (the frames, the latest snapshot, the previous mid) in place of the env's attributes.
+
+The trades since the last frame are an argument, `StepTrades` (price, quantity, whether the buyer initiated), because the JAX book keeps no tape (entry 12). Prices are in price units, as gym-CDA's, and the arithmetic is float64 with the output cast to float32.
+
+Not in 3b-i, all 3b-ii: the private block (own orders, the account fields, the mask), the trade tape block (`trade_history`), the bounds the observation is clipped to, and the `levels` book mode. Differences are entries 32 and 33 of the [register](parity_divergences.md).
+
+### How 3b-i is checked
+
+`test/test_state_helper.py` runs a real gym-CDA env on random actions and wraps its `prep_next_state` and `reset_traders_agg_LOB` to record what each read (the book, the last price, the trades since the last frame, the frame history before) and what each produced (the frame history, the snapshot, the stacked observation, the mid, the reference price). The same inputs go through the JAX functions and every output must equal gym-CDA's: frames and snapshots to 1e-12, the float32 stack to 1e-6. Three seeds of 40 steps, the reset state, a hand-built book with 150 orders (more levels than the snapshot holds, several orders on one level), and a check that the layout and config equal gym-CDA's.
+
+Planted bugs, one at a time (measured): 12 of 13 failed the tests. The survivor divides the spread by the tick, which cannot differ while the tick is 1, the default; it is equivalent at the shipped config. The tests do not check a tick other than 1, since gym-CDA's own grid mode is exercised only at the default.
