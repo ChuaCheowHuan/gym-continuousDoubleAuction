@@ -5697,3 +5697,14 @@ trading, and the observation carried order flow only as per-frame sums.
   16,384, 74 times gym-CDA on one core; batch clearing now fits (1.1 GB at 4,096). The JAX CPU run
   is 2.4 times gym-CDA. Every differential test is unchanged and passes. The divergence register has
   entry 47.
+
+## 185. The JAX port, Phase 5a: the policy (2026-12-21)
+
+- Phase 5, gym-CDA's `train/`, is split into 5a to 5f (`phase5.md`). 5a:
+  `gym_continuousDoubleAuction_jax/train/model/` holds the default `mlp` network (actor and critic
+  trunks or a shared one, the policy and value heads, torch's layer initialisation), the Dict action
+  distribution (four categoricals and a Gaussian over the size: sample, mode, log-probability,
+  entropy) and the action mask.
+- Equal to gym-CDA's RLlib module with its weights copied in, on real observations with real masks
+  and on random ones: logits, value, log-probability and entropy. Eighteen of eighteen planted bugs
+  failed the tests. The divergence register has entry 48.
