@@ -5472,3 +5472,26 @@ trading, and the observation carried order flow only as per-frame sums.
 - Checked with the new verifier against the real data: both pinned revisions, the eight
   launchers, 48 G/H inputs, 126 saved replay arrays, all seven Stage 1c digests (3,024 batches)
   and 425 local Markdown links. Not run: `--tests` (needs JAX in WSL) and the link under WSL.
+
+## 167. The RLlib extension packages and the RSI judge are removed (2026-12-21)
+
+- Removed `packages/cda_jepa`, `packages/cda_cbp`, `packages/cda_disco_rl` and `packages/cda_rsi`,
+  with the four submodules under them (`.gitmodules` is gone) and their four workflows. They stay
+  in the git history. `packages/cda_selfplay`, the JAX simulator, is the only package left.
+- Tests: `test_cbp_moved.py` and `test_jepa_moved.py` are deleted, the cases that need a removed
+  package are out of `test_learner_class_compat.py` and `test_pins.py`, and the tests that listed the
+  four packages or their workflows (`test_ci_configuration.py`, `test_local_ci.py`) now cover what
+  is left. The unit total in `docs/10_testing.md` is 2,219.
+- Tools: `tools/local_ci.py` has the one area `gym-cda`; `tools/dev_env.py` installs no package
+  extras; the `tests.yml` lint step is plain `ruff check .`. `tools/check_links.py` skips a missing
+  link target under `packages/`, or one of the deleted documents, in `docs/16` and `docs/17` only,
+  because those files are history (AGENTS.md rule 2).
+- Documents: `docs/22_jepa_integration.md`, `docs/25_continual_backprop.md` and `docs/packages.md`
+  are deleted, and links into the removed packages are plain text in the others. Not changed:
+  the sections of `docs/30_extensions.md` and others that describe those packages in prose, and the
+  gym-CDA code that supports them (the extension loader's package names, the `jepa` encoder lookup).
+- Also restored LF line endings in `.gitignore`, `docs/10_testing.md` and `stage1b.md`, which earlier
+  edits on Windows had saved with CRLF.
+- `tools/local_ci.py` cleans its test clone with `git clean -ffd`: a single `-f` skips a directory that
+  holds another repository, so the removed packages' submodule checkouts stayed in the clone and
+  `ruff format --check .` failed on them. `test_local_ci.py` has 7 tests; the unit total is 2,220.

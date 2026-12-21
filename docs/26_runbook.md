@@ -117,7 +117,7 @@ Groups and what they own ([18](18_configuration.md) §1 and §5):
 | `rollouts`, `learner` | where sampling and learning run | `num_env_runners`, `sample_timeout_s`, `num_gpus_per_learner` |
 | `ppo`, `optimizer` | the update | `lr`, `num_epochs`, `fcnet_hiddens`, `adam_betas` |
 | `encoder` | which network encodes the observation | `encoder_type`, `encoder_specs`, `pretrained_encoder_path` |
-| `extensions` | installed add-ons such as Continual Backprop ([cda-cbp](../packages/cda_cbp/)), none by default | `extensions_enabled`, `extension_settings` |
+| `extensions` | installed add-ons such as Continual Backprop (cda-cbp), none by default | `extensions_enabled`, `extension_settings` |
 | `league_self_play` | champion promotion and the episode record | `std_dev_multiplier`, `episode_data_dir`, `strict_nav_check` |
 | `run` | iterations, checkpoints, logging, seed | `num_iters`, `chkpt_freq`, `log_base_dir`, `run_id`, `is_restore`, `seed` |
 
@@ -366,7 +366,7 @@ python -m gym_continuousDoubleAuction.train.probe --pretrained pretrained/jepa \
 
 `--pretrained-encoder` defaults to `cda_probe.pretrained_encoder` (`jepa`). The pretrainer's flags,
 defaults and what to watch while it runs are cda-jepa's
-([docs/pretraining.md](../packages/cda_jepa/docs/pretraining.md)).
+(docs/pretraining.md).
 
 **Comparing encoders** is one command, the protocol of [18](18_configuration.md) §5.5: every
 (encoder, seed) is a separate run with the seed pinned, the final checkpoint is probed against one

@@ -119,8 +119,9 @@ The consolidated directory roles are:
   checkpoints, result archives) is under `runs/archive/`; new runs write to the other folders in `runs/`.
   `runs/archive/research/` holds the registered adapters, frozen protocol inputs, checksums,
   machine-readable tables and evidence verifier. The Stage 1c and Stage 2 run folders keep their names.
-- `packages/`: component source, tests, package-owned documentation and tracked reference
-  fixtures; these support the JAX simulator, RSI judge and runner, and RLlib fallback extensions.
+- `packages/`: `cda_selfplay`, the JAX simulator, with its tests and documentation. The RLlib
+  extension packages (`cda_jepa`, `cda_cbp`, `cda_disco_rl`) and the RSI judge and runner (`cda_rsi`)
+  were removed on 2026-12-21; they stay in the git history.
 - `.worktree/`: the workspace folder for the independent local linked worktrees `wt-option-b` and
   `wt-stage0`, and the link `.worktree/runs` to `runs/archive` that keeps the frozen runners' relative
   run paths working. Stage 1c reproduction uses `.worktree/wt-option-b` at
@@ -149,4 +150,3 @@ Stage 2 and training are currently paused.
 - Flag a change to reward, fill, fee or liquidation logic that comes without a test.
 - Flag new randomness that takes no seed.
 - Flag a literal default in Python that belongs in `config/` (rule 1).
-- Flag any change to `packages/cda_rsi/cda_rsi/evaluator/`, which is frozen.

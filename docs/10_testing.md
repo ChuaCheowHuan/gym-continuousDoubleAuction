@@ -138,11 +138,9 @@ Counts re-measured with `--collect-only`.
 | `test_extensions.py` | 38 | The extension point ([30](30_extensions.md)): discovery through real entry points, nothing enabled changing nothing, validation of names and settings, composition order under CBP and by `learner_order`, the resume guards, an installed extension that is not enabled never imported (#337), and the version strings agreeing (#339) |
 | `test_loss_seam.py` | 7 | PPO's own loss sits behind `_policy_value_loss`, so an extension that replaces it keeps the MoE term and an encoder Learner's term added through `super()`; `discard_moe_stats` empties an extra pass's MoE stats (cda_disco_rl #26) |
 | `test_optim_learner.py` | 4 | `adam_settings` reads the `optimizer` group once: only the keys a run sets, betas as a tuple, nothing for the defaults so RLlib's own Adam is built. cda-cbp builds the authors' `AdamGnT` from the same function |
-| `test_learner_class_compat.py` | 10 | Learner classes cloudpickled on master (f7c1353) for the default, tuned-Adam and CBP compositions still load: a checkpoint names its mixins by module path. The CBP ones load with cda-cbp installed and fail naming it without |
+| `test_learner_class_compat.py` | 6 | Learner classes cloudpickled on master (f7c1353) for the default, tuned-Adam and CBP compositions still load: a checkpoint names its mixins by module path. The CBP ones fail naming cda-cbp when it is not installed (the cases that needed the package were removed with it) |
 | `test_model_layout.py` | 26 | The model-layout contract: `layout.trunk_outputs` reports each encoder's MLP or LSTM trunk output and the heads reading it, with and without `vf_share_layers`, plus the `extra_trunk_heads` a module declares (#338) |
-| `test_cbp_moved.py` | 19 | Continual Backprop moved to cda-cbp ([30](30_extensions.md) §8): an old `cbp_*` key names the package, an old checkpoint's group reads as the `cbp` extension's settings, the old mixin name resolves or names the package, and a restore without the package stops instead of falling back |
-| `test_jepa_moved.py` | 18 | The `jepa` encoder moved to cda-jepa ([30](30_extensions.md) §9): selecting it without the package names the package, no JEPA config, code or pretrainer ships here, old checkpoints' pickled JEPA classes resolve through `jepa_learner` or fail naming the package (`fixtures/jepa_classes_98c4900.pkl`), an encoder's extension counts as enabled in the restore guard, and the old pretrainer command says where it went |
-| `test_pretrained_format.py` | 15 | The shared pretrained-encoder format, tested without cda-jepa: the fingerprint merge and the checkpoint writer and loader, against a test encoder that has a `pretrained_path` field but no self-supervised objective ([22](22_jepa_integration.md), cda-jepa #28) |
+| `test_pretrained_format.py` | 15 | The shared pretrained-encoder format, tested without cda-jepa: the fingerprint merge and the checkpoint writer and loader, against a test encoder that has a `pretrained_path` field but no self-supervised objective (cda-jepa #28) |
 | `test_config_and_visualization_fixes.py` | 21 | `$CDA_PLATFORM` case, a foreign `config/`, the doc-sync `TMPDIR` default, and the visualizers on bad records (#237, #241, #265, #240) |
 | `test_compare_and_evaluate_fixes.py` | 24 | `--set` booleans, the compare table's failed run, and `evaluate`'s `--max-step` under a random horizon (#236, #262, #263) |
 | `test_orderbook_and_accounting_fixes.py` | 15 | `Decimal` fee rates, order-book bookkeeping, and the layout-stamp order message (#230, #232, #234) |
@@ -163,7 +161,7 @@ Counts re-measured with `--collect-only`.
 | `test_train_module_split.py` | 13 | The `train/` module split, its re-exports and import order (#254) |
 | `test_callback_refactor.py` | 31 | The callback as a `League` plus an `ActivityLog` plus the NAV audit and league statistics, a real pickle from before that split still loading (skipped on another Python minor, #368), and the league and activity log working alone (#253) |
 | `test_docs_pointers.py` | 4 | The layout-version pointer and doc 27's built skills (#273, #267) |
-| `test_ci_configuration.py` | 28 | The CI smoke command, the integration suite collected once, and the 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/` (one case each; the packages' suites no longer repeat them, #433), Dependabot, the lockfile audit, loopback Jupyter, the Docker-socket warning and the checkpoint code warning (#266, #363-#365, #357/#362); `python_requires` admitting only the minor CI tests (#398); the Docker images running unprivileged from digest-pinned bases with versioned tools (#378); every package under `packages/` has a workflow that runs when gym-CDA's own code changes and installs gym-CDA from the commit under test (§7) |
+| `test_ci_configuration.py` | 12 | The CI smoke command, the integration suite collected once, and the 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/` (one case each; the packages' suites no longer repeat them, #433), Dependabot, the lockfile audit, loopback Jupyter, the Docker-socket warning and the checkpoint code warning (#266, #363-#365, #357/#362); `python_requires` admitting only the minor CI tests (#398); the Docker images running unprivileged from digest-pinned bases with versioned tools (#378); a package under `packages/` with a `pyproject.toml` has a workflow of its own (none does now, §7) |
 | `test_docs_coverage.py` | 3 | Every config key and CLI flag is mentioned in some document (#249, #250) |
 | `test_logging_multi_runner.py` | 40 | The logging review's issues under multiple env runners: the kept start of a run log, pruning of worker logs, Ray's own records in the run log (once per record), the driver learning each process's log path, the iteration broadcast to remote learners, a missed broadcast reading `-`, and a worker's console not repeating its file (#216-#221) |
 | `test_terminal_valuation.py` | 15 | `terminal_valuation: liquidation`: the last step's `nav_term` valued against the final book, hand-worked for a long and a short, the haircut at 0 and 1, the taker fee, earlier steps and accounts unchanged, and training's default (S2-16); `step_valuation: liquidation`: every step valued against the book, hand-worked, the same episode total, reset between episodes |
@@ -171,10 +169,10 @@ Counts re-measured with `--collect-only`.
 | `test_exogenous.py` | 41 | The `exogenous` key: off by default and drawing nothing, the merge and every refused value, the informed trader's `size_mode` (`max` sends the cap, `uniform` draws 1 to `max_size` and leaves every other draw unchanged), background accounts after the agents with the spaces unchanged, NAV conservation on every step under both clearing modes with fees, seeded repeats, the fundamental independent of the agents, the book tracking it and the informed trader profiting, settlement hand-worked for a long and a short, the replay book, its scaling, start and refusals ([31](31_exogenous_market.md)) |
 | `test_algorithms.py` | 36 | The `algorithm` menu ([32](32_algorithms.md)): PPO builds what it did, APPO and IMPALA their own config, Learner and module, APPO's target network masked like the live one, settings reaching the algorithm and nulls keeping RLlib's default, every refused key, the algorithm unrestorable and read from the config class, extensions PPO-only unless they list another, and `init_weights_from` checked |
 | `test_sac.py` | 11 | Hybrid-action SAC ([32](32_algorithms.md) §6) on the env's spaces: heads in the Dict's order and the "auto" entropy target, no masked category ever sampled, the actor's one-hot sample carrying gradients, replayed actions encoded, `_forward_train` giving RLlib's continuous loss its keys with the critic frozen for the actor, target networks, the menu entry, settings split between `.training()` and `.env_runners()` with SAC's learning rates, and the refusals (a non-`mlp` encoder, a key SAC does not take, a single-agent replay buffer) |
-| `test_local_ci.py` | 24 | `tools/local_ci.py`, the pre-push local CI (§7): gym-CDA's checks run on every push, a package's when its folder, its workflow or `.gitmodules` changes (cda_cbp also when cda_jepa changes; cda_rsi when its folder or a package it installs changes), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, and a branch deleted from the checkout is pruned from the test clone, and a gym-CDA change runs every package; a worktree is cloned and fetched from its own git dir, through `/mnt/<drive>` in WSL (#437) |
+| `test_local_ci.py` | 7 | `tools/local_ci.py`, the pre-push local CI (§7): gym-CDA's checks run on every push (the only area), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, a branch deleted from the checkout is pruned from the test clone, and untracked leftovers (a removed package's submodule checkouts included) are cleaned from it; a worktree is cloned and fetched from its own git dir, through `/mnt/<drive>` in WSL (#437) |
 | `test_dev_env.py` | 6 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): every package under `packages/` is installed, all editable in one pip call with the lock file, the lock file's torch line left out, the CPU and CUDA torch builds, and pip's cache off with git checking out LF |
-| `test_pins.py` | 9 | Each pin has one value (CONTRIBUTING §3): torch read from `requirements-lock.txt` by the workflows and `tools/` (and the same in the Docker image), ruff and pyflakes pinned to one version each, the same mypy for gym-CDA and cda_cbp, the local CI's `--ci-pins` refs equal to the workflows' pinned jobs, and cda_cbp's CI pin equal to its `gymcda` extra |
-| **unit total** | **2,297** | |
+| `test_pins.py` | 6 | Each pin has one value (CONTRIBUTING §3): torch read from `requirements-lock.txt` by the workflows and `tools/` (and the same in the Docker image), ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
+| **unit total** | **2,220** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -201,7 +199,7 @@ Counts re-measured with `--collect-only`.
 
 ```mermaid
 mindmap
-  root((2,430 tests))
+  root((2,360 tests))
     Simulator
       orderbook 88
         the demo scripts as tests, a shadow model
@@ -911,7 +909,7 @@ The claims that only hold once a real `Algorithm` exists.
 `TestTheBuiltInEncodersNeedNoClassesOfTheirOwn` pins that every encoder shipped here resolves to
 the default module and Learner classes, and `TestTheNextObsConnectorIsConditional` that none asks
 for `Columns.NEXT_OBS`. The JEPA classes that used to sit here moved with the encoder to
-[cda-jepa](../packages/cda_jepa/)'s `tests/test_wiring.py`.
+cda-jepa's `tests/test_wiring.py`.
 
 Two of these were written *because* the unit tests could not have caught what they found.
 `test_the_fingerprint_survives_a_champion_snapshot` pins a live bug: `add_module` normalises every
@@ -987,8 +985,8 @@ collapse. The `Effective rank` row of §6.5.1 pins both.
 ### 6.6 The extensions that moved out
 
 Continual Backprop and the `jepa` encoder were built in until they moved to
-[cda-cbp](../packages/cda_cbp/) and
-[cda-jepa](../packages/cda_jepa/) ([30](30_extensions.md) §8–9), and their
+cda-cbp and
+cda-jepa ([30](30_extensions.md) §8–9), and their
 tests moved with them; each package runs them against this repository. Their history, including
 the bugs they found, is in [17](17_changelog.md) and [29](29_fixed_issues.md).
 
@@ -998,9 +996,7 @@ What stays here is what this repository promises the packages and the people who
 |---|---|
 | `test_model_layout.py` (26) | Where each encoder's trunk ends and which heads read it, the contract CBP finds its layers through |
 | `test_extensions.py::TestLearnerOrder` (3) | A higher `learner_order` wraps further out, whatever the names, so CBP sees every other mixin's step |
-| `test_learner_class_compat.py` (10) | Learner classes pickled before the move, CBP ones included, still load, or fail naming cda-cbp |
-| `test_cbp_moved.py` (19) | Old `cbp_*` keys name the package; an old checkpoint's `continual_backprop` group reads as the `cbp` extension's settings, so resuming it with the same settings passes, a changed setting or a config that leaves CBP out is refused; a restore without the package stops before RLlib, instead of falling back to a fresh run |
-| `test_jepa_moved.py` (18) | A config selecting `jepa` names the package; old checkpoints' pickled JEPA classes resolve through `train/model/jepa_learner.py` (or fail naming the package); the restore guard treats an old `jepa` checkpoint as having had the extension on; the old pretrainer command says where it went |
+| `test_learner_class_compat.py` (6) | Learner classes pickled before the move, CBP ones included, still load, or fail naming cda-cbp |
 | `test_encoder_plugins.py` (18) | An encoder a package lists under `gym_cda.encoders`, and the pretrained-weights format |
 
 ---
@@ -1041,8 +1037,7 @@ python -m pytest gym_continuousDoubleAuction/test -q --ignore=gym_continuousDoub
 Two more jobs run beside it on every pull request:
 
 - **`lint`** runs `ruff format --check .` and `ruff check` over the whole repository in under a
-  minute. cda_cbp, cda_disco_rl and cda_rsi select no ruff rules, so they are held to pyflakes'
-  (`--select F`), the standard of their own workflows.
+  minute.
 - **`selfplay`** runs `packages/cda_selfplay/tests` on CPU JAX. The package has no
   `pyproject.toml` yet, so it has no workflow of its own, and nothing ran its tests before.
   `tools/local_ci.py` does not run this job.
@@ -1058,29 +1053,21 @@ it, so the import cannot resolve to the source tree — constructs an env and st
 
 ### The packages' workflows
 
-Each package under `packages/` has its own workflow: `cda_jepa.yml`, `cda_cbp.yml`,
-`cda_discorl.yml` and `cda_rsi.yml`. Each runs when its package or gym-CDA's own code
-(`gym_continuousDoubleAuction/`, `config/`, `setup.py`, `pyproject.toml`, `MANIFEST.in`)
-changes, and tests against the gym-CDA of the commit under test (`GYM_CDA_REF` `tree`,
-`pip install ../..`). A gym-CDA change that breaks a package therefore fails its own pull request.
-cda_cbp also keeps a job on a pinned gym-CDA (2.7.0), and cda_disco_rl one on `v2.3.0`, so a
-green run stays reproducible; every job gates. cda_rsi's workflow installs cda_jepa, cda_cbp
-and cda_disco_rl from the same commit, as it offers them as an encoder and as methods.
-`test_ci_configuration.py` checks that every package has a workflow wired this way.
+There are none now. `cda_jepa.yml`, `cda_cbp.yml`, `cda_discorl.yml` and `cda_rsi.yml` were
+removed on 2026-12-21 with their packages, and `cda_selfplay` has no `pyproject.toml`, so its tests
+run in `tests.yml` (the `selfplay` job). `test_ci_configuration.py` still checks that a package with
+a `pyproject.toml` has a workflow that names its folder.
 
 ### Local CI before a push
 
 `tools/local_ci.py`, run by `.githooks/pre-push` once a clone has `git config core.hooksPath
 .githooks`, runs the CI of what a push changes before it leaves the machine. gym-CDA's `test` and
-`packaging` jobs above run on every push, as `tests.yml` does. Each package under `packages/` runs the steps of its
-own workflow when its folder, its workflow, `.gitmodules` or gym-CDA's own code changes, as their
-`paths` filters do. cda_cbp also runs when cda_jepa changes, since its tests install it, and
-cda_rsi when one of the three packages it installs changes.
+`packaging` jobs above run on every push, as `tests.yml` does. That is the only area now: the
+areas for the removed packages (cda_jepa, cda_cbp, cda_disco_rl, cda_rsi) are gone from the tool.
 
-It tests the pushed commit, with its submodules, in a clone under `~/.cache/gym-cda-local-ci`, so
+It tests the pushed commit in a clone under `~/.cache/gym-cda-local-ci`, so
 uncommitted edits are not part of the run. Each area gets its own environment there, with CPU
-torch as on CI. Packages are tested against the gym-CDA of the same commit; `--ci-pins` installs
-the gym-CDA ref each workflow pins instead. On Windows the run is handed to WSL (Ubuntu by
+torch as on CI. `--ci-pins` installs the gym-CDA ref an area's workflow pins, for an area that pins one. On Windows the run is handed to WSL (Ubuntu by
 default, `LOCAL_CI_WSL_DISTRO`), which is Linux like the CI runners, so tests that only fail on
 Windows (POSIX paths, Linux sandboxing) do not block a push; `--native` runs it in place.
 `--list` shows the areas a run would cover; `--only` and `--all` choose them. `git push

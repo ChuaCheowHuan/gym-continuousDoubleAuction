@@ -1,8 +1,0 @@
-__pycache__/
-*.egg-info/
-.pytest_cache/
-.venv/
-build/
-# Run outputs and recordings stay out of git; the noise-floor summary is copied into docs/.
-runs/
-data/

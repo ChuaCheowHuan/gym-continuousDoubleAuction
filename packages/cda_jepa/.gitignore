@@ -1,5 +1,0 @@
-__pycache__/
-*.egg-info/
-build/
-.pytest_cache/
-pretrained/

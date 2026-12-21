@@ -37,7 +37,7 @@ If the worktree folders are moved by hand, `git worktree repair .worktree/wt-opt
 
 ## Research organization
 
-The [current design and implementation plan](Self-play%20RSI%20design%20and%20implementation%20plan.md) is the sole active research roadmap. The [archive index](archive/README.md) identifies the four superseded planning documents, the completed evidence ZIP bundles, older RLlib outputs and the archived generated chart snapshots. Readable Stage 1c protocols and scorecards are in this documentation tree. The byte-for-byte registered protocols, adapters, manifests and CSV data are in `runs/archive/research/`; the raw Stage 1c directories remain in `runs/`. Two short pointer files preserve links from the frozen registered protocol to the archived v2 plan and the G/H feasibility report. Package-owned documentation and versioned evaluator fixtures are indexed in [Packages](../packages.md).
+The [current design and implementation plan](Self-play%20RSI%20design%20and%20implementation%20plan.md) is the sole active research roadmap. The [archive index](archive/README.md) identifies the four superseded planning documents, the completed evidence ZIP bundles, older RLlib outputs and the archived generated chart snapshots. Readable Stage 1c protocols and scorecards are in this documentation tree. The byte-for-byte registered protocols, adapters, manifests and CSV data are in `runs/archive/research/`; the raw Stage 1c directories remain in `runs/`. Two short pointer files preserve links from the frozen registered protocol to the archived v2 plan and the G/H feasibility report. The JAX package's documentation is in [cda_selfplay](../../packages/cda_selfplay/README.md).
 
 ## Verify the saved research without re-running market simulations
 

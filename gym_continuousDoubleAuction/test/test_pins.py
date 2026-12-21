@@ -82,7 +82,8 @@ class TestTorchComesFromTheLockFile:
         assert f"torch=={_lock_torch()}" in _text(ROOT / "docker" / "ml" / "dockerfile_ray_torch")
 
 
-@pytest.mark.parametrize("tool", ["ruff", "pyflakes"])
+# pyflakes was pinned only by the removed packages' workflows; ruff's F rules replace it here.
+@pytest.mark.parametrize("tool", ["ruff"])
 def test_a_lint_tool_is_pinned_to_one_version_everywhere(tool):
     installs = _installs(tool)
     assert installs, tool
@@ -92,23 +93,15 @@ def test_a_lint_tool_is_pinned_to_one_version_everywhere(tool):
     assert len(versions) == 1, f"{tool} pinned to more than one version: {installs}"
 
 
-def test_gym_cda_and_cda_cbp_pin_the_same_mypy():
-    (gym_cda,) = re.findall(r'"mypy==([\w.]+)"', _text(ROOT / "setup.py"))
-    (cbp,) = re.findall(r'"mypy==([\w.]+)"', _text(ROOT / "packages/cda_cbp/pyproject.toml"))
-    assert gym_cda == cbp
-
-
 def _workflow_pins():
     """{package: the gym-CDA ref its workflow's pinned job installs, or None (tree only)}."""
     import yaml
 
     out = {}
-    for package, name in {
-        "cda_jepa": "cda_jepa.yml",
-        "cda_cbp": "cda_cbp.yml",
-        "cda_disco_rl": "cda_discorl.yml",
-        "cda_rsi": "cda_rsi.yml",
-    }.items():
+    # {package: its workflow file}. Empty: the packages that had workflows were removed. Add an
+    # entry here, and an Area in tools/local_ci.py, when a package gets a workflow of its own.
+    package_workflows: dict[str, str] = {}
+    for package, name in package_workflows.items():
         jobs = yaml.safe_load(_text(ROOT / ".github" / "workflows" / name))["jobs"]
         refs = [
             r
@@ -125,11 +118,3 @@ def test_the_local_ci_pins_what_the_workflows_pin():
     assert {name: area.ci_ref for name, area in local_ci.AREAS.items() if name != "gym-cda"} == (
         _workflow_pins()
     )
-
-
-def test_cda_cbps_ci_pin_is_what_its_gymcda_extra_installs():
-    (extra,) = re.findall(
-        r"gym-continuousDoubleAuction@([0-9a-f]{40})",
-        _text(ROOT / "packages/cda_cbp/pyproject.toml"),
-    )
-    assert _workflow_pins()["cda_cbp"] == extra

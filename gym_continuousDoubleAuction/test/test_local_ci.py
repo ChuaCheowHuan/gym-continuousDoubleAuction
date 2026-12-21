@@ -1,9 +1,8 @@
 """tools/local_ci.py: the pre-push check runs the CI of what a push changes.
 
-gym-CDA's own suite runs on every push, as `tests.yml` does. A package runs when its folder,
-its workflow or `.gitmodules` changes, as its workflow's `paths` filter does; cda_cbp also runs
-when cda_jepa changes (its tests install it), and cda_rsi, which has no workflow, runs when its
-folder, a package it uses (cda_jepa, cda_cbp, cda_disco_rl) or `.gitmodules` changes. On Windows the checks run in WSL, which is Linux like the CI runners.
+gym-CDA's own suite runs on every push, as `tests.yml` does. It is the only area now: the
+packages that had their own areas and workflows (cda_jepa, cda_cbp, cda_disco_rl, cda_rsi) were
+removed. On Windows the checks run in WSL, which is Linux like the CI runners.
 """
 
 import importlib.util
@@ -34,81 +33,6 @@ def test_gym_cda_runs_on_every_push(local_ci):
     assert local_ci.areas_for(["README.md"]) == ["gym-cda"]
 
 
-@pytest.mark.parametrize(
-    "path, area",
-    [
-        ("packages/cda_jepa/cda_jepa/encoder.py", "cda_jepa"),
-        ("packages/cda_cbp/cda_cbp/cbp.py", "cda_cbp"),
-        ("packages/cda_disco_rl/cda_discorl/__init__.py", "cda_disco_rl"),
-        ("packages/cda_rsi/cda_rsi/runner.py", "cda_rsi"),
-        (".github/workflows/cda_jepa.yml", "cda_jepa"),
-        (".github/workflows/cda_cbp.yml", "cda_cbp"),
-        (".github/workflows/cda_discorl.yml", "cda_disco_rl"),
-    ],
-)
-def test_a_package_runs_when_its_files_or_workflow_change(local_ci, path, area):
-    # a cda_jepa change also runs cda_cbp (test_cda_cbp_runs_when_cda_jepa_changes)
-    assert local_ci.areas_for([path])[:2] == ["gym-cda", area]
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py",
-        "config/train_config.json",
-        "setup.py",
-        "pyproject.toml",
-        "MANIFEST.in",
-    ],
-)
-def test_a_gym_cda_change_runs_every_package(local_ci, path):
-    """Each package is tested against the gym-CDA beside it, as its workflow is."""
-    assert local_ci.areas_for([path]) == [
-        "gym-cda",
-        "cda_jepa",
-        "cda_cbp",
-        "cda_disco_rl",
-        "cda_rsi",
-    ]
-
-
-def test_a_submodule_change_runs_every_package_with_submodules(local_ci):
-    assert local_ci.areas_for([".gitmodules"]) == [
-        "gym-cda",
-        "cda_jepa",
-        "cda_cbp",
-        "cda_disco_rl",
-        "cda_rsi",
-    ]
-
-
-def test_cda_cbp_runs_when_cda_jepa_changes(local_ci):
-    """cda_cbp's tests install packages/cda_jepa from the same checkout."""
-    assert local_ci.areas_for(["packages/cda_jepa/README.md"])[:3] == [
-        "gym-cda",
-        "cda_jepa",
-        "cda_cbp",
-    ]
-
-
-@pytest.mark.parametrize(
-    "path, package",
-    [
-        ("packages/cda_jepa/cda_jepa/encoder.py", "cda_jepa"),
-        ("packages/cda_cbp/cda_cbp/cbp.py", "cda_cbp"),
-        ("packages/cda_disco_rl/cda_discorl/__init__.py", "cda_disco_rl"),
-    ],
-)
-def test_cda_rsi_runs_when_a_package_it_uses_changes(local_ci, path, package):
-    """cda_rsi offers jepa, ppo_cbp and ppo_discorl, so its tests install all three."""
-    areas = local_ci.areas_for([path])
-    assert package in areas and areas[-1] == "cda_rsi"
-
-
-def test_a_prefix_is_not_a_folder(local_ci):
-    assert local_ci.areas_for(["packages/cda_rsi_notes.md"]) == ["gym-cda"]
-
-
 def test_the_hook_input_skips_deleted_refs(local_ci):
     zero = "0" * 40
     text = (
@@ -124,7 +48,7 @@ def test_a_push_that_only_deletes_tests_nothing(local_ci):
 
 
 def test_windows_hands_the_run_to_wsl(local_ci):
-    argv = local_ci.wsl_command("Ubuntu", "/mnt/c/repo", ["cda_rsi"], ["--ci-pins"])
+    argv = local_ci.wsl_command("Ubuntu", "/mnt/c/repo", ["gym-cda"], ["--ci-pins"])
     assert argv[:4] == ["wsl.exe", "-d", "Ubuntu", "--cd"]
     assert argv[4] == "/mnt/c/repo"
     assert argv[5:] == [
@@ -133,7 +57,7 @@ def test_windows_hands_the_run_to_wsl(local_ci):
         "tools/local_ci.py",
         "--native",
         "--only",
-        "cda_rsi",
+        "gym-cda",
         "--ci-pins",
     ]
 
@@ -176,6 +100,45 @@ def test_a_branch_deleted_here_is_pruned_from_the_test_clone(local_ci, tmp_path,
     git("branch", "-D", "gone", cwd=repo)
     local_ci.prepare_source(head, [])
     assert local_refs(src) == ["refs/local/heads/master"]
+
+
+def test_untracked_leftovers_are_cleaned_even_when_they_hold_a_nested_repo(
+    local_ci, tmp_path, monkeypatch
+):
+    """A commit that removes a package leaves its folder in the clone if the folder held a
+    submodule checkout: `git clean -fd` skips a directory that contains another repository, so
+    `ruff format --check .` then scanned the removed package's code."""
+
+    def git(*args, cwd):
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=cwd,
+            check=True,
+            capture_output=True,
+        )
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git("init", "-q", "-b", "master", cwd=repo)
+    (repo / "f").write_text("x")
+    git("add", "f", cwd=repo)
+    git("commit", "-q", "-m", "one", cwd=repo)
+    monkeypatch.setattr(local_ci, "ROOT", repo)
+    monkeypatch.setenv("LOCAL_CI_HOME", str(tmp_path / "home"))
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True
+    ).stdout.strip()
+
+    src = local_ci.prepare_source(head, [])
+    nested = src / "packages" / "gone" / "third_party" / "fork"
+    nested.mkdir(parents=True)
+    git("init", "-q", cwd=nested)  # a nested repository, as a submodule checkout is
+    (nested / "code.py").write_text("x = 1\n")
+    (src / "stray.txt").write_text("left by a run")
+
+    local_ci.prepare_source(head, [])
+    assert not (src / "packages" / "gone").exists()
+    assert not (src / "stray.txt").exists()
 
 
 def test_a_worktree_is_fetched_from_its_own_git_dir(local_ci, tmp_path):

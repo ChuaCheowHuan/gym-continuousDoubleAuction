@@ -24,7 +24,7 @@ of their standard deviations across seeds; at fewer than three seeds that
 column always reads "not separated", and it is right to. The numbers from a
 short run at scaled-down settings - the shape the tests run it at - say nothing
 about the architectures and everything about the settings, exactly as
-[25](../../docs/25_continual_backprop.md) §3.6 warns for continual backprop.
+docs/25 §3.6 (removed with cda-cbp) warned for continual backprop.
 
 Metrics collected per run, all from the final iteration's result dict and the
 final checkpoint:

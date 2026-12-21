@@ -1,1 +1,0 @@
-{"decision": "fail", "looks": [{"seeds": 3, "mean": -0.00021798097754563634, "sd": 0.0005046932852658346, "gate_passes": 0, "gate_needed": 2, "p_t": 0.7337937204454374, "p_wilcoxon": 0.625, "p_bootstrap": 0.7404259574042595, "alpha": 0.0, "decision": "fail", "next_seeds": null}], "seeds_used": 3}
