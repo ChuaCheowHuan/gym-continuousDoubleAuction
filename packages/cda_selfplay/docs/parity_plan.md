@@ -31,7 +31,7 @@ A new top-level package, `gym_continuousDoubleAuction_jax/`, at the repository r
 Each phase ends with its differential tests passing (section 4) before the next starts.
 
 1. **Phase 0: scaffold.** The package, the config loader, the money representation (section 9, decision 2), and the test harness with golden fixtures generated once from gym-CDA. Money is `int64`, so the money arrays need JAX's 64-bit mode; measuring what that costs on the GPU is a Phase 0 task, and the divergence register (section 8) is created here.
-2. **Phase 1: order book.** Extend the existing book with modify (cancel, then reprocess), cancel by owner and by slot, the own-book view, batch clearing, the multiple-orders-per-level flag, FIFO and pro-rata. `test_jax_book.py` is the model.
+2. **Phase 1: order book.** Extend the existing book with modify (cancel, then reprocess), cancel, the own-order ranking, FIFO and pro-rata (1a); then batch clearing (1b), which needs the trader's affordability callback. `test_jax_book.py` is the model. The multiple-orders-per-level flag belongs to the trader, not the book, so it moves to Phase 2.
 3. **Phase 2: account and trader.** Escrow and cash on hold, cost basis, `entry_vwap`, realised P&L, maker and taker fees, order approval (`can_pay_at_clearing`), self-match prevention, and mark to market.
 4. **Phase 3: exchange.** Arrival order, the five-head action decode, the observation (233 floats in `grid` mode, 305 in `levels`, history frames and the 41-float private block), the six reward terms, bankruptcy per trader, `market_adl` and `gradual_adl` liquidation, the `terminal_valuation` modes, the info dict, and the exogenous traders.
 5. **Phase 4: env wrapper.** `reset`, `step`, auto-reset, `vmap` batching, the horizon draw, and a `CDA_rand` equivalent as the smoke run.
@@ -60,7 +60,9 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | Phase | State |
 | --- | --- |
 | 0. Scaffold | **Done 2026-12-21** ([phase0.md](../../../gym_continuousDoubleAuction_jax/docs/phase0.md)): the package, the money scale in config, integer fees equal to gym-CDA's, a golden-fixture harness, the divergence register, and the 64-bit cost |
-| 1 to 7 | Not started |
+| 1a. Order book, the sequential engine | **Done 2026-12-21** ([phase1.md](../../../gym_continuousDoubleAuction_jax/docs/phase1.md)): process, cancel, modify, FIFO and pro-rata, the own-order ranking, equal to gym-CDA on 4,000 seeded operations and 600 stored ones |
+| 1b. Batch clearing | Not started |
+| 2 to 7 | Not started |
 
 ## 7. What the plan does not promise
 
