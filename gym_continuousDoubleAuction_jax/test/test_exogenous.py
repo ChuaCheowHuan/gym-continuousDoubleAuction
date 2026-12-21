@@ -363,3 +363,38 @@ def test_an_informed_trader_stops_at_its_position_limit():
     }
     seen = _run(None, 4, 30, exo)
     assert seen["informed"] > 3, seen
+
+
+def test_validation_and_the_replay_reader_equal_gym_cdas(tmp_path):
+    """The port reads and validates the `exogenous` key itself (so the package needs none of gym-CDA's
+    env modules at run time); every refusal of gym-CDA's must be one of the port's, and the replay
+    file must read to the same arrays."""
+    from gym_continuousDoubleAuction.envs.exchg import exogenous as gx
+
+    bad = [
+        {"fundamental": {"process": "nope"}},
+        {"fundamental": {"mean_reversion": 2}},
+        {"noise_traders": {"count": -1}},
+        {"noise_traders": {"arrival_prob": 1.5}},
+        {"informed_traders": {"size_mode": "all"}},
+        {"informed_traders": {"max_position": 0}},
+        {"market_makers": {"levels": 0}},
+        {"market_makers": {"cash": 0}},
+        {"replay": {"price_scale": 0, "path": "x"}},
+        {"replay": {"start": "middle"}},
+        {"fundamental": {"process": "replay"}},
+        {"nonsense": 1},
+        {"enabled": "yes"},
+    ]
+    for over in bad:
+        with pytest.raises(ValueError):
+            gx.validate(
+                gx.merged(ex.config_loader.env_default("exogenous"), {"enabled": True, **over})
+            )
+        with pytest.raises(ValueError):
+            ex.from_config({"enabled": True, **over})
+    path = _csv(tmp_path / "book.csv", levels=3)
+    mine = ex.read_frames(path, 4)
+    theirs = gx.load_frames(path, 4)
+    for a, b in zip(mine, (theirs.bid_px, theirs.bid_sz, theirs.ask_px, theirs.ask_sz)):
+        np.testing.assert_array_equal(a, b)
