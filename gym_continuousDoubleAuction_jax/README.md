@@ -6,7 +6,7 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | --- | --- |
 | 0. Scaffold: package, config loader, integer money, golden fixtures, register | done ([phase0.md](docs/phase0.md)) |
 | 1a. Order book, the sequential engine | done ([phase1.md](docs/phase1.md)) |
-| 1b. Batch clearing | not started |
+| 1b. Batch clearing | done ([phase1.md](docs/phase1.md)) |
 | 2. Account and trader | not started |
 | 3. Exchange | not started |
 | 4. Env wrapper | not started |

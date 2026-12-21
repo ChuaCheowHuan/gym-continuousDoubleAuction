@@ -5534,3 +5534,15 @@ trading, and the observation carried order flow only as per-frame sums.
 - The multiple-orders-per-level flag is the trader's, not the book's, so it moves to Phase 2;
   batch clearing is Phase 1b. The divergence register has six new entries (8 to 13). The package
   has 448 tests. The local CI (the pre-push hook) is off: `core.hooksPath` is unset.
+
+## 171. The JAX port, Phase 1b: batch clearing (2026-12-21)
+
+- `gym_continuousDoubleAuction_jax/envs/orderbook/orderbook.py` now has `queue_order`,
+  `queue_modify` and `clear_batch`: gym-CDA's call auction over the queued orders and the resting
+  book, with the loop that turns away orders that cannot pay, the pro-rata or FIFO rationing of the
+  marginal level, the tick rule for a trade between two queued orders, and the leftover rules.
+  Prices inside the auction are half-ticks, because the reference price is a midpoint.
+- Equal to gym-CDA's `clear_batch` on 240 seeded batches (trades, rests, who sat out, clock, ids,
+  tick-rule state, final book) and on 40 stored ones. Eight planted bugs each failed the tests. The
+  divergence register has entries 14 to 17; entry 13 is closed. The package has 494 tests.
+

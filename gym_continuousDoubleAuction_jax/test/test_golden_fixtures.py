@@ -27,7 +27,7 @@ def _stored(name):
     return json.loads((GOLDEN / name).read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("name", ["fees.json", "orderbook_streams.json"])
+@pytest.mark.parametrize("name", ["fees.json", "orderbook_streams.json", "batch_scenarios.json"])
 def test_a_fixture_is_what_gym_cda_produces_now(name):
     build, render = _generate().FIXTURES[name]
     assert (GOLDEN / name).read_text(encoding="utf-8") == render(build()), (
@@ -127,3 +127,99 @@ def test_the_stored_streams_reach_every_branch():
         "no resting modify"
     )
     assert any(o["op"] == "cancel" and o["oid"] > 0 for o in ops)
+
+
+def _batch_jax(scenario):
+    """Run one stored batch scenario through the JAX book; return the pieces to compare."""
+    import jax.numpy as jnp
+    import numpy as np
+
+    from gym_continuousDoubleAuction_jax.envs.orderbook import orderbook as ob
+
+    side_of = {"bid": ob.BID, "ask": ob.ASK}
+    rule = ob.FIFO if scenario["rule"] == "fifo" else ob.PRO_RATA
+    book = ob.empty(32)
+    for side, price, qty, owner in scenario["book_ops"]:
+        book = ob.process_order(book, side_of[side], ob.LIMIT, price, qty, owner, rule)[0]
+    batch = ob.empty_batch(16)
+    for op in scenario["queue_ops"]:
+        if op[0] == "modify":
+            _, side, oid, price, qty = op
+            book, batch = ob.queue_modify(book, batch, side_of[side], oid, price, qty)
+        else:
+            kind, side, price, qty, owner = op
+            k = ob.MARKET if kind == "market" else ob.LIMIT
+            book, batch = ob.queue_order(book, batch, side_of[side], k, price, qty, owner)
+    budget2 = jnp.array([2 * b for b in scenario["budget"]], jnp.int32)
+
+    def affordable(owner, side, qty, p2, lim2, oid, resting):
+        return qty * p2 <= budget2[owner]
+
+    ref2 = scenario["ref2"]
+    book, cleared = ob.clear_batch(book, batch, ref2 or 0, ref2 is not None, rule, affordable)
+    return np, book, batch, cleared
+
+
+def _party(t, i, buy):
+    pre = "buy" if buy else "sell"
+    limit = int(getattr(t, pre + "_limit2")[i])
+    return [
+        int(getattr(t, pre + "_owner")[i]),
+        "bid" if buy else "ask",
+        int(getattr(t, pre + "_oid")[i]),
+        int(getattr(t, pre + "_new_qty")[i]),
+        bool(getattr(t, pre + "_resting")[i]),
+        limit,
+    ]
+
+
+@pytest.mark.parametrize(
+    "scenario", _stored("batch_scenarios.json"), ids=lambda s: f"{s['rule']}-{s['seed']}"
+)
+def test_the_jax_batch_replays_a_stored_gym_cda_auction_exactly(scenario):
+    np, book, batch, cleared = _batch_jax(scenario)
+    t = cleared.trades
+    for q, answer in enumerate(scenario["answers"]):
+        got = []
+        for i in range(t.qty.shape[0]):
+            if int(t.qty[i]) > 0 and int(t.recv[i]) == q:
+                buy, sell = _party(t, i, True), _party(t, i, False)
+                init, counter = (buy, sell) if bool(t.init_is_buy[i]) else (sell, buy)
+                got.append([int(t.price2[i]), int(t.qty[i]), init, counter, int(t.time)])
+        want = answer["trades"]
+        assert (got if scenario["rule"] == "fifo" else sorted(got)) == (
+            want if scenario["rule"] == "fifo" else sorted(want)
+        ), q
+        assert [int(cleared.rest_oid[q]), int(cleared.rest_qty[q])] == answer["rest"], q
+    unaffordable = sorted(
+        int(batch.oid[i]) for i in range(int(batch.n)) if bool(cleared.unaffordable[i])
+    )
+    assert unaffordable == scenario["unaffordable_oids"]
+    assert (int(book.clock), int(book.next_oid), int(book.batch_sign)) == (
+        scenario["clock"],
+        scenario["next_oid"],
+        scenario["sign"],
+    )
+    final = sorted(
+        [
+            name,
+            int(book.oid[s, i]),
+            int(book.price[s, i]),
+            int(book.qty[s, i]),
+            int(book.time[s, i]),
+            int(book.owner[s, i]),
+        ]
+        for s, name in ((0, "bid"), (1, "ask"))
+        for i in np.nonzero(np.asarray(book.qty[s]) > 0)[0]
+    )
+    assert final == scenario["resting"]
+
+
+def test_the_stored_auctions_reach_the_branches_that_matter():
+    scenarios = _stored("batch_scenarios.json")
+    trades = [tr for s in scenarios for a in s["answers"] for tr in a["trades"]]
+    assert len(trades) > 70, "too few trades"
+    assert any(s["unaffordable_oids"] for s in scenarios), "nobody sat out"
+    assert any(tr[0] % 2 == 1 for tr in trades), "no half-tick clearing price"
+    assert any(not tr[2][4] and not tr[3][4] for tr in trades), "no trade between two batch orders"
+    assert {s["sign"] for s in scenarios} >= {-1, 1}, "the tick rule never went both ways"
