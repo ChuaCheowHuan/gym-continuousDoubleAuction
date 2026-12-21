@@ -64,7 +64,7 @@ class StateConfig(NamedTuple):
         return 2 * self.cells + self.extra_dim
 
 
-def from_config(book_mode=None, trade_history=None) -> StateConfig:
+def from_config(book_mode=None, trade_history=None, time_left_horizon=None) -> StateConfig:
     """The observation's settings from `config/`, refusing what is not ported."""
     mode = config_loader.env_default("book_mode") if book_mode is None else book_mode
     if mode != "grid":
@@ -100,7 +100,7 @@ def from_config(book_mode=None, trade_history=None) -> StateConfig:
             config_loader.constant("price_anchor_fallbacks", "state_helper_midpoint")
         ),
         position_scale=scale,
-        time_left_horizon=int(horizon),
+        time_left_horizon=int(horizon if time_left_horizon is None else time_left_horizon),
         max_own_orders=int(config_loader.constant("action_space", "max_own_orders")),
         trade_history=int(n_prints),
     )
@@ -339,7 +339,15 @@ def own_book(cfg: StateConfig, book, me, reference):
 
 
 def private_state(
-    cfg: StateConfig, acfg: ah.ActionConfig, book, accs, me, last_price, elapsed, allow_multiple
+    cfg: StateConfig,
+    acfg: ah.ActionConfig,
+    book,
+    accs,
+    me,
+    last_price,
+    elapsed,
+    allow_multiple,
+    liquidation_steps_left=0,
 ):
     """One agent's private block (gym-CDA's `set_private_state`): its position, account fields
     over its starting NAV, the gap of its entry price to the mid, the time left, its own resting
@@ -377,7 +385,9 @@ def private_state(
     )
     last2 = jnp.rint(jnp.asarray(last_price, _F) / cfg.tick * 2).astype(jnp.int32)
     ref_ticks = jnp.rint(reference / cfg.tick).astype(jnp.int32)
-    mask = ah.action_mask(acfg, book, accs, me, ref_ticks, last2, allow_multiple)
+    mask = ah.action_mask(
+        acfg, book, accs, me, ref_ticks, last2, allow_multiple, liquidation_steps_left
+    )
     return jnp.concatenate([base, own_bid, own_ask, tail, mask.astype(_F)]).astype(jnp.float32)
 
 

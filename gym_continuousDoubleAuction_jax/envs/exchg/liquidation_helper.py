@@ -27,6 +27,7 @@ from ..account import account as ja
 from ..account import calculate, money
 from ..agent import trader as jt
 from ..orderbook import orderbook as ob
+from . import tape as tp
 
 _L = jnp.int64
 _I = jnp.int32
@@ -92,7 +93,7 @@ class Result(NamedTuple):
     book: object
     accs: object
     liq: Liq
-    last_price2: jax.Array
+    last_price2: object  # the last print, or the `Tape` that was passed in
 
 
 # --- the mark -------------------------------------------------------------------------------
@@ -104,7 +105,7 @@ def mark_price2(cfg: LiqConfig, book, last_price2):
     (`last` skips the midpoint and the quote)."""
     bid, ask = ob.best(book)
     has_bid, has_ask = bid > 0, ask < 2**30
-    last = jnp.asarray(last_price2, _I)
+    last = tp.last(last_price2)
     if cfg.mark_source == "last":
         return jnp.where(last > 0, last, 0)
     one_sided = jnp.where(has_bid, 2 * bid, jnp.where(has_ask, 2 * ask, 0))
@@ -182,9 +183,7 @@ def _close_in_book(book, accs, i, side, quantity, band, last2):
         fill_qty_step=accs.fill_qty_step.at[i].set(keep[1]),
         fill_value_step=accs.fill_value_step.at[i].set(keep[2]),
     )
-    last_fill = jnp.argmax(jnp.where(fills.qty > 0, fills.rank, -1))
-    printed = fills.qty.sum() > 0
-    last2 = jnp.where(printed, fills.price[last_fill] * 2, last2)
+    last2 = tp.update(last2, fills, side == ob.BID)
     return book, accs, before - jnp.abs(accs.net_position[i]), last2
 
 
@@ -330,7 +329,7 @@ def liquidate(cfg: LiqConfig, book, accs, liq: Liq, live, last_price2) -> Result
     """
     n = live.shape[0]
     ids = jnp.arange(n)
-    last2 = jnp.asarray(last_price2, _I)
+    last2 = tp.coerce(last_price2)
     if cfg.mode == "off":
         book, accs = _pull_bankrupt_orders(book, accs, live)
         return Result(book, accs, liq, last2)
