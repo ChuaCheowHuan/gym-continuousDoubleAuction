@@ -5546,3 +5546,14 @@ trading, and the observation carried order flow only as per-frame sums.
   tick-rule state, final book) and on 40 stored ones. Eight planted bugs each failed the tests. The
   divergence register has entries 14 to 17; entry 13 is closed. The package has 494 tests.
 
+## 172. The JAX port, Phase 2a: the account ledger (2026-12-21)
+
+- Added `gym_continuousDoubleAuction_jax/envs/account/`: `account.py`, `cash_processor.py` and
+  `calculate.py`, gym-CDA's ledger on arrays with `int64` money. A fill opens, adds to, reduces,
+  closes or flips a position; a resting order escrows its notional and a cancel releases it; fees,
+  marking, NAV and the peak follow gym-CDA's rules. `money.validate_fee_rates` ports the fee-schedule
+  checks.
+- Equal to gym-CDA's `Account` to the unit on 15 fields over 15 seeded streams; `entry_vwap` and
+  `realised_pnl` (a quotient) are held to a bound. Ten planted bugs each failed the tests. The
+  divergence register has entries 18 to 20. The package has 535 tests. The trader is Phase 2b.
+

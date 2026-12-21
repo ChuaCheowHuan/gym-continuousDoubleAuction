@@ -64,6 +64,38 @@ def fee_units(notional_ticks, rate_units):
     return notional_ticks * rate_units
 
 
+#: The largest fee a rate may be, in basis points: a tenth of the notional (gym-CDA's MAX_FEE_BPS).
+MAX_FEE_BPS: int = 1000
+
+
+def validate_fee_rates(maker_fee_bps: Number, taker_fee_bps: Number) -> None:
+    """Refuse a fee schedule that is not a number, is too large, or mints money.
+
+    The rules of gym-CDA's `validate_fee_rates`: each rate finite and within +/-1000 basis points,
+    the taker rate not negative, and the pair summing to at least 0 (a rebate larger than the
+    taker fee would let two accounts trading with each other create money).
+    """
+    rates = {}
+    for key, value in (("maker_fee_bps", maker_fee_bps), ("taker_fee_bps", taker_fee_bps)):
+        if isinstance(value, bool):
+            raise ValueError(f"{key} must be a finite number; got {value!r}.")
+        try:
+            d = _decimal(value)
+        except Exception as error:
+            raise ValueError(f"{key} must be a finite number; got {value!r}.") from error
+        if not d.is_finite():
+            raise ValueError(f"{key} must be a finite number; got {value!r}.")
+        if abs(d) > MAX_FEE_BPS:
+            raise ValueError(f"{key} must be within +/-{MAX_FEE_BPS}; got {value!r}.")
+        rates[key] = d
+    if rates["taker_fee_bps"] < 0:
+        raise ValueError(f"taker_fee_bps must be >= 0; got {taker_fee_bps!r}.")
+    if rates["maker_fee_bps"] + rates["taker_fee_bps"] < 0:
+        raise ValueError(
+            f"maker_fee_bps + taker_fee_bps must be >= 0; got {maker_fee_bps!r} and {taker_fee_bps!r}."
+        )
+
+
 def check_config(init_cash: Number, maker_fee_bps: Number, taker_fee_bps: Number) -> None:
     """Refuse a starting cash that could overflow and a fee rate the scale cannot hold."""
     if abs(_decimal(init_cash)) * UNIT >= CASH_LIMIT:
@@ -72,5 +104,6 @@ def check_config(init_cash: Number, maker_fee_bps: Number, taker_fee_bps: Number
             "(it must stay under 2^62 money units)"
         )
     to_units(init_cash)
+    validate_fee_rates(maker_fee_bps, taker_fee_bps)
     rate_to_units(maker_fee_bps)
     rate_to_units(taker_fee_bps)
