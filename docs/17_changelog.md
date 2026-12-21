@@ -5639,3 +5639,13 @@ trading, and the observation carried order flow only as per-frame sums.
   Thirty-two of thirty-two planted bugs failed the tests. The tests found that gym-CDA breaks exact
   ties in the pro rata split by `Decimal` rounding noise rather than by ID; the port uses the ID.
   The divergence register has entries 38 and 39.
+
+## 180. The JAX port, Phase 3e: the info record and the exogenous market (2026-12-21)
+
+- `gym_continuousDoubleAuction_jax/envs/exchg/` gains `info_helper.py` (the per-step info as one
+  record of arrays) and `exogenous.py` (the hidden fundamental, market makers, informed and noise
+  takers and the replay trader; a step's random numbers are one `Draws` record).
+- Equal to gym-CDA's `InfoBuilder` field by field, and to `ExogenousMarket` given the same draws
+  (the generator wrapped in a recorder), on real envs with the key on, including a replay of a
+  recorded book. Thirty-one of thirty-one planted bugs failed the tests. The divergence register has
+  entries 40 to 42.

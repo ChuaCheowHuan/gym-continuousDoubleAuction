@@ -8,7 +8,7 @@ Phase 3 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) is 
 | 3b | `state_helper.py` (the observation, the levels book mode) | 1,162 | **3b-i and 3b-ii done below** (the public part; the private block, the trade tape, the bounds); 3b-iii not started (the levels mode) |
 | 3c | `reward_helper.py`, `done_helper.py`, `terminal_value.py` | 510 | **done below** |
 | 3d | `liquidation_helper.py` | 492 | **done below** |
-| 3e | `info_helper.py`, `exogenous.py` | 628 | not started |
+| 3e | `info_helper.py`, `exogenous.py` | 628 | **done below** |
 | 3f | `exchg_helper.py`, `venue.py`, `shared_state.py`: the step | 757 | not started |
 
 Marks: (measured) = from a run on 2026-12-21.
@@ -105,3 +105,18 @@ Not in 3d: the call from the step (3f) and the per-event record (entry 38). Diff
 Planted bugs, one at a time (measured): 32 of 32 failed the tests. Five survived the first tests (the trigger at the margin, a gradual close-out counted twice, zero equity, ADL to a trader already out, a flattened gradual liquidation not released) and each got a case.
 
 One difference the tests found in gym-CDA: its pro rata split rounds each share to 28 significant digits, so two holders whose remainders are exactly equal (1/34 and 18 x 18/34 - 9) are ordered by rounding noise, not by ID. The port breaks exact ties by ID, as gym-CDA's docstring says; the tests compare against gym-CDA with exact fractions and check that the two differ only on an exact tie (entry 39).
+
+## 3e: the info record and the exogenous market
+
+- `info_helper.py` (`InfoBuilder`): `set_info` builds one `Info` record of arrays over all traders with gym-CDA's fields: reward, NAV, counters, account fields (money in price units as floats), drawdown, the liquidation counters, realised and unrealised P&L at the mark, the step's fills, whether the agent passed, the six reward terms, and the market's last price, best bid, best ask and spread (NaN where gym-CDA has `None`). Turning the record into dicts and JSON is the caller's job, outside `jit` (entry 40).
+- `exogenous.py` (`ExogenousMarket`): the fundamental (`advance`: mean reversion, noise and jumps, or the mid of a recorded book; `expected_settlement`), the market makers (`make`: requote `levels` a side around the anchor moved against inventory), the informed takers (`informed_order`: the fundamental seen late and noisy, taken at the touch beyond a threshold, bounded by room under `max_position` and the size at the touch), the noise takers (`noise_order`), the replay trader (`replay_quote`), `reset` (the replay's first row, the anchor, the first quotes), `quote` and `before_actions` (the top of a step: advance, requote, return the takers' market orders, informed first). Quotes go through the same `place_order` as any order, so they cross, escrow and fill as gym-CDA's do.
+- **Randomness** (entry 41): a step's random numbers are one `Draws` record from `draw(cfg, key)`; everything from the draws on is deterministic. gym-CDA's numpy stream is not reproduced, the distributions are.
+
+Not in 3e: building the background accounts into the step's account array (`seat_accounts` makes them; 3f places them after the agents), the `terminal_valuation: "settlement"` switch that reads `value(state)` (3f). Differences are entries 40 to 42 of the [register](parity_divergences.md).
+
+### How 3e is checked
+
+- **Info** (`test/test_info_helper.py`): real traders after random steps, with counters, drawdown and liquidation fields set to varied values, a market with one side empty, through `InfoBuilder.set_info` and the JAX record: every numeric field of every agent agrees (the three fields computed from the entry price to the unit-per-contract slack of entry 18), the passes, the six terms and the market fields.
+- **Exogenous** (`test/test_exogenous.py`): a real gym-CDA env with the key on (2 makers, 2 informed, 3 noise traders, and a replay trader reading a recorded CSV with missing levels), with the generator wrapped in a recorder; the recorded numbers become the JAX `Draws` and, around every `reset` and every `before_actions`, the book, the accounts (cash, escrow, positions, counters), the fundamental's path, the last price and the takers' orders must be equal. Three seeds and both informed size modes, `ou_jump` with a random replay start and `replay` from the first row, the settlement expectation, the shape of the draws, and three edge cases: the fundamental floored at a tick, makers whose centre falls to zero, an informed trader at its position limit.
+
+Planted bugs, one at a time (measured): 31 of 31 failed the tests (three survived the first tests and each got a case; one planted bug could not be applied after reformatting and is not counted).
