@@ -86,7 +86,9 @@ setup(
         "A multi-agent continuous double auction (limit order book) environment "
         "for reinforcement learning, with RLlib league-based self-play."
     ),
-    packages=find_packages(exclude=["*test", "*test.*", "test.*", "test"]),
+    packages=find_packages(
+        exclude=["*test", "*test.*", "test.*", "test", "gym_continuousDoubleAuction_jax*"]
+    ),
     package_data={_PACKAGE: ["config/*.json"]},
     cmdclass={"build_py": _BuildPyWithConfig},
     # Only 3.12 is CI-tested (see .github/workflows/tests.yml). >=3.10 is not

@@ -5506,3 +5506,20 @@ trading, and the observation carried order flow only as per-frame sums.
   of the league; RLlib-only features not ported unless needed; the money scale: `int64` counts of
   10^-8 of a tick-contract). It is a
   proposal: no code was written and no behavior changed.
+
+## 169. The JAX port of gym-CDA, Phase 0 (2026-12-21)
+
+- Added `gym_continuousDoubleAuction_jax/`, a top-level package following
+  `packages/cda_selfplay/docs/parity_plan.md`. Phase 0 is the scaffold: a config loader that reads
+  the root `config/*.json` through gym-CDA's loader with no copy; money as `int64` counts of
+  10^-8 of a tick-contract (`envs/account/money.py`, the scale is `jax_money.decimals` in
+  `config/tunable_constants.json`); a golden-fixture harness that generates fixtures from gym-CDA
+  and checks them in both directions; and the divergence register
+  (`gym_continuousDoubleAuction_jax/docs/parity_divergences.md`).
+- Checked: an integer fee equals the `Decimal` fee `Account._charge_fee` books, over 600 seeded
+  fills and 400 stored fixture cases, with maker rebates included. 421 tests in the new package.
+  Measured on the GPU: `int64` money costs about 0 to 10% on the per-fill settlement operation
+  (`docs/phase0.md`; the full-step cost is for Phase 4).
+- A new CI job, `jax-port`, runs the package's tests; `setup.py` keeps the package out of the wheel
+  for now. The package turns JAX's 64-bit mode on at import, so it must not share a process with
+  `cda_selfplay`. No existing behavior changed.

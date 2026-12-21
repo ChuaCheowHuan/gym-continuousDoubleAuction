@@ -45,7 +45,8 @@ whichever app you are.
 
 - `ruff format --check .`, then the two `ruff check` commands of the `lint` job in
   `.github/workflows/tests.yml`.
-- `python -m pytest gym_continuousDoubleAuction/test -q`, and the tests of each package you changed.
+- `python -m pytest gym_continuousDoubleAuction/test -q`, and the tests of each package you changed
+  (`gym_continuousDoubleAuction_jax/test` for the JAX port).
 - CI is CPU only, and no test needs a GPU. GPU training and benchmarks run on Huan's PC in WSL2:
   say in the PR if one is needed.
 
@@ -58,7 +59,7 @@ whichever app you are.
 2. **History files are not edited to match the code.** `docs/16_verification_log.md` and
    `docs/17_changelog.md` record what was true when written. New facts get a new section.
 3. **Run `pytest`, never `python test_x.py`.** `python -m pytest gym_continuousDoubleAuction/test -q`
-   runs the unit tests; `test/integration/` is ignored by default (`pyproject.toml` addopts) and
+   runs the unit tests (`gym_continuousDoubleAuction_jax/test` is the JAX port's, run the same way); `test/integration/` is ignored by default (`pyproject.toml` addopts) and
    runs only when named: `python -m pytest gym_continuousDoubleAuction/test/integration -q`
    (about four minutes for both). CI's smoke run is
    `python gym_continuousDoubleAuction/CDA_rand.py` (no arguments); `CDA_rand --steps 200 --agents 4`
@@ -119,6 +120,9 @@ The consolidated directory roles are:
   checkpoints, result archives) is under `runs/archive/`; new runs write to the other folders in `runs/`.
   `runs/archive/research/` holds the registered adapters, frozen protocol inputs, checksums,
   machine-readable tables and evidence verifier. The Stage 1c and Stage 2 run folders keep their names.
+- `gym_continuousDoubleAuction_jax/`: the JAX port of gym-CDA, built to the plan in
+  `packages/cda_selfplay/docs/parity_plan.md`, with its tests and a register of every difference from
+  gym-CDA (`docs/parity_divergences.md`). It reads the root `config/`, with no copy.
 - `packages/`: `cda_selfplay`, the JAX simulator, with its tests and documentation. The RLlib
   extension packages (`cda_jepa`, `cda_cbp`, `cda_disco_rl`) and the RSI judge and runner (`cda_rsi`)
   were removed on 2026-12-21; they stay in the git history.

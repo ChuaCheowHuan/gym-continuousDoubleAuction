@@ -1,6 +1,6 @@
 # Plan: a JAX version with gym-CDA's behavior and file structure
 
-Written 2026-12-21 by Claude Code at the owner's request. **Status: proposed, not started.** Nothing in this plan is built. The owner decided all four open questions on 2026-12-21 (section 8). Marks: (read) = read from the code and docs on 2026-12-21; (inferred) = reasoning, not measured.
+Written 2026-12-21 by Claude Code at the owner's request. **Status: proposed, not started.** Nothing in this plan is built. The owner decided all four open questions on 2026-12-21 (section 9). Marks: (read) = read from the code and docs on 2026-12-21; (inferred) = reasoning, not measured.
 
 The aim is a JAX implementation that behaves like gym-CDA and has the same folder and file layout, so that a reader who knows one can find their way in the other. The package this repository has today, `cda_selfplay`, is a different design: a market built for the research plan, with a hidden value, need traits and a three-head action. [stage1b.md](stage1b.md) sections 9 and 10 list the differences component by component.
 
@@ -30,12 +30,12 @@ A new top-level package, `gym_continuousDoubleAuction_jax/`, at the repository r
 
 Each phase ends with its differential tests passing (section 4) before the next starts.
 
-1. **Phase 0: scaffold.** The package, the config loader, the money representation (section 8, decision 2), and the test harness with golden fixtures generated once from gym-CDA. Money is `int64`, so the money arrays need JAX's 64-bit mode; measuring what that costs on the GPU is a Phase 0 task, and the divergence register (section 7) is created here.
+1. **Phase 0: scaffold.** The package, the config loader, the money representation (section 9, decision 2), and the test harness with golden fixtures generated once from gym-CDA. Money is `int64`, so the money arrays need JAX's 64-bit mode; measuring what that costs on the GPU is a Phase 0 task, and the divergence register (section 8) is created here.
 2. **Phase 1: order book.** Extend the existing book with modify (cancel, then reprocess), cancel by owner and by slot, the own-book view, batch clearing, the multiple-orders-per-level flag, FIFO and pro-rata. `test_jax_book.py` is the model.
 3. **Phase 2: account and trader.** Escrow and cash on hold, cost basis, `entry_vwap`, realised P&L, maker and taker fees, order approval (`can_pay_at_clearing`), self-match prevention, and mark to market.
 4. **Phase 3: exchange.** Arrival order, the five-head action decode, the observation (233 floats in `grid` mode, 305 in `levels`, history frames and the 41-float private block), the six reward terms, bankruptcy per trader, `market_adl` and `gradual_adl` liquidation, the `terminal_valuation` modes, the info dict, and the exogenous traders.
 5. **Phase 4: env wrapper.** `reset`, `step`, auto-reset, `vmap` batching, the horizon draw, and a `CDA_rand` equivalent as the smoke run.
-6. **Phase 5: training, a faithful port of the league.** PPO, the action distribution and mask, the encoders; then league self-play (trainable policies, frozen baselines, champion promotion with its guards and cooldown), checkpoints with the layout stamp, and the episode-record writer. RLlib-only features are not ported by default (section 7).
+6. **Phase 5: training, a faithful port of the league.** PPO, the action distribution and mask, the encoders; then league self-play (trainable policies, frozen baselines, champion promotion with its guards and cooldown), checkpoints with the layout stamp, and the episode-record writer. RLlib-only features are not ported by default (section 8).
 7. **Phase 6: tooling and docs.** `visualize` and the probes read the shared episode-record format; docs mirror gym-CDA's numbered documents.
 8. **Phase 7: the research layer (decided).** The current `cda_selfplay` market is kept, and rebuilt as optional config layers over the new engine: the hidden value, signals, need traits, the three-head action, and the K1 and Stage 2 machinery. They are off by default, so the default behavior is gym-CDA's.
 
@@ -55,13 +55,20 @@ Each phase ends with its differential tests passing (section 4) before the next 
 - **RLlib-only features** (callbacks, the connector pipeline, checkpoint formats) have no JAX equivalent and need design, not translation.
 - **Evidence.** The Stage 1 and Stage 2 results rest on the current market. They are not affected while `cda_selfplay` stays, and they are not reproduced by the new package until Phase 7.
 
-## 6. What the plan does not promise
+## 6. Progress
+
+| Phase | State |
+| --- | --- |
+| 0. Scaffold | **Done 2026-12-21** ([phase0.md](../../../gym_continuousDoubleAuction_jax/docs/phase0.md)): the package, the money scale in config, integer fees equal to gym-CDA's, a golden-fixture harness, the divergence register, and the 64-bit cost |
+| 1 to 7 | Not started |
+
+## 7. What the plan does not promise
 
 - **Bit-identical training.** Two PPO implementations on two numerical stacks will not produce the same weights. Section 1 says what is promised instead.
-- **Every RLlib feature.** See section 7.
+- **Every RLlib feature.** See section 8.
 - **The Stage 1 and Stage 2 results.** They stay with `cda_selfplay` until Phase 7 reproduces them.
 
-## 7. Differences from gym-CDA: the divergence register
+## 8. Differences from gym-CDA: the divergence register
 
 **RLlib-only features are not ported unless they are needed, or a JAX alternative is more efficient.** Callbacks become plain hooks around the training loop; the connector pipeline is not needed, because observation and action transforms are pure functions; env runners and remote workers become `vmap` batching; the checkpoint format is the package's own (the layout stamp and `league_state.json` content are kept, so a stamp refuses a mismatched layout by name). Anything else RLlib supplies is added only when a need appears.
 
@@ -83,11 +90,11 @@ A difference found by a differential test that is not in the register is a bug u
 | --- | --- |
 | Random number streams differ from numpy's | JAX has its own generator; the differential tests pass the draws in, so the step itself is equal |
 | Integer division where gym-CDA's `Decimal` keeps 28 digits (pro-rata liquidation shares, ratios) | Money is integers; the rounding rule is written down and the gap is at most one money unit |
-| RLlib callbacks, connectors, env runners and the checkpoint format are replaced, not ported | Section 7's rule above |
+| RLlib callbacks, connectors, env runners and the checkpoint format are replaced, not ported | Section 8's rule above |
 | GPU runs only under WSL2 | JAX's CUDA support on this machine |
 | Speed | Not a behavior, but recorded with its measurement (inferred 2 to 5 times slower than the benchmark) |
 
-## 8. Decisions
+## 9. Decisions
 
 | # | Question | Answer |
 | --- | --- | --- |

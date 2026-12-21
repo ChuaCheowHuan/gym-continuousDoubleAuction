@@ -199,5 +199,10 @@
     "chart_dir": "../runs/visualize/chart",
     "dump_dir": "../runs/visualize/json",
     "default_agent_id": "agent_0"
+  },
+  "jax_money": {
+    "_source": "gym_continuousDoubleAuction_jax/envs/account/money.py",
+    "_note": "The JAX version stores money as int64 counts of 10^-decimals of a tick-contract, so that equality with gym-CDA's Decimal ledger is exact (docs/parity_plan.md, decision 2). decimals is the scale: 8 holds a fee rate in basis points to 4 decimals exactly (a fee is notional x bps / 10^4) and leaves about 10^5 times of headroom over the default 10^6 starting cash. The money check refuses, at load, a fee rate with more decimals than the scale holds and a starting cash that could overflow.",
+    "decimals": 8
   }
 }

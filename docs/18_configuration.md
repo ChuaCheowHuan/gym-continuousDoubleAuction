@@ -61,6 +61,7 @@ mindmap
       module_id_prefixes
       logging
       visualize_paths
+      jax_money
     cli_defaults.json
       flag defaults for CDA_rand, probe,
       compare, evaluate, export
@@ -558,6 +559,13 @@ logger so RLlib's diagnostics land beside the narrative they explain.
 tried when the first does not exist, as when run from the package directory), `training_log_dir`
 (`runs/results`) with `training_log_fallback` (`../runs/results`), and `default_agent_id` (`agent_0`), the agent a chart plots
 when `--agent-id` is not given. Chart PNGs and episode inspection dumps go to `runs/visualize/chart/` and `runs/visualize/json/` at the repository root by default.
+
+**JAX money scale** (`jax_money`: `decimals`, default `8`). Read only by `gym_continuousDoubleAuction_jax`
+(`envs/account/money.py`), which stores money as `int64` counts of 10^-`decimals` of a tick-contract so that
+equality with this package's `Decimal` ledger is exact. `8` holds a fee rate in basis points to 4 decimals
+and leaves about 10^5 times of headroom over the default starting cash; the package refuses, at load, a fee
+rate with more decimals and a starting cash that could overflow. The decision is in
+`packages/cda_selfplay/docs/parity_plan.md`.
 
 ---
 
