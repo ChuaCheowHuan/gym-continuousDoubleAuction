@@ -5523,3 +5523,14 @@ trading, and the observation carried order flow only as per-frame sums.
 - A new CI job, `jax-port`, runs the package's tests; `setup.py` keeps the package out of the wheel
   for now. The package turns JAX's 64-bit mode on at import, so it must not share a process with
   `cda_selfplay`. No existing behavior changed.
+
+## 170. The JAX port, Phase 1a: the order book (2026-12-21)
+
+- Added `gym_continuousDoubleAuction_jax/envs/orderbook/orderbook.py`: gym-CDA's sequential order
+  book as pure functions on a fixed-size array book. Process (limit and market, FIFO and pro rata),
+  cancel, modify (in place, or removed and reprocessed under the same id), and the own-order
+  ranking. Equal to gym-CDA on 4,000 seeded operations and on 600 stored ones; the clock and the
+  last order id match after every operation. Planted bugs in five rules each failed the tests.
+- The multiple-orders-per-level flag is the trader's, not the book's, so it moves to Phase 2;
+  batch clearing is Phase 1b. The divergence register has six new entries (8 to 13). The package
+  has 448 tests. The local CI (the pre-push hook) is off: `core.hooksPath` is unset.
