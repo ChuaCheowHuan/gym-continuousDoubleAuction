@@ -1,6 +1,6 @@
 # Plan: a JAX version with gym-CDA's behavior and file structure
 
-Written 2026-12-21 by Claude Code at the owner's request. **Status: proposed, not started.** Nothing in this plan is built. The owner decided three of the four open questions on 2026-12-21 (section 8); the fourth, the money scale, has a proposed default that waits for the owner's yes. Marks: (read) = read from the code and docs on 2026-12-21; (inferred) = reasoning, not measured.
+Written 2026-12-21 by Claude Code at the owner's request. **Status: proposed, not started.** Nothing in this plan is built. The owner decided all four open questions on 2026-12-21 (section 8). Marks: (read) = read from the code and docs on 2026-12-21; (inferred) = reasoning, not measured.
 
 The aim is a JAX implementation that behaves like gym-CDA and has the same folder and file layout, so that a reader who knows one can find their way in the other. The package this repository has today, `cda_selfplay`, is a different design: a market built for the research plan, with a hidden value, need traits and a three-head action. [stage1b.md](stage1b.md) sections 9 and 10 list the differences component by component.
 
@@ -92,14 +92,14 @@ A difference found by a differential test that is not in the register is a bug u
 | # | Question | Answer |
 | --- | --- | --- |
 | 1 | Location and name | **Decided 2026-12-21:** a new top-level package, `gym_continuousDoubleAuction_jax/` (working name) |
-| 2 | Money scale | **Proposed default, waiting for the owner:** see below |
+| 2 | Money scale | **Accepted 2026-12-21:** `int64` counts of 10^-8 of a tick-contract, see below |
 | 3 | The current research market (`cda_selfplay`) | **Decided 2026-12-21:** kept, as the Phase 7 overlays |
 | 4 | Training scope | **Decided 2026-12-21:** Phase 5 is a faithful port of the league |
 
-**Money scale.** The scale is the size of the smallest money unit the JAX version stores, so that money can be integers and equality with gym-CDA's `Decimal` is exact, not within a tolerance. gym-CDA's money is not all whole ticks: a fee is `notional x bps / 10^4` with the rate a decimal in the config, a mark at the book's midpoint is a half tick, and `terminal_haircut` is a fraction. The proposal (inferred) is to store money as `int64` counts of 10^-8 of a tick-contract:
+**Money scale.** The scale is the size of the smallest money unit the JAX version stores, so that money can be integers and equality with gym-CDA's `Decimal` is exact, not within a tolerance. gym-CDA's money is not all whole ticks: a fee is `notional x bps / 10^4` with the rate a decimal in the config, a mark at the book's midpoint is a half tick, and `terminal_haircut` is a fraction. The decision is to store money as `int64` counts of 10^-8 of a tick-contract (the headroom figures are inferred, not measured):
 
 - this holds fee rates with up to four decimals in basis points exactly;
 - the largest value is about 9 x 10^10 tick-contracts against the default 10^6 of starting cash, about 10^5 times of headroom;
 - the config loader refuses, at load time, a fee rate with more decimals than the scale holds and any starting cash that could overflow.
 
-If the owner prefers another scale (for example 10^6, which holds two decimals of basis points), only the constant and that check change.
+A different scale later (for example 10^6, which holds two decimals of basis points) would change only the constant and that check.

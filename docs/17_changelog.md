@@ -5503,5 +5503,6 @@ trading, and the observation carried order flow only as per-frame sums.
   one-to-one differential tests against golden fixtures from gym-CDA; the risks; a divergence
   register for every place the JAX version differs, with the reason; and the owner's decisions
   (a new top-level package; the current research market kept as Phase 7 overlays; a faithful port
-  of the league; RLlib-only features not ported unless needed; the money scale proposed). It is a
+  of the league; RLlib-only features not ported unless needed; the money scale: `int64` counts of
+  10^-8 of a tick-contract). It is a
   proposal: no code was written and no behavior changed.
