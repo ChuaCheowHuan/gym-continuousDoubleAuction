@@ -7,7 +7,7 @@ Phase 3 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) is 
 | 3a | `action_helper.py` | 570 | **done below** |
 | 3b | `state_helper.py` (the observation, the levels book mode) | 1,162 | **3b-i and 3b-ii done below** (the public part; the private block, the trade tape, the bounds); 3b-iii not started (the levels mode) |
 | 3c | `reward_helper.py`, `done_helper.py`, `terminal_value.py` | 510 | **done below** |
-| 3d | `liquidation_helper.py` | 492 | not started |
+| 3d | `liquidation_helper.py` | 492 | **done below** |
 | 3e | `info_helper.py`, `exogenous.py` | 628 | not started |
 | 3f | `exchg_helper.py`, `venue.py`, `shared_state.py`: the step | 757 | not started |
 
@@ -85,3 +85,23 @@ Not in 3c: choosing when each valuation applies (the `terminal_valuation` and `s
 - **Terminal valuation** (`test/test_terminal_value.py`): positions set by hand on real traders against a book crowded with orders from every trader; every trader's NAV under both sharing rules, three haircuts and two fees, to one money unit. A separate test reaches each case the walk can meet (thin book, deep book, an empty side, a holder's own orders skipped, two holders on one side). Settlement NAV at four values.
 
 Planted bugs, one at a time (measured): 29 of 29 failed the tests. Three survived the first version (the previous-NAV override ignored, the drawdown not floored at zero, bankruptcy at NAV below rather than at or below zero) and each got a case.
+
+## 3d: liquidation
+
+`envs/exchg/liquidation_helper.py` is gym-CDA's `LiquidationEngine`. `liquidate(cfg, book, accs, liq, live, last_price2)` runs a step's liquidations from the state after marking:
+- **Trigger** (`in_breach`): NAV <= `maintenance_margin` x |position| x mark, exact in integers (the mark is in half-ticks, so the limit is `margin_units x |position| x mark2 / 2`).
+- **Close-out** (`_liquidate_one`): the margin call cancels the trader's resting orders; an immediate-or-cancel order for the whole position goes to the book inside the **bankruptcy price** (`bankruptcy_price`: the worst price at which NAV stays >= 0 after the taker fee, rounded the safe way, never below one tick; with NAV <= 0 the touch); what the book could not take is transferred at the trigger mark to the live traders holding the opposite position, pro rata (`_deleverage`, `_pro_rata`: whole contracts, larger remainder first, then lower ID). Forced fills and transfers are not counted in the trader's step counters, and ADL is not printed.
+- **Gradual** (`gradual_adl`): the account is frozen, each step closes `ceil(remaining / steps_left)` in the book inside a band recomputed from that step's NAV (`_close_slice`), ADL takes what is left on the last step, a trader whose NAV reaches zero meanwhile is closed in full, and one flattened by another's ADL is released. Slices run most distressed first.
+- **Cascade**: after each close-out every account is re-marked (keeping `prev_nav`), and the loop repeats, most distressed first, for up to `2 x traders` rounds. `off` only pulls the orders of bankrupt traders.
+- `mark_price2` is gym-CDA's `mark_price` (the midpoint of a two-sided book, else the last print, else a one-sided quote; `last` skips the midpoint and the quote), in half-ticks, 0 for none.
+- The state gym-CDA keeps on the account is `Liq` (steps left and the per-step counters), carried by the caller with the last print.
+
+Not in 3d: the call from the step (3f) and the per-event record (entry 38). Differences are entries 38 and 39 of the [register](parity_divergences.md).
+
+### How 3d is checked
+
+`test/test_liquidation_helper.py` runs real gym-CDA envs (6 traders, 25 random steps, 60 resting orders from every trader, cash cut so that traders breach the margin or go bankrupt) through `env.liquidate()` and through the JAX engine from the same state, in 6 configurations (`market_adl` at margins 0.3, 0.9 and 0.6 with a 25 bps taker fee, `gradual_adl` at two settings across several rounds, `off`) on 11 seeds each: afterwards every order of the book and its clock, the ledger fields of every account, the five liquidation counters and the last print are equal. Separate tests compare the mark price in six states of the book for both sources, the trigger and the bankruptcy price for random equity (with and without a touch, long and short, three fees), the pro rata split on 400 random positions, the trigger exactly at the margin, a trader at exactly zero equity, a gradual liquidation whose equity runs out or that is flattened, and a holder that is already out.
+
+Planted bugs, one at a time (measured): 32 of 32 failed the tests. Five survived the first tests (the trigger at the margin, a gradual close-out counted twice, zero equity, ADL to a trader already out, a flattened gradual liquidation not released) and each got a case.
+
+One difference the tests found in gym-CDA: its pro rata split rounds each share to 28 significant digits, so two holders whose remainders are exactly equal (1/34 and 18 x 18/34 - 9) are ordered by rounding noise, not by ID. The port breaks exact ties by ID, as gym-CDA's docstring says; the tests compare against gym-CDA with exact fractions and check that the two differ only on an exact tie (entry 39).
