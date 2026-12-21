@@ -35,6 +35,12 @@ def size_decrease(cash, hold, is_counter, value):
     )
 
 
+def init_is_counter(cash, hold, value):
+    """A trader's order filled against its own resting order: the reserve returns to cash and
+    nothing else moves (`init_is_counter_cash_transfer`)."""
+    return cash + value, hold - value
+
+
 def size_zero(cash, position_val, value):
     """A fill that closes the whole position: what the position was worth beyond the fill."""
     return cash + position_val - value

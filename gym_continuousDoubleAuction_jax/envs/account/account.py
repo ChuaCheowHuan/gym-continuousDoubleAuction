@@ -49,6 +49,7 @@ class Accounts(NamedTuple):
     fill_value_step: jax.Array  # signed, in money units
     order_step_placed: jax.Array
     num_rejected_step: jax.Array
+    num_unmatched_step: jax.Array  # a modify or cancel that found nothing to act on
 
 
 def reset(init_cash_units, maker_rate, taker_rate) -> Accounts:
@@ -78,6 +79,7 @@ def reset(init_cash_units, maker_rate, taker_rate) -> Accounts:
         fill_value_step=z,
         order_step_placed=z,
         num_rejected_step=z,
+        num_unmatched_step=z,
     )
 
 
@@ -181,6 +183,13 @@ def book_trade(accs: Accounts, idx, side, qty, price2, is_counter, fee_role) -> 
     )
 
 
+def self_trade(accs: Accounts, idx, value) -> Accounts:
+    """An order filled against the trader's own resting order (gym-CDA's
+    `init_is_counter_cash_transfer`): the reserve goes back to cash, nothing else moves."""
+    cash, hold = cash_processor.init_is_counter(accs.cash[idx], accs.cash_on_hold[idx], value)
+    return _set(accs, idx, cash=cash, cash_on_hold=hold)
+
+
 def escrow(accs: Accounts, idx, price, qty) -> Accounts:
     """An order of `qty` at `price` (ticks) rests: its notional moves from cash to hold."""
     value = jnp.asarray(price, _L) * jnp.asarray(qty, _L) * money.UNIT
@@ -215,4 +224,5 @@ def clear_step_counters(accs: Accounts) -> Accounts:
         fill_value_step=z,
         order_step_placed=z,
         num_rejected_step=z,
+        num_unmatched_step=z,
     )

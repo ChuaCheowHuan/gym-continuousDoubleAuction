@@ -280,3 +280,327 @@ def cancel_all_orders(book, accs, me):
     mask = _mine(book, ob.BID, me)[None, :] & jnp.array([[True], [False]])
     mask = mask | (_mine(book, ob.ASK, me)[None, :] & jnp.array([[False], [True]]))
     return _cancel_own(book, accs, me, mask)
+
+
+# ---------------------------------------------------------------------------------------------
+# Placing an order end to end (gym-CDA's `Trader.place_order`) and settling its trades
+# ---------------------------------------------------------------------------------------------
+
+from ..account import account as ja  # noqa: E402  (kept beside its first use)
+
+
+def _process_fills(accs, fills, me, side):
+    """Book the fills of an order `me` placed on `side`, in priority order: the resting party
+    first, then `me`, as gym-CDA's `_process_trades` does. A fill against `me`'s own resting order
+    only returns its reserve."""
+    order = jnp.argsort(jnp.where(fills.qty > 0, fills.rank, _BIG), stable=True)
+    opposite = 1 - side
+
+    def body(accs, i):
+        q = fills.qty[i].astype(_L)
+        price2 = fills.price[i].astype(_L) * 2
+        counter = fills.owner[i]
+
+        def book(accs):
+            accs = ja.book_trade(accs, counter, opposite, q, price2, 1, ja.MAKER)
+            return ja.book_trade(accs, me, side, q, price2, 0, ja.TAKER)
+
+        def own(accs):
+            return ja.self_trade(accs, me, q * price2 * HALF)
+
+        def fill(accs):
+            return jax.lax.cond(counter == me, own, book, accs)
+
+        return jax.lax.cond(q > 0, fill, lambda a: a, accs), None
+
+    return jax.lax.scan(body, accs, order)[0]
+
+
+def place_order(
+    book,
+    accs,
+    me,
+    otype,
+    side,
+    size,
+    price,
+    slot,
+    allow_multiple,
+    last_price2,
+    rule=ob.FIFO,
+    liquidation_steps_left=0,
+):
+    """`me` places an order: gym-CDA's `Trader.place_order`. Returns (book, accs, fills, resting).
+
+    A modify with nothing to modify counts as unmatched; an order the cash check refuses counts as
+    rejected and changes nothing else. Otherwise the trader's own crossing orders on the other side
+    are cancelled, then the order is placed (a market order matches; a limit order matches, or
+    replaces the order at its price, or rests; a modify replaces the order it is aimed at; a cancel
+    removes it, or every order on the side for slot 0), its fills are booked for both parties, and
+    what is left resting is escrowed. `price` is in ticks, `last_price2` the last print in
+    half-ticks (0 if none).
+    """
+    otype, side, size, price, slot = (
+        jnp.asarray(x, jnp.int32) for x in (otype, side, size, price, slot)
+    )
+    market = otype == MARKET
+    price2 = price.astype(_L) * 2
+    rep_oid, _, _ = replaced_order(book, me, otype, side, price, slot, allow_multiple)
+    acts = can_act(accs, me, liquidation_steps_left)
+    nothing_to_modify = (otype == MODIFY) & acts & (rep_oid == 0)
+    approved = order_approved(
+        book,
+        accs,
+        me,
+        otype,
+        side,
+        size,
+        price2,
+        market,
+        slot,
+        allow_multiple,
+        last_price2,
+        liquidation_steps_left,
+    )
+    zero_fills, no_rest = ob._no_fills(book), ob.Resting(jnp.int32(0), jnp.int32(0))
+
+    def refuse(_):
+        bump = (jnp.arange(accs.cash.shape[0]) == me).astype(_L)
+        refused = accs._replace(
+            num_unmatched_step=accs.num_unmatched_step + bump * nothing_to_modify,
+            num_rejected_step=accs.num_rejected_step + bump * (~nothing_to_modify),
+        )
+        return book, refused, zero_fills, no_rest
+
+    def place(_):
+        b, a, _n = prevent_self_match(book, accs, me, otype, side, price2, market)
+        a = a._replace(
+            order_step_placed=a.order_step_placed.at[me].set(
+                jnp.where((otype == LIMIT) | market, 1, a.order_step_placed[me])
+            )
+        )
+
+        def replace(args):
+            b, a, idx = args
+            a = ja.release(a, me, b.price[side, idx], b.qty[side, idx])
+            b, fills, rest = ob.modify_order(b, side, b.oid[side, idx], price, size, rule)
+            return b, a, fills, rest
+
+        def fresh(args):
+            b, a, _idx = args
+            b, fills, rest = ob.process_order(b, side, otype, price, size, me, rule)
+            return b, a, fills, rest
+
+        def unmatched(a):
+            return a._replace(num_unmatched_step=a.num_unmatched_step.at[me].add(1))
+
+        def limit(args):
+            b, a = args
+            idx, _oid, found = get_order_id(b, me, side, LIMIT, price, slot, allow_multiple)
+            return jax.lax.cond(found, replace, fresh, (b, a, idx))
+
+        def market_(args):
+            b, a = args
+            return fresh((b, a, 0))
+
+        def modify(args):
+            b, a = args
+            idx, _oid, found = get_order_id(b, me, side, MODIFY, price, slot, allow_multiple)
+
+            def miss(args):
+                b, a, _idx = args
+                return b, unmatched(a), zero_fills, no_rest
+
+            return jax.lax.cond(found, replace, miss, (b, a, idx))
+
+        def cancel(args):
+            b, a = args
+            idx, _oid, found = get_order_id(b, me, side, CANCEL, price, slot, allow_multiple)
+            mine = _mine(b, side, me)
+            sides = jnp.arange(2)[:, None] == side
+            all_own = sides & mine[None, :]
+            one = sides & (jnp.arange(b.qty.shape[1])[None, :] == idx) & found
+            mask = jnp.where(slot == 0, all_own, one)
+            b2, a2, n = _cancel_own(b, a, me, mask)
+            a2 = jax.lax.cond(n == 0, unmatched, lambda x: x, a2)
+            return b2, a2, zero_fills, no_rest
+
+        b, a, fills, rest = jax.lax.switch(otype, [limit, market_, modify, cancel], (b, a))
+        a = _process_fills(a, fills, me, side)
+        a = jax.lax.cond(rest.oid > 0, lambda x: ja.escrow(x, me, price, rest.qty), lambda x: x, a)
+        return b, a, fills, rest
+
+    return jax.lax.cond(nothing_to_modify | ~approved, refuse, place, None)
+
+
+def place_order_batched(
+    book,
+    accs,
+    batch,
+    me,
+    otype,
+    side,
+    size,
+    price,
+    slot,
+    allow_multiple,
+    last_price2,
+    liquidation_steps_left=0,
+):
+    """`place_order` while a batch is open. Returns (book, accs, batch).
+
+    The same checks and the same self-match prevention; then a market or limit order is queued
+    (a limit that replaces a resting order releases its reserve and re-enters the queue, or is
+    changed in place if it keeps its price and does not raise its size), and a cancel acts on the
+    book at once. Nothing trades until `clear_batch`, so there are no fills to book here.
+    """
+    otype, side, size, price, slot = (
+        jnp.asarray(x, jnp.int32) for x in (otype, side, size, price, slot)
+    )
+    market = otype == MARKET
+    price2 = price.astype(_L) * 2
+    rep_oid, _, _ = replaced_order(book, me, otype, side, price, slot, allow_multiple)
+    acts = can_act(accs, me, liquidation_steps_left)
+    nothing_to_modify = (otype == MODIFY) & acts & (rep_oid == 0)
+    approved = order_approved(
+        book,
+        accs,
+        me,
+        otype,
+        side,
+        size,
+        price2,
+        market,
+        slot,
+        allow_multiple,
+        last_price2,
+        liquidation_steps_left,
+    )
+
+    def refuse(_):
+        bump = (jnp.arange(accs.cash.shape[0]) == me).astype(_L)
+        refused = accs._replace(
+            num_unmatched_step=accs.num_unmatched_step + bump * nothing_to_modify,
+            num_rejected_step=accs.num_rejected_step + bump * (~nothing_to_modify),
+        )
+        return book, refused, batch
+
+    def place(_):
+        b, a, _n = prevent_self_match(book, accs, me, otype, side, price2, market)
+        a = a._replace(
+            order_step_placed=a.order_step_placed.at[me].set(
+                jnp.where((otype == LIMIT) | market, 1, a.order_step_placed[me])
+            )
+        )
+
+        def replace(args):
+            b, a, q, idx = args
+            a = ja.release(a, me, b.price[side, idx], b.qty[side, idx])
+            oid = b.oid[side, idx]
+            in_place = (price == b.price[side, idx]) & (size <= b.qty[side, idx])
+            b, q = ob.queue_modify(b, q, side, oid, price, size)
+            a = jax.lax.cond(in_place, lambda x: ja.escrow(x, me, price, size), lambda x: x, a)
+            return b, a, q
+
+        def fresh(args):
+            b, a, q, _idx = args
+            b, q = ob.queue_order(b, q, side, otype, price, size, me)
+            return b, a, q
+
+        def unmatched(a):
+            return a._replace(num_unmatched_step=a.num_unmatched_step.at[me].add(1))
+
+        def limit(args):
+            b, a, q = args
+            idx, _oid, found = get_order_id(b, me, side, LIMIT, price, slot, allow_multiple)
+            return jax.lax.cond(found, replace, fresh, (b, a, q, idx))
+
+        def market_(args):
+            b, a, q = args
+            return fresh((b, a, q, 0))
+
+        def modify(args):
+            b, a, q = args
+            idx, _oid, found = get_order_id(b, me, side, MODIFY, price, slot, allow_multiple)
+
+            def miss(args):
+                b, a, q, _idx = args
+                return b, unmatched(a), q
+
+            return jax.lax.cond(found, replace, miss, (b, a, q, idx))
+
+        def cancel(args):
+            b, a, q = args
+            idx, _oid, found = get_order_id(b, me, side, CANCEL, price, slot, allow_multiple)
+            mine = _mine(b, side, me)
+            sides = jnp.arange(2)[:, None] == side
+            one = sides & (jnp.arange(b.qty.shape[1])[None, :] == idx) & found
+            mask = jnp.where(slot == 0, sides & mine[None, :], one)
+            b2, a2, n = _cancel_own(b, a, me, mask)
+            return b2, jax.lax.cond(n == 0, unmatched, lambda x: x, a2), q
+
+        return jax.lax.switch(otype, [limit, market_, modify, cancel], (b, a, batch))
+
+    return jax.lax.cond(nothing_to_modify | ~approved, refuse, place, None)
+
+
+def settle_batch(accs, batch, cleared):
+    """Book what `clear_batch` did, trader by trader in queue order (gym-CDA's
+    `settle_batch` over the results): each queued order's trades as the init party at the taker
+    fee; a resting counter party that was filled away from its limit has the difference rebased
+    between its cash and its hold, then is booked as the passive party at the maker fee; a counter
+    party that arrived in the same batch is booked as if it had initiated, at the maker fee; then
+    what is left of the queued order is escrowed. Orders turned away for want of cash count as
+    rejected. At most one queued order per trader, as the exchange allows.
+    """
+    t = cleared.trades
+    T, Q = t.qty.shape[0], batch.live.shape[0]
+    accs = accs._replace(
+        num_rejected_step=accs.num_rejected_step.at[batch.owner].add(
+            (cleared.unaffordable & batch.live).astype(_L)
+        )
+    )
+    valid = (t.qty > 0) & (t.recv >= 0)
+    ev_q = jnp.concatenate([jnp.where(valid, t.recv, _BIG), jnp.arange(Q, dtype=jnp.int32)])
+    ev_kind = jnp.concatenate([jnp.zeros(T, jnp.int32), jnp.ones(Q, jnp.int32)])
+    ev_i = jnp.concatenate([jnp.arange(T, dtype=jnp.int32), jnp.arange(Q, dtype=jnp.int32)])
+    order = jnp.lexsort((ev_i, ev_kind, ev_q))
+
+    def trade_event(accs, i):
+        buy_init = t.init_is_buy[i]
+        init_owner = jnp.where(buy_init, t.buy_owner[i], t.sell_owner[i])
+        counter_owner = jnp.where(buy_init, t.sell_owner[i], t.buy_owner[i])
+        counter_resting = jnp.where(buy_init, t.sell_resting[i], t.buy_resting[i])
+        limit2 = jnp.where(buy_init, t.sell_limit2[i], t.buy_limit2[i]).astype(_L)
+        init_side = jnp.where(buy_init, ob.BID, ob.ASK)
+        q, price2 = t.qty[i].astype(_L), t.price2[i].astype(_L)
+        accs = ja.book_trade(accs, init_owner, init_side, q, price2, 0, ja.TAKER)
+        rebase = jnp.where(counter_resting & (limit2 > 0), (price2 - limit2) * q * HALF, 0)
+        accs = accs._replace(
+            cash_on_hold=accs.cash_on_hold.at[counter_owner].add(rebase),
+            cash=accs.cash.at[counter_owner].add(-rebase),
+        )
+        return ja.book_trade(
+            accs, counter_owner, 1 - init_side, q, price2, counter_resting.astype(_L), ja.MAKER
+        )
+
+    def escrow_event(accs, q):
+        return jax.lax.cond(
+            cleared.rest_oid[q] > 0,
+            lambda a: ja.escrow(a, batch.owner[q], batch.price[q], cleared.rest_qty[q]),
+            lambda a: a,
+            accs,
+        )
+
+    def body(accs, e):
+        kind, i = ev_kind[e], ev_i[e]
+        is_trade = (kind == 0) & valid[jnp.minimum(i, T - 1)]
+        accs = jax.lax.cond(
+            is_trade, lambda a: trade_event(a, jnp.minimum(i, T - 1)), lambda a: a, accs
+        )
+        accs = jax.lax.cond(
+            kind == 1, lambda a: escrow_event(a, jnp.minimum(i, Q - 1)), lambda a: a, accs
+        )
+        return accs, None
+
+    return jax.lax.scan(body, accs, order)[0]
