@@ -209,5 +209,18 @@
     "_source": "gym_continuousDoubleAuction_jax/envs/exchg/exchg_helper.py",
     "_note": "book_capacity is how many resting orders each side of the JAX book can hold: the book is a fixed array, and the cost of a step grows with it (a step at 4,096 environments costs 157 ms at 256, 49 ms at 64, 32 ms at 32). Measured under random play over 1,024 environments and 256 steps, the most orders resting on one side were 13 with 4 agents, 19 with 8 and 27 with 16, and none was ever dropped at 64. An order that finds the side full is dropped and counted in the book's overflow. The exchange refuses a capacity below 4 per agent plus the quotes the background traders hold, so a bigger league has to raise it here.",
     "book_capacity": 64
+  },
+  "jax_ppo": {
+    "_source": "gym_continuousDoubleAuction_jax/train/ppo.py",
+    "_note": "The PPO settings gym-CDA leaves at RLlib's PPOConfig defaults, which the JAX trainer has to state because it does not use RLlib: clip_param (the surrogate's ratio clip), vf_clip_param (the squared value error is clipped at this), vf_loss_coeff, use_kl_loss with kl_coeff (the start value of the adaptive KL penalty's coefficient) and kl_target (the coefficient is multiplied by 1.5 when the mean KL of an update is above twice the target and by 0.5 when it is below half of it), adv_std_floor (the advantages of a batch are standardised by max(adv_std_floor, std)), adam_eps and grad_clip (null: no clipping; a number clips by global norm). The values are RLlib's, so a run with them is the run gym-CDA makes.",
+    "clip_param": 0.3,
+    "vf_clip_param": 10.0,
+    "vf_loss_coeff": 1.0,
+    "use_kl_loss": true,
+    "kl_coeff": 0.2,
+    "kl_target": 0.01,
+    "adv_std_floor": 0.0001,
+    "adam_eps": 1e-08,
+    "grad_clip": null
   }
 }
