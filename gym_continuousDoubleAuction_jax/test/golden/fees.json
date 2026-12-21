@@ -1,0 +1,3202 @@
+[
+ {
+  "price": "385",
+  "qty": "348",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0.5",
+  "fee": "165.40634880"
+ },
+ {
+  "price": "1917",
+  "qty": "483",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "2.5",
+  "fee": "0"
+ },
+ {
+  "price": "1594",
+  "qty": "136",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "2.5",
+  "fee": "21678.39783216"
+ },
+ {
+  "price": "1222",
+  "qty": "418",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0.00510796"
+ },
+ {
+  "price": "4176",
+  "qty": "141",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "0"
+ },
+ {
+  "price": "3522",
+  "qty": "96",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0.0001",
+  "fee": "0.00338112"
+ },
+ {
+  "price": "4324",
+  "qty": "356",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "2.5",
+  "fee": "153934.38460656"
+ },
+ {
+  "price": "4",
+  "qty": "291",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "0",
+  "fee": "0.1164"
+ },
+ {
+  "price": "581",
+  "qty": "329",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "2.5",
+  "fee": "47.78725"
+ },
+ {
+  "price": "4906",
+  "qty": "338",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "10",
+  "fee": "0"
+ },
+ {
+  "price": "666",
+  "qty": "460",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "999.9999",
+  "fee": "30635.99693640"
+ },
+ {
+  "price": "3069",
+  "qty": "142",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "10",
+  "fee": "435.7980"
+ },
+ {
+  "price": "3167",
+  "qty": "453",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0.0001",
+  "fee": "0.01434651"
+ },
+ {
+  "price": "4936",
+  "qty": "416",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "205.3376"
+ },
+ {
+  "price": "3078",
+  "qty": "284",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "0.5",
+  "fee": "-43.70760"
+ },
+ {
+  "price": "3378",
+  "qty": "141",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.5",
+  "fee": "47629.79523702"
+ },
+ {
+  "price": "4536",
+  "qty": "289",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "999.9999",
+  "fee": "131090.38689096"
+ },
+ {
+  "price": "1131",
+  "qty": "80",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "0",
+  "fee": "9.0480"
+ },
+ {
+  "price": "1828",
+  "qty": "437",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0",
+  "fee": "986.21097216"
+ },
+ {
+  "price": "2547",
+  "qty": "343",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "12.3456",
+  "fee": "87.3621"
+ },
+ {
+  "price": "4139",
+  "qty": "328",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "1",
+  "fee": "-67.87960"
+ },
+ {
+  "price": "1002",
+  "qty": "131",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0.5",
+  "fee": "0"
+ },
+ {
+  "price": "469",
+  "qty": "44",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0.0001",
+  "fee": "20.6360"
+ },
+ {
+  "price": "526",
+  "qty": "292",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "0.5",
+  "fee": "38.39800"
+ },
+ {
+  "price": "465",
+  "qty": "65",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "2.5",
+  "fee": "3.0225"
+ },
+ {
+  "price": "1616",
+  "qty": "193",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0.0001",
+  "fee": "0.00311888"
+ },
+ {
+  "price": "1",
+  "qty": "123",
+  "role": "taker",
+  "maker_bps": "10",
+  "taker_bps": "2.5",
+  "fee": "0.03075"
+ },
+ {
+  "price": "3006",
+  "qty": "417",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "10",
+  "fee": "1253.5020"
+ },
+ {
+  "price": "2400",
+  "qty": "490",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "2.5",
+  "fee": "0"
+ },
+ {
+  "price": "305",
+  "qty": "465",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "344",
+  "qty": "371",
+  "role": "taker",
+  "maker_bps": "10",
+  "taker_bps": "999.9999",
+  "fee": "12762.39872376"
+ },
+ {
+  "price": "2304",
+  "qty": "372",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0.0001",
+  "fee": "857.0880"
+ },
+ {
+  "price": "3995",
+  "qty": "281",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "999.9999",
+  "fee": "0"
+ },
+ {
+  "price": "755",
+  "qty": "270",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "718",
+  "qty": "318",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "1",
+  "fee": "22.8324"
+ },
+ {
+  "price": "2806",
+  "qty": "351",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "0.0001",
+  "fee": "246.22650"
+ },
+ {
+  "price": "4460",
+  "qty": "292",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.0001",
+  "fee": "0.01302320"
+ },
+ {
+  "price": "1251",
+  "qty": "236",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "10",
+  "fee": "73.80900"
+ },
+ {
+  "price": "4325",
+  "qty": "98",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0"
+ },
+ {
+  "price": "2751",
+  "qty": "168",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.5",
+  "fee": "23.10840"
+ },
+ {
+  "price": "3570",
+  "qty": "410",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "0.0001",
+  "fee": "0.01463700"
+ },
+ {
+  "price": "1119",
+  "qty": "177",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "12.3456",
+  "fee": "244.52065728"
+ },
+ {
+  "price": "4728",
+  "qty": "153",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "12.3456",
+  "fee": "0"
+ },
+ {
+  "price": "3987",
+  "qty": "475",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "189.3825"
+ },
+ {
+  "price": "3816",
+  "qty": "20",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "0.5",
+  "fee": "3.81600"
+ },
+ {
+  "price": "1602",
+  "qty": "237",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "0.0001",
+  "fee": "0.00379674"
+ },
+ {
+  "price": "3084",
+  "qty": "186",
+  "role": "taker",
+  "maker_bps": "10",
+  "taker_bps": "12.3456",
+  "fee": "708.17324544"
+ },
+ {
+  "price": "4024",
+  "qty": "417",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "10",
+  "fee": "167800.78321992"
+ },
+ {
+  "price": "1491",
+  "qty": "492",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "436",
+  "qty": "170",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "4273",
+  "qty": "34",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "1",
+  "fee": "14.5282"
+ },
+ {
+  "price": "4614",
+  "qty": "289",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "1",
+  "fee": "133.3446"
+ },
+ {
+  "price": "4618",
+  "qty": "354",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "2154",
+  "qty": "289",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "0.5",
+  "fee": "31.12530"
+ },
+ {
+  "price": "2475",
+  "qty": "321",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "12.3456",
+  "fee": "198.61875"
+ },
+ {
+  "price": "3347",
+  "qty": "437",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "2.5",
+  "fee": "146.2639"
+ },
+ {
+  "price": "3405",
+  "qty": "402",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "10",
+  "fee": "1368.8100"
+ },
+ {
+  "price": "2954",
+  "qty": "89",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "2.5",
+  "fee": "13.14530"
+ },
+ {
+  "price": "2577",
+  "qty": "85",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "12.3456",
+  "fee": "10.95225"
+ },
+ {
+  "price": "4826",
+  "qty": "500",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "999.9999",
+  "fee": "0.02413000"
+ },
+ {
+  "price": "1992",
+  "qty": "104",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "999.9999",
+  "fee": "20716.79792832"
+ },
+ {
+  "price": "4647",
+  "qty": "352",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "10",
+  "fee": "1635.7440"
+ },
+ {
+  "price": "200",
+  "qty": "441",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "12.3456",
+  "fee": "108.88819200"
+ },
+ {
+  "price": "1003",
+  "qty": "299",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "2.5",
+  "fee": "-14.99485"
+ },
+ {
+  "price": "2680",
+  "qty": "261",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "0.5",
+  "fee": "34.97400"
+ },
+ {
+  "price": "4419",
+  "qty": "297",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "12.3456",
+  "fee": "131244.28687557"
+ },
+ {
+  "price": "764",
+  "qty": "431",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "12.3456",
+  "fee": "0.00329284"
+ },
+ {
+  "price": "771",
+  "qty": "498",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "2.5",
+  "fee": "474.01918848"
+ },
+ {
+  "price": "2756",
+  "qty": "303",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "1",
+  "fee": "83.5068"
+ },
+ {
+  "price": "2762",
+  "qty": "494",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "2.5",
+  "fee": "0.01364428"
+ },
+ {
+  "price": "887",
+  "qty": "487",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "0"
+ },
+ {
+  "price": "39",
+  "qty": "107",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0.5",
+  "fee": "0.20865"
+ },
+ {
+  "price": "4463",
+  "qty": "330",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "10",
+  "fee": "1472.7900"
+ },
+ {
+  "price": "1978",
+  "qty": "220",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "0.0001",
+  "fee": "0.00435160"
+ },
+ {
+  "price": "1076",
+  "qty": "137",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "2.5",
+  "fee": "181.98895872"
+ },
+ {
+  "price": "2777",
+  "qty": "281",
+  "role": "taker",
+  "maker_bps": "-2.5",
+  "taker_bps": "999.9999",
+  "fee": "78033.69219663"
+ },
+ {
+  "price": "1257",
+  "qty": "65",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "1",
+  "fee": "-4.08525"
+ },
+ {
+  "price": "975",
+  "qty": "272",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.5",
+  "fee": "13.26000"
+ },
+ {
+  "price": "301",
+  "qty": "384",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0.00115584"
+ },
+ {
+  "price": "4828",
+  "qty": "274",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0",
+  "fee": "1633.16485632"
+ },
+ {
+  "price": "4640",
+  "qty": "353",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0",
+  "fee": "0.01637920"
+ },
+ {
+  "price": "2856",
+  "qty": "459",
+  "role": "maker",
+  "maker_bps": "-2.5",
+  "taker_bps": "12.3456",
+  "fee": "-327.72600"
+ },
+ {
+  "price": "2405",
+  "qty": "80",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "0.5",
+  "fee": "9.62000"
+ },
+ {
+  "price": "4302",
+  "qty": "151",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "999.9999",
+  "fee": "0.00649602"
+ },
+ {
+  "price": "2365",
+  "qty": "109",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "999.9999",
+  "fee": "0.00257785"
+ },
+ {
+  "price": "1653",
+  "qty": "386",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "12.3456",
+  "fee": "787.72088448"
+ },
+ {
+  "price": "4438",
+  "qty": "117",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "0.5",
+  "fee": "25.96230"
+ },
+ {
+  "price": "578",
+  "qty": "337",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "2.5",
+  "fee": "19478.59805214"
+ },
+ {
+  "price": "2932",
+  "qty": "78",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "0.5",
+  "fee": "11.43480"
+ },
+ {
+  "price": "1207",
+  "qty": "224",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "10",
+  "fee": "270.3680"
+ },
+ {
+  "price": "3919",
+  "qty": "4",
+  "role": "maker",
+  "maker_bps": "-2.5",
+  "taker_bps": "12.3456",
+  "fee": "-3.91900"
+ },
+ {
+  "price": "4145",
+  "qty": "388",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "1426",
+  "qty": "258",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0"
+ },
+ {
+  "price": "1359",
+  "qty": "242",
+  "role": "taker",
+  "maker_bps": "-2.5",
+  "taker_bps": "2.5",
+  "fee": "82.21950"
+ },
+ {
+  "price": "1122",
+  "qty": "282",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "12.3456",
+  "fee": "31.6404"
+ },
+ {
+  "price": "657",
+  "qty": "33",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "2.5",
+  "fee": "21.6810"
+ },
+ {
+  "price": "51",
+  "qty": "94",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "0.4794"
+ },
+ {
+  "price": "1984",
+  "qty": "269",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "2.5",
+  "fee": "133.42400"
+ },
+ {
+  "price": "2117",
+  "qty": "65",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0.5",
+  "fee": "169.88162880"
+ },
+ {
+  "price": "4009",
+  "qty": "337",
+  "role": "taker",
+  "maker_bps": "-2.5",
+  "taker_bps": "2.5",
+  "fee": "337.75825"
+ },
+ {
+  "price": "2468",
+  "qty": "356",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "999.9999",
+  "fee": "87860.79121392"
+ },
+ {
+  "price": "1813",
+  "qty": "23",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "12.3456",
+  "fee": "-2.08495"
+ },
+ {
+  "price": "1583",
+  "qty": "491",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "2.5",
+  "fee": "-38.86265"
+ },
+ {
+  "price": "4184",
+  "qty": "494",
+  "role": "taker",
+  "maker_bps": "-2.5",
+  "taker_bps": "2.5",
+  "fee": "516.72400"
+ },
+ {
+  "price": "125",
+  "qty": "127",
+  "role": "taker",
+  "maker_bps": "-2.5",
+  "taker_bps": "999.9999",
+  "fee": "1587.49984125"
+ },
+ {
+  "price": "467",
+  "qty": "157",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "0.5",
+  "fee": "7.3319"
+ },
+ {
+  "price": "1193",
+  "qty": "73",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "644",
+  "qty": "193",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "10",
+  "fee": "12.4292"
+ },
+ {
+  "price": "2484",
+  "qty": "276",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "2.5",
+  "fee": "171.39600"
+ },
+ {
+  "price": "7",
+  "qty": "183",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "1",
+  "fee": "-0.06405"
+ },
+ {
+  "price": "3321",
+  "qty": "9",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "2.5",
+  "fee": "0"
+ },
+ {
+  "price": "4401",
+  "qty": "440",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "12.3456",
+  "fee": "0.01936440"
+ },
+ {
+  "price": "177",
+  "qty": "59",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0.0001",
+  "fee": "10.4430"
+ },
+ {
+  "price": "3171",
+  "qty": "117",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0.5",
+  "fee": "458.03040192"
+ },
+ {
+  "price": "329",
+  "qty": "274",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "12.3456",
+  "fee": "111.29064576"
+ },
+ {
+  "price": "4323",
+  "qty": "31",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "1",
+  "fee": "13.4013"
+ },
+ {
+  "price": "4149",
+  "qty": "231",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "2.5",
+  "fee": "239.60475"
+ },
+ {
+  "price": "60",
+  "qty": "409",
+  "role": "maker",
+  "maker_bps": "-2.5",
+  "taker_bps": "999.9999",
+  "fee": "-6.13500"
+ },
+ {
+  "price": "2720",
+  "qty": "49",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "2.5",
+  "fee": "13.3280"
+ },
+ {
+  "price": "243",
+  "qty": "441",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "10",
+  "fee": "107.1630"
+ },
+ {
+  "price": "1728",
+  "qty": "321",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "10",
+  "fee": "0"
+ },
+ {
+  "price": "3795",
+  "qty": "52",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "10",
+  "fee": "197.3400"
+ },
+ {
+  "price": "3485",
+  "qty": "27",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "12.3456",
+  "fee": "116.16592320"
+ },
+ {
+  "price": "1568",
+  "qty": "385",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "4438",
+  "qty": "59",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0.0001",
+  "fee": "323.25965952"
+ },
+ {
+  "price": "1380",
+  "qty": "93",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "12.3456",
+  "fee": "158.44343040"
+ },
+ {
+  "price": "1",
+  "qty": "306",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.5",
+  "fee": "0.01530"
+ },
+ {
+  "price": "2654",
+  "qty": "148",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "12.3456",
+  "fee": "484.92529152"
+ },
+ {
+  "price": "2168",
+  "qty": "76",
+  "role": "taker",
+  "maker_bps": "10",
+  "taker_bps": "0.5",
+  "fee": "8.23840"
+ },
+ {
+  "price": "1629",
+  "qty": "142",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "999.9999",
+  "fee": "23131.79768682"
+ },
+ {
+  "price": "3515",
+  "qty": "12",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "999.9999",
+  "fee": "4217.99957820"
+ },
+ {
+  "price": "4043",
+  "qty": "473",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "10",
+  "fee": "478.08475"
+ },
+ {
+  "price": "1339",
+  "qty": "468",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "12.3456",
+  "fee": "773.63949312"
+ },
+ {
+  "price": "2368",
+  "qty": "77",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "0.5",
+  "fee": "-9.11680"
+ },
+ {
+  "price": "1730",
+  "qty": "468",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "10",
+  "fee": "809.6400"
+ },
+ {
+  "price": "3034",
+  "qty": "38",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "999.9999",
+  "fee": "11529.19884708"
+ },
+ {
+  "price": "380",
+  "qty": "333",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "2330",
+  "qty": "498",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "0.5",
+  "fee": "116.0340"
+ },
+ {
+  "price": "4344",
+  "qty": "104",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "12.3456",
+  "fee": "557.74457856"
+ },
+ {
+  "price": "1898",
+  "qty": "487",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "10",
+  "fee": "92432.59075674"
+ },
+ {
+  "price": "356",
+  "qty": "4",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.5",
+  "fee": "142.39998576"
+ },
+ {
+  "price": "33",
+  "qty": "443",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "1.4619"
+ },
+ {
+  "price": "1395",
+  "qty": "112",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "10",
+  "fee": "156.2400"
+ },
+ {
+  "price": "2733",
+  "qty": "352",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "1",
+  "fee": "96.2016"
+ },
+ {
+  "price": "1604",
+  "qty": "104",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "10",
+  "fee": "205.94436096"
+ },
+ {
+  "price": "327",
+  "qty": "347",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "1",
+  "fee": "11.3469"
+ },
+ {
+  "price": "2042",
+  "qty": "111",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "0.0001",
+  "fee": "0.00226662"
+ },
+ {
+  "price": "2436",
+  "qty": "404",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "2.5",
+  "fee": "0.00984144"
+ },
+ {
+  "price": "1461",
+  "qty": "375",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "12.3456",
+  "fee": "547.8750"
+ },
+ {
+  "price": "3041",
+  "qty": "28",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "12.3456",
+  "fee": "105.12031488"
+ },
+ {
+  "price": "4354",
+  "qty": "372",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "10",
+  "fee": "404.92200"
+ },
+ {
+  "price": "4576",
+  "qty": "231",
+  "role": "taker",
+  "maker_bps": "-2.5",
+  "taker_bps": "10",
+  "fee": "1057.0560"
+ },
+ {
+  "price": "4547",
+  "qty": "132",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "2.5",
+  "fee": "150.05100"
+ },
+ {
+  "price": "3942",
+  "qty": "58",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "10",
+  "fee": "228.6360"
+ },
+ {
+  "price": "747",
+  "qty": "67",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "10",
+  "fee": "61.78849344"
+ },
+ {
+  "price": "905",
+  "qty": "185",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "0.0001",
+  "fee": "16.7425"
+ },
+ {
+  "price": "2000",
+  "qty": "78",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.5",
+  "fee": "7.80000"
+ },
+ {
+  "price": "4362",
+  "qty": "21",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "2.5",
+  "fee": "9.1602"
+ },
+ {
+  "price": "1835",
+  "qty": "467",
+  "role": "maker",
+  "maker_bps": "-2.5",
+  "taker_bps": "10",
+  "fee": "-214.23625"
+ },
+ {
+  "price": "339",
+  "qty": "368",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "10",
+  "fee": "124.7520"
+ },
+ {
+  "price": "3956",
+  "qty": "115",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0.00454940"
+ },
+ {
+  "price": "2569",
+  "qty": "44",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "10",
+  "fee": "113.0360"
+ },
+ {
+  "price": "2706",
+  "qty": "52",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "10",
+  "fee": "140.7120"
+ },
+ {
+  "price": "2318",
+  "qty": "242",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "1",
+  "fee": "140.23900"
+ },
+ {
+  "price": "1168",
+  "qty": "278",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "10",
+  "fee": "0.00324704"
+ },
+ {
+  "price": "3876",
+  "qty": "94",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "12.3456",
+  "fee": "449.80452864"
+ },
+ {
+  "price": "1622",
+  "qty": "301",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.0001",
+  "fee": "48822.19511778"
+ },
+ {
+  "price": "3184",
+  "qty": "137",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "12.3456",
+  "fee": "538.52494848"
+ },
+ {
+  "price": "3677",
+  "qty": "432",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0",
+  "fee": "0.01588464"
+ },
+ {
+  "price": "4424",
+  "qty": "236",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "10",
+  "fee": "1044.0640"
+ },
+ {
+  "price": "4045",
+  "qty": "268",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0.5",
+  "fee": "0"
+ },
+ {
+  "price": "4568",
+  "qty": "198",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "10",
+  "fee": "0"
+ },
+ {
+  "price": "4165",
+  "qty": "202",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "10",
+  "fee": "84.1330"
+ },
+ {
+  "price": "3326",
+  "qty": "125",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.0001",
+  "fee": "41574.99584250"
+ },
+ {
+  "price": "712",
+  "qty": "256",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "2.5",
+  "fee": "45.56800"
+ },
+ {
+  "price": "1783",
+  "qty": "69",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.5",
+  "fee": "6.15135"
+ },
+ {
+  "price": "3499",
+  "qty": "445",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "2.5",
+  "fee": "1557.0550"
+ },
+ {
+  "price": "4860",
+  "qty": "394",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "0.0001",
+  "fee": "191.4840"
+ },
+ {
+  "price": "4831",
+  "qty": "6",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "2.5",
+  "fee": "0"
+ },
+ {
+  "price": "1575",
+  "qty": "460",
+  "role": "taker",
+  "maker_bps": "10",
+  "taker_bps": "999.9999",
+  "fee": "72449.99275500"
+ },
+ {
+  "price": "1796",
+  "qty": "128",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0.0001",
+  "fee": "229.8880"
+ },
+ {
+  "price": "3095",
+  "qty": "442",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "1",
+  "fee": "136.7990"
+ },
+ {
+  "price": "3191",
+  "qty": "41",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "10",
+  "fee": "130.8310"
+ },
+ {
+  "price": "2386",
+  "qty": "438",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "2.5",
+  "fee": "104506.78954932"
+ },
+ {
+  "price": "39",
+  "qty": "177",
+  "role": "taker",
+  "maker_bps": "10",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "3129",
+  "qty": "54",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "0.0001",
+  "fee": "16.8966"
+ },
+ {
+  "price": "390",
+  "qty": "18",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "0.5",
+  "fee": "1.75500"
+ },
+ {
+  "price": "4952",
+  "qty": "413",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "12.3456",
+  "fee": "2524.89248256"
+ },
+ {
+  "price": "1773",
+  "qty": "20",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.0001",
+  "fee": "3545.99964540"
+ },
+ {
+  "price": "3825",
+  "qty": "214",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "12.3456",
+  "fee": "1010.54908800"
+ },
+ {
+  "price": "1131",
+  "qty": "139",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "12.3456",
+  "fee": "194.08394304"
+ },
+ {
+  "price": "840",
+  "qty": "467",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "12.3456",
+  "fee": "484.29319680"
+ },
+ {
+  "price": "3360",
+  "qty": "366",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "999.9999",
+  "fee": "122975.98770240"
+ },
+ {
+  "price": "4598",
+  "qty": "451",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "10",
+  "fee": "2073.6980"
+ },
+ {
+  "price": "2480",
+  "qty": "19",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "999.9999",
+  "fee": "0"
+ },
+ {
+  "price": "4686",
+  "qty": "409",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "1",
+  "fee": "-95.82870"
+ },
+ {
+  "price": "3804",
+  "qty": "171",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0.0001",
+  "fee": "650.4840"
+ },
+ {
+  "price": "552",
+  "qty": "197",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "12.3456",
+  "fee": "134.25099264"
+ },
+ {
+  "price": "4477",
+  "qty": "315",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "2.5",
+  "fee": "0.01410255"
+ },
+ {
+  "price": "4381",
+  "qty": "358",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "0",
+  "fee": "78.41990"
+ },
+ {
+  "price": "4653",
+  "qty": "359",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "167.0427"
+ },
+ {
+  "price": "1325",
+  "qty": "372",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "2871",
+  "qty": "385",
+  "role": "maker",
+  "maker_bps": "-2.5",
+  "taker_bps": "2.5",
+  "fee": "-276.33375"
+ },
+ {
+  "price": "4068",
+  "qty": "410",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "166.7880"
+ },
+ {
+  "price": "3865",
+  "qty": "246",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0.00950790"
+ },
+ {
+  "price": "4647",
+  "qty": "403",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0",
+  "fee": "0.01872741"
+ },
+ {
+  "price": "1971",
+  "qty": "4",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "1918",
+  "qty": "55",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "0.5",
+  "fee": "5.27450"
+ },
+ {
+  "price": "589",
+  "qty": "71",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "12.3456",
+  "fee": "51.62806464"
+ },
+ {
+  "price": "3813",
+  "qty": "247",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "795",
+  "qty": "264",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "12.3456",
+  "fee": "259.10945280"
+ },
+ {
+  "price": "1229",
+  "qty": "12",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "4745",
+  "qty": "177",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0.0001",
+  "fee": "0.00839865"
+ },
+ {
+  "price": "4242",
+  "qty": "416",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.0001",
+  "fee": "0.01764672"
+ },
+ {
+  "price": "4176",
+  "qty": "352",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "10",
+  "fee": "-73.49760"
+ },
+ {
+  "price": "982",
+  "qty": "14",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "10",
+  "fee": "-0.68740"
+ },
+ {
+  "price": "1132",
+  "qty": "130",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "0.0001",
+  "fee": "0.00147160"
+ },
+ {
+  "price": "4320",
+  "qty": "378",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0.0001",
+  "fee": "0.01632960"
+ },
+ {
+  "price": "3778",
+  "qty": "411",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "0.0001",
+  "fee": "77.63790"
+ },
+ {
+  "price": "597",
+  "qty": "52",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.0001",
+  "fee": "3104.39968956"
+ },
+ {
+  "price": "266",
+  "qty": "205",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "0.5",
+  "fee": "2.72650"
+ },
+ {
+  "price": "652",
+  "qty": "499",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "10",
+  "fee": "325.3480"
+ },
+ {
+  "price": "2123",
+  "qty": "485",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "10",
+  "fee": "1029.6550"
+ },
+ {
+  "price": "693",
+  "qty": "479",
+  "role": "taker",
+  "maker_bps": "-2.5",
+  "taker_bps": "10",
+  "fee": "331.9470"
+ },
+ {
+  "price": "2156",
+  "qty": "169",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "10",
+  "fee": "364.3640"
+ },
+ {
+  "price": "4490",
+  "qty": "430",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0.5",
+  "fee": "96.53500"
+ },
+ {
+  "price": "1276",
+  "qty": "275",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "12.3456",
+  "fee": "433.20710400"
+ },
+ {
+  "price": "43",
+  "qty": "358",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "2.5",
+  "fee": "1.5394"
+ },
+ {
+  "price": "2929",
+  "qty": "159",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.5",
+  "fee": "23.28555"
+ },
+ {
+  "price": "1496",
+  "qty": "153",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "999.9999",
+  "fee": "282.57596928"
+ },
+ {
+  "price": "3019",
+  "qty": "273",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "999.9999",
+  "fee": "41.20935"
+ },
+ {
+  "price": "663",
+  "qty": "335",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "999.9999",
+  "fee": "0.00222105"
+ },
+ {
+  "price": "3991",
+  "qty": "89",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "1",
+  "fee": "17.75995"
+ },
+ {
+  "price": "4533",
+  "qty": "131",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "2.5",
+  "fee": "-29.69115"
+ },
+ {
+  "price": "4234",
+  "qty": "84",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "0",
+  "fee": "35.5656"
+ },
+ {
+  "price": "1071",
+  "qty": "173",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "999.9999",
+  "fee": "18528.29814717"
+ },
+ {
+  "price": "767",
+  "qty": "47",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.5",
+  "fee": "3604.89963951"
+ },
+ {
+  "price": "2504",
+  "qty": "337",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "1",
+  "fee": "84.3848"
+ },
+ {
+  "price": "1454",
+  "qty": "189",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "12.3456",
+  "fee": "13.74030"
+ },
+ {
+  "price": "1778",
+  "qty": "208",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "1",
+  "fee": "456.56991744"
+ },
+ {
+  "price": "1621",
+  "qty": "497",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "12.3456",
+  "fee": "201.40925"
+ },
+ {
+  "price": "2046",
+  "qty": "469",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "10",
+  "fee": "959.5740"
+ },
+ {
+  "price": "675",
+  "qty": "38",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "2.5",
+  "fee": "6.41250"
+ },
+ {
+  "price": "2403",
+  "qty": "68",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "12.3456",
+  "fee": "201.73204224"
+ },
+ {
+  "price": "3360",
+  "qty": "105",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0"
+ },
+ {
+  "price": "3395",
+  "qty": "499",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0",
+  "fee": "0.01694105"
+ },
+ {
+  "price": "398",
+  "qty": "371",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "12.3456",
+  "fee": "182.29266048"
+ },
+ {
+  "price": "3574",
+  "qty": "331",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "1",
+  "fee": "295.74850"
+ },
+ {
+  "price": "1523",
+  "qty": "419",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "999.9999",
+  "fee": "31.90685"
+ },
+ {
+  "price": "3035",
+  "qty": "368",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "999.9999",
+  "fee": "111687.98883120"
+ },
+ {
+  "price": "2604",
+  "qty": "98",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "999.9999",
+  "fee": "25519.19744808"
+ },
+ {
+  "price": "2240",
+  "qty": "2",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "0.4480"
+ },
+ {
+  "price": "2910",
+  "qty": "461",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "2.5",
+  "fee": "335.37750"
+ },
+ {
+  "price": "1652",
+  "qty": "473",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "0",
+  "fee": "39.06980"
+ },
+ {
+  "price": "2898",
+  "qty": "151",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0",
+  "fee": "437.5980"
+ },
+ {
+  "price": "2221",
+  "qty": "391",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "1",
+  "fee": "86.8411"
+ },
+ {
+  "price": "2218",
+  "qty": "350",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0.0001",
+  "fee": "0.00776300"
+ },
+ {
+  "price": "910",
+  "qty": "478",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "0.5",
+  "fee": "21.74900"
+ },
+ {
+  "price": "1737",
+  "qty": "38",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "12.3456",
+  "fee": "81.48836736"
+ },
+ {
+  "price": "4925",
+  "qty": "413",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "10",
+  "fee": "203.4025"
+ },
+ {
+  "price": "3793",
+  "qty": "455",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "12.3456",
+  "fee": "0"
+ },
+ {
+  "price": "2873",
+  "qty": "134",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0"
+ },
+ {
+  "price": "3552",
+  "qty": "72",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "1",
+  "fee": "-12.78720"
+ },
+ {
+  "price": "4200",
+  "qty": "214",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "999.9999",
+  "fee": "44.94000"
+ },
+ {
+  "price": "1623",
+  "qty": "49",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0.0001",
+  "fee": "98.18085312"
+ },
+ {
+  "price": "2472",
+  "qty": "91",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "0"
+ },
+ {
+  "price": "4971",
+  "qty": "240",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "0.0001",
+  "fee": "0.01193040"
+ },
+ {
+  "price": "2910",
+  "qty": "40",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "0.0001",
+  "fee": "0.00116400"
+ },
+ {
+  "price": "4807",
+  "qty": "292",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "0",
+  "fee": "140.3644"
+ },
+ {
+  "price": "2842",
+  "qty": "35",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "2.5",
+  "fee": "9.9470"
+ },
+ {
+  "price": "3618",
+  "qty": "165",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "12.3456",
+  "fee": "-29.84850"
+ },
+ {
+  "price": "4548",
+  "qty": "269",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "2.5",
+  "fee": "305.85300"
+ },
+ {
+  "price": "294",
+  "qty": "59",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.5",
+  "fee": "1734.59982654"
+ },
+ {
+  "price": "3204",
+  "qty": "472",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "2.5",
+  "fee": "1512.2880"
+ },
+ {
+  "price": "3171",
+  "qty": "209",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "12.3456",
+  "fee": "0"
+ },
+ {
+  "price": "1478",
+  "qty": "215",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "999.9999",
+  "fee": "0.00317770"
+ },
+ {
+  "price": "4274",
+  "qty": "200",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0.5",
+  "fee": "0.00854800"
+ },
+ {
+  "price": "1963",
+  "qty": "333",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "10",
+  "fee": "0.00653679"
+ },
+ {
+  "price": "78",
+  "qty": "113",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "0.5",
+  "fee": "0.44070"
+ },
+ {
+  "price": "3625",
+  "qty": "82",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0.0001",
+  "fee": "366.97296000"
+ },
+ {
+  "price": "4702",
+  "qty": "492",
+  "role": "taker",
+  "maker_bps": "-2.5",
+  "taker_bps": "12.3456",
+  "fee": "2856.01135104"
+ },
+ {
+  "price": "3321",
+  "qty": "202",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "999.9999",
+  "fee": "0"
+ },
+ {
+  "price": "1073",
+  "qty": "493",
+  "role": "taker",
+  "maker_bps": "10",
+  "taker_bps": "12.3456",
+  "fee": "653.06865984"
+ },
+ {
+  "price": "4812",
+  "qty": "17",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0.5",
+  "fee": "0.00081804"
+ },
+ {
+  "price": "2496",
+  "qty": "150",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "10",
+  "fee": "37.4400"
+ },
+ {
+  "price": "2581",
+  "qty": "196",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "1675",
+  "qty": "266",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "10",
+  "fee": "445.5500"
+ },
+ {
+  "price": "1625",
+  "qty": "368",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "10",
+  "fee": "598.0000"
+ },
+ {
+  "price": "3471",
+  "qty": "238",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "82.6098"
+ },
+ {
+  "price": "407",
+  "qty": "31",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "10",
+  "fee": "12.6170"
+ },
+ {
+  "price": "1468",
+  "qty": "255",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0.0001",
+  "fee": "462.14519040"
+ },
+ {
+  "price": "126",
+  "qty": "45",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "12.3456",
+  "fee": "6.99995520"
+ },
+ {
+  "price": "4519",
+  "qty": "413",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "3243",
+  "qty": "38",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "2.5",
+  "fee": "12323.39876766"
+ },
+ {
+  "price": "185",
+  "qty": "490",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "999.9999",
+  "fee": "-4.53250"
+ },
+ {
+  "price": "32",
+  "qty": "241",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "12.3456",
+  "fee": "9.52092672"
+ },
+ {
+  "price": "1315",
+  "qty": "171",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "2.5",
+  "fee": "22486.49775135"
+ },
+ {
+  "price": "4621",
+  "qty": "388",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "12.3456",
+  "fee": "2213.50188288"
+ },
+ {
+  "price": "1617",
+  "qty": "89",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0.0001",
+  "fee": "177.66923328"
+ },
+ {
+  "price": "608",
+  "qty": "282",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "1",
+  "fee": "17.1456"
+ },
+ {
+  "price": "269",
+  "qty": "88",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0",
+  "fee": "23.6720"
+ },
+ {
+  "price": "549",
+  "qty": "382",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "1",
+  "fee": "20.9718"
+ },
+ {
+  "price": "762",
+  "qty": "36",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "2.5",
+  "fee": "0"
+ },
+ {
+  "price": "2981",
+  "qty": "241",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "1",
+  "fee": "71.8421"
+ },
+ {
+  "price": "4481",
+  "qty": "269",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "999.9999",
+  "fee": "120538.88794611"
+ },
+ {
+  "price": "290",
+  "qty": "25",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "999.9999",
+  "fee": "7.2500"
+ },
+ {
+  "price": "1867",
+  "qty": "92",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "1",
+  "fee": "17176.39828236"
+ },
+ {
+  "price": "51",
+  "qty": "420",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "2.5",
+  "fee": "0.00021420"
+ },
+ {
+  "price": "2790",
+  "qty": "422",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.0001",
+  "fee": "0.01177380"
+ },
+ {
+  "price": "2259",
+  "qty": "322",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "2.5",
+  "fee": "181.84950"
+ },
+ {
+  "price": "1678",
+  "qty": "465",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "2944",
+  "qty": "17",
+  "role": "taker",
+  "maker_bps": "0.5",
+  "taker_bps": "12.3456",
+  "fee": "61.78725888"
+ },
+ {
+  "price": "3400",
+  "qty": "444",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "3561",
+  "qty": "158",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "10",
+  "fee": "562.6380"
+ },
+ {
+  "price": "116",
+  "qty": "439",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "2.5",
+  "fee": "12.73100"
+ },
+ {
+  "price": "2480",
+  "qty": "318",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "12.3456",
+  "fee": "78.8640"
+ },
+ {
+  "price": "94",
+  "qty": "446",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "1",
+  "fee": "4.1924"
+ },
+ {
+  "price": "4831",
+  "qty": "21",
+  "role": "taker",
+  "maker_bps": "-2.5",
+  "taker_bps": "12.3456",
+  "fee": "125.24734656"
+ },
+ {
+  "price": "1815",
+  "qty": "393",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "999.9999",
+  "fee": "71329.49286705"
+ },
+ {
+  "price": "131",
+  "qty": "469",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "1",
+  "fee": "6143.89938561"
+ },
+ {
+  "price": "2403",
+  "qty": "442",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "10",
+  "fee": "1062.1260"
+ },
+ {
+  "price": "4356",
+  "qty": "404",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "2.5",
+  "fee": "439.95600"
+ },
+ {
+  "price": "739",
+  "qty": "294",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "10",
+  "fee": "-10.86330"
+ },
+ {
+  "price": "3479",
+  "qty": "195",
+  "role": "taker",
+  "maker_bps": "10",
+  "taker_bps": "10",
+  "fee": "678.4050"
+ },
+ {
+  "price": "2578",
+  "qty": "446",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.5",
+  "fee": "57.48940"
+ },
+ {
+  "price": "3371",
+  "qty": "128",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "10",
+  "fee": "431.4880"
+ },
+ {
+  "price": "1878",
+  "qty": "287",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0.5",
+  "fee": "0"
+ },
+ {
+  "price": "1109",
+  "qty": "416",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "0.0001",
+  "fee": "0.00461344"
+ },
+ {
+  "price": "3249",
+  "qty": "198",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "12.3456",
+  "fee": "794.19491712"
+ },
+ {
+  "price": "1830",
+  "qty": "51",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "10",
+  "fee": "93.3300"
+ },
+ {
+  "price": "4815",
+  "qty": "359",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "10",
+  "fee": "172858.48271415"
+ },
+ {
+  "price": "4241",
+  "qty": "159",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0",
+  "fee": "674.3190"
+ },
+ {
+  "price": "3882",
+  "qty": "76",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "12.3456",
+  "fee": "364.23470592"
+ },
+ {
+  "price": "4765",
+  "qty": "68",
+  "role": "taker",
+  "maker_bps": "-2.5",
+  "taker_bps": "10",
+  "fee": "324.0200"
+ },
+ {
+  "price": "4041",
+  "qty": "344",
+  "role": "taker",
+  "maker_bps": "-2.5",
+  "taker_bps": "999.9999",
+  "fee": "139010.38609896"
+ },
+ {
+  "price": "3346",
+  "qty": "183",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "2.5",
+  "fee": "153.07950"
+ },
+ {
+  "price": "2232",
+  "qty": "266",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "1",
+  "fee": "148.42800"
+ },
+ {
+  "price": "4776",
+  "qty": "283",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "2.5",
+  "fee": "337.90200"
+ },
+ {
+  "price": "2640",
+  "qty": "218",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "999.9999",
+  "fee": "143.88000"
+ },
+ {
+  "price": "503",
+  "qty": "46",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "999.9999",
+  "fee": "1.15690"
+ },
+ {
+  "price": "159",
+  "qty": "102",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "1",
+  "fee": "-0.81090"
+ },
+ {
+  "price": "2600",
+  "qty": "310",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0.00806000"
+ },
+ {
+  "price": "1714",
+  "qty": "88",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0.00150832"
+ },
+ {
+  "price": "2384",
+  "qty": "277",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "12.3456",
+  "fee": "165.09200"
+ },
+ {
+  "price": "3488",
+  "qty": "93",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "10",
+  "fee": "324.3840"
+ },
+ {
+  "price": "1806",
+  "qty": "160",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "3744",
+  "qty": "461",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0",
+  "fee": "2130.83080704"
+ },
+ {
+  "price": "2767",
+  "qty": "115",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "10",
+  "fee": "79.55125"
+ },
+ {
+  "price": "1135",
+  "qty": "468",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "999.9999",
+  "fee": "53117.99468820"
+ },
+ {
+  "price": "2879",
+  "qty": "240",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "999.9999",
+  "fee": "853.03157760"
+ },
+ {
+  "price": "283",
+  "qty": "25",
+  "role": "taker",
+  "maker_bps": "2.5",
+  "taker_bps": "10",
+  "fee": "7.0750"
+ },
+ {
+  "price": "1466",
+  "qty": "375",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0",
+  "fee": "549.7500"
+ },
+ {
+  "price": "590",
+  "qty": "323",
+  "role": "maker",
+  "maker_bps": "-0.5",
+  "taker_bps": "1",
+  "fee": "-9.52850"
+ },
+ {
+  "price": "1834",
+  "qty": "148",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "12.3456",
+  "fee": "335.09908992"
+ },
+ {
+  "price": "1053",
+  "qty": "487",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "2.5",
+  "fee": "25.64055"
+ },
+ {
+  "price": "1848",
+  "qty": "91",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "10",
+  "fee": "168.1680"
+ },
+ {
+  "price": "4243",
+  "qty": "455",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "12.3456",
+  "fee": "0"
+ },
+ {
+  "price": "4051",
+  "qty": "482",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "1",
+  "fee": "2410.57963392"
+ },
+ {
+  "price": "2351",
+  "qty": "336",
+  "role": "taker",
+  "maker_bps": "10",
+  "taker_bps": "1",
+  "fee": "78.9936"
+ },
+ {
+  "price": "1070",
+  "qty": "138",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0",
+  "fee": "147.6600"
+ },
+ {
+  "price": "1234",
+  "qty": "372",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "999.9999",
+  "fee": "45904.79540952"
+ },
+ {
+  "price": "209",
+  "qty": "201",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0.5",
+  "fee": "0"
+ },
+ {
+  "price": "4552",
+  "qty": "314",
+  "role": "taker",
+  "maker_bps": "10",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "3608",
+  "qty": "14",
+  "role": "maker",
+  "maker_bps": "2.5",
+  "taker_bps": "12.3456",
+  "fee": "12.62800"
+ },
+ {
+  "price": "1997",
+  "qty": "116",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "999.9999",
+  "fee": "231.6520"
+ },
+ {
+  "price": "2631",
+  "qty": "293",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "12.3456",
+  "fee": "770.8830"
+ },
+ {
+  "price": "3136",
+  "qty": "327",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "10",
+  "fee": "1266.00671232"
+ },
+ {
+  "price": "3133",
+  "qty": "268",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "4985",
+  "qty": "418",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "10",
+  "fee": "2083.7300"
+ },
+ {
+  "price": "1296",
+  "qty": "189",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "2.5",
+  "fee": "61.23600"
+ },
+ {
+  "price": "1640",
+  "qty": "403",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "2.5",
+  "fee": "165.23000"
+ },
+ {
+  "price": "4524",
+  "qty": "96",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "0.5",
+  "fee": "21.71520"
+ },
+ {
+  "price": "4111",
+  "qty": "119",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "12.3456",
+  "fee": "603.95786304"
+ },
+ {
+  "price": "389",
+  "qty": "380",
+  "role": "maker",
+  "maker_bps": "0.0001",
+  "taker_bps": "1",
+  "fee": "0.00147820"
+ },
+ {
+  "price": "3342",
+  "qty": "278",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ },
+ {
+  "price": "1369",
+  "qty": "21",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0.00028749"
+ },
+ {
+  "price": "4051",
+  "qty": "351",
+  "role": "taker",
+  "maker_bps": "12.3456",
+  "taker_bps": "12.3456",
+  "fee": "1755.42209856"
+ },
+ {
+  "price": "3467",
+  "qty": "430",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0",
+  "fee": "1490.8100"
+ },
+ {
+  "price": "1603",
+  "qty": "418",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "0",
+  "fee": "67.0054"
+ },
+ {
+  "price": "4454",
+  "qty": "116",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "12.3456",
+  "fee": "51.6664"
+ },
+ {
+  "price": "2922",
+  "qty": "200",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "1",
+  "fee": "58.4400"
+ },
+ {
+  "price": "4864",
+  "qty": "325",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "2.5",
+  "fee": "158079.98419200"
+ },
+ {
+  "price": "2685",
+  "qty": "33",
+  "role": "maker",
+  "maker_bps": "-2.5",
+  "taker_bps": "999.9999",
+  "fee": "-22.15125"
+ },
+ {
+  "price": "3431",
+  "qty": "218",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "1",
+  "fee": "74795.79252042"
+ },
+ {
+  "price": "3543",
+  "qty": "128",
+  "role": "taker",
+  "maker_bps": "0.0001",
+  "taker_bps": "10",
+  "fee": "453.5040"
+ },
+ {
+  "price": "4044",
+  "qty": "110",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "0.5",
+  "fee": "22.24200"
+ },
+ {
+  "price": "4031",
+  "qty": "332",
+  "role": "maker",
+  "maker_bps": "999.9999",
+  "taker_bps": "2.5",
+  "fee": "133829.18661708"
+ },
+ {
+  "price": "3496",
+  "qty": "302",
+  "role": "taker",
+  "maker_bps": "10",
+  "taker_bps": "2.5",
+  "fee": "263.94800"
+ },
+ {
+  "price": "4282",
+  "qty": "205",
+  "role": "taker",
+  "maker_bps": "-0.5",
+  "taker_bps": "12.3456",
+  "fee": "1083.70911360"
+ },
+ {
+  "price": "2397",
+  "qty": "85",
+  "role": "taker",
+  "maker_bps": "999.9999",
+  "taker_bps": "10",
+  "fee": "203.7450"
+ },
+ {
+  "price": "4661",
+  "qty": "69",
+  "role": "maker",
+  "maker_bps": "1",
+  "taker_bps": "0",
+  "fee": "32.1609"
+ },
+ {
+  "price": "180",
+  "qty": "158",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "10",
+  "fee": "28.4400"
+ },
+ {
+  "price": "2592",
+  "qty": "205",
+  "role": "maker",
+  "maker_bps": "10",
+  "taker_bps": "0",
+  "fee": "531.3600"
+ },
+ {
+  "price": "4160",
+  "qty": "284",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "2.5",
+  "fee": "0"
+ },
+ {
+  "price": "977",
+  "qty": "478",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "1",
+  "fee": "0"
+ },
+ {
+  "price": "3739",
+  "qty": "378",
+  "role": "maker",
+  "maker_bps": "0",
+  "taker_bps": "0.0001",
+  "fee": "0"
+ },
+ {
+  "price": "513",
+  "qty": "319",
+  "role": "maker",
+  "maker_bps": "0.5",
+  "taker_bps": "1",
+  "fee": "8.18235"
+ },
+ {
+  "price": "3083",
+  "qty": "441",
+  "role": "maker",
+  "maker_bps": "12.3456",
+  "taker_bps": "0.5",
+  "fee": "1678.51147968"
+ },
+ {
+  "price": "2208",
+  "qty": "496",
+  "role": "taker",
+  "maker_bps": "1",
+  "taker_bps": "2.5",
+  "fee": "273.79200"
+ },
+ {
+  "price": "4693",
+  "qty": "343",
+  "role": "taker",
+  "maker_bps": "0",
+  "taker_bps": "0",
+  "fee": "0"
+ }
+]
