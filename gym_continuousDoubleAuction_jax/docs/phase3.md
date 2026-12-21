@@ -5,7 +5,7 @@ Phase 3 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) is 
 | Part | gym-CDA file | Lines | State |
 | --- | --- | --- | --- |
 | 3a | `action_helper.py` | 570 | **done below** |
-| 3b | `state_helper.py` (the observation, the levels book mode) | 1,162 | **3b-i done below** (the public part); 3b-ii not started (the private part, the trade tape, the bounds, the levels mode) |
+| 3b | `state_helper.py` (the observation, the levels book mode) | 1,162 | **3b-i and 3b-ii done below** (the public part; the private block, the trade tape, the bounds); 3b-iii not started (the levels mode) |
 | 3c | `reward_helper.py`, `done_helper.py`, `terminal_value.py` | 510 | not started |
 | 3d | `liquidation_helper.py` | 492 | not started |
 | 3e | `info_helper.py`, `exogenous.py` | 628 | not started |
@@ -44,10 +44,27 @@ The package has 596 tests, all passing.
 
 The trades since the last frame are an argument, `StepTrades` (price, quantity, whether the buyer initiated), because the JAX book keeps no tape (entry 12). Prices are in price units, as gym-CDA's, and the arithmetic is float64 with the output cast to float32.
 
-Not in 3b-i, all 3b-ii: the private block (own orders, the account fields, the mask), the trade tape block (`trade_history`), the bounds the observation is clipped to, and the `levels` book mode. Differences are entries 32 and 33 of the [register](parity_divergences.md).
+Differences are entries 32 and 33 of the [register](parity_divergences.md). The private block, the tape and the bounds are 3b-ii, below.
 
 ### How 3b-i is checked
 
 `test/test_state_helper.py` runs a real gym-CDA env on random actions and wraps its `prep_next_state` and `reset_traders_agg_LOB` to record what each read (the book, the last price, the trades since the last frame, the frame history before) and what each produced (the frame history, the snapshot, the stacked observation, the mid, the reference price). The same inputs go through the JAX functions and every output must equal gym-CDA's: frames and snapshots to 1e-12, the float32 stack to 1e-6. Three seeds of 40 steps, the reset state, a hand-built book with 150 orders (more levels than the snapshot holds, several orders on one level), and a check that the layout and config equal gym-CDA's.
 
 Planted bugs, one at a time (measured): 12 of 13 failed the tests. The survivor divides the spread by the tick, which cannot differ while the tick is 1, the default; it is equivalent at the shipped config. The tests do not check a tick other than 1, since gym-CDA's own grid mode is exercised only at the default.
+
+## 3b-ii: the private block, the trade tape and the bounds
+
+Added to `state_helper.py`:
+- `private_state` is gym-CDA's `set_private_state`: 41 floats for one agent. The position through `tanh`, the account fields over the agent's starting NAV, the gap of its entry price to the mid, the time left, its own resting size at each of the `k_rows` levels from the reference price on each side (`own_book`), its order counts capped at 1, whether an order was refused last step, and the nine-entry action mask (3a's `action_mask`).
+- The trade tape (`trade_history` N, default 0): `ObsState` gains the last N prints (frame, signed size, price) and a count; `prep_next_state` appends the step's trades in order, keeping the newest N, and adds `trade_block` (newest first) to the public vector, as gym-CDA's `_trade_block`.
+- `bounds` gives the low and high of every entry of the full observation from the same config, and `observation` clips the public and private parts together and counts what the clip changed (`num_obs_clipped_step`).
+
+`from_config` takes a `trade_history` override and reads `position_scale`, the time-left horizon (the latest an episode can end) and `max_own_orders` from config.
+
+### How 3b-ii is checked
+
+Against a real gym-CDA env after every step (3 seeds' worth: 40 steps x 5 agents, with the refusal flag set by hand on some agents since gym-CDA clears it by the end of a step): the 41-float private block equals `set_private_state` to 1e-6. A hand-built book of 120 orders checks the own-book distances, the cap of the counts and a step past the horizon. The tape block is compared over 40 steps with `trade_history` 3 (so it fills and overflows), the bounds with N of 0 and 3 against the env's own `obs_low` and `obs_high`, and the clipping against `np.clip` including the count.
+
+Planted bugs, one at a time (measured): 19 of 19 failed the tests. Three survived the first version of the tests (no clamp on the time left, no cap on the counts, a wrong clip count) and each was killed by a test added for it.
+
+Not done: the `levels` book mode (3b-iii), which changes the snapshot, the frame normalisation, the own book and the price mapping of the action layer.

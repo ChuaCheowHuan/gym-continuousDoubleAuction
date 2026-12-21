@@ -11,8 +11,8 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 2b-i. Trader decisions | done ([phase2.md](docs/phase2.md)) |
 | 2b-ii. Placing and settling | done ([phase2.md](docs/phase2.md)) |
 | 3a. Action decoding | done ([phase3.md](docs/phase3.md)) |
-| 3b-i. The public observation (snapshot, frames, the stack) | done ([phase3.md](docs/phase3.md)) |
-| 3b-ii to 3f. The private observation, reward and bankruptcy, liquidation, info and exogenous traders, the step | not started |
+| 3b-i, 3b-ii. The observation: public part, private block, trade tape, bounds | done ([phase3.md](docs/phase3.md)) |
+| 3b-iii to 3f. The levels book mode, reward and bankruptcy, liquidation, info and exogenous traders, the step | not started |
 | 4. Env wrapper | not started |
 | 5. Training, a faithful port of the league | not started |
 | 6. Tooling and docs | not started |

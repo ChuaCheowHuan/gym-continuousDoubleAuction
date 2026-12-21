@@ -5606,3 +5606,14 @@ trading, and the observation carried order flow only as per-frame sums.
   frames and snapshots to 1e-12, the float32 stack to 1e-6. Twelve of thirteen planted bugs failed
   the tests (the thirteenth is equivalent at the default tick of 1). The divergence register has
   entries 32 and 33.
+
+## 177. The JAX port, Phase 3b-ii: the private observation, the trade tape and the bounds (2026-12-21)
+
+- `gym_continuousDoubleAuction_jax/envs/exchg/state_helper.py` gains `private_state` (the 41-float
+  block of one agent, with `own_book` and the action mask), the trade tape (`trade_history`,
+  `trade_block`), `bounds` and `observation` (the clip to the bounds, with its count). The `levels`
+  book mode moves to 3b-iii.
+- Equal to gym-CDA's `set_private_state` for every agent after each of 40 random steps, plus a
+  crowded hand-built book and a step past the horizon; the tape over 40 steps with the buffer
+  overflowing; the bounds for 0 and 3 prints. Nineteen of nineteen planted bugs failed the tests.
+  The divergence register has entries 34 and 35.

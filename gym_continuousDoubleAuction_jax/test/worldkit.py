@@ -362,5 +362,8 @@ def accs_from_gym(traders):
         cost_basis=arr("cost_basis", _u),
         net_position=arr("net_position", int),
         nav=arr("nav", _u),
+        max_nav=arr("max_nav", _u),
+        total_profit=arr("total_profit", _u),
+        num_unmatched_step=arr("num_unmatched_step", int),
         entry_vwap=jnp.array(vwap, jnp.int64),
     )
