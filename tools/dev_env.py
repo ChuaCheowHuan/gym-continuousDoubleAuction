@@ -6,15 +6,15 @@
     python tools/dev_env.py --recreate           # start from an empty venv
     python tools/dev_env.py --check-only         # verify an existing venv, install nothing
 
-It checks out the four fork submodules (LF, so they are byte-identical to the forks), creates
-the venv with this interpreter (Python 3.12), installs torch, the lock file without its torch
-line, then gym-CDA `[dev,plot]` and each package with its extras in one pip call, so pip resolves
-them together. Then it checks that every package imports from this checkout, `pip check`, and
-cda_rsi's evaluator freeze (which needs an LF checkout: `git config core.autocrlf false`).
+It creates the venv with this interpreter (Python 3.12), installs torch, the lock file without
+its torch line, then gym-CDA `[dev,plot]` and each package with its extras in one pip call, so
+pip resolves them together. Then it checks that every package imports from this checkout and
+runs `pip check`. There are no packages with extras to add at present (cda_selfplay has no
+pyproject.toml), so PACKAGE_EXTRAS is empty.
 
 pip runs with PIP_NO_CACHE_DIR (on Windows pip hung writing its HTTP cache, and only the env var
-reaches the pip that installs build dependencies) and git with core.autocrlf=false (the lejepa
-extra is a git checkout; cda_jepa checks its bytes). Needs only the standard library.
+reaches the pip that installs build dependencies) and git with core.autocrlf=false. Needs only
+the standard library.
 """
 
 from __future__ import annotations
@@ -33,12 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Every package under packages/ and the extras the full dev venv installs for it
 # (test_dev_env checks this matches the folder).
-PACKAGE_EXTRAS = {
-    "cda_jepa": "test,lejepa",
-    "cda_cbp": "dev",
-    "cda_disco_rl": "test",
-    "cda_rsi": "dev,live,calibrate",
-}
+PACKAGE_EXTRAS: dict[str, str] = {}
 
 # torch build -> (default version, index). cpu takes the version requirements-lock.txt pins (the
 # one place torch is pinned, as on CI); cu132 is the CUDA build verified on the GPU PC
@@ -52,8 +47,7 @@ IMPORT_CHECK = """
 import importlib, os, sys
 root = os.path.realpath(sys.argv[1])
 bad = []
-for m in ["gym_continuousDoubleAuction", "cda_jepa", "cda_cbp", "cda_discorl", "disco_rl",
-          "lop.utils.AdamGnT", "cda_rsi"]:
+for m in ["gym_continuousDoubleAuction"]:
     f = os.path.realpath(importlib.import_module(m).__file__)
     print(f"  {m:28s} {os.path.relpath(f, root) if f.startswith(root) else f}")
     if not f.startswith(root):
@@ -120,20 +114,10 @@ def check(py: Path) -> int:
     for title, argv, cwd in [
         ("imports", [str(py), "-c", IMPORT_CHECK, str(ROOT)], ROOT),
         ("pip check", [str(py), "-m", "pip", "check"], ROOT),
-        (
-            "cda_rsi's evaluator freeze",
-            [str(py), "-m", "cda_rsi.evaluator.freeze"],
-            ROOT / "packages" / "cda_rsi",
-        ),
     ]:
         print(f"\n{title}:", flush=True)
         if subprocess.run(argv, cwd=cwd, env=install_env(os.environ)).returncode:
             failed += 1
-            if title.startswith("cda_rsi"):
-                print(
-                    "  (a CRLF checkout changes the evaluator's bytes: run `git config "
-                    "core.autocrlf false`, then check out again)"
-                )
     print("\nall checks passed" if not failed else f"\n{failed} check(s) failed")
     return 1 if failed else 0
 
@@ -159,7 +143,6 @@ def main(argv: Optional[list[str]] = None) -> int:
             "supports only the minor version CI tests"
         )
 
-    run(["git", "-c", "core.autocrlf=false", "submodule", "update", "--init"])
     if args.recreate and env_dir.exists():
         print(f"removing {env_dir}", flush=True)
         shutil.rmtree(env_dir)

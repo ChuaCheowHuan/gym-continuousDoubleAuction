@@ -37,13 +37,10 @@ jobs:
           python-version: "3.12"
 
       - name: Ruff
-        # cda_cbp, cda_disco_rl and cda_rsi select no ruff rules: their standard is pyflakes,
-        # which is ruff's F, so they are held to that here as in their own workflows.
         run: |
           pip install ruff==0.17.4
           ruff format --check .
-          ruff check . --extend-exclude packages/cda_cbp,packages/cda_disco_rl,packages/cda_rsi
-          ruff check --select F packages/cda_cbp packages/cda_disco_rl packages/cda_rsi
+          ruff check .
 
   # cda_selfplay has no pyproject.toml yet, so no workflow of its own: its tests run here.
   selfplay:

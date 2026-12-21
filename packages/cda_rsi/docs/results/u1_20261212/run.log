@@ -1,7 +1,0 @@
-validation {"passed": true, "edge": 0.0004663648701894472, "no_harm": -3.551265878515733e-05}
-salt 11 {"passed": true, "edge_vs_passive": 0.00040323767745874825, "p_vs_passive": 0.0005575203266516683, "p_vs_random": 2.8746079617075604e-06, "no_harm": -5.5033610178768874e-05}
-salt 12 {"passed": true, "edge_vs_passive": 0.00026474911314575415, "p_vs_passive": 0.0029551152752536995, "p_vs_random": 2.0059980463367594e-06, "no_harm": -4.5543934317602175e-05}
-salt 13 {"passed": true, "edge_vs_passive": 0.0002688157884762491, "p_vs_passive": 0.001452834365184198, "p_vs_random": 1.5109241332526737e-06, "no_harm": -5.60059940894195e-05}
-salt 14 {"passed": false, "edge_vs_passive": 0.00029106506091769094, "p_vs_passive": 0.01312061048276053, "p_vs_random": 0.00034787544800029397, "no_harm": -3.99770117706624e-05}
-salt 15 {"passed": true, "edge_vs_passive": 0.00027828969002642454, "p_vs_passive": 0.003487461449535544, "p_vs_random": 4.3607267180293976e-07, "no_harm": -2.3526245706198095e-05}
-DONE FAIL

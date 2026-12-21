@@ -2,19 +2,13 @@
 """Run the CI of what a push changes, locally, before it is pushed (.githooks/pre-push).
 
 Areas and what triggers them (as the workflows' `paths` filters do; a change to gym-CDA's own
-code, setup.py, pyproject.toml, MANIFEST.in or config/, runs every package too):
+code, setup.py, pyproject.toml, MANIFEST.in or config/ runs every area):
   gym-cda       every push                                         .github/workflows/tests.yml
-  cda_jepa      packages/cda_jepa/, its workflow, .gitmodules      .github/workflows/cda_jepa.yml
-  cda_cbp       packages/cda_cbp/ or cda_jepa/, workflow, .gitmodules  .github/workflows/cda_cbp.yml
-  cda_disco_rl  packages/cda_disco_rl/, its workflow, .gitmodules  .github/workflows/cda_discorl.yml
-  cda_rsi       packages/cda_rsi/, the three packages it installs, .gitmodules
-                (no workflow: the checks of its CLAUDE.md rule 4)
 
 What is tested is the commit being pushed (HEAD for a manual run), checked out with its
 submodules in a clone under ~/.cache/gym-cda-local-ci/src (LOCAL_CI_HOME overrides), so
 uncommitted edits are not part of it. Each area has its own environment there, rebuilt when its
-install inputs change. Packages are tested against the gym-CDA of that commit; --ci-pins installs
-the gym-CDA ref each workflow pins instead.
+install inputs change. --ci-pins installs the gym-CDA ref an area's workflow pins, for areas that pin one.
 
 On Windows the checks run in WSL (LOCAL_CI_WSL_DISTRO, default Ubuntu), which is Linux like the
 CI runners, so Windows-only failures (POSIX paths, Linux sandboxing) do not block a push.
@@ -22,7 +16,7 @@ CI runners, so Windows-only failures (POSIX paths, Linux sandboxing) do not bloc
 
     python tools/local_ci.py              # what HEAD changes since origin/master
     python tools/local_ci.py --all        # every area
-    python tools/local_ci.py --only cda_rsi cda_cbp
+    python tools/local_ci.py --only gym-cda
     python tools/local_ci.py --list       # show the areas, run nothing
     python tools/local_ci.py --reinstall  # rebuild the environments first
 
@@ -171,105 +165,6 @@ AREAS: dict[str, Area] = {
                 ("Packaging: the wheel installs into a clean env", packaging),
             ],
             stamp_files=("setup.py", "pyproject.toml", "requirements.txt"),
-        ),
-        Area(
-            name="cda_jepa",
-            workdir="packages/cda_jepa",
-            triggers=_pkg("cda_jepa", ".github/workflows/cda_jepa.yml", ".gitmodules"),
-            submodules=(
-                "packages/cda_jepa/third_party/ijepa",
-                "packages/cda_jepa/third_party/lejepa",
-            ),
-            ci_ref=None,  # the workflow tests the gym-CDA of the commit only
-            install=[
-                PIP + ["--upgrade", "pip"],
-                PIP + TORCH,
-                PIP + ["{gym_cda}"],
-                PIP + [".[test,lejepa]"],
-            ],
-            steps=[
-                ("Lint", ["{py}", "-m", "ruff", "check", "."]),
-                ("Format", ["{py}", "-m", "ruff", "format", "--check", "."]),
-                ("Tests", ["{py}", "-m", "pytest", "-q"]),
-            ],
-            stamp_files=("packages/cda_jepa/pyproject.toml",),
-        ),
-        Area(
-            name="cda_cbp",
-            workdir="packages/cda_cbp",
-            triggers=_pkg(
-                "cda_cbp", "packages/cda_jepa/", ".github/workflows/cda_cbp.yml", ".gitmodules"
-            ),
-            submodules=("packages/cda_cbp/third_party/loss-of-plasticity",),
-            ci_ref="1e35ea0a1c2c04a2842f42a5ee9353ea35570489",
-            install=[
-                PIP + ["--upgrade", "pip"],
-                PIP + TORCH,
-                PIP + ["{gym_cda}"],
-                PIP + ["-e", ".[test,dev]"],
-                PIP + ["../cda_jepa"],
-            ],
-            steps=[
-                ("Format", ["{py}", "-m", "ruff", "format", "--check", "."]),
-                ("Pyflakes", ["{py}", "-m", "pyflakes", "cda_cbp", "tests"]),
-                ("Types", ["{py}", "-m", "mypy", "cda_cbp/cbp.py"]),
-                ("Tests", ["{py}", "-m", "pytest", "-q"]),
-            ],
-            stamp_files=("packages/cda_cbp/pyproject.toml", "packages/cda_jepa/pyproject.toml"),
-        ),
-        Area(
-            name="cda_disco_rl",
-            workdir="packages/cda_disco_rl",
-            triggers=_pkg("cda_disco_rl", ".github/workflows/cda_discorl.yml", ".gitmodules"),
-            submodules=("packages/cda_disco_rl/third_party/disco_rl",),
-            ci_ref="v2.3.0",
-            install=[
-                PIP + ["--upgrade", "pip"],
-                PIP + ["ruff==0.17.4", "pyflakes==4.1.0"],
-                PIP + TORCH,
-                PIP + ["{gym_cda}"],
-                PIP + [".[test]"],
-            ],
-            steps=[
-                ("Format", ["{py}", "-m", "ruff", "format", "--check", "."]),
-                ("Pyflakes", ["{py}", "-m", "pyflakes", "cda_discorl", "tests"]),
-                ("Tests", ["{py}", "-m", "pytest", "-q"]),
-            ],
-            stamp_files=("packages/cda_disco_rl/pyproject.toml",),
-        ),
-        Area(
-            name="cda_rsi",
-            workdir="packages/cda_rsi",
-            # it offers jepa, ppo_cbp and ppo_discorl, so its tests install all three packages
-            triggers=_pkg(
-                "cda_rsi",
-                "packages/cda_jepa/",
-                "packages/cda_cbp/",
-                "packages/cda_disco_rl/",
-                ".gitmodules",
-            ),
-            submodules=(
-                "packages/cda_cbp/third_party/loss-of-plasticity",
-                "packages/cda_disco_rl/third_party/disco_rl",
-            ),
-            install=[
-                PIP + ["--upgrade", "pip"],
-                PIP + TORCH,
-                PIP + ["{gym_cda}"],
-                PIP + ["-e", ".[dev]"],
-                PIP + ["../cda_jepa", "../cda_cbp", "../cda_disco_rl"],
-            ],
-            steps=[
-                ("Tests", ["{py}", "-m", "pytest", "-q"]),
-                ("Format", ["{py}", "-m", "ruff", "format", "--check", "."]),
-                ("Pyflakes", ["{py}", "-m", "pyflakes", "cda_rsi", "tests"]),
-            ],
-            stamp_files=(
-                "packages/cda_rsi/pyproject.toml",
-                "packages/cda_jepa/pyproject.toml",
-                "packages/cda_cbp/pyproject.toml",
-                "packages/cda_disco_rl/pyproject.toml",
-            ),
         ),
     ]
 }

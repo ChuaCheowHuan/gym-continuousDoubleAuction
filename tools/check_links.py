@@ -16,6 +16,11 @@ ROOT = (
     else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 )
 LINK = re.compile(r"\]\(([^)\s]+)\)")
+# History files record what was true when written (AGENTS.md rule 2), so they are not edited when a
+# package or a document is removed: a link from them into packages/, or to one of the documents
+# removed with those packages, that no longer exists is not a finding.
+HISTORY = ("docs/16_verification_log.md", "docs/17_changelog.md")
+REMOVED_DOCS = ("docs/22_jepa_integration.md", "docs/25_continual_backprop.md", "docs/packages.md")
 
 
 def slug(heading):
@@ -75,6 +80,11 @@ def main():
                     )
                     rel = Path(os.path.relpath(f, ROOT)).as_posix()  # the same output on every OS
                     if not os.path.exists(dest):
+                        gone = Path(os.path.relpath(dest, ROOT)).as_posix()
+                        if rel in HISTORY and (
+                            gone.startswith("packages/") or gone in REMOVED_DOCS
+                        ):
+                            continue
                         broken.append(f"{rel}:{i} missing {target}")
                     elif frag and dest.endswith(".md") and frag not in anchors(dest):
                         broken.append(f"{rel}:{i} anchor {target}")
