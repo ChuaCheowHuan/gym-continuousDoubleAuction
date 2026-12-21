@@ -67,7 +67,7 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 2b-ii. Placing an order end to end and settling a batch | **Done 2026-12-21** ([phase2.md](../../../gym_continuousDoubleAuction_jax/docs/phase2.md)): `place_order`, `place_order_batched` and `settle_batch`, equal to gym-CDA on 2,400 sequential orders and 252 batch rounds, with the accounts compared to the unit after every order |
 | 3a. Action decoding | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the five heads decoded to side, type, size, price and slot, the action mask, the arrival order, in the grid book mode |
 | 3b. The observation (`state_helper`, 1,162 lines), including the levels book mode | **3b-i and 3b-ii done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the public observation (snapshot, frames, the stack), the private block, the trade tape and the bounds, in the grid mode; 3b-iii (the levels mode) not started |
-| 3c. Reward, bankruptcy, terminal valuation | Not started |
+| 3c. Reward, bankruptcy, terminal valuation | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the six-term reward, the bankruptcy status with its cancels, the book and settlement valuations |
 | 3d. Liquidation | Not started |
 | 3e. The info dict, the exogenous traders | Not started |
 | 3f. The step: mark price, marking, the order of work in a step | Not started |

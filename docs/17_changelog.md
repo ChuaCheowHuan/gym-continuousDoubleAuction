@@ -5617,3 +5617,13 @@ trading, and the observation carried order flow only as per-frame sums.
   crowded hand-built book and a step past the horizon; the tape over 40 steps with the buffer
   overflowing; the bounds for 0 and 3 prints. Nineteen of nineteen planted bugs failed the tests.
   The divergence register has entries 34 and 35.
+
+## 178. The JAX port, Phase 3c: reward, bankruptcy and terminal valuation (2026-12-21)
+
+- `gym_continuousDoubleAuction_jax/envs/exchg/` gains `reward_helper.py` (the six-term reward and
+  the drawdown carried to the next step), `done_helper.py` (bankruptcy with its cancels, the
+  episode's end) and `terminal_value.py` (NAV against the book under both sharing rules, and the
+  settlement NAV).
+- Equal to gym-CDA's `RewardModel` (1e-12), `EpisodeStatus` and `terminal_value` (one money unit)
+  on real traders and books, including the cases the walk can meet. Twenty-nine of twenty-nine
+  planted bugs failed the tests. The divergence register has entries 36 and 37.
