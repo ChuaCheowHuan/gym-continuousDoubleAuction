@@ -1,6 +1,6 @@
 # Plan: a JAX version with gym-CDA's behavior and file structure
 
-Written 2026-12-21 by Claude Code at the owner's request. **Status: proposed, not started.** Nothing in this plan is built. The four decisions in section 6 are the owner's and are open. Marks: (read) = read from the code and docs on 2026-12-21; (inferred) = reasoning, not measured.
+Written 2026-12-21 by Claude Code at the owner's request. **Status: proposed, not started.** Nothing in this plan is built. The owner decided three of the four open questions on 2026-12-21 (section 8); the fourth, the money scale, has a proposed default that waits for the owner's yes. Marks: (read) = read from the code and docs on 2026-12-21; (inferred) = reasoning, not measured.
 
 The aim is a JAX implementation that behaves like gym-CDA and has the same folder and file layout, so that a reader who knows one can find their way in the other. The package this repository has today, `cda_selfplay`, is a different design: a market built for the research plan, with a hidden value, need traits and a three-head action. [stage1b.md](stage1b.md) sections 9 and 10 list the differences component by component.
 
@@ -12,7 +12,7 @@ The aim is a JAX implementation that behaves like gym-CDA and has the same folde
 
 ## 2. Target layout
 
-A new package, `gym_continuousDoubleAuction_jax/` (the name and place are decision 1), mirrors gym-CDA's tree (read: `envs/` 7,874 lines, `train/` about 15,000, 122 test files):
+A new top-level package, `gym_continuousDoubleAuction_jax/`, at the repository root beside `gym_continuousDoubleAuction/` (decided; the name is a working name), mirrors gym-CDA's tree (read: `envs/` 7,874 lines, `train/` about 15,000, 122 test files):
 
 | gym-CDA | JAX mirror | What exists today in `cda_selfplay` |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ A new package, `gym_continuousDoubleAuction_jax/` (the name and place are decisi
 | `envs/agent/trader.py` | `envs/agent/trader.py`: approval, escrow, self-match prevention | none |
 | `envs/exchg/` (action_helper, state_helper, reward_helper, liquidation_helper, done_helper, info_helper, exogenous, terminal_value, venue) | the same file names | inside `market.py` |
 | `envs/continuousDoubleAuction_env.py`, `settings.py`, `layout_version.py` | the same | `market.py`, `config.py` |
-| `config/*.json`, `config_loader.py` | the same files and keys, read the same way (AGENTS.md rule 1) | `config/core_market.json`, `config.py` |
+| `config/*.json`, `config_loader.py` | reads the same root `config/*.json` through the same rule, with no copy, so the defaults cannot drift; a JAX-only setting is a new key in those files (AGENTS.md rule 1) | `config/core_market.json`, `config.py` |
 | `train/` (algorithms, model and encoders, action_dist, action_mask, callbk league, checkpoint, evaluate, probe) | `train/` | `ppo.py`, `stage2.py` |
 | `visualize/`, `CDA_rand.py` | the same, reading the shared episode record | none |
 | `test/` | `test/`, one file for each gym-CDA file | `tests/` |
@@ -30,14 +30,14 @@ A new package, `gym_continuousDoubleAuction_jax/` (the name and place are decisi
 
 Each phase ends with its differential tests passing (section 4) before the next starts.
 
-1. **Phase 0: decisions and scaffold.** The package, the config loader, the money representation, and the test harness with golden fixtures generated once from gym-CDA.
+1. **Phase 0: scaffold.** The package, the config loader, the money representation (section 8, decision 2), and the test harness with golden fixtures generated once from gym-CDA. Money is `int64`, so the money arrays need JAX's 64-bit mode; measuring what that costs on the GPU is a Phase 0 task, and the divergence register (section 7) is created here.
 2. **Phase 1: order book.** Extend the existing book with modify (cancel, then reprocess), cancel by owner and by slot, the own-book view, batch clearing, the multiple-orders-per-level flag, FIFO and pro-rata. `test_jax_book.py` is the model.
 3. **Phase 2: account and trader.** Escrow and cash on hold, cost basis, `entry_vwap`, realised P&L, maker and taker fees, order approval (`can_pay_at_clearing`), self-match prevention, and mark to market.
 4. **Phase 3: exchange.** Arrival order, the five-head action decode, the observation (233 floats in `grid` mode, 305 in `levels`, history frames and the 41-float private block), the six reward terms, bankruptcy per trader, `market_adl` and `gradual_adl` liquidation, the `terminal_valuation` modes, the info dict, and the exogenous traders.
 5. **Phase 4: env wrapper.** `reset`, `step`, auto-reset, `vmap` batching, the horizon draw, and a `CDA_rand` equivalent as the smoke run.
-6. **Phase 5: training.** PPO, the action distribution and mask, the encoders; then league self-play, champions, checkpoints and the episode-record writer.
+6. **Phase 5: training, a faithful port of the league.** PPO, the action distribution and mask, the encoders; then league self-play (trainable policies, frozen baselines, champion promotion with its guards and cooldown), checkpoints with the layout stamp, and the episode-record writer. RLlib-only features are not ported by default (section 7).
 7. **Phase 6: tooling and docs.** `visualize` and the probes read the shared episode-record format; docs mirror gym-CDA's numbered documents.
-8. **Phase 7: the research layer.** The hidden value, signals, need traits, and the K1 and Stage 2 machinery return as optional config layers over the new engine, off by default, so the default behavior is gym-CDA's.
+8. **Phase 7: the research layer (decided).** The current `cda_selfplay` market is kept, and rebuilt as optional config layers over the new engine: the hidden value, signals, need traits, the three-head action, and the K1 and Stage 2 machinery. They are off by default, so the default behavior is gym-CDA's.
 
 ## 4. How "the same behavior" is verified
 
@@ -55,9 +55,51 @@ Each phase ends with its differential tests passing (section 4) before the next 
 - **RLlib-only features** (callbacks, the connector pipeline, checkpoint formats) have no JAX equivalent and need design, not translation.
 - **Evidence.** The Stage 1 and Stage 2 results rest on the current market. They are not affected while `cda_selfplay` stays, and they are not reproduced by the new package until Phase 7.
 
-## 6. Decisions for the owner
+## 6. What the plan does not promise
 
-1. **Location and name:** a new top-level package, or under `packages/`?
-2. **Money scale:** the integer unit for fees (gym-CDA stores rates as `Decimal` basis points, so the scale must cover them exactly).
-3. **The current research market** (`cda_selfplay`): keep it as the Phase 7 overlay, or retire it? Its evidence depends on it.
-4. **Training scope:** is Phase 5 a faithful port of the league, or only PPO plus champions?
+- **Bit-identical training.** Two PPO implementations on two numerical stacks will not produce the same weights. Section 1 says what is promised instead.
+- **Every RLlib feature.** See section 7.
+- **The Stage 1 and Stage 2 results.** They stay with `cda_selfplay` until Phase 7 reproduces them.
+
+## 7. Differences from gym-CDA: the divergence register
+
+**RLlib-only features are not ported unless they are needed, or a JAX alternative is more efficient.** Callbacks become plain hooks around the training loop; the connector pipeline is not needed, because observation and action transforms are pure functions; env runners and remote workers become `vmap` batching; the checkpoint format is the package's own (the layout stamp and `league_state.json` content are kept, so a stamp refuses a mismatched layout by name). Anything else RLlib supplies is added only when a need appears.
+
+**Every place the JAX version behaves differently from gym-CDA is recorded, with the reason.** A register, `docs/parity_divergences.md` in the new package, is created in Phase 0. Each phase adds its entries before it merges; an entry has:
+
+| Field | Content |
+| --- | --- |
+| Component | the gym-CDA file and its JAX counterpart |
+| gym-CDA behavior | what gym-CDA does |
+| JAX behavior | what the JAX version does instead |
+| Why | the reason: a JAX constraint, a feature not needed, or a more efficient alternative |
+| Effect | what a user or a result can notice, if anything |
+| Pinned by | the test that holds the difference in place, so it cannot widen unseen |
+| Status | open, accepted by the owner, or closed |
+
+A difference found by a differential test that is not in the register is a bug until it is entered or fixed. Differences expected now (inferred, to be confirmed by the tests):
+
+| Expected difference | Why |
+| --- | --- |
+| Random number streams differ from numpy's | JAX has its own generator; the differential tests pass the draws in, so the step itself is equal |
+| Integer division where gym-CDA's `Decimal` keeps 28 digits (pro-rata liquidation shares, ratios) | Money is integers; the rounding rule is written down and the gap is at most one money unit |
+| RLlib callbacks, connectors, env runners and the checkpoint format are replaced, not ported | Section 7's rule above |
+| GPU runs only under WSL2 | JAX's CUDA support on this machine |
+| Speed | Not a behavior, but recorded with its measurement (inferred 2 to 5 times slower than the benchmark) |
+
+## 8. Decisions
+
+| # | Question | Answer |
+| --- | --- | --- |
+| 1 | Location and name | **Decided 2026-12-21:** a new top-level package, `gym_continuousDoubleAuction_jax/` (working name) |
+| 2 | Money scale | **Proposed default, waiting for the owner:** see below |
+| 3 | The current research market (`cda_selfplay`) | **Decided 2026-12-21:** kept, as the Phase 7 overlays |
+| 4 | Training scope | **Decided 2026-12-21:** Phase 5 is a faithful port of the league |
+
+**Money scale.** The scale is the size of the smallest money unit the JAX version stores, so that money can be integers and equality with gym-CDA's `Decimal` is exact, not within a tolerance. gym-CDA's money is not all whole ticks: a fee is `notional x bps / 10^4` with the rate a decimal in the config, a mark at the book's midpoint is a half tick, and `terminal_haircut` is a fraction. The proposal (inferred) is to store money as `int64` counts of 10^-8 of a tick-contract:
+
+- this holds fee rates with up to four decimals in basis points exactly;
+- the largest value is about 9 x 10^10 tick-contracts against the default 10^6 of starting cash, about 10^5 times of headroom;
+- the config loader refuses, at load time, a fee rate with more decimals than the scale holds and any starting cash that could overflow.
+
+If the owner prefers another scale (for example 10^6, which holds two decimals of basis points), only the constant and that check change.

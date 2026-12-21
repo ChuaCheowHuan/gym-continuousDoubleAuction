@@ -49,7 +49,7 @@ Anything beyond the core enters only as an L3 research candidate, for a failure 
 | [docs/stage1a.md](docs/stage1a.md) | Stage 1a: where a gym-CDA run spends its time, the recommended run settings, the projected hours per stage, and decision 22's JAX trigger (not fired). Script: [scripts/profile_env.py](scripts/profile_env.py); numbers: [docs/stage1a_results.json](docs/stage1a_results.json) |
 | [docs/jax_benchmark.md](docs/jax_benchmark.md) | A separate JAX version of the market (an order book checked equal to gym-CDA's, an 8-agent market, PPO matched to gym-CDA's settings) and its speed against gym-CDA. Code: [jax_bench/](jax_bench/); tests: [tests/](tests/) |
 | [docs/stage1b.md](docs/stage1b.md) | Stage 1b part 1: the core market in JAX (`cda_selfplay/market.py`, its config `cda_selfplay/config/core_market.json`), the market checks and its speed |
-| [docs/parity_plan.md](docs/parity_plan.md) | A proposed plan for a JAX version with gym-CDA's behavior and file structure: the layout, seven phases, how equality is tested, the risks, and four open decisions. Not started |
+| [docs/parity_plan.md](docs/parity_plan.md) | A proposed plan for a JAX version with gym-CDA's behavior and file structure: the layout, seven phases, how equality is tested, the risks, the divergence register, and the owner's decisions (three made, the money scale proposed). Not started |
 
 ## What this package reuses
 

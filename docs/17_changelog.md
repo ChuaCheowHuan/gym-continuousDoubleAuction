@@ -5500,6 +5500,8 @@ trading, and the observation carried order flow only as per-frame sums.
 
 - Added `packages/cda_selfplay/docs/parity_plan.md`, linked from the package README: the target
   layout mirroring `envs/`, `config/`, `train/` and `test/`; seven phases; verification by
-  one-to-one differential tests against golden fixtures from gym-CDA; the risks; and four decisions
-  that are the owner's (location, money scale, the fate of the current research market, the
-  training scope). It is a proposal: no code was written and no behavior changed.
+  one-to-one differential tests against golden fixtures from gym-CDA; the risks; a divergence
+  register for every place the JAX version differs, with the reason; and the owner's decisions
+  (a new top-level package; the current research market kept as Phase 7 overlays; a faithful port
+  of the league; RLlib-only features not ported unless needed; the money scale proposed). It is a
+  proposal: no code was written and no behavior changed.
