@@ -12,6 +12,8 @@ from gym_continuousDoubleAuction.config_loader import (  # noqa: F401
     constants,
     env_default,
     env_defaults,
+    flat,
+    group,
     load,
     reload,
 )
