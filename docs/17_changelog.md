@@ -5663,3 +5663,14 @@ trading, and the observation carried order flow only as per-frame sums.
   bankruptcies. Twenty of twenty-six planted bugs failed the tests (the other six are equivalent
   or covered elsewhere). The divergence register has entries 43 to 45. Phase 3 is done except the
   `levels` book mode (3b-iii).
+
+## 182. The JAX port, Phase 4: the environment wrapper (2026-12-21)
+
+- `gym_continuousDoubleAuction_jax/envs/continuousDoubleAuction_env.py` is the configured
+  environment: `reset`, `step`, `step_auto` (a fresh episode when one ends, the last observation
+  kept), `sample_action`, batching under `vmap`, a scanned `rollout`. `envs/layout_version.py` is
+  gym-CDA's layout stamp, and `CDA_rand.py` the random-agent smoke run, with `--envs N`.
+- Checked against a real gym-CDA env: the layout stamp, the observation width, the action head
+  sizes, the horizon and the step an episode ends on; a batch of environments equals the same ones
+  run singly across the auto-reset; a rollout conserves money. Ten of twelve planted bugs failed
+  the tests (the two others are equivalent). The divergence register has entry 46.
