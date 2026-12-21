@@ -102,6 +102,45 @@ def test_a_branch_deleted_here_is_pruned_from_the_test_clone(local_ci, tmp_path,
     assert local_refs(src) == ["refs/local/heads/master"]
 
 
+def test_untracked_leftovers_are_cleaned_even_when_they_hold_a_nested_repo(
+    local_ci, tmp_path, monkeypatch
+):
+    """A commit that removes a package leaves its folder in the clone if the folder held a
+    submodule checkout: `git clean -fd` skips a directory that contains another repository, so
+    `ruff format --check .` then scanned the removed package's code."""
+
+    def git(*args, cwd):
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=cwd,
+            check=True,
+            capture_output=True,
+        )
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git("init", "-q", "-b", "master", cwd=repo)
+    (repo / "f").write_text("x")
+    git("add", "f", cwd=repo)
+    git("commit", "-q", "-m", "one", cwd=repo)
+    monkeypatch.setattr(local_ci, "ROOT", repo)
+    monkeypatch.setenv("LOCAL_CI_HOME", str(tmp_path / "home"))
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True
+    ).stdout.strip()
+
+    src = local_ci.prepare_source(head, [])
+    nested = src / "packages" / "gone" / "third_party" / "fork"
+    nested.mkdir(parents=True)
+    git("init", "-q", cwd=nested)  # a nested repository, as a submodule checkout is
+    (nested / "code.py").write_text("x = 1\n")
+    (src / "stray.txt").write_text("left by a run")
+
+    local_ci.prepare_source(head, [])
+    assert not (src / "packages" / "gone").exists()
+    assert not (src / "stray.txt").exists()
+
+
 def test_a_worktree_is_fetched_from_its_own_git_dir(local_ci, tmp_path):
     """#437: in WSL, git could not follow a Windows worktree's `gitdir: C:/...` line, so every
     push from a worktree failed. The clone fetches from that git dir, translated to WSL's
