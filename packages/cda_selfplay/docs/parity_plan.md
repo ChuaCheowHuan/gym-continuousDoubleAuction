@@ -62,7 +62,9 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 0. Scaffold | **Done 2026-12-21** ([phase0.md](../../../gym_continuousDoubleAuction_jax/docs/phase0.md)): the package, the money scale in config, integer fees equal to gym-CDA's, a golden-fixture harness, the divergence register, and the 64-bit cost |
 | 1a. Order book, the sequential engine | **Done 2026-12-21** ([phase1.md](../../../gym_continuousDoubleAuction_jax/docs/phase1.md)): process, cancel, modify, FIFO and pro-rata, the own-order ranking, equal to gym-CDA on 4,000 seeded operations and 600 stored ones |
 | 1b. Batch clearing | **Done 2026-12-21** ([phase1.md](../../../gym_continuousDoubleAuction_jax/docs/phase1.md)): the queue, the call auction with the affordability loop, the tick rule and the leftover rules, equal to gym-CDA on 240 seeded batches and 40 stored ones |
-| 2 to 7 | Not started |
+| 2a. The account ledger | **Done 2026-12-21** ([phase2.md](../../../gym_continuousDoubleAuction_jax/docs/phase2.md)): fills (open, add, reduce, close, flip), escrow and release, fees, marking and NAV, equal to gym-CDA to the unit on 2,400 seeded steps |
+| 2b. The trader (approval, self-match prevention, batch settlement) | Not started |
+| 3 to 7 | Not started |
 
 ## 7. What the plan does not promise
 
