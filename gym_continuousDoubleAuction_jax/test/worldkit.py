@@ -365,6 +365,8 @@ def accs_from_gym(traders):
         max_nav=arr("max_nav", _u),
         prev_nav=arr("prev_nav", _u),
         num_trades=arr("num_trades", int),
+        num_rejected_step=arr("num_rejected_step", int),
+        realised_pnl=arr("realised_pnl", _round_units),
         fill_qty_step=arr("fill_qty_step", int),
         fill_value_step=arr("fill_value_step", _u),
         order_step_placed=arr("order_step_placed", int),
