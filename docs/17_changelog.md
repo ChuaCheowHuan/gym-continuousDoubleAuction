@@ -5495,3 +5495,11 @@ trading, and the observation carried order flow only as per-frame sums.
 - `tools/local_ci.py` cleans its test clone with `git clean -ffd`: a single `-f` skips a directory that
   holds another repository, so the removed packages' submodule checkouts stayed in the clone and
   `ruff format --check .` failed on them. `test_local_ci.py` has 7 tests; the unit total is 2,220.
+
+## 168. A plan for a JAX version with gym-CDA's behavior and structure (2026-12-21)
+
+- Added `packages/cda_selfplay/docs/parity_plan.md`, linked from the package README: the target
+  layout mirroring `envs/`, `config/`, `train/` and `test/`; seven phases; verification by
+  one-to-one differential tests against golden fixtures from gym-CDA; the risks; and four decisions
+  that are the owner's (location, money scale, the fate of the current research market, the
+  training scope). It is a proposal: no code was written and no behavior changed.
