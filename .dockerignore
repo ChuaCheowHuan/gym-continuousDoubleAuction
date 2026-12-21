@@ -16,8 +16,7 @@
 results
 runs
 docs/research
-wt-option-b
-wt-stage0
+.worktree
 
 # Python build/run detritus.
 **/__pycache__
