@@ -81,3 +81,45 @@ def test_money_arrays_are_int64():
 
     x = jnp.asarray([money.to_units("1.5")], dtype=jnp.int64)
     assert x.dtype == jnp.int64 and int(x[0]) == 150_000_000
+
+
+FEE_PAIRS = [
+    ("0", "0"),
+    ("2.5", "5"),
+    ("-0.5", "5.25"),
+    ("-5", "5"),
+    ("-6", "5"),
+    ("0", "-1"),
+    ("1000", "0"),
+    ("1000.5", "0"),
+    ("0", "1001"),
+    ("-1000", "1000"),
+    ("nan", "1"),
+    ("inf", "1"),
+    ("1", "-inf"),
+    (True, "1"),
+    ("abc", "1"),
+    (None, "1"),
+]
+
+
+@pytest.mark.parametrize("maker, taker", FEE_PAIRS)
+def test_a_fee_schedule_is_refused_exactly_when_gym_cda_refuses_it(maker, taker):
+    from gym_continuousDoubleAuction.envs.account.account import validate_fee_rates
+
+    def refused(fn, m, t):
+        try:
+            fn(m, t)
+        except (ValueError, TypeError):
+            return True
+        return False
+
+    def as_gym(v):  # gym-CDA takes numbers, not strings: give it the same value as a number
+        try:
+            return Decimal(v) if isinstance(v, str) else v
+        except Exception:
+            return v
+
+    assert refused(money.validate_fee_rates, maker, taker) == refused(
+        validate_fee_rates, as_gym(maker), as_gym(taker)
+    )
