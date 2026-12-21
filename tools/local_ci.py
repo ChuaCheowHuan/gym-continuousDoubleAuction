@@ -328,7 +328,10 @@ def prepare_source(commit: str, areas: Sequence[str]) -> Path:
         cwd=src,
     )
     git("checkout", "--force", "--quiet", "--detach", commit, cwd=src)
-    git("clean", "-fdq", cwd=src)  # untracked files left by a run; ignored ones stay
+    # Untracked files left by a run; ignored ones stay. The second -f is what removes a directory
+    # that holds another repository: a removed package's submodule checkouts are left behind by a
+    # single -f, and `ruff format --check .` then scans the removed code.
+    git("clean", "-ffdq", cwd=src)
     subs = [p for a in areas for p in AREAS[a].submodules]
     if subs:
         git("submodule", "update", "--init", "--force", "--quiet", *subs, cwd=src)
