@@ -64,8 +64,8 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 1b. Batch clearing | **Done 2026-12-21** ([phase1.md](../../../gym_continuousDoubleAuction_jax/docs/phase1.md)): the queue, the call auction with the affordability loop, the tick rule and the leftover rules, equal to gym-CDA on 240 seeded batches and 40 stored ones |
 | 2a. The account ledger | **Done 2026-12-21** ([phase2.md](../../../gym_continuousDoubleAuction_jax/docs/phase2.md)): fills (open, add, reduce, close, flip), escrow and release, fees, marking and NAV, equal to gym-CDA to the unit on 2,400 seeded steps |
 | 2b-i. The trader's decisions | **Done 2026-12-21** ([phase2.md](../../../gym_continuousDoubleAuction_jax/docs/phase2.md)): the order choice, every term of the cash check, `order_approved`, the batch affordability rule, self-match prevention and cancel-all, equal to gym-CDA on 5 seeded worlds and 2 built ones |
-| 2b-ii. Placing an order end to end and settling a batch | Not started |
-| 3 to 7 | Not started |
+| 2b-ii. Placing an order end to end and settling a batch | **Done 2026-12-21** ([phase2.md](../../../gym_continuousDoubleAuction_jax/docs/phase2.md)): `place_order`, `place_order_batched` and `settle_batch`, equal to gym-CDA on 2,400 sequential orders and 252 batch rounds, with the accounts compared to the unit after every order |
+| 3 to 7 | Not started (Phase 2 is complete) |
 
 ## 7. What the plan does not promise
 
