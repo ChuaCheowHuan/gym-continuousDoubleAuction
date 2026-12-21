@@ -5569,3 +5569,18 @@ trading, and the observation carried order flow only as per-frame sums.
   failed the tests. The divergence register has entries 21 to 23. Placing an order end to end
   and settling a batch are 2b-ii.
 
+## 174. The JAX port, Phase 2b-ii: placing an order and settling a batch (2026-12-21)
+
+- `gym_continuousDoubleAuction_jax/envs/agent/trader.py` gains `place_order` (gym-CDA's
+  `Trader.place_order`: the checks, self-match prevention, the four order types, booking the fills
+  for both parties, escrowing what rests), `place_order_batched` (the same while a batch is open,
+  queueing instead of matching) and `settle_batch` (each queued order's trades in queue order, the
+  rebase of a counter party filled away from its limit, the maker fee for a same-batch counter
+  party, the escrow of the leftover, and the rejection count). `Accounts` gains
+  `num_unmatched_step`. Phase 2 is complete.
+- Equal to gym-CDA's traders on 12 seeded streams of 200 orders, five scripted sequences, 12 seeded
+  batch runs of 14 rounds and a coverage run, with every account field compared to the unit after
+  every order; the divergence register has entries 24 to 28. Fifteen of seventeen planted bugs
+  failed the tests (the two others are equivalent or unreachable, see phase2.md). The package has
+  587 tests.
+
