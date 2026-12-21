@@ -8,17 +8,20 @@ concatenated: that stack is the public observation every agent sees.
 Prices here are in price units (a tick count times the tick size), as gym-CDA's are, and the
 arithmetic is float64 with the output cast to float32, as gym-CDA's is. Only the `grid` book mode
 is ported (in it the book is laid out on a fixed grid of ticks around the reference price); the
-`levels` mode and the private part of the observation come later in Phase 3b.
+`levels` mode is Phase 3b-iii. The private block, the trade tape and the bounds are here too.
 """
 
 import math
 from typing import NamedTuple
 
 import jax
+import numpy as np
 import jax.numpy as jnp
 
 from ... import config_loader
+from ..account import money
 from ..orderbook import orderbook as ob
+from . import action_helper as ah
 
 _F = jnp.float64
 _BIG = jnp.int32(2**30)
@@ -43,6 +46,10 @@ class StateConfig(NamedTuple):
     limit_max_size: float
     log_mid_centre: float
     midpoint_fallback: float
+    position_scale: float
+    time_left_horizon: int
+    max_own_orders: int
+    trade_history: int
 
     @property
     def book_dim(self):
@@ -57,12 +64,26 @@ class StateConfig(NamedTuple):
         return 2 * self.cells + self.extra_dim
 
 
-def from_config(book_mode=None) -> StateConfig:
+def from_config(book_mode=None, trade_history=None) -> StateConfig:
     """The observation's settings from `config/`, refusing what is not ported."""
     mode = config_loader.env_default("book_mode") if book_mode is None else book_mode
     if mode != "grid":
         raise NotImplementedError(f"book_mode {mode!r}: only 'grid' is ported (register entry 30)")
     layout = config_loader.constants("observation_layout")
+    n_prints = (
+        config_loader.env_default("trade_history") if trade_history is None else trade_history
+    )
+    limit = int(layout["trade_history_max_length"])
+    if isinstance(n_prints, bool) or not 0 <= int(n_prints) <= limit:
+        raise ValueError(f"trade_history must be between 0 and {limit}; got {n_prints!r}")
+    scale = float(config_loader.env_default("position_scale"))
+    if scale <= 0:
+        raise ValueError(f"position_scale must be > 0; got {scale!r}")
+    horizon = (
+        config_loader.env_default("max_step_max")
+        if config_loader.env_default("episode_length_mode") == "random"
+        else config_loader.env_default("max_step")
+    )
     low = max(float(config_loader.env_default("initial_price_min")), 1e-12)
     high = max(float(config_loader.env_default("initial_price_max")), low)
     return StateConfig(
@@ -78,6 +99,10 @@ def from_config(book_mode=None) -> StateConfig:
         midpoint_fallback=float(
             config_loader.constant("price_anchor_fallbacks", "state_helper_midpoint")
         ),
+        position_scale=scale,
+        time_left_horizon=int(horizon),
+        max_own_orders=int(config_loader.constant("action_space", "max_own_orders")),
+        trade_history=int(n_prints),
     )
 
 
@@ -94,6 +119,10 @@ class ObsState(NamedTuple):
     raw: jax.Array  # float64 [book_dim], the latest snapshot (gym-CDA's `agg_LOB_raw`)
     prev_mid: jax.Array  # float64 scalar, the previous frame's mid (0 before any)
     frame_no: jax.Array  # int32 scalar
+    prints: (
+        jax.Array
+    )  # float64 [max(trade_history, 1), 3]: (frame, signed size, price), oldest first
+    n_prints: jax.Array  # int32 scalar: how many rows of `prints` are live (the first ones)
 
 
 def _levels(cfg: StateConfig, book, side):
@@ -227,6 +256,8 @@ def reset_state(cfg: StateConfig, book, last_price, trades: StepTrades) -> ObsSt
         raw=raw,
         prev_mid=frame[cfg.book_dim + M],
         frame_no=jnp.int32(0),
+        prints=jnp.zeros((max(cfg.trade_history, 1), 3), _F),
+        n_prints=jnp.int32(0),
     )
 
 
@@ -237,5 +268,168 @@ def prep_next_state(cfg: StateConfig, state: ObsState, book, last_price, trades:
     frame = make_frame(cfg, raw, last_price, state.prev_mid, trades)
     frames = jnp.concatenate([state.frames[1:], frame[None, :]], axis=0)
     m_t = frame[cfg.book_dim + M]
-    new = ObsState(frames, raw, m_t, state.frame_no + 1)
-    return new, stack(cfg, frames, m_t)
+    frame_no = state.frame_no + 1
+    prints, n_prints = state.prints, state.n_prints
+    if cfg.trade_history:
+        prints, n_prints = _push_prints(cfg, prints, n_prints, frame_no, trades)
+    new = ObsState(frames, raw, m_t, frame_no, prints, n_prints)
+    public = stack(cfg, frames, m_t)
+    if cfg.trade_history:
+        public = jnp.concatenate([public, trade_block(cfg, new, m_t)])
+    return new, public
+
+
+def _push_prints(cfg: StateConfig, prints, n_prints, frame_no, trades: StepTrades):
+    """Append the step's trades (in order) to the tape of recent prints, keeping the newest
+    `trade_history` of them (gym-CDA's `_prints` deque)."""
+    n = prints.shape[0]
+    valid_new = trades.qty > 0
+    sign = jnp.where(trades.buy, 1.0, -1.0)
+    new = jnp.stack(
+        [jnp.full(trades.qty.shape, frame_no, _F), sign * trades.qty, trades.price], axis=1
+    )
+    old_valid = jnp.arange(n) < n_prints
+    rows = jnp.concatenate([prints, new])
+    valid = jnp.concatenate([old_valid, valid_new])
+    rows = rows[jnp.argsort(~valid, stable=True)]  # live rows first, order kept
+    count = valid.sum().astype(jnp.int32)
+    start = jnp.maximum(count - n, 0)
+    kept = rows[jnp.minimum(start + jnp.arange(n), rows.shape[0] - 1)]
+    live = jnp.minimum(count, n)
+    return jnp.where((jnp.arange(n) < live)[:, None], kept, 0.0), live
+
+
+def trade_block(cfg: StateConfig, state: ObsState, m_t):
+    """The recent prints as the agent sees them, newest first: signed square-root size, price
+    relative to the mid in units of the book window, and log age (gym-CDA's `_trade_block`)."""
+    n = state.prints.shape[0]
+    window = cfg.tick * cfg.k_rows
+    idx = state.n_prints - 1 - jnp.arange(n)
+    row = state.prints[jnp.maximum(idx, 0)]
+    signed, price, frame = row[:, 1], row[:, 2], row[:, 0]
+    block = jnp.stack(
+        [
+            jnp.sign(signed) * jnp.sqrt(jnp.abs(signed) / cfg.limit_max_size),
+            (price - m_t) / window,
+            jnp.log1p(state.frame_no - frame),
+        ],
+        axis=1,
+    )
+    block = jnp.where((idx >= 0)[:, None], block, 0.0)
+    return block[: cfg.trade_history].reshape(-1)
+
+
+def own_book(cfg: StateConfig, book, me, reference):
+    """The agent's own resting size at each of the `k_rows` levels from the reference price, on
+    each side (square-rooted and scaled), and how many orders it has resting on each side."""
+    out, counts = [], []
+    for side, sign in ((ob.BID, -1.0), (ob.ASK, 1.0)):
+        mine = (book.owner[side] == me) & (book.qty[side] > 0)
+        d = jnp.rint(sign * (book.price[side].astype(_F) * cfg.tick - reference) / cfg.tick)
+        d = d.astype(jnp.int32)
+        ok = mine & (d >= 0) & (d < cfg.k_rows)
+        qty = (
+            jnp.zeros(cfg.k_rows, _F)
+            .at[jnp.where(ok, d, 0)]
+            .add(jnp.where(ok, book.qty[side].astype(_F), 0.0))
+        )
+        out.append(jnp.sqrt(qty / cfg.limit_max_size))
+        counts.append(mine.sum())
+    return out[0], out[1], counts[0], counts[1]
+
+
+def private_state(
+    cfg: StateConfig, acfg: ah.ActionConfig, book, accs, me, last_price, elapsed, allow_multiple
+):
+    """One agent's private block (gym-CDA's `set_private_state`): its position, account fields
+    over its starting NAV, the gap of its entry price to the mid, the time left, its own resting
+    size per level and order count, whether an order was refused last step, and the action mask.
+    `last_price` is in price units (0 for none); `elapsed` counts the steps taken."""
+    scale = accs.init_nav[me].astype(_F)
+    raw = snapshot(cfg, book)
+    mid = mid_price(cfg, raw, last_price)
+    reference = snap_to_tick(cfg, mid)
+    vwap = accs.entry_vwap[me].astype(_F) / money.UNIT * cfg.tick
+    vwap_vs_mid = jnp.where(vwap > 0, (mid - vwap) / mid, 0.0)
+    horizon = float(cfg.time_left_horizon)
+    left = jnp.maximum(0.0, 1.0 - jnp.asarray(elapsed, _F) / horizon) if horizon else 0.0
+    base = jnp.stack(
+        [
+            jnp.tanh(accs.net_position[me].astype(_F) / cfg.position_scale),
+            accs.position_val[me].astype(_F) / scale,
+            accs.cash[me].astype(_F) / scale,
+            accs.cash_on_hold[me].astype(_F) / scale,
+            accs.nav[me].astype(_F) / scale,
+            (accs.nav[me] - accs.max_nav[me]).astype(_F) / scale,
+            vwap_vs_mid,
+            accs.total_profit[me].astype(_F) / scale,
+            left,
+        ]
+    )
+    own_bid, own_ask, n_bid, n_ask = own_book(cfg, book, me, reference)
+    cap = float(cfg.max_own_orders)
+    tail = jnp.stack(
+        [
+            jnp.minimum(1.0, n_bid / cap),
+            jnp.minimum(1.0, n_ask / cap),
+            (accs.num_unmatched_step[me] > 0).astype(_F),
+        ]
+    )
+    last2 = jnp.rint(jnp.asarray(last_price, _F) / cfg.tick * 2).astype(jnp.int32)
+    ref_ticks = jnp.rint(reference / cfg.tick).astype(jnp.int32)
+    mask = ah.action_mask(acfg, book, accs, me, ref_ticks, last2, allow_multiple)
+    return jnp.concatenate([base, own_bid, own_ask, tail, mask.astype(_F)]).astype(jnp.float32)
+
+
+# --- the bounds the observation is clipped to ---------------------------------------------------
+
+_TAPE_FIELDS = ("print_size", "print_price", "print_age")
+_BASE_FIELDS = (
+    "position", "position_val", "cash", "cash_on_hold", "nav", "drawdown", "vwap_vs_mid",
+    "realised_pnl", "time_left",
+)  # fmt: skip
+
+
+def bounds(cfg: StateConfig):
+    """(low, high) for every entry of the full observation, as float32 numpy arrays: the snapshot
+    frames, the trade tape, then the private block (gym-CDA's `observation_bounds`)."""
+    spec = config_loader.constants("observation_bounds")
+
+    def pair(section, name):
+        low, high = spec[section][name]
+        if not low < high:
+            raise ValueError(
+                f"observation_bounds.{section}.{name} = {[low, high]} is not an interval"
+            )
+        return float(low), float(high)
+
+    book = [pair("book", r) for r in ("bid_size", "ask_size")]
+    extra = [pair("extra", f) for f in EXTRA_FIELDS]
+    snap_lo = np.concatenate([np.full(cfg.cells, lo) for lo, _ in book] + [[lo for lo, _ in extra]])
+    snap_hi = np.concatenate([np.full(cfg.cells, hi) for _, hi in book] + [[hi for _, hi in extra]])
+    tape = [pair("trade_history", f) for f in _TAPE_FIELDS]
+    private = (
+        [pair("private", f) for f in _BASE_FIELDS]
+        + [pair("private", "own_size")] * (2 * cfg.k_rows)
+        + [pair("private", "own_count")] * 2
+        + [pair("private", "unmatched_last_step")]
+        + [pair("private", "action_mask")] * 9
+    )
+    low = np.concatenate(
+        [np.tile(snap_lo, cfg.n_hist), np.tile([lo for lo, _ in tape], cfg.trade_history)]
+        + [[lo for lo, _ in private]]
+    )
+    high = np.concatenate(
+        [np.tile(snap_hi, cfg.n_hist), np.tile([hi for _, hi in tape], cfg.trade_history)]
+        + [[hi for _, hi in private]]
+    )
+    return low.astype(np.float32), high.astype(np.float32)
+
+
+def observation(cfg: StateConfig, public, private):
+    """One agent's observation: the public part and its private block, clipped to the bounds, and
+    how many entries the clip changed (gym-CDA's `set_next_state`, `num_obs_clipped_step`)."""
+    low, high = bounds(cfg)
+    obs = jnp.concatenate([public, private]).astype(jnp.float32)
+    clipped = jnp.clip(obs, jnp.asarray(low), jnp.asarray(high))
+    return clipped, jnp.sum(clipped != obs).astype(jnp.int32)
