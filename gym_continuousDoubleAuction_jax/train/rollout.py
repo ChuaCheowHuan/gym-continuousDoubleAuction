@@ -57,6 +57,10 @@ class Trajectory(NamedTuple):
     truncated: jax.Array  # the episode ended on this step without the agent terminating
     module: jax.Array  # int32: who played the seat
     done: jax.Array  # bool [T, envs]: the episode ended on this step
+    activity: jax.Array = None  # int32 [T, envs, seats, 3]: trades, rejected orders, unmatched modify/cancels this step
+    residual: jax.Array = (
+        None  # int64 [T, envs]: the step's NAV conservation residual (`nav_residual`)
+    )
 
 
 def random_action(key, obs, mcfg: mh.ModelConfig, size_low, size_high):
@@ -153,6 +157,11 @@ def collect(
             "obs": obs, "actions": actions, "logp": logp, "logits": logits, "value": value,
             "v_terminal": v_terminal, "reward": out.reward, "reported": out.reported,
             "terminated": out.terminated, "done": out.done, "module": seating.module,
+            "activity": jnp.stack(
+                [out.info.num_trades_step[:, :n_seats], out.info.num_rejected_step[:, :n_seats],
+                 out.info.num_unmatched_step[:, :n_seats]], axis=-1,
+            ).astype(jnp.int32),
+            "residual": out.nav_residual,
         }  # fmt: skip
         return (new_states, out.obs, next_seating), row
 
@@ -170,6 +179,6 @@ def collect(
     traj = Trajectory(
         rows["obs"], rows["actions"], rows["logp"], rows["logits"], values, next_value,
         rows["reward"], rows["reported"], rows["terminated"], truncated, rows["module"],
-        rows["done"],
+        rows["done"], rows["activity"], rows["residual"],
     )  # fmt: skip
     return states, obs, seating, traj
