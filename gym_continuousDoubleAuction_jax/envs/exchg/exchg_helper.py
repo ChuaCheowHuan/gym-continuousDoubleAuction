@@ -268,6 +268,10 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0):
         horizon, jnp.zeros(n, _L), jnp.zeros(cfg.n_agents, _L), jnp.zeros(cfg.n_agents, bool),
     )  # fmt: skip
     public = sh.stack(cfg.state, obs.frames, obs.prev_mid)
+    if (
+        cfg.state.trade_history
+    ):  # the recent-trade block, empty at the start (gym-CDA's reset has it)
+        public = jnp.concatenate([public, sh.trade_block(cfg.state, obs, obs.prev_mid)])
     first = jax.vmap(lambda i: _observe(cfg, state, public, i, 0)[0])(jnp.arange(cfg.n_agents))
     return state, first
 
