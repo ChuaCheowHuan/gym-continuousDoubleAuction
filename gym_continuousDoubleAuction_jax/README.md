@@ -24,7 +24,8 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 5d. The league | done ([phase5.md](docs/phase5.md)) |
 | 5e. Checkpoints and the episode record | done ([phase5.md](docs/phase5.md)) |
 | 5f. The run driver, evaluation, the activity and the NAV audit | done ([phase5.md](docs/phase5.md)) |
-| 6. Tooling and docs | not started |
+| 6a. `visualize/` | done ([phase6.md](docs/phase6.md)) |
+| 6b, 6c. Probes, docs | not started |
 | 7. The research layer (`cda_selfplay` as overlays) | not started |
 
 Every place this package differs from gym-CDA is in [docs/parity_divergences.md](docs/parity_divergences.md).
