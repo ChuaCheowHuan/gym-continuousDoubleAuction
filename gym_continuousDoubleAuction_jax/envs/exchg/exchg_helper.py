@@ -26,6 +26,7 @@ from ..account import money
 from ..agent import trader as jt
 from ..orderbook import orderbook as ob
 from ..research import action as ra
+from ..research import episode
 from ..research import overlay as ro
 from ..research import reward as rw
 from . import action_helper as ah
@@ -157,6 +158,10 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
         research=research,
         maker_fee_bps=float(maker_bps),
     )
+    if research.base_settings()["pro_rata_ranged"] and cfg.step_clearing == "batch":
+        raise NotImplementedError(
+            "a pro-rata range draws the matching rule per episode, which batch clearing does not (register entry 62)"
+        )
     if research.action is not None and cfg.step_clearing == "batch":
         raise NotImplementedError(
             "the three-head action runs an agent's whole turn as one arrival, which batch clearing does not do (register entry 60)"
@@ -289,11 +294,20 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key
     if cfg.research.enabled:
         if res_key is None:
             raise ValueError("a research overlay needs res_key (the reset key's research split)")
-        state = state._replace(
-            res=ro.reset(
-                cfg.research, res_key, last_price, cfg.n_agents, horizon, accs.nav[: cfg.n_agents]
-            )
+        res = ro.reset(
+            cfg.research, res_key, last_price, cfg.n_agents, horizon, accs.nav[: cfg.n_agents]
         )
+        state = state._replace(res=res)
+        if cfg.research.fees_ranged():  # this episode's fee rates and tiers, from the draw
+            maker, taker = episode.rate_units(
+                cfg.research.base_settings(), res.ep, _market(cfg), money.RATE_DECIMALS
+            )
+            n_a = cfg.n_agents
+            accs = accs._replace(
+                maker_rate=accs.maker_rate.at[:n_a].set(maker),
+                taker_rate=accs.taker_rate.at[:n_a].set(taker),
+            )
+            state = state._replace(accs=accs)
         reference = sh.reference_price(cfg.state, obs.raw, last_price)
         extra = ro.observation_block(cfg.research, state.res, reference, 0, horizon, _market(cfg))
     public = sh.stack(cfg.state, obs.frames, obs.prev_mid)
@@ -412,6 +426,10 @@ def step_core(
         order, _ = ah.exec_sequence(key, valid)
 
     # 3. the orders reach the book
+    rule = ro.matching_rule(
+        cfg.research, state.res, cfg.matching_rule
+    )  # per episode with a pro-rata range
+
     def place(k, carry):  # carry: (book, accs, tape, (batch, research last price))
         i = order[k]
         me = trader[i]
@@ -422,12 +440,12 @@ def step_core(
         def sequential(c):
             book, accs, tape, aux = c
             book, accs, fills, _ = jt.place_order(
-                book, accs, *args, tp.last(tape), cfg.matching_rule, steps_left
+                book, accs, *args, tp.last(tape), rule, steps_left
             )
             return book, accs, tp.update(tape, fills, side[i] == ob.BID), aux
 
         def turn(c):
-            return _research_turn(cfg, c, rdec, i, ref_ticks, steps_left, ract)
+            return _research_turn(cfg, c, rdec, i, ref_ticks, steps_left, ract, rule)
 
         def batched(c):
             book, accs, tape, (batch, rlast) = c
@@ -582,7 +600,7 @@ def step_core(
     return new, out
 
 
-def _research_turn(cfg, carry, rdec, i, ref_ticks, steps_left, a):
+def _research_turn(cfg, carry, rdec, i, ref_ticks, steps_left, a, rule):
     """The three-head action's turn for agent `i`: cancel its quotes, send a market order toward its target, post a bid, post an ask.
     A quote's size reads the position after the orders before it, and no order takes the agent past the cap
     (`research/action.py`). One arrival: the agent's orders are not interleaved with another agent's."""
@@ -590,7 +608,7 @@ def _research_turn(cfg, carry, rdec, i, ref_ticks, steps_left, a):
     if jnp.ndim(a.position_cap):  # a cap for each agent (per-episode capital): this agent's
         a = a._replace(position_cap=a.position_cap[i])
     book, accs, _ = jt.cancel_all_orders(book, accs, i)
-    rule, allow = cfg.matching_rule, cfg.allow_multiple
+    allow = cfg.allow_multiple
 
     def send(c, otype, side, size, price):
         book, accs, tape, rlast = c

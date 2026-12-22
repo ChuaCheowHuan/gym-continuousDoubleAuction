@@ -48,6 +48,9 @@ OWNER = {
     **{n: "action" for n in ("quote_size", "max_market_order")},
     "position_cap": "need or action",
     "capital_mult": "need or action",
+    **{
+        n: "value" for n in ("maker_fee_bps", "taker_fee_bps", "fee_tier_spread", "pro_rata_prob")
+    },  # on the exchange itself
 }
 
 
@@ -94,7 +97,19 @@ class ResearchConfig(NamedTuple):
             if self.action
             else group["position_cap"]
         )
-        return {"position_cap": cap, "capital_mult": group["capital_mult"]}
+        return {
+            "position_cap": cap,
+            "capital_mult": group["capital_mult"],
+            "fee_tier_spread": group["fee_tier_spread"],
+            "pro_rata_prob": group["pro_rata_prob"],
+            "pro_rata_ranged": any(n == "pro_rata_prob" for n, _, _ in self.ranges),
+        }
+
+    def fees_ranged(self) -> bool:
+        """Whether this run draws its fee rates (or tiers) per episode, so the accounts' rates are set at each reset."""
+        return any(
+            n in ("maker_fee_bps", "taker_fee_bps", "fee_tier_spread") for n, _, _ in self.ranges
+        )
 
 
 OFF = ResearchConfig()
@@ -252,8 +267,16 @@ def observation_block(
             nd.block(cfg.need, state.traits, elapsed, horizon, None if drawn is None else drawn.cap)
         )
     if cfg.ranges:
-        parts.append(episode.block(cfg.base_settings(), drawn, elapsed, horizon, *market))
+        parts.append(episode.block(cfg.base_settings(), drawn, elapsed, horizon, market))
     return jnp.concatenate(parts, axis=1) if parts else None
+
+
+def matching_rule(cfg: ResearchConfig, state, static_rule):
+    """The matching rule of this episode: pro-rata or first-in first-out as the episode's draw says if `pro_rata_prob` has a range, else
+    the exchange's configured rule."""
+    if state is None or state.ep is None or not cfg.base_settings()["pro_rata_ranged"]:
+        return static_rule
+    return jnp.where(state.ep.pro_rata == 1, 1, 0)  # ob.PRO_RATA, ob.FIFO
 
 
 def reward_terms(cfg: ResearchConfig, state: ResState, position, step):
