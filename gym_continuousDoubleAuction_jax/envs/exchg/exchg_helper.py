@@ -28,6 +28,7 @@ from ..orderbook import orderbook as ob
 from ..research import action as ra
 from ..research import episode
 from ..research import overlay as ro
+from ..research import record as rc
 from ..research import seats as rs
 from ..research import reward as rw
 from . import action_helper as ah
@@ -289,9 +290,12 @@ def _observe(cfg, state, public, i, elapsed, extra=None):
     return obs, clipped
 
 
-def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key=None):
+def reset_from(
+    cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key=None, res_edit=None
+):
     """Start an episode from a given opening price and horizon (gym-CDA's `reset`, whose seeded
-    draws of those two are `reset`'s). Returns (state, observations [n_agents, D])."""
+    draws of those two are `reset`'s). Returns (state, observations [n_agents, D]).
+    `res_edit`, if given, is applied to the research overlay's state as drawn, before anything reads it (the known-truth markets' told seat)."""
     book = ob.empty(cfg.book_capacity)
     accs = _accounts(cfg)
     tape = tp.empty(0)
@@ -314,8 +318,11 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key
         if res_key is None:
             raise ValueError("a research overlay needs res_key (the reset key's research split)")
         res = ro.reset(
-            cfg.research, res_key, last_price, cfg.n_agents, horizon, accs.nav[: cfg.n_agents]
-        )
+            cfg.research, res_key, last_price, cfg.n_agents, horizon, accs.nav[: cfg.n_agents],
+            cfg.max_step_max,
+        )  # fmt: skip
+        if res_edit is not None:
+            res = res_edit(res)
         state = state._replace(res=res)
         if cfg.research.fees_ranged():  # this episode's fee rates and tiers, from the draw
             maker, taker = episode.rate_units(
@@ -353,7 +360,7 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key
 RESEARCH_SALT = 0x7E57
 
 
-def reset(cfg: ExchgConfig, key, frames=None):
+def reset(cfg: ExchgConfig, key, frames=None, res_edit=None, res_key=None):
     """Start an episode from a key: the opening price and, in `random` mode, the horizon, drawn
     from it as gym-CDA draws them from its generator."""
     k1, k2, k3 = jax.random.split(key, 3)
@@ -362,8 +369,11 @@ def reset(cfg: ExchgConfig, key, frames=None):
     if cfg.episode_length_mode == "random":
         horizon = jax.random.randint(k2, (), cfg.max_step_min, cfg.max_step_max + 1)
     u_row = jax.random.uniform(k3, (), _F)
-    res_key = jax.random.fold_in(key, RESEARCH_SALT) if cfg.research.enabled else None
-    return reset_from(cfg, frames, price.astype(_F), horizon, u_row, res_key)
+    if (
+        cfg.research.enabled and res_key is None
+    ):  # the research key is the reset key's own unless one is given (to replay the research market)
+        res_key = jax.random.fold_in(key, RESEARCH_SALT)
+    return reset_from(cfg, frames, price.astype(_F), horizon, u_row, res_key, res_edit)
 
 
 # --- the step ----------------------------------------------------------------------------------
@@ -513,9 +523,14 @@ def step_core(
         if state.res is not None and state.res.last is not None
         else jnp.zeros((), _I)
     )
+    if cfg.research.instruments:  # the research last price travels with the episode's record
+        rlast0 = (rlast0, state.res.rec)
     book, accs, tape, (batch, rlast) = jax.lax.fori_loop(
         0, cfg.n_slots, place, (book, accs, tape, (batch, rlast0))
     )
+    rec = None
+    if cfg.research.instruments:
+        rlast, rec = rlast
     if cfg.step_clearing == "batch":
         book, cleared = ob.clear_batch(
             book,
@@ -548,6 +563,15 @@ def step_core(
         res = ro.advance(cfg.research, state.res, res_key)
         if res.last is not None:
             res = res._replace(last=rlast)
+        if rec is not None:  # the step's closing counters, with the hidden value after the step
+            S = n_a + nr
+            on = res.active if res.active is not None else jnp.ones(S, bool)
+            rec = rc.end_of_step(
+                rec, state.res.rec.trades, on, state.accs.net_position[:S], accs.net_position[:S],
+                ra.reference_ticks(book, rlast), rc.touch_imbalance(book), res.value.value,
+                state.res.traits, state.t_step, cfg.tick,
+            )  # fmt: skip
+            res = res._replace(rec=rec)
         reference = sh.reference_price(cfg.state, obs_state.raw, last_price)
         extra = ro.observation_block(
             cfg.research, res, reference, state.t_step + 1, state.horizon, _market(cfg)
@@ -652,6 +676,16 @@ def step_core(
     return new, out
 
 
+def _after(cfg, aux, seat, side, is_limit, posted, fills, mid_ticks):
+    """The research last price after an order, and with instruments the record's counters for it (`aux` is the price, or `(price, record)`)."""
+    if not cfg.research.instruments:
+        return ra.last_after(aux, fills)
+    last, rec = aux
+    return ra.last_after(last, fills), rc.after_order(
+        rec, seat, side, is_limit, posted, fills, mid_ticks, cfg.tick
+    )
+
+
 def _research_turn(cfg, carry, rdec, i, ref_ticks, steps_left, a, rule):
     """The three-head action's turn for agent `i`: cancel its quotes, send a market order toward its target, post a bid, post an ask.
     A quote's size reads the position after the orders before it, and no order takes the agent past the cap
@@ -670,7 +704,10 @@ def _research_turn(cfg, carry, rdec, i, ref_ticks, steps_left, a, rule):
             book, accs, fills, _ = jt.place_order(
                 book, accs, i, otype, side, size, price, 0, allow, tp.last(tape), rule, steps_left
             )
-            return book, accs, tp.update(tape, fills, side == ob.BID), ra.last_after(rlast, fills)
+            return (
+                book, accs, tp.update(tape, fills, side == ob.BID),
+                _after(cfg, rlast, i, side, otype == jt.LIMIT, size, fills, ref_ticks),
+            )  # fmt: skip
 
         return jax.lax.cond(size > 0, go, lambda c: c, (book, accs, tape, rlast))
 
@@ -683,7 +720,10 @@ def _research_turn(cfg, carry, rdec, i, ref_ticks, steps_left, a, rule):
     c = send(c, jt.LIMIT, ob.BID, bid_qty, jnp.maximum(1, ref_ticks - bid_ticks))
     ask_qty = ra.quote_size(a, ask_ticks, c[1].net_position[i], 1)
     c = send(c, jt.LIMIT, ob.ASK, ask_qty, jnp.maximum(1, ref_ticks + ask_ticks))
-    return c[:3] + ((batch, c[3]),)
+    aux = c[3]
+    if cfg.research.instruments:
+        aux = (aux[0], rc.both_sides(aux[1], i, bid_qty, ask_qty))
+    return c[:3] + ((batch, aux),)
 
 
 def _random_seat_turn(cfg, carry, i, ref_ticks, steps_left, rule, res, key):
@@ -717,7 +757,10 @@ def _random_seat_turn(cfg, carry, i, ref_ticks, steps_left, rule, res, key):
             rule,
             steps_left,
         )
-        return book, accs, tp.update(tape, fills, side == ob.BID), ra.last_after(rlast, fills)
+        return (
+            book, accs, tp.update(tape, fills, side == ob.BID),
+            _after(cfg, rlast, i, side, o.market == False, o.quantity, fills, ref_ticks),  # noqa: E712
+        )  # fmt: skip
 
     book, accs, tape, rlast = jax.lax.cond(
         o.quantity > 0, go, lambda c: c, (book, accs, tape, rlast)

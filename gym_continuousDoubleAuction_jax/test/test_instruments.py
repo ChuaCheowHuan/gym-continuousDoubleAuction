@@ -29,6 +29,8 @@ def test_the_configured_thresholds_are_the_research_markets_and_the_bands_open_a
     assert {k: v for k, v in group.items() if k != "_note"}.keys() == {
         "bands", "abs_acf_block", "rule_pnl_share", "census_share", "census_diversity_max", "probe_lam", "probe_shuffles",
         "probe_min_score", "probe_sds", "probe_seed", "lean_horizon", "dormant_tau", "fixed_probe_lam", "collapse_std_min",
+        "accounting_abs_tol", "accounting_rel_tol", "census_two_sided_min", "census_half_life_max", "census_alignment_min",
+        "census_completion_min", "trade_floor_per", "trade_floor_min",
     }  # fmt: skip
     ours = ins.bands()
     assert set(ours) == set(FIX["bands"])

@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from typing import Dict, NamedTuple
 
+import math
+
 import numpy as np
 
 from .. import config_loader
@@ -296,3 +298,209 @@ def collapse_alarm(latents, std_min=None, prev_offdiag=None) -> bool:
 def model_exploitation_alarm(imagined_return, real_return, real_seed_sd: float) -> bool:
     """True when imagined return beats real return by more than the real seed spread."""
     return bool(np.mean(imagined_return) - np.mean(real_return) > real_seed_sd)
+
+
+# ---------------------------------------------------------------------------
+# Over a finished episode (7g-ii): the record, accounting, attribution, the census
+# ---------------------------------------------------------------------------
+
+
+class Episode(NamedTuple):
+    """A finished episode (or a batch, with leading axes) as the instruments read it: the attributes of the research market's `State` they use.
+    Money is in price units (ticks times the tick size), cash net of fees; `rec` is `envs/research/record.Record` as numpy."""
+
+    cash: np.ndarray  # [..., S]
+    fees_paid: np.ndarray  # [..., S]
+    pos: np.ndarray  # [..., S]
+    value: np.ndarray  # [...]
+    t: np.ndarray  # [...] steps taken
+    trades: np.ndarray  # [...]
+    target: np.ndarray  # [..., L]
+    has_target: np.ndarray  # [..., L]
+    active: np.ndarray  # [..., S]
+    cap: np.ndarray  # [..., S] each seat's position cap
+    rec: object
+
+
+def snapshot(cfg, state) -> Episode:
+    """The exchange's state after an episode (one, or a batch stacked on the first axis) as an `Episode`. Needs `research.instruments`.
+
+    A seat's cash is its NAV at the hidden value less its starting NAV and less its position at that value (the research market's cash, net of fees)."""
+    import jax
+    import jax.numpy as jnp
+
+    from ..envs.account import money
+    from ..envs.exchg import terminal_value as tv
+
+    if state.res is None or state.res.rec is None:
+        raise ValueError("snapshot needs the research.instruments overlay")
+    S, L, rs = cfg.n_agents + cfg.n_random, cfg.n_agents, cfg.research
+
+    def one(s):
+        res = s.res
+        value = res.value.value.astype(jnp.float64)
+        nav = tv.settlement_nav(s.accs, value / cfg.tick)[:S]
+        pos = s.accs.net_position[:S]
+        cash = (nav - s.accs.init_nav[:S]) / money.UNIT - pos * value
+        cap = (
+            res.ep.seat_cap
+            if res.ep is not None
+            else jnp.full(S, rs.base_settings()["position_cap"])
+        )
+        tr = res.traits
+        target = tr.target if tr is not None else jnp.zeros(L, jnp.int32)
+        has = tr.has_target if tr is not None else jnp.zeros(L, bool)
+        active = res.active if res.active is not None else jnp.ones(S, bool)
+        return Episode(
+            cash,
+            s.accs.fees_paid[:S] / money.UNIT,
+            pos,
+            value,
+            s.t_step,
+            res.rec.trades,
+            target,
+            has,
+            active,
+            cap,
+            res.rec,
+        )
+
+    batched = jnp.ndim(state.t_step) > 0
+    ep = jax.vmap(one)(state) if batched else one(state)
+    return jax.tree_util.tree_map(np.asarray, ep)
+
+
+class AccountingAlarm(RuntimeError):
+    """The conservation identity failed: a bug, never a result."""
+
+
+class PositionAlarm(RuntimeError):
+    """A seat passed its position cap: a bug in the action mapping."""
+
+
+def accounting_residual(s) -> np.ndarray:
+    """|sum of cash + sum of fees| per market; zero up to rounding."""
+    return np.abs(np.asarray(s.cash).sum(-1) + np.asarray(s.fees_paid).sum(-1))
+
+
+def check_accounting(s, abs_tol=None, rel_tol=None) -> None:
+    """Raise `AccountingAlarm` unless positions and money are conserved in every market.
+
+    Positions must sum to zero exactly; cash plus fees may miss zero by `abs_tol` ticks plus `rel_tol` of the notional traded."""
+    abs_tol, rel_tol = (
+        _setting("accounting_abs_tol", abs_tol),
+        _setting("accounting_rel_tol", rel_tol),
+    )
+    pos_sum = np.abs(np.asarray(s.pos).sum(-1))
+    traded = np.abs(np.asarray(s.rec.flow_n)).sum((-1, -2)) / 2
+    resid = accounting_residual(s)
+    bad = (pos_sum != 0) | (resid > abs_tol + rel_tol * traded)
+    if np.any(bad):
+        raise AccountingAlarm(
+            f"conservation failed in {int(bad.sum())} market(s): max |sum pos| {pos_sum.max()}, max residual {resid.max():.4f}"
+        )
+
+
+def check_positions(s) -> None:
+    """Raise `PositionAlarm` if any seat holds more than its own cap."""
+    over = np.abs(np.asarray(s.pos)) > np.asarray(s.cap)
+    if np.any(over):
+        raise PositionAlarm(f"{int(over.sum())} seat(s) past their position cap")
+
+
+def attribution(s) -> Attribution:
+    """Split each seat's P&L: trading (fills marked at the value), fees, the rule's (anything else), NAV, and trading by counterparty."""
+    v = np.asarray(s.value)[..., None, None]
+    pair = np.asarray(s.rec.flow_q) * v - np.asarray(s.rec.flow_n)
+    trading = pair.sum(-1)
+    fees = np.asarray(s.fees_paid)
+    navv = np.asarray(s.cash) + np.asarray(s.pos) * np.asarray(s.value)[..., None]
+    rule = navv - (trading - fees)
+    return Attribution(trading, fees, rule, navv, pair)
+
+
+class Census(NamedTuple):
+    two_sided: np.ndarray  # share of steps in which it posted a bid and an ask
+    spread_capture: np.ndarray  # price units per passive contract
+    half_life: np.ndarray  # steps for inventory to halve (inf if it does not revert)
+    fill_ratio: np.ndarray  # contracts filled passively / contracts quoted
+    alignment: np.ndarray  # corr(position, value - mid) over the episode's steps
+    completion: np.ndarray  # share of the target reached by the deadline (nan without one)
+    cell: np.ndarray  # MAKER, INFORMED, EXECUTOR, OTHER, or SAT_OUT
+
+
+def census(
+    s,
+    learning_seats: int,
+    *,
+    two_sided_min=None,
+    half_life_max=None,
+    alignment_min=None,
+    completion_min=None,
+) -> Census:
+    """The census measures and cells of every seat, from finished episodes."""
+    two_sided_min, half_life_max = (
+        _setting("census_two_sided_min", two_sided_min),
+        _setting("census_half_life_max", half_life_max),
+    )
+    alignment_min, completion_min = (
+        _setting("census_alignment_min", alignment_min),
+        _setting("census_completion_min", completion_min),
+    )
+    rec, L = s.rec, learning_seats
+    steps = np.maximum(np.asarray(s.t), 1)[..., None].astype(float)
+    two = np.asarray(rec.two_sided, float) / steps
+    maker_q = np.asarray(rec.maker_q, float)
+    capture = np.where(
+        maker_q > 0, np.asarray(rec.spread_cap, float) / np.maximum(maker_q, 1e-9), 0.0
+    )
+    a = np.asarray(rec.align, float)
+    n = steps
+    sx, sy, sxx, syy, sxy = (a[..., i] for i in range(5))
+    cov = sxy / n - (sx / n) * (sy / n)
+    vx = sxx / n - (sx / n) ** 2
+    vy = syy / n - (sy / n) ** 2
+    align = np.where((vx > 1e-12) & (vy > 1e-12), cov / np.sqrt(np.maximum(vx * vy, 1e-24)), 0.0)
+    inv = np.asarray(rec.inv, float)
+    slope = np.where(inv[..., 1] > 0, inv[..., 0] / np.maximum(inv[..., 1], 1e-9), 0.0)
+    with np.errstate(divide="ignore"):
+        half = np.where(slope < 0, math.log(2) / np.maximum(-slope, 1e-12), np.inf)
+    quoted = np.asarray(rec.quoted_q, float)
+    fill = np.where(quoted > 0, maker_q / np.maximum(quoted, 1e-9), 0.0)
+    shape = two.shape
+    completion = np.full(shape, np.nan)
+    tgt = np.asarray(s.target).astype(float)
+    got = np.asarray(rec.deadline_pos).astype(float)
+    comp = np.where(
+        tgt != 0, np.clip(got * np.sign(tgt) / np.maximum(np.abs(tgt), 1), 0, 1), (got == 0) * 1.0
+    )
+    completion[..., :L] = np.where(np.asarray(s.has_target), comp, np.nan)
+    has_target = np.zeros(shape, bool)
+    has_target[..., :L] = np.asarray(s.has_target)
+    cell = np.full(shape, OTHER)
+    is_exec = has_target & (np.nan_to_num(completion, nan=0.0) >= completion_min)
+    cell = np.where(is_exec, EXECUTOR, cell)
+    cell = np.where(align >= alignment_min, INFORMED, cell)
+    is_maker = (two >= two_sided_min) & (capture > 0) & (half <= half_life_max)
+    cell = np.where(is_maker, MAKER, cell)
+    cell = np.where(np.asarray(s.active), cell, SAT_OUT)
+    return Census(two, capture, half, fill, align, completion, cell)
+
+
+def market_facts(s, length=None) -> Dict[str, float]:
+    """Stylized facts of one finished market (an unbatched `Episode`)."""
+    mid = np.asarray(s.rec.mid_hist)
+    n = int(length if length is not None else min(int(s.t), mid.shape[0]))
+    return stylized_facts(mid[:n], np.asarray(s.rec.imb_hist)[:n])
+
+
+def trade_floor(s, learning_seats: int, per_seat_per=None, minimum=None):
+    """(trades per active learning seat per `per_seat_per` steps, meets the floor) per market."""
+    per_seat_per, minimum = (
+        _setting("trade_floor_per", per_seat_per),
+        _setting("trade_floor_min", minimum),
+    )
+    seats = np.maximum(np.asarray(s.active)[..., :learning_seats].sum(-1), 1)
+    steps = np.maximum(np.asarray(s.t), 1)
+    rate = np.asarray(s.trades) / seats / steps * per_seat_per
+    return rate, rate >= minimum
