@@ -5886,3 +5886,10 @@ trading, and the observation carried order flow only as per-frame sums.
 - Every function matches `cda_selfplay.instruments` on the seeded inputs of `golden/instruments.json` (`generate_instruments.py`); forty planted bugs failed the tests but two equivalent mutants. Divergence register entry 64. The census over a finished episode, the accounting and attribution
   and the known-truth markets are 7g-ii.
 
+## 204. The JAX port, Phase 7g-ii: the record of an episode and the known-truth markets (2026-12-22)
+
+- `research.instruments` and `envs/research/record.py`: the exchange keeps `cda_selfplay`'s record of an episode (flows between seats, maker/spread/quote/slip counters, alignment and inventory sums, deadline positions, mid/imbalance/fill histories), updated in the order loop by agents and random seats alike.
+- `train/instruments.py`: `snapshot`, the accounting and position alarms, `attribution`, `census`, `market_facts`, `trade_floor`; `train/known_truth.py`: the told-value market (`reset_told`, `told_actions`, `scripted_episodes`). Eight thresholds join `jax_instruments`.
+  `xh.reset` takes `res_edit` and `res_key`.
+- Recorded `cda_selfplay` episodes replayed in the exchange give the same record, accounts and instrument outputs; recorded K1 episodes give the same scripted actions, positions and NAV. Divergence register entry 65.
+

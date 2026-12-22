@@ -18,7 +18,7 @@ itself.
 | 7f-ii | Per-episode fee rates, per-agent fee tiers and a pro-rata draw per episode | the accounts' fee rates set at each reset, and the matching rule made a per-episode value in `step_core` | **done below** |
 | 7f-iii | Random seats, and seats that sit out an episode | `envs/research/seats.py`, accounts after the agents each with a slot in the arrival order and a scripted turn, a per-seat key, `done` for a seat that sits out | **done below** |
 | 7g-i | The instruments that read arrays (`instruments.py`): stylized facts, probes, plasticity monitors, alarms, census pass, attribution alarms | `train/instruments.py` (numpy, host side), `jax_instruments` thresholds | **done below** |
-| 7g-ii | The exchange's record of an episode, with the census, accounting and attribution over it, and the known-truth markets (`known_truth.py`, but not its training check, which is 7h) | `research.instruments` overlay | not started |
+| 7g-ii | The exchange's record of an episode, with the census, accounting and attribution over it, and the known-truth markets (`known_truth.py`, but not its training check, which is 7h) | `research.instruments` overlay, `envs/research/record.py`, `train/instruments.py`, `train/known_truth.py` | **done below** |
 | 7h | The K1 and Stage 2 runners (`stage2.py`, `scripts/`) | on the Phase 5 trainer, with the research market's PPO settings | not started |
 
 An overlay is a key in the env config (`research`), default off, validated by name like `exogenous`; its settings are in
@@ -296,3 +296,21 @@ nested gradient tree, latents that are healthy, collapsed and correlated; random
 dormancy ignoring sign, lean-move and position gap on constructed series, the census pass on a hand-made table. Planted bugs, one at a time (measured): 40 of 40 (the constants of each statistic, the series alignment, the ridge's centring, penalty and standardization,
 the probe's floor, baseline, seed and decision rule, the census's cells, slice and sat-out handling, each alarm's direction) failed the tests but two equivalent mutants (a guard on a comparison that is false for nan and infinity anyway, and the boundary of an
 already-nan result); five survivors at first got cases.
+
+## 7g-ii: the record of an episode, and known truth
+
+`research.instruments: {}` (it has no settings and needs the `action` overlay) keeps `envs/research/record.Record` in `ResState.rec`: who traded with whom (`flow_q`, `flow_n`), what each seat did as the resting and the aggressing side
+(`maker_q`, `spread_cap`, `quoted_q`, `slip`, `two_sided`), position/mispricing sums (`align`, `inv`), the position at each agent's deadline, and the mid, touch imbalance and fills of every step. The counters ride in the research last
+price's slot of the order loop, so an agent's turn and a random seat's turn update them as they go and the step closes them after the hidden value moves. They are in price units (ticks times the tick size) and float32, as the research market keeps them.
+
+`train/instruments.py` gains, over a finished episode (`snapshot(cfg, state)` reads one state or a batch into an `Episode`; cash is the NAV at the value less the starting NAV and the position at the value, net of fees): `accounting_residual`, `check_accounting`,
+`check_positions`, `attribution`, `census` (six measures and the cell of every seat: maker, informed taker, need-driven executor, other, sat out), `market_facts` and `trade_floor`, with the thresholds in `jax_instruments`.
+`train/known_truth.py` has the told-value market of K1: `reset_told` (seat 0 told the value to within 1e-6, no risk or target, taking part even if drawn to sit out; the edit is applied to the research state before the first observation is built, `xh.reset(res_edit=)`),
+`told_actions` (the scripted told seat buys past three taker fees below the value, sells past three above, else holds the grid point nearest its position; the others act at random), `scripted_episodes` (a batch) and `nav_at_value`. The training check `k1_check` is 7h.
+
+### How 7g-ii is checked
+
+`test_research_record.py`: six recorded `cda_selfplay` episodes (three learning seats, random seats, seats sitting out, ranges on capital, fees, caps and the random seats' settings; need on; the value moving) are replayed in the exchange from the research market's reset key
+with its actions, arrival orders and step keys; the final record (every field), accounts, instrument outputs (accounting residual, attribution, the census's measures and cells, stylized facts, trade floor, rule-P&L alarm) are the research market's, with a seat in each of the
+maker, informed, other and sat-out cells. `test_known_truth.py`: three recorded K1 episodes: the told seat's scripted action is the research market's at every one of 40 states, every seat's position after every step and the final NAV match, the thresholds are hand-checked,
+a batch of scripted episodes plays and the told seat earns, and the refusals. Planted bugs, one at a time (measured): 26 of 26 failed the tests (every counter's sign, index and mask in the record, the flags that tell a limit order from a market order, the two-sided share, the deadline and history indices, the instruments' cash, half-life, attribution, trade-floor and cell rules, and each rule of the told script); one survived at first (the told seat staying out when it was drawn to sit out) and got a test.
