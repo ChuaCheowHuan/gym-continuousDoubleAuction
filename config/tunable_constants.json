@@ -257,7 +257,9 @@
     "quote_offsets": [0, 1, 2, 3, 5],
     "quote_size": 5,
     "max_market_order": 20,
-    "_note_ranges": "Per-episode ranges (7f): `research.ranges` in an env config lists settings that are drawn afresh each episode, uniformly in [low, high] (a whole number, for the whole-number settings), instead of taking the value in this group. capital_mult is each agent's starting capital as a multiple of the base: its position cap is round(position_cap x multiple), at least 1, and the targets and quotes scale with it. Ranges draw only what the overlays in use read; the settings that belong to the later steps of the research layer (fees and fee tiers, the tick size, the episode length, matching, random seats) are refused until those are built. With ranges on, each agent's observation has seven more channels that tell it this episode's market: the share of the episode left, the maker and taker fee, its capital, its cap as a share of position_cap, the tick size and whether matching is pro-rata.",
-    "capital_mult": 1.0
+    "_note_ranges": "Per-episode ranges (7f): `research.ranges` in an env config lists settings that are drawn afresh each episode, uniformly in [low, high] (a whole number, for the whole-number settings), instead of taking the value in this group. capital_mult is each agent's starting capital as a multiple of the base: its position cap is round(position_cap x multiple), at least 1, and the targets and quotes scale with it. Ranges draw only what the overlays in use read; fee_tier_spread is each agent's own fee multiple, drawn uniformly in [1 - spread, 1 + spread] and applied to the maker and taker rate (0, the default, gives everyone the same fee); pro_rata_prob is the chance an episode matches pro-rata instead of first-in first-out (the maker and taker rates are the env config's unless ranged). The settings that belong to the later steps of the research layer (the tick size, the episode length, random seats) are refused until those are built. With ranges on, each agent's observation has seven more channels that tell it this episode's market: the share of the episode left, the maker and taker fee, its capital, its cap as a share of position_cap, the tick size and whether matching is pro-rata.",
+    "capital_mult": 1.0,
+    "fee_tier_spread": 0.0,
+    "pro_rata_prob": 0.0
   }
 }

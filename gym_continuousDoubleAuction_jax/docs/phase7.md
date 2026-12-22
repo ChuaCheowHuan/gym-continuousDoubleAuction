@@ -15,7 +15,7 @@ itself.
 | 7d | Settlement at the hidden value (positions settle at the value; P&L plus fees sums to zero) | `envs/research/reward.py`, the exchange's existing `settlement_nav` applied every step; no escrow change was needed (see below) | **done below** |
 | 7e | The three-head action: a target position, a bid offset and an ask offset (cancel, market toward the target, then quote) | `envs/research/action.py`, an agent's whole turn as one arrival in `step_core`, categorical-only policy heads, an `action` entry in the layout stamp | **done below** |
 | 7f-i | Per-episode ranges of the overlays' settings, and per-agent capital (the position cap) | `envs/research/episode.py`, the overlay's drawn settings and an `effective` config, seven observation channels that tell the agent this episode's market | **done below** |
-| 7f-ii | Per-episode fee rates, per-agent fee tiers and a pro-rata draw per episode | the accounts' fee rates, and the matching rule made a per-episode value | not started |
+| 7f-ii | Per-episode fee rates, per-agent fee tiers and a pro-rata draw per episode | the accounts' fee rates set at each reset, and the matching rule made a per-episode value in `step_core` | **done below** |
 | 7f-iii | Random seats, and seats that sit out an episode | a random-seat policy and an `active` mask in the step | not started |
 | 7g | The instruments and the known-truth checks (`instruments.py`, `known_truth.py`) | `train/` tools over the exchange's records | not started |
 | 7h | The K1 and Stage 2 runners (`stage2.py`, `scripts/`) | on the Phase 5 trainer, with the research market's PPO settings | not started |
@@ -202,7 +202,7 @@ uniformly in the range (whole numbers for the whole-number settings), instead of
 
 - **Which settings.** The ones the overlays in use read: the value's five, the signals' four, the need's five (`risk_max`, `target_prob`, `target_max`, `target_penalty`,
   `deadline_min_frac`), the action's two (`quote_size`, `max_market_order`), `position_cap` and `capital_mult`. A range needs its overlay on, and `position_cap` may not
-  rise above the configured one. The fees, fee tiers, tick size, episode length, matching draw and random-seat settings are refused by name until 7f-ii and 7f-iii.
+  rise above the configured one. The tick size, episode length and random-seat settings are refused by name until 7f-iii (the fees, tiers and matching draw are 7f-ii, below).
 - **Capital.** Each agent draws its own `capital_mult`; its position cap is `max(round(episode position_cap x multiple), 1)`, and its target grid, targets and quote sizes
   scale with it. The cap is per agent (an array) in the need and action settings.
 - **The draw** is the research market's: split 9 of the reset key split eleven ways, split again `len(NAMES) + 3` ways with one key per setting by its place in `NAMES`, capital
@@ -228,3 +228,28 @@ and a run that trains with ranges on every overlay.
 Planted bugs, one at a time (measured): 25 of 25 failed the tests, among them the key of each setting and of capital, the open end of an integer range, the cap's rounding and floor, every
 parsing check, the key of the episode draw, the base or drawn settings read at the wrong place, the cap not per agent (in the overlay and in the turn), the channels' scaling, order and
 presence; three survived at first (the cap's floor, the configured cap, the cap in the turn) and got cases.
+
+## 7f-ii: fee rates, fee tiers and the matching draw
+
+`research.ranges` also takes `maker_fee_bps`, `taker_fee_bps`, `fee_tier_spread` and `pro_rata_prob`.
+
+- **Fees.** An episode's maker and taker rate are the drawn ones (the env config's if not ranged). Each agent's own rate is that times its **tier**, `1 + uniform(-1, 1) x
+  fee_tier_spread` (spread 0, the default, gives everyone the same fee). At each reset the agents' accounts get those rates (`episode.rate_units`: basis points with the
+  ledger's four decimals); the exchange already charged a fee by account, so nothing else changed. The fee channels of the episode block show the agent's tiered fee.
+- **Matching.** With a `pro_rata_prob` range the episode matches pro-rata with that drawn probability and first-in first-out otherwise, per episode (`overlay.matching_rule`
+  feeds the rule into the order placement as a traced value: the order book already took it as a value). Without the range the env config's `matching_rule` stands; the
+  episode block's matching channel shows whichever applies.
+- Batch clearing with a pro-rata range is refused (the batch clearing's rule is static).
+
+Register entry 62.
+
+### How 7f-ii is checked
+
+`test/test_research_fees.py` (and the replay of `test_research_ranges.py`, which now covers the tier and matching draws and their channels): recorded `cda_selfplay` episodes of three agents
+under the three-head action with ranges on fees, tiers and the pro-rata chance, **including an episode that matched pro-rata with a crowded book**. The exchange is reset from the research
+market's key, draws the same fee rates, tiers and matching, is fed the same actions and arrival order, and reaches the same positions, book and last price after every one of 60 steps, with
+cash and fees equal to the research market's accounting; the accounts hold the drawn rates (tier included, to the unit); the same pro-rata episode run first-in first-out *differs* (so the
+test does exercise pro-rata); the exchange's own five-head action plays a pro-rata draw exactly as a pro-rata configuration (and not as first-in first-out); without fee ranges the configured rates stay; the rule is the drawn one only when `pro_rata_prob` has a range; batch clearing with it is refused; and a
+run trains with every overlay and fee, tier and matching ranges.
+
+Planted bugs, one at a time (measured): 18 of 18 failed the tests (the key of the tier and of the matching draw, the drawn spread and probability, the rate scale, the tier left off either rate, maker and taker swapped, the channels, the rule static or inverted, the accounts' rates not set, batch pro-rata allowed); two survived at first (the configured maker rate when only the taker is ranged, and the rule in the ordinary placement path) and got cases.

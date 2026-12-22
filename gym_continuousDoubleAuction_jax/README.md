@@ -33,7 +33,8 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 7d. Settlement at the hidden value (the research reward) | done ([phase7.md](docs/phase7.md)) |
 | 7e. The three-head action | done ([phase7.md](docs/phase7.md)) |
 | 7f-i. Per-episode ranges and per-agent capital | done ([phase7.md](docs/phase7.md)) |
-| 7f-ii to 7h. Fees and tiers, random seats, instruments, K1 and Stage 2 | not started |
+| 7f-ii. Per-episode fees, fee tiers and the matching draw | done ([phase7.md](docs/phase7.md)) |
+| 7f-iii to 7h. Random seats, instruments, K1 and Stage 2 | not started |
 
 Every place this package differs from gym-CDA is in [docs/parity_divergences.md](docs/parity_divergences.md).
 
