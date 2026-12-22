@@ -5756,3 +5756,15 @@ trading, and the observation carried order flow only as per-frame sums.
   pool, counters, sidecar, modules held), on random restores, and against its mapping function's
   draws. Twenty-three of twenty-four planted bugs failed the tests (the other is equivalent). The
   divergence register has entry 51.
+
+## 190. The JAX port, Phase 5e: checkpoints and the episode record (2026-12-22)
+
+- `gym_continuousDoubleAuction_jax/train/checkpoint.py` (saves staged and renamed, retention by
+  modification time, the league sidecar with the layout stamp and the structural settings, the
+  restore checks, `restore_candidates`) and `train/episode_record.py` (gym-CDA's Parquet recorder,
+  the same schema, fed per step; `info_dicts` turns the exchange's `Info` record into its rows).
+  `layout_version.check_layout_stamp` is ported.
+- Equal to gym-CDA's listing, retention, foreign-checkpoint warning, restore candidates and layout
+  check on random trees and sidecars, and to its recorder's Parquet output on the same episodes;
+  resuming from a restore equals not stopping. Twenty-six of twenty-nine planted bugs failed the
+  tests (one is equivalent). The divergence register has entry 52.
