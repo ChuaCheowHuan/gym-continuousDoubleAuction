@@ -85,7 +85,8 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 7b. Signals, and the overlay mechanism | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
 | 7c. Need traits | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
 | 7d. Settlement at the hidden value | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7e to 7h | Not started |
+| 7e. The three-head action | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
+| 7f to 7h | Not started |
 
 ## 7. What the plan does not promise
 

@@ -5843,3 +5843,13 @@ trading, and the observation carried order flow only as per-frame sums.
 - Checked against the ledger: the reward is the scaled change in NAV at the value, money is conserved at the value, an agent that does not trade is paid its position times
   the value's move in ticks (tick sizes 1 and 2), the overlay changes only the reward; fourteen of fourteen planted bugs failed the tests. The divergence register has entry 59.
 
+## 199. The JAX port, Phase 7e: the three-head action (2026-12-22)
+
+- `envs/research/action.py` and the `research.action` overlay: each step an agent cancels its quotes, sends a market order toward a target position, then quotes a bid and
+  an ask, as `cda_selfplay`'s agents do; the agent's slot in the arrival order is its whole turn. Categorical-only policy heads with no action mask
+  (`action_dist.ResearchHeads`), a generic rollout, random baseline and model, `env.action_from`, and an `action` entry in the layout stamp (a checkpoint under the other
+  action is refused). The quotes use the research market's reference price (the mid rounded down) and last price (the last order's VWAP, rounded).
+- Fed the same actions and arrival order as recorded `cda_selfplay` episodes, the exchange reaches the same positions, the same book (price, size and owner of every
+  order in priority order) and last price after every step, and cash and fees equal to the research market's accounting; twenty-six of twenty-seven planted bugs failed
+  the tests (one is equivalent). The divergence register has entry 60.
+

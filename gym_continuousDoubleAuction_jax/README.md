@@ -31,7 +31,8 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 7b. Signals, and the overlay mechanism | done ([phase7.md](docs/phase7.md)) |
 | 7c. Need traits | done ([phase7.md](docs/phase7.md)) |
 | 7d. Settlement at the hidden value (the research reward) | done ([phase7.md](docs/phase7.md)) |
-| 7e to 7h. The three-head action, episode ranges, instruments, K1 and Stage 2 | not started |
+| 7e. The three-head action | done ([phase7.md](docs/phase7.md)) |
+| 7f to 7h. Episode ranges, instruments, K1 and Stage 2 | not started |
 
 Every place this package differs from gym-CDA is in [docs/parity_divergences.md](docs/parity_divergences.md).
 
