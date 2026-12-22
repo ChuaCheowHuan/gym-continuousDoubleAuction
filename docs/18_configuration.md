@@ -601,7 +601,10 @@ of `cda_selfplay`'s `core_market.json`. Need traits (7c) add `risk_max`, `target
 `target_bins`: each agent draws a risk aversion uniform in `[0, risk_max]` (its reward loses `risk x position^2` a step) and, with
 probability `target_prob`, a target position (a nonzero one of `target_bins` positions evenly spaced over
 `[-position_cap, position_cap]`, within `target_max`) and a deadline step (uniform from `deadline_min_frac` of the episode on) at which
-its reward loses `target_penalty x |target - position|`. Per-episode ranges (7f-i) add `capital_mult` (an agent's starting capital as a multiple, whose position cap is `round(position_cap x multiple)`, at
+its reward loses `target_penalty x |target - position|`. Fee rates and matching (7f-ii) add `fee_tier_spread` and `pro_rata_prob`: with `research.ranges` on `maker_fee_bps`, `taker_fee_bps`, `fee_tier_spread` or
+`pro_rata_prob`, an episode's maker and taker fee rate (the env config's unless ranged) are drawn afresh and each agent's own rate is that times its tier, a
+multiple drawn in `[1 - fee_tier_spread, 1 + fee_tier_spread]` (spread 0 gives everyone the same fee); an episode matches pro-rata with probability `pro_rata_prob`,
+first-in first-out otherwise. Per-episode ranges (7f-i) add `capital_mult` (an agent's starting capital as a multiple, whose position cap is `round(position_cap x multiple)`, at
 least 1) and the env config's `research.ranges`, a dict of settings drawn afresh each episode, uniformly in `[low, high]`, instead of taking the value in this group.
 The three-head action (7e) adds `quote_offsets`, `quote_size` and `max_market_order` (and shares `position_cap` and
 `target_bins`): each step an agent cancels its quotes, sends a market order toward a target position (at most `max_market_order`

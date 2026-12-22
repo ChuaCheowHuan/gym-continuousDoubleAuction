@@ -5862,3 +5862,11 @@ trading, and the observation carried order flow only as per-frame sums.
 - Equal to `cda_selfplay`'s drawn settings, traits, signals and observation channels on recorded episodes (golden fixture, regenerated and compared); twenty-five of twenty-five planted bugs
   failed the tests. The divergence register has entry 61.
 
+## 201. The JAX port, Phase 7f-ii: per-episode fees, fee tiers and the matching draw (2026-12-22)
+
+- `research.ranges` takes `maker_fee_bps`, `taker_fee_bps`, `fee_tier_spread` and `pro_rata_prob`: an episode's fee rates are drawn afresh, each agent's own rate is that times its tier (the accounts get
+  them at each reset), and the episode matches pro-rata with the drawn probability, first-in first-out otherwise (the matching rule is a per-episode value in the step). The episode channels show the tiered
+  fees and the matching. Batch clearing with a pro-rata range is refused. `fee_tier_spread` and `pro_rata_prob` join `jax_research` (docs/18).
+- Fed the research market's reset key, actions and arrival order, the exchange draws the same fees and matching and reaches the same positions, book and last price after every one of 60 steps of recorded
+  episodes (one pro-rata, with a crowded book), with cash and fees equal to its accounting; eighteen of eighteen planted bugs failed the tests. The divergence register has entry 62.
+
