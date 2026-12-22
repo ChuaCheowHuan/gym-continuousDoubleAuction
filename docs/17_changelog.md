@@ -5893,3 +5893,8 @@ trading, and the observation carried order flow only as per-frame sums.
   `xh.reset` takes `res_edit` and `res_key`.
 - Recorded `cda_selfplay` episodes replayed in the exchange give the same record, accounts and instrument outputs; recorded K1 episodes give the same scripted actions, positions and NAV. Divergence register entry 65.
 
+## 205. The JAX port, Phase 7h-i: the K1 training check (2026-12-23)
+
+- `research.told` (seat 0 told the value at every reset), `train/research_ppo.py` (the research PPO settings over the trainer's `PPOConfig`; group `jax_research_ppo`) and `train/k1.py` (`k1_check`, `k1_verdict`, `play_trained`, a command line).
+- Tested end to end for two iterations and by hand; whether the trained seat passes is a GPU run. Divergence register entry 66. The Stage 2 runner is 7h-ii.
+

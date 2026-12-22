@@ -19,7 +19,8 @@ itself.
 | 7f-iii | Random seats, and seats that sit out an episode | `envs/research/seats.py`, accounts after the agents each with a slot in the arrival order and a scripted turn, a per-seat key, `done` for a seat that sits out | **done below** |
 | 7g-i | The instruments that read arrays (`instruments.py`): stylized facts, probes, plasticity monitors, alarms, census pass, attribution alarms | `train/instruments.py` (numpy, host side), `jax_instruments` thresholds | **done below** |
 | 7g-ii | The exchange's record of an episode, with the census, accounting and attribution over it, and the known-truth markets (`known_truth.py`, but not its training check, which is 7h) | `research.instruments` overlay, `envs/research/record.py`, `train/instruments.py`, `train/known_truth.py` | **done below** |
-| 7h | The K1 and Stage 2 runners (`stage2.py`, `scripts/`) | on the Phase 5 trainer, with the research market's PPO settings | not started |
+| 7h-i | The K1 training check (`known_truth.k1_check`, `scripts/train_k1.py`) on the Phase 5 trainer with the research PPO settings | `research.told`, `train/research_ppo.py`, `train/k1.py` | **done below** |
+| 7h-ii | The Stage 2 runner (`stage2.py`, `scripts/stage2.py`): the curriculum, resumable seeds, the final evaluation and the judge | on the same trainer | not started |
 
 An overlay is a key in the env config (`research`), default off, validated by name like `exogenous`; its settings are in
 `config/tunable_constants.json` -> `jax_research` (rule 1) and its layout, where it changes one, is in the layout stamp, so a checkpoint
@@ -314,3 +315,18 @@ price's slot of the order loop, so an agent's turn and a random seat's turn upda
 with its actions, arrival orders and step keys; the final record (every field), accounts, instrument outputs (accounting residual, attribution, the census's measures and cells, stylized facts, trade floor, rule-P&L alarm) are the research market's, with a seat in each of the
 maker, informed, other and sat-out cells. `test_known_truth.py`: three recorded K1 episodes: the told seat's scripted action is the research market's at every one of 40 states, every seat's position after every step and the final NAV match, the thresholds are hand-checked,
 a batch of scripted episodes plays and the told seat earns, and the refusals. Planted bugs, one at a time (measured): 26 of 26 failed the tests (every counter's sign, index and mask in the record, the flags that tell a limit order from a market order, the two-sided share, the deadline and history indices, the instruments' cash, half-life, attribution, trade-floor and cell rules, and each rule of the told script); one survived at first (the told seat staying out when it was drawn to sit out) and got a test.
+
+## 7h-i: the K1 training check
+
+`research.told: {}` (needs `signals`, `need` and `action`) tells seat 0 the hidden value and gives it no need at **every** reset, the automatic ones of a training run included (`exchg_helper.reset_from` applies `envs/research/told.told`); `train/known_truth.reset_told` is the same edit made on demand.
+`train/research_ppo.py` lays the research market's PPO settings (`config.json` of `cda_selfplay`, now `jax_research_ppo` in the config) over the trainer's `PPOConfig`: `minibatches` minibatches an epoch of the iteration's samples, a constant
+entropy bonus, no KL penalty, the gradient clipped, two tanh layers of 256 for separate policy and value networks. `train/k1.py` builds the K1 market (`env_config`: the overlays and the research market's agents, capital, price, length and fees from `jax_research_ppo.market`),
+trains seat 0 with `trainer.init` (one trainable module in seat 0, the random baseline in the others) and `trainer.iteration`, then plays fresh episodes under the greedy and the sampled policy and the scripted told seat on the same reset keys, and applies the research check
+(`k1_verdict`: at least `share` of the scripted seat's mean P&L and more than zero by 3 standard errors). `python -m gym_continuousDoubleAuction_jax.train.k1 --iterations 300 --seed 0 --eval-episodes 256 --out k1.json`.
+
+What is **not** shown here: that the trained seat passes. The research market's own loop and this trainer differ in advantage handling, the value loss and the entropy schedule's bookkeeping, so the K1 result needs a GPU run on the author's PC (it takes minutes at the research settings, hundreds of iterations); the tests run the whole path for two iterations.
+
+### How 7h-i is checked
+
+`test_k1.py`: the settings against the research file's values, the market's keys and the refusals, every reset (the automatic ones too) telling seat 0 the value, seat 0 playing the network and the other seats the random baseline, the verdict by hand (the share and the three standard errors at their boundaries, a negative scripted mean, no scripted earnings), and a two-iteration run end to end: seeded and repeatable, greedy play repeatable
+and on the scripted seat's reset draws, fees paid. Planted bugs, one at a time (measured): 19 of 19 failed the tests (the verdict's share, standard-error multiple and divisor, the market's fee-free signal and agents, each research PPO setting, the told default at reset and its overlay requirements, which seat plays the network, greedy against sampled, the random baseline's source and the evaluation key); five survived at first and got cases.
