@@ -68,3 +68,82 @@ def layout_stamp(book_mode=None, trade_history=0) -> dict:
     if trade_history:
         stamp["trade_history"] = int(trade_history)
     return stamp
+
+
+def check_layout_stamp(sidecar, path: str, book_mode=None, trade_history=None) -> None:
+    """Raise if a checkpoint's recorded layout is not the current one (gym-CDA's
+    `check_layout_stamp`).
+
+    `sidecar` is the parsed `league_state.json`, or None when the checkpoint has none (no sidecar
+    means no claim, and the restore proceeds). A sidecar with no stamp at all was written before
+    layout versioning existed, which is layout 1 by definition. `book_mode` and `trade_history`
+    are the run's, to compare with the checkpoint's; None skips that comparison.
+
+    Raises:
+        ValueError: naming both versions and the fields or keys that differ.
+    """
+    if sidecar is None:
+        return
+    stamp = sidecar.get(LAYOUT_KEY)
+    current = layout_stamp()
+    if stamp is None:
+        stamp = {
+            "observation_version": 1,
+            "action_version": 1,
+            "private_fields": None,
+            "action_keys": None,
+        }
+    problems = []
+    recorded_sizes = stamp.get("action_sizes")
+    if recorded_sizes is not None and recorded_sizes != current["action_sizes"]:
+        differing = sorted(
+            head
+            for head in set(recorded_sizes) | set(current["action_sizes"])
+            if recorded_sizes.get(head) != current["action_sizes"].get(head)
+        )
+        problems.append(
+            "action_sizes differ: "
+            + ", ".join(
+                f"{head} is {recorded_sizes.get(head)} in the checkpoint and "
+                f"{current['action_sizes'].get(head)} in this code"
+                for head in differing
+            )
+        )
+    for axis in ("observation", "action"):
+        theirs = stamp.get(f"{axis}_version")
+        ours = current[f"{axis}_version"]
+        if theirs != ours:
+            problems.append(f"{axis} layout v{theirs} (checkpoint) != v{ours} (this code)")
+    theirs = stamp.get("book_mode")
+    if book_mode is not None and theirs is not None and theirs != book_mode:
+        problems.append(f"book_mode {theirs!r} (checkpoint) != {book_mode!r} (this run)")
+    theirs = int(stamp.get("trade_history", 0) or 0)
+    if trade_history is not None and theirs != int(trade_history):
+        problems.append(f"trade_history {theirs} (checkpoint) != {int(trade_history)} (this run)")
+    for listing in ("private_fields", "action_keys"):
+        theirs, ours = stamp.get(listing), current[listing]
+        if theirs is not None and list(theirs) != list(ours):
+            missing = sorted(set(ours) - set(theirs))
+            extra = sorted(set(theirs) - set(ours))
+            if missing or extra:
+                problems.append(
+                    f"{listing} differ: checkpoint lacks {missing or 'nothing'}, "
+                    f"has extra {extra or 'nothing'}"
+                )
+            else:
+                at = next(i for i, (a, b) in enumerate(zip(theirs, ours)) if a != b)
+                problems.append(
+                    f"{listing} differ in order, not membership: position {at} is "
+                    f"{list(theirs)[at]!r} in the checkpoint and {list(ours)[at]!r} "
+                    f"in this code"
+                )
+    if problems:
+        raise ValueError(
+            f"Cannot restore {path}: it was trained against a different "
+            f"observation/action layout.\n  "
+            + "\n  ".join(problems)
+            + "\nWeights trained on one layout do not fit another - the input "
+            "and output widths changed, and even where they did not the "
+            "floats mean something else. Start a fresh run (is_restore false, "
+            "or a new log_base_dir). See docs/29 S4-19 and docs/05 section 10."
+        )
