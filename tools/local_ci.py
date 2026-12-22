@@ -151,6 +151,9 @@ AREAS: dict[str, Area] = {
                         "requirements-lock.txt",
                         "--no-deps",
                         "--disable-pip",
+                        # Mirrors the workflow's ignore, and its reason (CVE-2026-137940, pillow).
+                        "--ignore-vuln",
+                        "CVE-2026-137940",
                     ],
                 ),
                 (

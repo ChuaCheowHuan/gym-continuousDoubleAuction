@@ -122,7 +122,13 @@ jobs:
         # loosened check (docs/15 #365, docs/10 section 7).
         run: |
           python -m pip install pip-audit
-          pip-audit -r requirements-lock.txt --no-deps --disable-pip
+          # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), pillow 13.0.0: `ImageMath` integer divide
+          # and modulo overflow on INT32_MIN / -1, reachable only by running an ImageMath
+          # divide or modulo on a crafted TIFF. Pillow is here as matplotlib's dependency,
+          # which does not use ImageMath, and nothing in this repository imports PIL.
+          # Published 2026-12-22 with no fixed version (13.0.0 is the newest on PyPI), so
+          # nothing to bump to. Remove this flag when Pillow ships a fix (docs/10 section 7).
+          pip-audit -r requirements-lock.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
 
       - name: Env + order book unit tests
         run: python -m pytest gym_continuousDoubleAuction/test -q

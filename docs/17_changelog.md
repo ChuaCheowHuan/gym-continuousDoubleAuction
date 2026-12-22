@@ -5731,3 +5731,16 @@ trading, and the observation carried order flow only as per-frame sums.
 - Checked by replaying a rollout's actions through the environment, by RLlib's
   `compute_value_targets` on the collected episodes, and against RLlib's `MiniBatchCyclicIterator`.
   Twenty-four of twenty-four planted bugs failed the tests. The divergence register has entry 50.
+
+## 188. CI: the lockfile audit ignores CVE-2026-137940 in pillow, for now (2026-12-22)
+
+- `pip-audit` began failing on 2026-12-22 on `pillow 13.0.0` (CVE-2026-137940, GHSA-rr9w-vmjp-9cg9:
+  `ImageMath` integer divide and modulo overflow on `INT32_MIN / -1`, reachable by running an
+  `ImageMath` divide or modulo on a crafted TIFF). It was published with no fixed version, and
+  13.0.0 is the newest Pillow on PyPI, so there is nothing to bump to. Pillow is in the lockfile as
+  matplotlib's dependency; matplotlib does not use `ImageMath` and nothing in this repository imports
+  PIL. The audit step in `.github/workflows/tests.yml` and `tools/local_ci.py` now pass
+  `--ignore-vuln CVE-2026-137940`, with the reason beside it as the workflow's own rule asks, and
+  `test_ci_configuration` holds every ignore to a reason and the local CI to the same list. Remove
+  both when Pillow ships a fix. Checked: with the flag `pip-audit` reports "No known
+  vulnerabilities found, 1 ignored"; without it, the one finding.
