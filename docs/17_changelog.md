@@ -5768,3 +5768,18 @@ trading, and the observation carried order flow only as per-frame sums.
   check on random trees and sidecars, and to its recorder's Parquet output on the same episodes;
   resuming from a restore equals not stopping. Twenty-six of twenty-nine planted bugs failed the
   tests (one is equivalent). The divergence register has entry 52.
+
+## 191. The JAX port, Phase 5f: the run driver, evaluation, activity and the NAV audit (2026-12-22)
+
+- `gym_continuousDoubleAuction_jax/train/train.py` (`RunConfig` from `train_config.json`, `build`,
+  `restore`, `train`: iteration, league check, promotion, progress record, NAV decision, checkpoint
+  cadence), `callbk/activity.py` (per-module episode returns and activity from a trajectory),
+  `callbk/nav_audit.py`, `progress.py`, `evaluate.py` and `cli.py`. The exchange now returns an exact
+  integer `nav_residual` with every step (`AutoOut`), and `trainer.iteration` can return the trajectory.
+- Equal to gym-CDA's `_json_safe`, iteration line, evaluation summary and table; the statistics equal an
+  explicit replay of real trajectories across an iteration boundary; a run trains, promotes, checkpoints
+  and restores (a strict run stops on a violation). Twenty of twenty planted bugs failed the tests (three
+  survived at first and each got a case). The divergence register has entry 53.
+- The `jax-port` CI job's time limit goes from 30 to 45 minutes: the suite passed 17 minutes in CI before
+  this phase and the driver's tests compile a few iterations.
+
