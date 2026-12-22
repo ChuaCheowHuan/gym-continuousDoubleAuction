@@ -162,10 +162,21 @@ def test_ranges_are_parsed_and_every_bad_one_is_refused_by_name():
     assert episode.LATER == (
         "tick_size",
         "episode_len",
-        "random_order_prob_max",
-        "random_max_size",
+    )  # static in the exchange: register entry 63
+    assert [
+        n
+        for n, _, _ in episode.parse(
+            {
+                "random_order_prob_max": [0, 1],
+                "random_max_size": [1, 5],
+                "random_max_offset": [1, 3],
+            }
+        )
+    ] == [
         "random_max_offset",
-    )
+        "random_max_size",
+        "random_order_prob_max",
+    ]
     assert [
         n
         for n, _, _ in episode.parse(

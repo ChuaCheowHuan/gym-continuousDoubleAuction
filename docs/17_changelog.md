@@ -5870,3 +5870,12 @@ trading, and the observation carried order flow only as per-frame sums.
 - Fed the research market's reset key, actions and arrival order, the exchange draws the same fees and matching and reaches the same positions, book and last price after every one of 60 steps of recorded
   episodes (one pro-rata, with a crowded book), with cash and fees equal to its accounting; eighteen of eighteen planted bugs failed the tests. The divergence register has entry 62.
 
+## 202. The JAX port, Phase 7f-iii: random seats and sitting out (2026-12-22)
+
+- `envs/research/seats.py` and `research.seats`: scripted random accounts after the agents, each with a slot in the arrival order and the research market's random turn (with a per-episode probability it cancels its
+  orders and sends one random limit or market order within its cap, from its own key); each episode a count of each kind of seat takes part, drawn with the seats chosen at random, and an agent that sits out is out of the
+  episode from the start (zero observation, not reported, no orders or reward). The offset, size and rate settings can have per-episode ranges. Random seats are refused with the exogenous market and with batch clearing.
+- Reset from the research market's key and given its actions, arrival order and step keys, the exchange reaches the same positions of every seat, the same book and last price after every step of recorded episodes (random seats
+  trading, seats sitting out, ranges on their settings, on capital and on fees), with cash and fees equal to its accounting; thirty-one of thirty-one planted bugs failed the tests. The divergence register has entry 63.- The `jax-port` CI job runs in three shards (`tools/jax_test_shards.py`, a matrix of `core`, `train` and `research`; `gym_continuousDoubleAuction/test/test_jax_shards.py` checks them): PR 493's single job took
+  57 of its 60 minutes, and the suite has grown since. A new test file is in `core` unless it is `test_research_*.py` or named in the `train` list.
+

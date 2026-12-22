@@ -28,6 +28,7 @@ from ..orderbook import orderbook as ob
 from ..research import action as ra
 from ..research import episode
 from ..research import overlay as ro
+from ..research import seats as rs
 from ..research import reward as rw
 from . import action_helper as ah
 from . import done_helper as dh
@@ -84,8 +85,13 @@ class ExchgConfig(NamedTuple):
         return self.exogenous.n_informed + self.exogenous.n_noise if self.exogenous.enabled else 0
 
     @property
+    def n_random(self):
+        """Research random seats: accounts after the agents, each with a slot in the arrival order."""
+        return self.research.n_random
+
+    @property
     def n_slots(self):
-        return self.n_agents + self.n_takers
+        return self.n_agents + self.n_random + self.n_takers
 
 
 def from_config(override=None, book_capacity=None) -> ExchgConfig:
@@ -103,6 +109,15 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
     episode_length_mode = get("episode_length_mode")
     tick = float(get("tick_size"))
     exo = ex.from_config(exo_over, horizon=max_step_max, tick=tick)
+    if research.seats is not None:
+        if research.seats.learning_min is not None and research.seats.learning_min > n_agents:
+            raise ValueError(
+                f"research.seats.learning_min ({research.seats.learning_min}) must not exceed the agents ({n_agents})"
+            )
+        if exo.enabled:
+            raise NotImplementedError(
+                "research random seats and the exogenous market both add accounts after the agents; use one (register entry 63)"
+            )
     maker_bps, taker_bps = get("maker_fee_bps"), get("taker_fee_bps")
     capacity = int(
         config_loader.constant("jax_exchange", "book_capacity")
@@ -127,7 +142,7 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
     trade_history = ov.pop("trade_history", None)
     cfg = ExchgConfig(
         n_agents=n_agents,
-        n_background=exo.n_seats if exo.enabled else 0,
+        n_background=exo.n_seats if exo.enabled else research.n_random,
         book_capacity=capacity,
         step_clearing=get("step_clearing"),
         matching_rule=RULES[get("matching_rule")],
@@ -158,6 +173,10 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
         research=research,
         maker_fee_bps=float(maker_bps),
     )
+    if research.seats is not None and cfg.step_clearing == "batch":
+        raise NotImplementedError(
+            "a random seat's order is one sequential arrival, which batch clearing does not do (register entry 63)"
+        )
     if research.base_settings()["pro_rata_ranged"] and cfg.step_clearing == "batch":
         raise NotImplementedError(
             "a pro-rata range draws the matching rule per episode, which batch clearing does not (register entry 62)"
@@ -213,7 +232,7 @@ def obs_dim(cfg: ExchgConfig) -> int:
 
 
 def _accounts(cfg: ExchgConfig) -> ja.Accounts:
-    cash = [cfg.init_cash] * cfg.n_agents
+    cash = [cfg.init_cash] * (cfg.n_agents + cfg.n_random)
     if cfg.exogenous.enabled:
         agents = ja.reset(
             jnp.asarray(cash, _L),
@@ -224,8 +243,8 @@ def _accounts(cfg: ExchgConfig) -> ja.Accounts:
         return jax.tree_util.tree_map(lambda a, b: jnp.concatenate([a, b]), agents, bg)
     return ja.reset(
         jnp.asarray(cash, _L),
-        jnp.full(cfg.n_agents, cfg.maker_rate, _L),
-        jnp.full(cfg.n_agents, cfg.taker_rate, _L),
+        jnp.full(len(cash), cfg.maker_rate, _L),
+        jnp.full(len(cash), cfg.taker_rate, _L),
     )
 
 
@@ -302,12 +321,17 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key
             maker, taker = episode.rate_units(
                 cfg.research.base_settings(), res.ep, _market(cfg), money.RATE_DECIMALS
             )
-            n_a = cfg.n_agents
+            seats = maker.shape[0]  # the agents, then the random seats
             accs = accs._replace(
-                maker_rate=accs.maker_rate.at[:n_a].set(maker),
-                taker_rate=accs.taker_rate.at[:n_a].set(taker),
+                maker_rate=accs.maker_rate.at[:seats].set(maker),
+                taker_rate=accs.taker_rate.at[:seats].set(taker),
             )
             state = state._replace(accs=accs)
+        if (
+            cfg.research.seats is not None
+        ):  # a seat that sits out is out of the episode from the start
+            out = ~res.active[: cfg.n_agents]
+            state = state._replace(done=state.done.at[: cfg.n_agents].set(out))
         reference = sh.reference_price(cfg.state, obs.raw, last_price)
         extra = ro.observation_block(cfg.research, state.res, reference, 0, horizon, _market(cfg))
     public = sh.stack(cfg.state, obs.frames, obs.prev_mid)
@@ -318,6 +342,9 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key
     first = jax.vmap(lambda i: _observe(cfg, state, public, i, 0, extra)[0])(
         jnp.arange(cfg.n_agents)
     )
+    first = jnp.where(
+        state.done[: cfg.n_agents, None], 0.0, first
+    )  # nothing for a seat that sits out
     return state, first
 
 
@@ -400,17 +427,28 @@ def step_core(
             cfg.action, action.category, action.size, action.price, action.price_offset,
             action.order_slot, ref_ticks,
         )  # fmt: skip
+        if cfg.research.seats is not None:  # a seat that sits out sends no orders
+            dec = dec._replace(acting=dec.acting & ~state.done[:n_a])
         pass_agents = ~dec.acting
 
     # 2. the background traders: the fundamental moves, the makers requote, the takers decide
     exo_state = state.exo
-    valid = jnp.concatenate([dec.acting, jnp.zeros(cfg.n_takers, bool)])
-    trader = jnp.concatenate([jnp.arange(n_a, dtype=_I), jnp.zeros(cfg.n_takers, _I)])
-    otype = jnp.concatenate([dec.otype, jnp.full(cfg.n_takers, jt.MARKET, _I)])
-    side = jnp.concatenate([dec.side, jnp.zeros(cfg.n_takers, _I)])
-    size = jnp.concatenate([dec.size, jnp.zeros(cfg.n_takers, _I)])
-    price = jnp.concatenate([dec.price, jnp.full(cfg.n_takers, -1, _I)])
-    slot = jnp.concatenate([dec.slot, jnp.zeros(cfg.n_takers, _I)])
+    nr = cfg.n_random  # research random seats: slots after the agents, each its own turn
+    active_random = state.res.active[n_a:] if nr else jnp.zeros(0, bool)
+    valid = jnp.concatenate([dec.acting, active_random, jnp.zeros(cfg.n_takers, bool)])
+    trader = jnp.concatenate(
+        [
+            jnp.arange(n_a, dtype=_I),
+            jnp.arange(n_a, n_a + nr, dtype=_I),
+            jnp.zeros(cfg.n_takers, _I),
+        ]
+    )
+    pad = nr + cfg.n_takers
+    otype = jnp.concatenate([dec.otype, jnp.full(pad, jt.MARKET, _I)])
+    side = jnp.concatenate([dec.side, jnp.zeros(pad, _I)])
+    size = jnp.concatenate([dec.size, jnp.zeros(pad, _I)])
+    price = jnp.concatenate([dec.price, jnp.full(pad, -1, _I)])
+    slot = jnp.concatenate([dec.slot, jnp.zeros(pad, _I)])
     if cfg.exogenous.enabled:
         exo_state, book, accs, tape, orders = ex.before_actions(
             cfg.exogenous, exo_state, frames, book, accs, tape, draws, state.t_step, n_a,
@@ -429,6 +467,8 @@ def step_core(
     rule = ro.matching_rule(
         cfg.research, state.res, cfg.matching_rule
     )  # per episode with a pro-rata range
+    if nr:  # each seat's own key, as the research market splits them (split 5 of the step key, once per seat)
+        seat_keys = jax.random.split(jax.random.split(res_key, 8)[5], n_a + nr)
 
     def place(k, carry):  # carry: (book, accs, tape, (batch, research last price))
         i = order[k]
@@ -447,6 +487,11 @@ def step_core(
         def turn(c):
             return _research_turn(cfg, c, rdec, i, ref_ticks, steps_left, ract, rule)
 
+        def random_turn(c):
+            return _random_seat_turn(
+                cfg, c, i, ref_ticks, steps_left, rule, state.res, seat_keys[i]
+            )
+
         def batched(c):
             book, accs, tape, (batch, rlast) = c
             book, accs, batch = jt.place_order_batched(
@@ -457,10 +502,17 @@ def step_core(
         body = batched if cfg.step_clearing == "batch" else sequential
         if rdec is not None:  # an agent's slot is its whole turn; a background taker's is one order
             body = lambda c: jax.lax.cond(i < n_a, turn, sequential, c)  # noqa: E731
+        if nr:  # a random seat's slot is its own scripted turn
+            inner = body
+            body = lambda c: jax.lax.cond(i < n_a, inner, random_turn, c)  # noqa: E731
         return jax.lax.cond(go, body, lambda c: c, carry)
 
     batch = ob.empty_batch(max(cfg.n_slots, 1))
-    rlast0 = state.res.last if rdec is not None else jnp.zeros((), _I)
+    rlast0 = (
+        state.res.last
+        if state.res is not None and state.res.last is not None
+        else jnp.zeros((), _I)
+    )
     book, accs, tape, (batch, rlast) = jax.lax.fori_loop(
         0, cfg.n_slots, place, (book, accs, tape, (batch, rlast0))
     )
@@ -494,7 +546,7 @@ def step_core(
         if res_key is None:
             raise ValueError("a research overlay needs res_key (the step key's research split)")
         res = ro.advance(cfg.research, state.res, res_key)
-        if rdec is not None:
+        if res.last is not None:
             res = res._replace(last=rlast)
         reference = sh.reference_price(cfg.state, obs_state.raw, last_price)
         extra = ro.observation_block(
@@ -632,6 +684,45 @@ def _research_turn(cfg, carry, rdec, i, ref_ticks, steps_left, a, rule):
     ask_qty = ra.quote_size(a, ask_ticks, c[1].net_position[i], 1)
     c = send(c, jt.LIMIT, ob.ASK, ask_qty, jnp.maximum(1, ref_ticks + ask_ticks))
     return c[:3] + ((batch, c[3]),)
+
+
+def _random_seat_turn(cfg, carry, i, ref_ticks, steps_left, rule, res, key):
+    """A research random seat's turn (`research/seats.py`): with the episode's probability it cancels its resting orders and sends one random limit or
+    market order within its room under its cap; otherwise it leaves the market as it found it."""
+    book, accs, tape, (batch, rlast) = carry
+    _, max_size, max_offset = ro.seat_settings(cfg.research, res.ep)
+    cap = res.ep.seat_cap[i] if res.ep is not None else cfg.research.base_settings()["position_cap"]
+    o = rs.order(key, res.rate, max_offset, max_size, cap, accs.net_position[i])
+    cancelled = jt.cancel_all_orders(book, accs, i)
+    book = jax.tree_util.tree_map(lambda a, b: jnp.where(o.acts, a, b), cancelled[0], book)
+    accs = jax.tree_util.tree_map(lambda a, b: jnp.where(o.acts, a, b), cancelled[1], accs)
+    side = jnp.where(o.bid, ob.BID, ob.ASK)
+    otype = jnp.where(o.market, jt.MARKET, jt.LIMIT)
+    ticks = jnp.where(o.bid, ref_ticks - o.ticks, ref_ticks + o.ticks)
+    price = jnp.where(o.market, -1, jnp.maximum(1, ticks))
+
+    def go(c):
+        book, accs, tape, rlast = c
+        book, accs, fills, _ = jt.place_order(
+            book,
+            accs,
+            i,
+            otype,
+            side,
+            o.quantity,
+            price,
+            0,
+            cfg.allow_multiple,
+            tp.last(tape),
+            rule,
+            steps_left,
+        )
+        return book, accs, tp.update(tape, fills, side == ob.BID), ra.last_after(rlast, fills)
+
+    book, accs, tape, rlast = jax.lax.cond(
+        o.quantity > 0, go, lambda c: c, (book, accs, tape, rlast)
+    )
+    return book, accs, tape, (batch, rlast)
 
 
 def _market(cfg):
