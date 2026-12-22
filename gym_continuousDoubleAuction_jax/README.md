@@ -23,7 +23,7 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 5c. Rollouts and the update loop | done ([phase5.md](docs/phase5.md)) |
 | 5d. The league | done ([phase5.md](docs/phase5.md)) |
 | 5e. Checkpoints and the episode record | done ([phase5.md](docs/phase5.md)) |
-| 5f. The run driver | not started |
+| 5f. The run driver, evaluation, the activity and the NAV audit | done ([phase5.md](docs/phase5.md)) |
 | 6. Tooling and docs | not started |
 | 7. The research layer (`cda_selfplay` as overlays) | not started |
 

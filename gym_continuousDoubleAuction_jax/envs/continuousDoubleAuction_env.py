@@ -43,6 +43,14 @@ class AutoOut(NamedTuple):
     all_truncated: jax.Array  # bool
     info: object  # `info_helper.Info`, rows over all traders
     fundamental: jax.Array  # float64: the hidden fundamental (0 with no background traders)
+    nav_residual: jax.Array = None  # int64: sum(NAV) + fees - starting cash over every trader (money units) of the step's own state; 0 when money is conserved
+
+
+def nav_residual(accs):
+    """What the ledger has created (+) or destroyed (-): the traders' NAVs plus the fees they paid the
+    exchange, less the cash they started with. Exact in integer money units; 0 while money is
+    conserved (gym-CDA's `sum(NAV) + fees_collected == starting cash`)."""
+    return accs.nav.sum() + accs.fees_paid.sum() - accs.init_nav.sum()
 
 
 class continuousDoubleAuctionEnv:
@@ -115,7 +123,7 @@ class continuousDoubleAuctionEnv:
         obs = pick(fresh_obs, out.obs)
         return state, AutoOut(
             obs, out.obs, out.reward, out.reported, out.terminated, done, out.all_terminated,
-            out.all_truncated, out.info, out.fundamental,
+            out.all_truncated, out.info, out.fundamental, nav_residual(new.accs),
         )  # fmt: skip
 
     # --- many environments ------------------------------------------------------------------
@@ -148,6 +156,7 @@ class continuousDoubleAuctionEnv:
         return states, AutoOut(
             pick(fresh_obs, out.obs), out.obs, out.reward, out.reported, out.terminated, done,
             out.all_terminated, out.all_truncated, out.info, out.fundamental,
+            jax.vmap(nav_residual)(new.accs),
         )  # fmt: skip
 
     def rollout_batch(self, states, key, n_steps):

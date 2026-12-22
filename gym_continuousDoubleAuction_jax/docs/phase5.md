@@ -11,7 +11,7 @@ It is split, like Phase 3, into parts that each end with differential tests agai
 | 5c | Collecting experience and the update: rollouts of the batched env into per-agent trajectories, minibatches and epochs | `build.py`, `runtime.py`, `train.py` | **done below** |
 | 5d | The league: the roster, which module plays each seat, champion promotion with its guards and cooldown | `callbk/league.py`, `callbk/league_based_self_play_callback.py`, `callbk/league_stats.py` | **done below** (the callback's glue is 5f) |
 | 5e | Checkpoints with the layout stamp, and the episode-record writer | `checkpoint.py`, `episode_record.py` | **done below** |
-| 5f | The run driver, evaluation, the activity and NAV-audit metrics | `cli.py`, `evaluate.py`, `callbk/activity.py`, `callbk/nav_audit.py`, `progress.py` | not started |
+| 5f | The run driver, evaluation, the activity and NAV-audit metrics | `cli.py`, `evaluate.py`, `callbk/activity.py`, `callbk/nav_audit.py`, `progress.py`, `train.py` | **done below** |
 | not ported | The other encoders (`lstm`, `transformer`, `moe`, `jepa`...), the other algorithms (`appo`, `impala`, `sac`), extensions, pretraining, `compare`, `export`, `performance`, `run_lock` | the rest of `train/` | RLlib-only or optional: only on request (plan section 8) |
 
 ## 5a: the policy
@@ -96,3 +96,25 @@ Not in 5e: the Python-version stamp and the pickled-classes check (a `.npz` is n
 `test/test_checkpoint.py`: gym-CDA's `list_checkpoints`, `_prune_checkpoints`, `warn_about_foreign_checkpoints` and `restore_candidates` against the JAX ones on 30 random trees (ties in the times, `.tmp` directories with and without a marker, bad names, the old layout, keeps of 0, 1, 2 and 5); `check_layout_stamp` on 80 random sidecars and three run settings (the same outcome and the same message, 30 or more refusals); a round trip bit for bit including dtypes; refusals of a shape, a dtype, a renamed leaf and a missing array; a failed save that leaves the good copy and an interrupted one that the next save clears; the league and store coming back reconciled, and a doctored sidecar repaired; and an iteration from restored modules equal to the one from the originals. `test/test_episode_record.py`: the schema, the columns and `_row` against gym-CDA's on 200 random infos, and Parquet files from the same synthetic episodes through both recorders (rows equal, with episodes that end and ones that do not, a small `rows_per_file`, `sample_every`, `max_live_episodes`, the cap); the `Info` record becomes rows with every column and NAV is conserved in the file.
 
 Planted bugs, one at a time (measured): 26 of 29 failed the tests; one is equivalent (a `.tmp` name is skipped by its failing to parse as an iteration anyway); two survived at first (a leaf renamed with the same shape, and the config check) and each got a case.
+
+## 5f: the run driver
+
+**`train/train.py`** is `train(RunConfig)`. `RunConfig` takes every default from `train_config.json` (no literal defaults); `build` makes the environment, model, PPO settings, optimizer, league, champion store and initial `TrainState`; `restore` takes the newest readable checkpoint (an unreadable one falls back to the one before; a pinned `restore_path` never does; a layout or configuration mismatch stops the run); then each iteration is what gym-CDA's `Algorithm.train()` plus `SelfPlayCallback.on_train_result` do:
+
+1. one jitted `trainer.iteration` (collect `train_batch_size` env steps, update every trainable module) which also returns the trajectory, the episode statistics (`callbk/activity.py`) and the NAV audit (`callbk/nav_audit.py`) computed from it in the same jitted call; the opponent pool enters as arguments, so a promotion changes values and not shapes and the iteration compiles once;
+2. the per-module mean return and trades per episode go to `League.assess`; a promotion refreshes the stack the rollout plays;
+3. the progress record (`progress.jsonl`, one line per iteration), the iteration line, the NAV decision (a strict run stops with `NavConservationError`, an `AssertionError` as in gym-CDA), and the checkpoint on the `chkpt_freq` cadence with one at the end if the last iteration was not on it.
+
+Iteration numbers are the run's own and a restore brings them back, so `num_iters` is a target; `num_iters_is_delta` counts from the restore.
+
+**Episode statistics.** `activity.finish` is a `lax.scan` over a trajectory with a tally of the return and the trades, rejected orders and unmatched modify/cancels of the episode each (environment, seat) is in; episodes span iterations, as in RLlib. `module_stats` groups what ended by the module that played the seat (a random seat is its baseline `policy_<seat>`, a champion slot the id the store holds).
+
+**NAV audit.** The exchange computes `nav_residual` of every step in integer money units (the NAVs plus the fees paid, less the cash started with, over every trader, background traders included); the run counts the episode-ending steps where it is not 0. There is no tolerance: the arithmetic is integer, so conserved means equal (gym-CDA's `nav_tolerance` is not read).
+
+**`train/evaluate.py`** plays an episode with every seat's module fixed (`roll_episode`), summarises per module and renders gym-CDA's table (without the pass-fraction and passive-share columns); given a recorder it writes every step to the episode record, which is how a JAX run produces that data (a training rollout does not keep the info). **`train/cli.py`** is the command line: a flag overrides the config file's value and nothing else has a default.
+
+Not in 5f: Ray's env-runner and learner plumbing (the iteration broadcast, the run-log paths, the run lock: one process), the reward-term variance share, the markout metrics, the passive-fill share and the per-episode NAV tables of the activity log, `--config <file>`, `compare`, `export`, `performance`, `pretrain`, `probe`, the algorithms and encoders other than PPO with the `mlp`, the extensions. Differences are entry 53 of the [register](parity_divergences.md).
+
+### How 5f is checked
+
+`test/test_run_driver.py`: the episode statistics against an explicit loop over real trajectories, across an iteration boundary; the module grouping; money conserved in real rollouts with and without fees (and the residual shown to read non-zero without the fees term); the audit counting only episode ends, the strict stop and the warning; `json_safe`, the iteration line, `summarise` and `render` against gym-CDA's own; an evaluated episode and its rows in the episode record (money conserved in the file); a run's progress, checkpoint cadence, promotion, restore (iteration, weights, league, delta and past-target cases), refusals, strict and non-strict NAV stops, `RunConfig` defaults against the config file and the command line.

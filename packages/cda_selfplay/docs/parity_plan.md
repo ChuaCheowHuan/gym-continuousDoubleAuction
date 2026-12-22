@@ -77,7 +77,8 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 5c. Rollouts and the update loop | **Done 2026-12-22** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
 | 5d. The league (promotion, eviction, sidecar, the opponent draw) | **Done 2026-12-22** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
 | 5e. Checkpoints and the episode record | **Done 2026-12-22** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
-| 5f, 6, 7 | Not started |
+| 5f. The run driver, evaluation, activity and NAV audit | **Done 2026-12-22** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
+| 6, 7 | Not started |
 
 ## 7. What the plan does not promise
 

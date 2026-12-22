@@ -60,10 +60,20 @@ def init(env, mcfg, cfg: ppo.PPOConfig, tx, key, n_trained, frozen=None, seating
     return TrainState(modules, frozen, states, obs, seating, jnp.asarray(0, jnp.int32), k_run)
 
 
-def iteration(env, mcfg, cfg: ppo.PPOConfig, tx, state: TrainState, n_steps: int, reseat=None):
+def iteration(
+    env,
+    mcfg,
+    cfg: ppo.PPOConfig,
+    tx,
+    state: TrainState,
+    n_steps: int,
+    reseat=None,
+    return_traj=False,
+):
     """Collect `n_steps` per environment, then update every trainable module. Returns
     (TrainState, metrics: a list of dicts, one per module, and the trajectory's mean reward per
-    trained seat)."""
+    trained seat). With `return_traj`, the trajectory is returned as a third value (the run driver
+    reads the episode statistics and the NAV audit from it)."""
     key, k_roll, k_upd = jax.random.split(state.key, 3)
     stack = stack_params(state.modules, state.frozen)
     states, obs, seating, traj = rollout.collect(
@@ -80,9 +90,8 @@ def iteration(env, mcfg, cfg: ppo.PPOConfig, tx, state: TrainState, n_steps: int
         m = dict(m, mean_reward=_mean_reward(traj, i), samples=traj.reported[:, :, i].sum())
         new_modules.append(new)
         metrics.append(m)
-    return TrainState(
-        tuple(new_modules), state.frozen, states, obs, seating, env_steps, key
-    ), metrics
+    new_state = TrainState(tuple(new_modules), state.frozen, states, obs, seating, env_steps, key)
+    return (new_state, metrics, traj) if return_traj else (new_state, metrics)
 
 
 def _mean_reward(traj, seat):
