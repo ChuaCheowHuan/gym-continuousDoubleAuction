@@ -5783,3 +5783,10 @@ trading, and the observation carried order flow only as per-frame sums.
 - The `jax-port` CI job's time limit goes from 30 to 45 minutes: the suite passed 17 minutes in CI before
   this phase and the driver's tests compile a few iterations.
 
+## 192. The JAX port, Phase 6a: `visualize/` (2026-12-22)
+
+- `gym_continuousDoubleAuction_jax/visualize/`: the per-episode charts are gym-CDA's modules re-exported (the
+  JAX run writes the same episode record), `visualize_modules` is a copy without the RLlib import,
+  `visualize_training` reads the JAX `progress.jsonl`, and `run_all` draws everything. No Ray or torch import.
+- Checked end to end: a JAX training run and an evaluated league go through the JAX recorder and the shared
+  reader and every chart is drawn. The divergence register has entry 54.
