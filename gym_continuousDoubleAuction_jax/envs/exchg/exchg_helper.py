@@ -25,6 +25,7 @@ from ..account import account as ja
 from ..account import money
 from ..agent import trader as jt
 from ..orderbook import orderbook as ob
+from ..research import action as ra
 from ..research import overlay as ro
 from ..research import reward as rw
 from . import action_helper as ah
@@ -154,6 +155,10 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
         exogenous=exo,
         research=research,
     )
+    if research.action is not None and cfg.step_clearing == "batch":
+        raise NotImplementedError(
+            "the three-head action runs an agent's whole turn as one arrival, which batch clearing does not do (register entry 60)"
+        )
     if ov:
         raise NotImplementedError(
             f"override {sorted(ov)}: set it in config/ (not ported as an override)"
@@ -364,11 +369,21 @@ def step_core(
     raw = sh.snapshot(cfg.state, book)
     reference = sh.reference_price(cfg.state, raw, state.last_price)
     ref_ticks = jnp.rint(reference / tick).astype(_I)
-    dec = ah.decode(
-        cfg.action, action.category, action.size, action.price, action.price_offset,
-        action.order_slot, ref_ticks,
-    )  # fmt: skip
-    pass_agents = ~dec.acting
+    rdec = None
+    if (
+        cfg.research.action is not None
+    ):  # the three-head action: the turn is built in `place`, below
+        rdec = ra.decode(cfg.research.action, action, accs.net_position[:n_a])
+        ref_ticks = ra.reference_ticks(book, state.res.last)
+        zeros = jnp.zeros(n_a, _I)
+        dec = ah.Decoded(~state.done[:n_a], zeros, zeros, zeros, zeros, zeros)
+        pass_agents = ~rdec.acts
+    else:
+        dec = ah.decode(
+            cfg.action, action.category, action.size, action.price, action.price_offset,
+            action.order_slot, ref_ticks,
+        )  # fmt: skip
+        pass_agents = ~dec.acting
 
     # 2. the background traders: the fundamental moves, the makers requote, the takers decide
     exo_state = state.exo
@@ -394,8 +409,7 @@ def step_core(
         order, _ = ah.exec_sequence(key, valid)
 
     # 3. the orders reach the book
-    def place(k, carry):
-        book, accs, tape, batch = carry
+    def place(k, carry):  # carry: (book, accs, tape, (batch, research last price))
         i = order[k]
         me = trader[i]
         steps_left = liq.steps_left[me]
@@ -403,25 +417,32 @@ def step_core(
         args = (me, otype[i], side[i], size[i], price[i], slot[i], cfg.allow_multiple)
 
         def sequential(c):
-            book, accs, tape, batch = c
+            book, accs, tape, aux = c
             book, accs, fills, _ = jt.place_order(
                 book, accs, *args, tp.last(tape), cfg.matching_rule, steps_left
             )
-            return book, accs, tp.update(tape, fills, side[i] == ob.BID), batch
+            return book, accs, tp.update(tape, fills, side[i] == ob.BID), aux
+
+        def turn(c):
+            return _research_turn(cfg, c, rdec, i, ref_ticks, steps_left)
 
         def batched(c):
-            book, accs, tape, batch = c
+            book, accs, tape, (batch, rlast) = c
             book, accs, batch = jt.place_order_batched(
                 book, accs, batch, *args, tp.last(tape), steps_left
             )
-            return book, accs, tape, batch
+            return book, accs, tape, (batch, rlast)
 
-        return jax.lax.cond(
-            go, batched if cfg.step_clearing == "batch" else sequential, lambda c: c, carry
-        )
+        body = batched if cfg.step_clearing == "batch" else sequential
+        if rdec is not None:  # an agent's slot is its whole turn; a background taker's is one order
+            body = lambda c: jax.lax.cond(i < n_a, turn, sequential, c)  # noqa: E731
+        return jax.lax.cond(go, body, lambda c: c, carry)
 
     batch = ob.empty_batch(max(cfg.n_slots, 1))
-    book, accs, tape, batch = jax.lax.fori_loop(0, cfg.n_slots, place, (book, accs, tape, batch))
+    rlast0 = state.res.last if rdec is not None else jnp.zeros((), _I)
+    book, accs, tape, (batch, rlast) = jax.lax.fori_loop(
+        0, cfg.n_slots, place, (book, accs, tape, (batch, rlast0))
+    )
     if cfg.step_clearing == "batch":
         book, cleared = ob.clear_batch(
             book,
@@ -452,6 +473,8 @@ def step_core(
         if res_key is None:
             raise ValueError("a research overlay needs res_key (the step key's research split)")
         res = ro.advance(cfg.research, state.res, res_key)
+        if rdec is not None:
+            res = res._replace(last=rlast)
         reference = sh.reference_price(cfg.state, obs_state.raw, last_price)
         extra = ro.observation_block(cfg.research, res, reference, state.t_step + 1, state.horizon)
 
@@ -552,6 +575,39 @@ def step_core(
         all_done.agents, info, fundamental, clipped,
     )  # fmt: skip
     return new, out
+
+
+def _research_turn(cfg, carry, rdec, i, ref_ticks, steps_left):
+    """The three-head action's turn for agent `i`: cancel its quotes, send a market order toward its target, post a bid, post an ask.
+    A quote's size reads the position after the orders before it, and no order takes the agent past the cap
+    (`research/action.py`). One arrival: the agent's orders are not interleaved with another agent's."""
+    book, accs, tape, (batch, rlast) = carry
+    a = cfg.research.action
+    book, accs, _ = jt.cancel_all_orders(book, accs, i)
+    rule, allow = cfg.matching_rule, cfg.allow_multiple
+
+    def send(c, otype, side, size, price):
+        book, accs, tape, rlast = c
+
+        def go(c):
+            book, accs, tape, rlast = c
+            book, accs, fills, _ = jt.place_order(
+                book, accs, i, otype, side, size, price, 0, allow, tp.last(tape), rule, steps_left
+            )
+            return book, accs, tp.update(tape, fills, side == ob.BID), ra.last_after(rlast, fills)
+
+        return jax.lax.cond(size > 0, go, lambda c: c, (book, accs, tape, rlast))
+
+    side, size = ra.market_order(
+        a, rdec.target[i], accs.net_position[i]
+    )  # from the position as it is now
+    c = send((book, accs, tape, rlast), jt.MARKET, side, size, -1)
+    bid_ticks, ask_ticks = rdec.bid_ticks[i], rdec.ask_ticks[i]
+    bid_qty = ra.quote_size(a, bid_ticks, c[1].net_position[i], 0)
+    c = send(c, jt.LIMIT, ob.BID, bid_qty, jnp.maximum(1, ref_ticks - bid_ticks))
+    ask_qty = ra.quote_size(a, ask_ticks, c[1].net_position[i], 1)
+    c = send(c, jt.LIMIT, ob.ASK, ask_qty, jnp.maximum(1, ref_ticks + ask_ticks))
+    return c[:3] + ((batch, c[3]),)
 
 
 def reference_ticks2(ref_ticks):

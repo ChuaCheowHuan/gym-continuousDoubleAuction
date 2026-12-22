@@ -33,18 +33,23 @@ ACTIVATIONS = {
 
 class ModelConfig(NamedTuple):
     obs_dim: int
-    heads: ad.Heads
+    heads: object  # `action_dist.Heads` (gym-CDA's action) or `ResearchHeads`
     fcnet_hiddens: tuple
     fcnet_activation: str
     vf_share_layers: bool
 
     @property
     def category_n(self) -> int:
-        return self.heads.category
+        return self.heads.category if self.heads.masked else 0
 
 
 def model_config(
-    obs_dim, fcnet_hiddens=None, fcnet_activation=None, vf_share_layers=None, sizes=None
+    obs_dim,
+    fcnet_hiddens=None,
+    fcnet_activation=None,
+    vf_share_layers=None,
+    sizes=None,
+    kind="gym",
 ):
     """The network's shape from `train_config.json` -> `ppo` (what gym-CDA's `default_model_config`
     reads), any of which an argument overrides."""
@@ -56,8 +61,12 @@ def model_config(
     if act not in ACTIVATIONS:
         raise ValueError(f"fcnet_activation must be one of {sorted(ACTIVATIONS)}; got {act!r}.")
     share = bool(ppo["vf_share_layers"] if vf_share_layers is None else vf_share_layers)
+    if sizes is None and kind != "gym":
+        raise ValueError(
+            f"the {kind!r} action has no default head sizes; pass sizes (the env's `action_heads`)"
+        )
     sizes = layout_version.action_head_sizes() if sizes is None else sizes
-    return ModelConfig(int(obs_dim), ad.heads_from_sizes(sizes), hiddens, act, share)
+    return ModelConfig(int(obs_dim), ad.heads_from_sizes(sizes, kind), hiddens, act, share)
 
 
 def _linear(key, n_in, n_out):
@@ -108,7 +117,7 @@ def logits(cfg: ModelConfig, params, obs):
     act = ACTIVATIONS[cfg.fcnet_activation]
     trunk = params["encoder"] if cfg.vf_share_layers else params["actor"]
     raw = _head(params["pi"], _run(trunk, obs, act))
-    return am.masked_logits(raw, obs, cfg.category_n)
+    return am.masked_logits(raw, obs, cfg.category_n) if cfg.heads.masked else raw
 
 
 def value(cfg: ModelConfig, params, obs):
@@ -127,7 +136,8 @@ def forward(cfg: ModelConfig, params, obs):
     else:
         h_pi, h_vf = _run(params["actor"], obs, act), _run(params["critic"], obs, act)
     raw = _head(params["pi"], h_pi)
-    return am.masked_logits(raw, obs, cfg.category_n), _head(params["vf"], h_vf)[..., 0]
+    masked = am.masked_logits(raw, obs, cfg.category_n) if cfg.heads.masked else raw
+    return masked, _head(params["vf"], h_vf)[..., 0]
 
 
 def act(cfg: ModelConfig, params, obs, key, deterministic: Optional[bool] = False):

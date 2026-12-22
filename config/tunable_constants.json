@@ -252,6 +252,10 @@
     "position_cap": 50,
     "target_bins": 11,
     "_note_reward": "Settlement (7d): the research reward. A step's profit is reward_scale x the change in the agent's NAV with its position paid at the hidden value (cash plus position x value), in tick-contracts; with it on, the exchange's six-term reward is replaced by this (and the need penalties, if on, are taken off it). Positions settle at the value, so profit plus fees sums to zero over the agents.",
-    "reward_scale": 0.001
+    "reward_scale": 0.001,
+    "_note_action": "The three-head action (7e), replacing the exchange's five-head action: each step an agent cancels its quotes, sends a market order toward a target position (at most max_market_order contracts), then quotes a bid and an ask. The heads are a target (one of target_bins positions evenly spaced over [-position_cap, position_cap]), a bid offset and an ask offset (an index into quote_offsets, 0 = no quote; otherwise that many ticks from the reference price). A quote is for quote_size contracts, fewer if the position cap would be passed; no order takes an agent past position_cap. position_cap and target_bins are shared with the need traits.",
+    "quote_offsets": [0, 1, 2, 3, 5],
+    "quote_size": 5,
+    "max_market_order": 20
   }
 }

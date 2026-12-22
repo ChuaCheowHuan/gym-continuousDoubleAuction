@@ -23,7 +23,6 @@ from typing import Callable, NamedTuple, Optional
 import jax
 import jax.numpy as jnp
 
-from ..envs.exchg import exchg_helper as xh
 from .model import action_dist as ad
 from .model import model_handler as mh
 
@@ -70,6 +69,8 @@ def random_action(key, obs, mcfg: mh.ModelConfig, size_low, size_high):
     k = jax.random.split(key, 6)
     shape = obs.shape[:-1]
     h = mcfg.heads
+    if not h.has_size:  # a research action: every head uniform, no mask to respect
+        return {n: jax.random.randint(kk, shape, 0, getattr(h, n)) for n, kk in zip(h.discrete, k)}
     first = jax.random.randint(k[0], shape, 0, h.category)
     allowed = obs[..., -h.category :] > 0.5
     refused = ~jnp.take_along_axis(allowed, first[..., None], -1)[..., 0]
@@ -139,10 +140,7 @@ def collect(
         actions, logp, logits, value = act(
             mcfg, params_stack, obs, seating.module, k_act, a.size_low, a.size_high
         )
-        action = xh.Action(
-            actions["category"], actions["size"], actions["price"], actions["price_offset"],
-            actions["order_slot"],
-        )  # fmt: skip
+        action = env.action_from(actions)
         new_states, out = env.step_batch(states, action, jax.random.split(k_step, n_envs))
         v_terminal = jax.lax.cond(
             out.done.any(),
