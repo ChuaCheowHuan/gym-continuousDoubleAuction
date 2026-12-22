@@ -5719,3 +5719,15 @@ trading, and the observation carried order flow only as per-frame sums.
 - Equal to a real RLlib `CDAPPOTorchLearner`: the loss and every gradient on real observations and
   masks, six training steps with weight decay, GAE on random episodes, the schedules. Twenty-four of
   twenty-four planted bugs failed the tests. The divergence register has entry 49.
+
+## 187. The JAX port, Phase 5c: rollouts and the update loop (2026-12-22)
+
+- `gym_continuousDoubleAuction_jax/train/rollout.py` (a batch of environments played under a seating
+  of modules, the random baseline, a `Trajectory` with the bootstrap values and flags),
+  `update.py` (a seat's PPO batch, RLlib's cyclic minibatch stream as one `lax.scan`, the KL and
+  entropy hooks) and `trainer.py` (one iteration: collect, update every trainable module). The
+  number of environments is `tunable_constants.json` -> `jax_train`; the minibatch size defaults to
+  RLlib's 128.
+- Checked by replaying a rollout's actions through the environment, by RLlib's
+  `compute_value_targets` on the collected episodes, and against RLlib's `MiniBatchCyclicIterator`.
+  Twenty-four of twenty-four planted bugs failed the tests. The divergence register has entry 50.

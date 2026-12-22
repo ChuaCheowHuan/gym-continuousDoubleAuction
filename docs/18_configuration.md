@@ -575,14 +575,18 @@ refuses a capacity below 4 per agent plus the background traders' quotes. See
 `gym_continuousDoubleAuction_jax/docs/phase4.md`.
 
 **JAX PPO settings** (`jax_ppo`: `clip_param`, `vf_clip_param`, `vf_loss_coeff`, `use_kl_loss`, `kl_coeff`,
-`kl_target`, `adv_std_floor`, `adam_eps`, `grad_clip`). Read only by `gym_continuousDoubleAuction_jax/train/ppo.py`.
+`kl_target`, `adv_std_floor`, `minibatch_size`, `adam_eps`, `grad_clip`). Read only by `gym_continuousDoubleAuction_jax/train/ppo.py`.
 They are the PPO settings this package's RLlib run leaves at RLlib's `PPOConfig` defaults (a ratio clip of
 `0.3`, the squared value error clipped at `10.0`, a value-loss coefficient of `1.0`, an adaptive KL penalty
 starting at `0.2` toward a target of `0.01`, advantages standardised with a floor of `0.0001` on their standard
-deviation, Adam's epsilon `1e-08`, no gradient clipping), written down because the JAX trainer does not use
+deviation, a minibatch of `128` samples when `ppo.minibatch_size` is null, Adam's epsilon `1e-08`, no gradient clipping), written down because the JAX trainer does not use
 RLlib. The learning rate, `gamma`, `lambda_`, the entropy schedule, the epochs and the Adam betas and weight
 decay are the `ppo` and `optimizer` groups of `train_config.json`, read as gym-CDA reads them. See
 `gym_continuousDoubleAuction_jax/docs/phase5.md`.
+
+**JAX trainer** (`jax_train`: `num_envs`, default `64`). Read only by `gym_continuousDoubleAuction_jax/train/trainer.py`:
+how many environments it steps side by side. An iteration still collects `train_batch_size` environment steps, so
+each environment runs `ceil(train_batch_size / num_envs)` of them. See `gym_continuousDoubleAuction_jax/docs/phase5.md`.
 
 ---
 
