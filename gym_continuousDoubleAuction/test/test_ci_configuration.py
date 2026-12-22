@@ -109,6 +109,26 @@ class TestThe20261108ReviewHardening:
         workflow = self._workflow()
         assert "pip-audit -r requirements-lock.txt --no-deps --disable-pip" in workflow
 
+    def test_an_ignored_vulnerability_names_its_reason_and_local_ci_ignores_the_same_ones(self):
+        """The audit may skip a finding that has no fix yet, but only by ID and with the reason in
+        the comment above it (the workflow's own rule), and the local CI must skip the same."""
+        workflow = self._workflow()
+        lines = workflow.splitlines()
+        code = [line for line in lines if not line.strip().startswith("#")]
+        ids = re.findall(r"--ignore-vuln (\S+)", "\n".join(code))
+        for vuln in ids:
+            at = next(
+                i
+                for i, line in enumerate(lines)
+                if f"--ignore-vuln {vuln}" in line and not line.strip().startswith("#")
+            )
+            reason = " ".join(
+                line for line in lines[max(0, at - 8) : at] if line.strip().startswith("#")
+            )
+            assert vuln in reason and "fix" in reason, f"{vuln} is ignored with no reason beside it"
+        local = Path("tools/local_ci.py").read_text(encoding="utf-8")
+        assert re.findall(r'"--ignore-vuln",\s*"(\S+?)"', local) == ids
+
     def test_the_docker_usage_keeps_jupyter_local_and_warns_about_the_socket(self):
         ml = Path("docker/ml/dockerfile_ray_torch").read_text(encoding="utf-8")
         assert "-p 127.0.0.1:8888:8888" in ml
