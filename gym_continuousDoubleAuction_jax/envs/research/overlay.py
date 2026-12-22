@@ -10,6 +10,7 @@ extra state and no extra observation channel, and the exchange is gym-CDA's exac
         "need":    {...},   # present (even empty) switches need traits on (7c): any of `need.BOUNDS` and target_bins
         "reward":  {...},   # present (even empty) replaces the exchange's reward by the research market's profit (7d)
         "action":  {...},   # present (even empty) replaces the exchange's five-head action by the three-head one (7e)
+        "ranges":  {name: [low, high]},  # settings drawn afresh each episode (7f), for the overlays in use
     }
 
 Each lays its settings over `tunable_constants.json` -> `jax_research`. With signals or need on, each agent's
@@ -24,12 +25,30 @@ import jax
 import jax.numpy as jnp
 
 from . import action as ra
+from . import episode
 from . import need as nd
 from . import reward as rw
 from . import signals as sg
 from . import value as rv
+from ... import config_loader
 
-KEYS = ("value", "signals", "need", "reward", "action")
+KEYS = ("value", "signals", "need", "reward", "action", "ranges")
+
+#: The overlay each rangeable setting belongs to (a range needs its overlay on).
+OWNER = {
+    **{
+        n: "value"
+        for n in ("value_step_sd", "jump_prob", "jump_sd", "regime_switch_prob", "regime_high_mult")
+    },
+    **{n: "signals" for n in ("signal_p_none", "signal_p_high", "signal_sd_low", "signal_sd_high")},
+    **{
+        n: "need"
+        for n in ("risk_max", "target_prob", "target_max", "target_penalty", "deadline_min_frac")
+    },
+    **{n: "action" for n in ("quote_size", "max_market_order")},
+    "position_cap": "need or action",
+    "capital_mult": "need or action",
+}
 
 
 class ResearchConfig(NamedTuple):
@@ -39,6 +58,7 @@ class ResearchConfig(NamedTuple):
     need: Optional[nd.NeedConfig] = None
     reward: Optional[rw.RewardConfig] = None
     action: Optional[ra.ActionConfig] = None
+    ranges: tuple = ()  # ((name, low, high), ...): the settings drawn per episode
 
     @property
     def overlays(self) -> tuple:
@@ -46,16 +66,35 @@ class ResearchConfig(NamedTuple):
         the layout stamp."""
         return tuple(
             n
-            for n, c in (("signals", self.signals), ("need", self.need), ("action", self.action))
+            for n, c in (
+                ("signals", self.signals),
+                ("need", self.need),
+                ("episode", self.ranges or None),
+                ("action", self.action),
+            )
             if c is not None
         )
 
     @property
     def obs_width(self) -> int:
         """Extra observation channels per agent."""
-        return (len(sg.CHANNELS) if self.signals is not None else 0) + (
-            len(nd.CHANNELS) if self.need is not None else 0
+        return (
+            (len(sg.CHANNELS) if self.signals is not None else 0)
+            + (len(nd.CHANNELS) if self.need is not None else 0)
+            + (len(episode.CHANNELS) if self.ranges else 0)
         )
+
+    def base_settings(self) -> dict:
+        """The configured values of the settings every agent's cap and capital are drawn from."""
+        group = config_loader.constants("jax_research")
+        cap = (
+            self.need.position_cap
+            if self.need
+            else self.action.position_cap
+            if self.action
+            else group["position_cap"]
+        )
+        return {"position_cap": cap, "capital_mult": group["capital_mult"]}
 
 
 OFF = ResearchConfig()
@@ -74,6 +113,7 @@ class ResState(NamedTuple):
     last: Optional[jax.Array] = (
         None  # int32: the last trade price in ticks as the research market keeps it (the order's VWAP), with action on
     )
+    ep: Optional[episode.Drawn] = None  # this episode's drawn settings, with ranges on
 
 
 def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
@@ -101,6 +141,7 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
     action = override.get("action")
     if action is not None and not isinstance(action, Mapping):
         raise ValueError(f"research.action must be a dict of settings; got {action!r}")
+    ranges = episode.parse(override.get("ranges"))
     cfg = ResearchConfig(
         enabled=True,
         value=rv.from_config(**dict(value or {})),
@@ -108,7 +149,9 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
         need=None if need is None else nd.from_config(**dict(need)),
         reward=None if reward is None else rw.from_config(**dict(reward)),
         action=None if action is None else ra.from_config(**dict(action)),
+        ranges=ranges,
     )
+    _check_ranges(cfg)
     if cfg.need is not None and cfg.action is not None:  # both draw targets from the same grid
         for name in ("position_cap", "target_bins"):
             if getattr(cfg.need, name) != getattr(cfg.action, name):
@@ -119,56 +162,107 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
     return cfg
 
 
+def _check_ranges(cfg: ResearchConfig) -> None:
+    """Each ranged setting's overlay must be on, and a range may not lift a cap above the configured one."""
+    on = {
+        "value": True,
+        "signals": cfg.signals is not None,
+        "need": cfg.need is not None,
+        "action": cfg.action is not None,
+    }
+    for name, _low, _high in cfg.ranges:
+        owner = OWNER[name]
+        if not any(on[o] for o in owner.split(" or ")):
+            raise ValueError(f"research.ranges.{name} needs the {owner} overlay")
+    base = cfg.base_settings()
+    for name, low, high in cfg.ranges:
+        if name == "position_cap" and high > base["position_cap"]:
+            raise ValueError(
+                f"research.ranges.position_cap=[{low}, {high}] must stay within the configured position_cap ({base['position_cap']})"
+            )
+
+
+def effective(cfg: ResearchConfig, drawn) -> ResearchConfig:
+    """`cfg` with this episode's drawn settings in place of the configured ones (`drawn` is `ResState.ep`; None changes nothing). The cap
+    is per agent (an array)."""
+    if drawn is None:
+        return cfg
+    v = drawn.values
+
+    def lay(sub, names):
+        return None if sub is None else sub._replace(**{n: v[n] for n in names if n in v})
+
+    need = lay(
+        cfg.need, ("risk_max", "target_prob", "target_max", "target_penalty", "deadline_min_frac")
+    )
+    action = lay(cfg.action, ("quote_size", "max_market_order"))
+    return cfg._replace(
+        value=lay(cfg.value, tuple(rv.BOUNDS)),
+        signals=lay(cfg.signals, tuple(sg.BOUNDS)),
+        need=None if need is None else need._replace(position_cap=drawn.cap),
+        action=None if action is None else action._replace(position_cap=drawn.cap),
+    )
+
+
 def reset(cfg: ResearchConfig, key, start_price, n_agents: int, horizon=0, nav=None) -> ResState:
-    """The overlay at an episode's start: the value at the opening price, the qualities and the first signals (the
-    reset key split eleven ways, qualities from split 0 and the noise from split 6, as the research market does)."""
+    """The overlay at an episode's start: this episode's drawn settings (split 9 of the reset key split eleven ways), the value at the
+    opening price, the qualities and first signals (splits 0 and 6) and the need traits (splits 1 to 4), as the research market does."""
+    k = jax.random.split(key, 11)
+    drawn = episode.draw(cfg.base_settings(), cfg.ranges, k[9], n_agents) if cfg.ranges else None
+    eff = effective(cfg, drawn)
     state = rv.reset(start_price)
-    traits = None if cfg.need is None else nd.draw_traits(cfg.need, key, n_agents, horizon)
+    traits = None
+    if cfg.need is not None:
+        traits = nd.draw_traits(
+            eff.need, key, n_agents, horizon, None if drawn is None else drawn.cap
+        )
     nav0 = None if cfg.reward is None else jnp.asarray(nav)
     last = None if cfg.action is None else jnp.rint(jnp.asarray(start_price)).astype(jnp.int32)
-    if cfg.signals is None:
-        return ResState(
-            state,
-            jnp.zeros(n_agents, jnp.int32),
-            jnp.zeros(n_agents, jnp.float32),
-            traits,
-            nav0,
-            last,
-        )
-    k = jax.random.split(key, 11)
-    quality = sg.draw_quality(cfg.signals, k[0], n_agents)
-    return ResState(
-        state, quality, sg.signal(cfg.signals, k[6], state.value, quality), traits, nav0, last
-    )
+    quality = jnp.zeros(n_agents, jnp.int32)
+    signal = jnp.zeros(n_agents, jnp.float32)
+    if cfg.signals is not None:
+        quality = sg.draw_quality(eff.signals, k[0], n_agents)
+        signal = sg.signal(eff.signals, k[6], state.value, quality)
+    return ResState(state, quality, signal, traits, nav0, last, drawn)
 
 
 def advance(cfg: ResearchConfig, state: ResState, key) -> ResState:
-    """One step: the value moves and the signals refresh from it, both from the step's research key."""
-    value = rv.advance(cfg.value, state.value, rv.draw(key))
+    """One step: the value moves and the signals refresh from it, both from the step's research key and with the episode's settings."""
+    eff = effective(cfg, state.ep)
+    value = rv.advance(eff.value, state.value, rv.draw(key))
     if cfg.signals is None:
         return state._replace(value=value)
     return state._replace(
-        value=value, signal=sg.draw_signal(cfg.signals, key, value.value, state.quality)
+        value=value, signal=sg.draw_signal(eff.signals, key, value.value, state.quality)
     )
 
 
-def observation_block(cfg: ResearchConfig, state: ResState, reference, elapsed=0, horizon=0):
-    """The agents' extra observation channels `[n_agents, obs_width]` (signals, then need), or None with neither on.
-    `elapsed` and `horizon` are the episode's step count and length, which the need channels read."""
+def observation_block(
+    cfg: ResearchConfig, state: ResState, reference, elapsed=0, horizon=0, market=None
+):
+    """The agents' extra observation channels `[n_agents, obs_width]` (signals, need, then the episode's market), or None with none
+    on. The channels scale by the *configured* settings (as the research market's observation does), not the drawn ones. `elapsed` and
+    `horizon` are the episode's step count and length; `market` is `(maker_fee_bps, taker_fee_bps, tick, pro_rata)` for the episode channels."""
     parts = []
+    drawn = state.ep
     if cfg.signals is not None:
         parts.append(sg.block(cfg.signals, state.signal, state.quality, reference))
     if cfg.need is not None:
-        parts.append(nd.block(cfg.need, state.traits, elapsed, horizon))
+        parts.append(
+            nd.block(cfg.need, state.traits, elapsed, horizon, None if drawn is None else drawn.cap)
+        )
+    if cfg.ranges:
+        parts.append(episode.block(cfg.base_settings(), drawn, elapsed, horizon, *market))
     return jnp.concatenate(parts, axis=1) if parts else None
 
 
 def reward_terms(cfg: ResearchConfig, state: ResState, position, step):
     """The need penalties of the step just taken, `(risk_term, deadline_term)` per agent, or None with need off.
     `position` is each agent's position after the step and `step` the step count after it. The reward loses
-    `(x - risk_term) - deadline_term`, in that order (the research market's)."""
+    `(x - risk_term) - deadline_term`, in that order (the research market's); the penalty is the episode's."""
     if cfg.need is None:
         return None
+    need = effective(cfg, state.ep).need
     return nd.risk_term(state.traits, position), nd.deadline_term(
-        cfg.need, state.traits, position, step
+        need, state.traits, position, step
     )

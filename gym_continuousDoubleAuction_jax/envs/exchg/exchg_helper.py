@@ -72,6 +72,7 @@ class ExchgConfig(NamedTuple):
     liquidation: lh.LiqConfig
     exogenous: ex.ExoConfig
     research: ro.ResearchConfig = ro.OFF
+    maker_fee_bps: float = 0.0
 
     @property
     def n_traders(self):
@@ -154,6 +155,7 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
         liquidation=lh.from_config(**liq_kw),
         exogenous=exo,
         research=research,
+        maker_fee_bps=float(maker_bps),
     )
     if research.action is not None and cfg.step_clearing == "batch":
         raise NotImplementedError(
@@ -293,7 +295,7 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key
             )
         )
         reference = sh.reference_price(cfg.state, obs.raw, last_price)
-        extra = ro.observation_block(cfg.research, state.res, reference, 0, horizon)
+        extra = ro.observation_block(cfg.research, state.res, reference, 0, horizon, _market(cfg))
     public = sh.stack(cfg.state, obs.frames, obs.prev_mid)
     if (
         cfg.state.trade_history
@@ -369,11 +371,12 @@ def step_core(
     raw = sh.snapshot(cfg.state, book)
     reference = sh.reference_price(cfg.state, raw, state.last_price)
     ref_ticks = jnp.rint(reference / tick).astype(_I)
-    rdec = None
+    rdec = ract = None
     if (
         cfg.research.action is not None
     ):  # the three-head action: the turn is built in `place`, below
-        rdec = ra.decode(cfg.research.action, action, accs.net_position[:n_a])
+        ract = ro.effective(cfg.research, state.res.ep).action  # this episode's settings
+        rdec = ra.decode(ract, action, accs.net_position[:n_a])
         ref_ticks = ra.reference_ticks(book, state.res.last)
         zeros = jnp.zeros(n_a, _I)
         dec = ah.Decoded(~state.done[:n_a], zeros, zeros, zeros, zeros, zeros)
@@ -424,7 +427,7 @@ def step_core(
             return book, accs, tp.update(tape, fills, side[i] == ob.BID), aux
 
         def turn(c):
-            return _research_turn(cfg, c, rdec, i, ref_ticks, steps_left)
+            return _research_turn(cfg, c, rdec, i, ref_ticks, steps_left, ract)
 
         def batched(c):
             book, accs, tape, (batch, rlast) = c
@@ -476,7 +479,9 @@ def step_core(
         if rdec is not None:
             res = res._replace(last=rlast)
         reference = sh.reference_price(cfg.state, obs_state.raw, last_price)
-        extra = ro.observation_block(cfg.research, res, reference, state.t_step + 1, state.horizon)
+        extra = ro.observation_block(
+            cfg.research, res, reference, state.t_step + 1, state.horizon, _market(cfg)
+        )
 
     # 6. outputs, agent by agent
     t_step = state.t_step
@@ -577,12 +582,13 @@ def step_core(
     return new, out
 
 
-def _research_turn(cfg, carry, rdec, i, ref_ticks, steps_left):
+def _research_turn(cfg, carry, rdec, i, ref_ticks, steps_left, a):
     """The three-head action's turn for agent `i`: cancel its quotes, send a market order toward its target, post a bid, post an ask.
     A quote's size reads the position after the orders before it, and no order takes the agent past the cap
     (`research/action.py`). One arrival: the agent's orders are not interleaved with another agent's."""
     book, accs, tape, (batch, rlast) = carry
-    a = cfg.research.action
+    if jnp.ndim(a.position_cap):  # a cap for each agent (per-episode capital): this agent's
+        a = a._replace(position_cap=a.position_cap[i])
     book, accs, _ = jt.cancel_all_orders(book, accs, i)
     rule, allow = cfg.matching_rule, cfg.allow_multiple
 
@@ -608,6 +614,11 @@ def _research_turn(cfg, carry, rdec, i, ref_ticks, steps_left):
     ask_qty = ra.quote_size(a, ask_ticks, c[1].net_position[i], 1)
     c = send(c, jt.LIMIT, ob.ASK, ask_qty, jnp.maximum(1, ref_ticks + ask_ticks))
     return c[:3] + ((batch, c[3]),)
+
+
+def _market(cfg):
+    """What the episode channels tell an agent about the market: the fees in basis points, the tick size and whether matching is pro-rata."""
+    return (cfg.maker_fee_bps, cfg.taker_fee_bps, cfg.tick, float(cfg.matching_rule == ob.PRO_RATA))
 
 
 def reference_ticks2(ref_ticks):

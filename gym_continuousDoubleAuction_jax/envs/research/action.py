@@ -104,11 +104,20 @@ def from_config(**override) -> ActionConfig:
     )
 
 
-def target_grid(position_cap: int, bins: int) -> jax.Array:
+def target_grid(position_cap, bins: int) -> jax.Array:
     """The positions a target can be: `bins` evenly spaced over `[-position_cap, position_cap]`, rounded (`float32`, as the
-    research market computes them)."""
+    research market computes them). `position_cap` may be one number (a grid `[bins]`) or one per agent (`[n, bins]`)."""
     frac = jnp.linspace(jnp.float32(-1.0), jnp.float32(1.0), bins, dtype=jnp.float32)
-    return jnp.round(frac * jnp.float32(position_cap)).astype(jnp.int32)
+    cap = jnp.asarray(position_cap, jnp.float32)
+    return jnp.round(frac * cap[..., None]).astype(jnp.int32)
+
+
+def pick(grid, index) -> jax.Array:
+    """Each agent's entry of its grid (`[bins]` shared, or `[n, bins]` one per agent) at `index`."""
+    index = jnp.asarray(index, jnp.int32)
+    if grid.ndim == 1:
+        return grid[index]
+    return jnp.take_along_axis(grid, index[:, None], axis=1)[:, 0]
 
 
 def reference_ticks(book, last_ticks) -> jax.Array:
@@ -153,7 +162,7 @@ def market_order(cfg: ActionConfig, target, position):
 def decode(cfg: ActionConfig, action: Action, position) -> Decoded:
     """Each agent's target position and quote distances from its heads; `position` (at the step's start) only decides `acts`."""
     grid = target_grid(cfg.position_cap, cfg.target_bins)
-    target = grid[jnp.asarray(action.target, jnp.int32)]
+    target = pick(grid, action.target)
     offsets = jnp.asarray(cfg.quote_offsets, jnp.int32)
     bid_ticks = offsets[jnp.asarray(action.bid_offset, jnp.int32)]
     ask_ticks = offsets[jnp.asarray(action.ask_offset, jnp.int32)]
