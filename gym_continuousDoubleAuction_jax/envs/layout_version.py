@@ -10,6 +10,7 @@ to Phase 5, with the checkpoints.
 from .. import config_loader
 from .exchg import action_helper as ah
 from .exchg import state_helper as sh
+from .research import signals
 
 #: The key the stamp is stored under in `league_state.json`.
 LAYOUT_KEY = "layout"
@@ -52,8 +53,13 @@ def action_head_sizes(cfg: ah.ActionConfig = None) -> dict:
     }
 
 
-def layout_stamp(book_mode=None, trade_history=0) -> dict:
-    """The current layout, as plain JSON-able data (gym-CDA's `layout_stamp`)."""
+#: What each research overlay adds to the observation, by name (the fields, in order).
+OVERLAY_FIELDS = {"signals": signals.CHANNELS}
+
+
+def layout_stamp(book_mode=None, trade_history=0, overlays=()) -> dict:
+    """The current layout, as plain JSON-able data (gym-CDA's `layout_stamp`). `overlays` names the research
+    overlays that add observation fields; with none the stamp is gym-CDA's exactly."""
     mode = config_loader.env_default("book_mode") if book_mode is None else book_mode
     sh.from_config(book_mode=mode)  # refuses a mode that is not ported
     k_rows = int(config_loader.constant("observation_layout", "k_rows"))
@@ -67,17 +73,23 @@ def layout_stamp(book_mode=None, trade_history=0) -> dict:
     }
     if trade_history:
         stamp["trade_history"] = int(trade_history)
+    if overlays:
+        stamp["overlays"] = {name: list(OVERLAY_FIELDS[name]) for name in overlays}
     return stamp
 
 
-def check_layout_stamp(sidecar, path: str, book_mode=None, trade_history=None) -> None:
+def check_layout_stamp(
+    sidecar, path: str, book_mode=None, trade_history=None, overlays=None
+) -> None:
     """Raise if a checkpoint's recorded layout is not the current one (gym-CDA's
     `check_layout_stamp`).
 
     `sidecar` is the parsed `league_state.json`, or None when the checkpoint has none (no sidecar
     means no claim, and the restore proceeds). A sidecar with no stamp at all was written before
     layout versioning existed, which is layout 1 by definition. `book_mode` and `trade_history`
-    are the run's, to compare with the checkpoint's; None skips that comparison.
+    are the run's, to compare with the checkpoint's; None skips that comparison. `overlays` (the names of the run's
+    research overlays) is compared with the checkpoint's the same way: a checkpoint trained under an overlay does
+    not fit a run without it, and the other way round.
 
     Raises:
         ValueError: naming both versions and the fields or keys that differ.
@@ -137,6 +149,13 @@ def check_layout_stamp(sidecar, path: str, book_mode=None, trade_history=None) -
                     f"{list(theirs)[at]!r} in the checkpoint and {list(ours)[at]!r} "
                     f"in this code"
                 )
+    if overlays is not None:
+        theirs = stamp.get("overlays") or {}
+        ours = {name: list(OVERLAY_FIELDS[name]) for name in overlays}
+        if theirs != ours:
+            problems.append(
+                f"research overlays {sorted(theirs) or 'none'} (checkpoint) != {sorted(ours) or 'none'} (this run)"
+            )
     if problems:
         raise ValueError(
             f"Cannot restore {path}: it was trained against a different "

@@ -237,6 +237,11 @@
     "jump_prob": 0.002,
     "jump_sd": 40.0,
     "regime_switch_prob": 0.0,
-    "regime_high_mult": 1.0
+    "regime_high_mult": 1.0,
+    "_note_signals": "Signals (7b): each agent draws a signal quality per episode, none (probability signal_p_none), high (signal_p_high) or low (the rest), and sees the hidden value plus fresh normal noise of sd signal_sd_high or signal_sd_low (nothing, for none), refreshed every step. signal_sd_low scales the signal in the observation: (signal - reference price) / signal_sd_low.",
+    "signal_p_none": 0.4,
+    "signal_p_high": 0.2,
+    "signal_sd_low": 40.0,
+    "signal_sd_high": 8.0
   }
 }

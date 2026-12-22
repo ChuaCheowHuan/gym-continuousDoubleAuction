@@ -218,6 +218,7 @@ def restore(cfg: RunConfig, env, mcfg, league, store, state):
                 current_config=config_fingerprint(cfg, env, mcfg),
                 book_mode=env.config.get("book_mode"),
                 trade_history=env.config.get("trade_history", 0),
+                overlays=env.cfg.research.overlays,
             )
         except ValueError:
             raise  # a layout or configuration mismatch: an older one will not fit either
@@ -275,7 +276,9 @@ def train(cfg: RunConfig):
     os.makedirs(cfg.run_dir, exist_ok=True)
     fingerprint = config_fingerprint(cfg, env, mcfg)
     stamp = dict(
-        book_mode=env.config.get("book_mode"), trade_history=env.config.get("trade_history", 0)
+        book_mode=env.config.get("book_mode"),
+        trade_history=env.config.get("trade_history", 0),
+        overlays=env.cfg.research.overlays,
     )
     iteration, saved_at, result = start, None, {}
 
