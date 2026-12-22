@@ -601,7 +601,8 @@ of `cda_selfplay`'s `core_market.json`. Need traits (7c) add `risk_max`, `target
 `target_bins`: each agent draws a risk aversion uniform in `[0, risk_max]` (its reward loses `risk x position^2` a step) and, with
 probability `target_prob`, a target position (a nonzero one of `target_bins` positions evenly spaced over
 `[-position_cap, position_cap]`, within `target_max`) and a deadline step (uniform from `deadline_min_frac` of the episode on) at which
-its reward loses `target_penalty x |target - position|`. The overlays are switched on by an env config's `research` key, not by these
+its reward loses `target_penalty x |target - position|`. Settlement (7d) adds `reward_scale`: with the reward overlay on, a step's profit is `reward_scale` times the
+change in the agent's NAV with its position paid at the hidden value. The overlays are switched on by an env config's `research` key, not by these
 values. See `gym_continuousDoubleAuction_jax/docs/phase7.md`.
 
 ---

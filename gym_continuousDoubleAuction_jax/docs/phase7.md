@@ -12,7 +12,7 @@ itself.
 | 7a | The hidden value: a random walk with jumps and calm/volatile regimes | `envs/research/value.py`, a process beside the exogenous fundamental | **done below** |
 | 7b | Signals: each learning seat draws a quality per episode (none, low, high) and sees the value plus fresh noise of that quality | `envs/research/signals.py` and the overlay's state, four extra observation channels before the action mask, a layout-stamp entry | **done below** |
 | 7c | Need traits: a quadratic inventory penalty, a target position by a deadline with a shortfall penalty (per-seat capital and the position cap are 7f) | `envs/research/need.py`, penalties applied to the reward in `step_core`, four observation channels | **done below** |
-| 7d | Settlement at the hidden value (positions settle at the value; P&L plus fees sums to zero) and positions held without escrow | `terminal_value` and the ledger's settlement mode | not started |
+| 7d | Settlement at the hidden value (positions settle at the value; P&L plus fees sums to zero) | `envs/research/reward.py`, the exchange's existing `settlement_nav` applied every step; no escrow change was needed (see below) | **done below** |
 | 7e | The three-head action: a target position, a bid offset and an ask offset (cancel, market toward the target, then quote) | an alternative decode in `action_helper` | not started |
 | 7f | Per-episode ranges of the settings, fee tiers per seat, a pro-rata draw per episode, random seats and seats sitting out | an `EpisodeParams` draw at reset, and a random-seat policy | not started |
 | 7g | The instruments and the known-truth checks (`instruments.py`, `known_truth.py`) | `train/` tools over the exchange's records | not started |
@@ -128,3 +128,31 @@ order, with both overlays the channels are in order before the mask and the stam
 traits, and a run trains with both overlays on.
 
 Planted bugs, one at a time (measured): 21 of 21 failed the tests, among them each draw's key split, the zero target and the `target_max` limit, the deadline's floor and clip, the penalties' square, comparison and sign, each channel's scale, the overlay order, a reward that is not penalised, and a stale step count in the penalty or the observation; one survived at first (the observation's step count) and got a case.
+
+## 7d: settlement at the hidden value
+
+`envs/research/reward.py`: `RewardConfig(reward_scale)`, `from_config`, `profit(cfg, nav_after, nav_before)`.
+
+- In the research market a position settles at the hidden value, not at a market price. With `research.reward` on, an agent's NAV is its cash with its
+  position paid at the value (the exchange's `terminal_value.settlement_nav`, until now used only at an episode's end by the `settlement` terminal
+  valuation) and a step's reward is `reward_scale x` the change in that NAV, in tick-contracts. It **replaces the exchange's six-term reward**; the need
+  penalties, if on, come off it in the research market's order. `ResState.nav` carries each agent's last NAV at the value.
+- The NAV change is exact in the ledger's integer units and only then scaled, so this is `float64`, where the research market accumulates the same in `float32`.
+- Cash moves only between agents and to fees, so profit plus fees sums to zero over the agents: the agents' NAVs at the value plus the fees they paid
+  are what they started with (exactly while the value stands still, to the rounding of each position's payment otherwise).
+- **No escrow change.** The research market holds positions without escrow; the exchange holds cash against resting orders and margin against shorts. With
+  the research market's starting cash (`init_cash` 1,000,000 against positions of at most 50 contracts at about 1,000) neither binds, so the exchange's
+  approval and margin rules are left as they are: a run that sets a tight `init_cash` meets them, and that is the difference register entry 59 records.
+- The overlay adds no observation field, so it is not in the layout stamp.
+
+### How 7d is checked
+
+`test/test_research_reward.py`: the reward is the scaled change in the NAV at the value, step by step, with money conserved at the value (NAVs plus fees equal
+the starting cash); with the value still, profit plus fees sums to zero exactly (to zero with no fees) over the agents, and the NAVs plus fees equal the start
+exactly; a moving value pays the position (reward follows position times the value's change) and still nets to zero with no fees; with need the penalties come
+off the profit in order and the `Info` row carries the penalised reward; the overlay changes only the reward (observation, dones and terminations bit-identical);
+the scale default and refusals; and a run trains with every overlay on at once;
+
+a `tick_size` of 2 conserves money too, and an agent that does not trade is paid its position times the value's move in ticks (at tick sizes 1 and 2).
+
+Planted bugs, one at a time (measured): 14 of 14 failed the tests (13 in this file, the unknown-overlay refusal in `test_research_signals.py`), among them the scale, its sign and unit, the change reversed, the starting NAV, the NAV not carried to the next step, the six-term NAV used, the value in price units instead of ticks, and the value of the step before; the last two survived the conservation checks (positions net to zero, so the value cancels) and got the per-agent case.

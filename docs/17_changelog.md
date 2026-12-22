@@ -5834,3 +5834,12 @@ trading, and the observation carried order flow only as per-frame sums.
   twenty-one of twenty-one planted bugs failed the tests. The divergence register has entry 58.- The `jax-port` CI job's time limit goes from 45 to 60 minutes: the suite takes about 25 minutes locally now (the research layer's tests compile many
   environments).
 
+## 198. The JAX port, Phase 7d: settlement at the hidden value (2026-12-22)
+
+- `envs/research/reward.py` and the `research.reward` overlay: positions settle at the hidden value, an agent's NAV is its cash with its position paid at the
+  value (the exchange's `settlement_nav`, applied every step), and a step's reward is `reward_scale x` the change in it, replacing the six-term reward (the need penalties
+  come off it in the research market's order). Profit plus fees sums to zero over the agents. No escrow change was needed: with the research market's cash the exchange's escrow and
+  margin never bind. Adds no observation field.
+- Checked against the ledger: the reward is the scaled change in NAV at the value, money is conserved at the value, an agent that does not trade is paid its position times
+  the value's move in ticks (tick sizes 1 and 2), the overlay changes only the reward; fourteen of fourteen planted bugs failed the tests. The divergence register has entry 59.
+
