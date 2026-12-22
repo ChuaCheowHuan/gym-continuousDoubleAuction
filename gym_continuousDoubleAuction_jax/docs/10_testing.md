@@ -1,0 +1,62 @@
+# Testing
+
+How the JAX package is shown to behave like gym-CDA, and what is in the suite. The method is the plan's
+([parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) section 4); each phase's document says what it checked and how.
+
+```bash
+python -m pytest gym_continuousDoubleAuction_jax/test -q      # 776 tests, about 15 minutes on CPU
+python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
+```
+
+## The four kinds of check
+
+1. **Differential tests.** The same seeded inputs, and the same explicit random draws, go to gym-CDA's code and the JAX code, and the
+   outputs must be equal: the order book on thousands of seeded operations, the ledger over random action streams, a whole episode
+   step by step, the PPO loss and every gradient against RLlib's own learner, the league against gym-CDA's `League`, the checkpoint
+   and recorder functions on identical trees, the probe's targets, scores and report. Money is integer, so "equal" means equal.
+2. **Golden fixtures** (`test/golden/`, 450 of the tests): outputs of gym-CDA generated once and stored, so a test does not need to
+   run gym-CDA's side. `python gym_continuousDoubleAuction_jax/test/golden/generate.py` regenerates them, on purpose only.
+3. **Mutation checks.** After the tests pass, bugs are planted one at a time (a dropped term, an off-by-one, a swapped sign) and the
+   tests must fail. A survivor is either an equivalent change (documented in the phase's text) or a missing test (added). The count
+   of each phase is in its `phase*.md`.
+4. **Invariants.** Money is conserved (`sum(NAV) + fees` is the starting cash, exactly) after every episode of every rollout, and the
+   run stops on a violation ([phase5.md](phase5.md), 5f).
+
+A test that needs a second implementation says so by importing gym-CDA's module, so the package's CI job installs gym-CDA. Tests
+that need pyarrow or matplotlib use `importorskip` or the job installs the extra (`.[plot]`).
+
+## The inventory (776 tests)
+
+| File | Tests | What it covers |
+| --- | ---: | --- |
+| `test_golden_fixtures.py` | 450 | stored gym-CDA outputs: order book streams, batch scenarios, fees |
+| `test_money.py` | 35 | the integer money scale, fee rates, limits |
+| `test_account.py` | 25 | the ledger against gym-CDA's `Account` |
+| `test_place_order.py` | 24 | placing and settling orders |
+| `test_orderbook.py`, `test_orderbook_batch.py` | 21, 4 | the book and batch clearing |
+| `test_trader.py` | 14 | trader decisions |
+| `test_action_helper.py` | 9 | action decoding |
+| `test_state_helper.py` | 14 | the observation: public, private, tape, bounds |
+| `test_reward_and_done.py`, `test_terminal_value.py` | 9, 18 | reward, bankruptcy, terminal valuation |
+| `test_liquidation_helper.py` | 15 | margin, book close-out, ADL, gradual mode |
+| `test_info_helper.py`, `test_exogenous.py` | 3, 14 | the info record, the background market |
+| `test_exchg_helper.py`, `test_batch_flow.py` | 7, 14 | the step, whole episodes against gym-CDA |
+| `test_env.py` | 11 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp |
+| `test_policy.py` | 8 | the network, the action distribution and mask against an RLlib module |
+| `test_ppo.py` | 8 | GAE, the loss, the gradients and Adam steps against RLlib's learner |
+| `test_rollout.py` | 15 | collection, per-episode GAE, the minibatch stream |
+| `test_league.py` | 14 | promotion, eviction, the sidecar, the opponent pool |
+| `test_checkpoint.py` | 7 | saves, retention, restore checks, the layout stamp |
+| `test_episode_record.py` | 7 | the recorder against gym-CDA's Parquet output |
+| `test_run_driver.py` | 17 | statistics, the NAV audit, the run loop, restore, evaluation, the CLI |
+| `test_visualize.py` | 5 | every chart from a JAX run's own files |
+| `test_probe.py` | 8 | the probe against gym-CDA's |
+
+`worldkit.py` is the shared harness (a gym-CDA world and a JAX world fed the same events). When a test file is added, this table, the
+total above and the README's phase list move together ([AGENTS.md](../../AGENTS.md) rule 7).
+
+## CI
+
+The `jax-port` job of `.github/workflows/tests.yml` installs gym-CDA with CPU torch, the `plot` extra, CPU JAX and optax, and runs the
+suite with `JAX_PLATFORMS=cpu` (time limit 45 minutes). No test needs a GPU; GPU speed is measured by `bench/` on the author's PC and
+reported in [phase4.md](phase4.md).

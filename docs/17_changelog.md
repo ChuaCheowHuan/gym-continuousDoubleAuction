@@ -5799,3 +5799,10 @@ trading, and the observation carried order flow only as per-frame sums.
 - Fix: the JAX `reset` omitted the recent-trade block when `trade_history` > 0, so such a run failed at its
   first step; the block (zeros) is now in the first observation, as in gym-CDA's.
 - Fourteen of fifteen planted bugs failed the tests (one is equivalent). The divergence register has entry 55.
+
+## 194. The JAX port, Phase 6c: the docs (2026-12-22)
+
+- `gym_continuousDoubleAuction_jax/docs/`: `map.md` (each gym-CDA numbered document against the JAX package, and the file structure
+  side by side), `00_getting_started.md`, `10_testing.md`, `11_logging_and_observability.md`, `18_configuration.md`. `docs/map.md`
+  links to it. Documentation only; no code changed.
+
