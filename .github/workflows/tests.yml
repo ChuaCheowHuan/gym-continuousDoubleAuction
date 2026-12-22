@@ -72,6 +72,11 @@ jobs:
   jax-port:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # tools/jax_test_shards.py: the suite is about half an hour on one CPU, so it runs in three jobs
+        shard: [core, train, research]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -88,10 +93,10 @@ jobs:
           pip install -e ".[plot]"
           pip install pytest "jax==0.12.1" "optax==0.2.9"
 
-      - name: Tests
+      - name: Tests (${{ matrix.shard }})
         env:
           JAX_PLATFORMS: cpu
-        run: python -m pytest gym_continuousDoubleAuction_jax/test -q
+        run: python -m pytest $(python tools/jax_test_shards.py ${{ matrix.shard }}) -q
 
   test:
     runs-on: ubuntu-latest
