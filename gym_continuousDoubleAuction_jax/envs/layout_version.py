@@ -10,6 +10,7 @@ to Phase 5, with the checkpoints.
 from .. import config_loader
 from .exchg import action_helper as ah
 from .exchg import state_helper as sh
+from .research import action as research_action
 from .research import need, signals
 
 #: The key the stamp is stored under in `league_state.json`.
@@ -54,12 +55,20 @@ def action_head_sizes(cfg: ah.ActionConfig = None) -> dict:
 
 
 #: What each research overlay adds to the observation, by name (the fields, in order).
-OVERLAY_FIELDS = {"signals": signals.CHANNELS, "need": need.CHANNELS}
+OVERLAY_FIELDS = {
+    "signals": signals.CHANNELS,
+    "need": need.CHANNELS,
+    "action": research_action.HEADS,
+}
 
 
-def layout_stamp(book_mode=None, trade_history=0, overlays=()) -> dict:
-    """The current layout, as plain JSON-able data (gym-CDA's `layout_stamp`). `overlays` names the research
-    overlays that add observation fields; with none the stamp is gym-CDA's exactly."""
+def layout_stamp(book_mode=None, trade_history=0, overlays=(), research=None) -> dict:
+    """The current layout, as plain JSON-able data (gym-CDA's `layout_stamp`). `overlays` names the research overlays that
+    change the layout; with none the stamp is gym-CDA's exactly. `research` (an `overlay.ResearchConfig`) gives the overlays
+    and, for the `action` overlay, the head sizes, so it is needed for that one: the three-head action replaces the action
+    keys and sizes."""
+    if research is not None:
+        overlays = research.overlays
     mode = config_loader.env_default("book_mode") if book_mode is None else book_mode
     sh.from_config(book_mode=mode)  # refuses a mode that is not ported
     k_rows = int(config_loader.constant("observation_layout", "k_rows"))
@@ -75,11 +84,16 @@ def layout_stamp(book_mode=None, trade_history=0, overlays=()) -> dict:
         stamp["trade_history"] = int(trade_history)
     if overlays:
         stamp["overlays"] = {name: list(OVERLAY_FIELDS[name]) for name in overlays}
+    if "action" in overlays:
+        if research is None or research.action is None:
+            raise ValueError("the action overlay's stamp needs its config: pass research=")
+        stamp["action_keys"] = list(research_action.HEADS)
+        stamp["action_sizes"] = research_action.head_sizes(research.action)
     return stamp
 
 
 def check_layout_stamp(
-    sidecar, path: str, book_mode=None, trade_history=None, overlays=None
+    sidecar, path: str, book_mode=None, trade_history=None, overlays=None, research=None
 ) -> None:
     """Raise if a checkpoint's recorded layout is not the current one (gym-CDA's
     `check_layout_stamp`).
@@ -97,7 +111,9 @@ def check_layout_stamp(
     if sidecar is None:
         return
     stamp = sidecar.get(LAYOUT_KEY)
-    current = layout_stamp()
+    if research is not None:
+        overlays = research.overlays
+    current = layout_stamp(research=research)
     if stamp is None:
         stamp = {
             "observation_version": 1,

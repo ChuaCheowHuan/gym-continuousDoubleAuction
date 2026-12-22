@@ -13,7 +13,7 @@ itself.
 | 7b | Signals: each learning seat draws a quality per episode (none, low, high) and sees the value plus fresh noise of that quality | `envs/research/signals.py` and the overlay's state, four extra observation channels before the action mask, a layout-stamp entry | **done below** |
 | 7c | Need traits: a quadratic inventory penalty, a target position by a deadline with a shortfall penalty (per-seat capital and the position cap are 7f) | `envs/research/need.py`, penalties applied to the reward in `step_core`, four observation channels | **done below** |
 | 7d | Settlement at the hidden value (positions settle at the value; P&L plus fees sums to zero) | `envs/research/reward.py`, the exchange's existing `settlement_nav` applied every step; no escrow change was needed (see below) | **done below** |
-| 7e | The three-head action: a target position, a bid offset and an ask offset (cancel, market toward the target, then quote) | an alternative decode in `action_helper` | not started |
+| 7e | The three-head action: a target position, a bid offset and an ask offset (cancel, market toward the target, then quote) | `envs/research/action.py`, an agent's whole turn as one arrival in `step_core`, categorical-only policy heads, an `action` entry in the layout stamp | **done below** |
 | 7f | Per-episode ranges of the settings, fee tiers per seat, a pro-rata draw per episode, random seats and seats sitting out | an `EpisodeParams` draw at reset, and a random-seat policy | not started |
 | 7g | The instruments and the known-truth checks (`instruments.py`, `known_truth.py`) | `train/` tools over the exchange's records | not started |
 | 7h | The K1 and Stage 2 runners (`stage2.py`, `scripts/`) | on the Phase 5 trainer, with the research market's PPO settings | not started |
@@ -156,3 +156,39 @@ the scale default and refusals; and a run trains with every overlay on at once;
 a `tick_size` of 2 conserves money too, and an agent that does not trade is paid its position times the value's move in ticks (at tick sizes 1 and 2).
 
 Planted bugs, one at a time (measured): 14 of 14 failed the tests (13 in this file, the unknown-overlay refusal in `test_research_signals.py`), among them the scale, its sign and unit, the change reversed, the starting NAV, the NAV not carried to the next step, the six-term NAV used, the value in price units instead of ticks, and the value of the step before; the last two survived the conservation checks (positions net to zero, so the value cancels) and got the per-agent case.
+
+## 7e: the three-head action
+
+`envs/research/action.py`: `ActionConfig`, `Action` (target, bid offset, ask offset), `decode`, `market_order`, `quote_size`, `reference_ticks`,
+`last_after`, `target_grid`, `head_sizes`, `sample`, `flat`. The `research.action` overlay replaces the exchange's five-head action.
+
+- **The turn.** Each step an agent cancels its resting quotes, sends a market order toward its target (at most `max_market_order`), posts a bid and posts an
+  ask. The exchange's step had one order per agent; an agent's slot in the arrival order is now its whole turn (`exchg_helper._research_turn`), so the
+  random order of the agents is the research market's, and one agent's orders are not interleaved with another's. The market order is worked out from
+  the position the agent has when its turn comes (another agent may have traded with it since the step began), and a quote's size from the position
+  after the orders before it, so no order takes the agent past the cap.
+- **The research market's reference price.** A quote hangs from the mid of the best bid and ask rounded **down** to a tick (the exchange rounds half to
+  even), or from the last trade price with a side empty. That last price is the research market's: the **volume-weighted average of the last order that
+  traded, rounded** (the exchange's tape keeps the last fill's price), so the overlay keeps its own in `ResState.last`.
+- **The policy.** The heads are three categorical ones (`ResearchHeads`: target, bid offset, ask offset), with no continuous head and no action mask: the
+  action distribution, the model, the random baseline and the rollout are generic over the heads, and the five-head ones are unchanged (their tests
+  pass). `env.action_kind`, `env.action_heads` and `env.action_from` carry the choice; the run driver passes them to the model.
+- **The layout stamp** replaces `action_keys` and `action_sizes` and lists the heads under `overlays`, so a checkpoint trained under the other action is refused
+  both ways (`layout_stamp(research=)`, `check_layout_stamp(research=)`).
+- `need` and `action` must agree on `position_cap` and `target_bins` (a target is a position of the action's grid). Batch clearing is refused (an agent's turn
+  is one arrival there is no batch equivalent of).
+
+Register entry 60.
+
+### How 7e is checked
+
+`test/test_research_action.py`: four recorded `cda_selfplay` episodes (default settings, other offsets, sizes and cap, no fees, a small cap) of three agents, no random
+seats: the exchange is fed the same actions and the same arrival order the research market drew, and after each of 25 steps has the same positions, the same book
+(price, size and owner of every resting order, in priority order), the research last price, and cash and fees equal to the research market's `float32` accounting; the
+defaults and ranges equal to `cda_selfplay`'s and every bad setting refused by name; the turn arithmetic (the grid, the clip, the side, quote sizes under the cap, and
+that the market order reads the live position); positions under random play stay within a quote of the cap; the stamp, the policy heads (width, no mask, a fresh network
+near uniform, KL zero against itself) and `env.action_heads`; a run trains under the action with every other overlay and a restore without it is refused; batch clearing is refused.
+
+an agent that is out of the episode does not act; and the stamp, policy heads and mask.
+
+Planted bugs, one at a time (measured): 26 of 27 failed the tests; the survivor is equivalent (posting the ask before the bid: the two sides never cross, so nothing differs). Among the others: the grid, the clip, the market order's side, the quote sizes and their room, the reference price's rounding and fallback, the VWAP last price, each configuration check, the cancel, the quote prices, the market order read from the step's starting position, the research last price not kept, a done agent acting, the stamp's keys and sizes, and a mask applied to the research heads; three survived at first (a negative quote size, a done agent, the mask on one path) and got cases.

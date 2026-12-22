@@ -146,6 +146,8 @@ def build(cfg: RunConfig):
         fcnet_hiddens=list(ppo_group["fcnet_hiddens"]),
         fcnet_activation=ppo_group["fcnet_activation"],
         vf_share_layers=ppo_group["vf_share_layers"],
+        sizes=env.action_heads,
+        kind=env.action_kind,
     )
     pcfg = ppo.from_config(cfg.train_batch_size, **cfg.ppo_overrides)
     tx = ppo.optimizer(pcfg)
@@ -218,7 +220,7 @@ def restore(cfg: RunConfig, env, mcfg, league, store, state):
                 current_config=config_fingerprint(cfg, env, mcfg),
                 book_mode=env.config.get("book_mode"),
                 trade_history=env.config.get("trade_history", 0),
-                overlays=env.cfg.research.overlays,
+                research=env.cfg.research,
             )
         except ValueError:
             raise  # a layout or configuration mismatch: an older one will not fit either
@@ -278,7 +280,7 @@ def train(cfg: RunConfig):
     stamp = dict(
         book_mode=env.config.get("book_mode"),
         trade_history=env.config.get("trade_history", 0),
-        overlays=env.cfg.research.overlays,
+        research=env.cfg.research,
     )
     iteration, saved_at, result = start, None, {}
 

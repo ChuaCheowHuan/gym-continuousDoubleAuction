@@ -9,6 +9,7 @@ extra state and no extra observation channel, and the exchange is gym-CDA's exac
         "signals": {...},   # present (even empty) switches signals on (7b): any of `signals.BOUNDS`
         "need":    {...},   # present (even empty) switches need traits on (7c): any of `need.BOUNDS` and target_bins
         "reward":  {...},   # present (even empty) replaces the exchange's reward by the research market's profit (7d)
+        "action":  {...},   # present (even empty) replaces the exchange's five-head action by the three-head one (7e)
     }
 
 Each lays its settings over `tunable_constants.json` -> `jax_research`. With signals or need on, each agent's
@@ -22,12 +23,13 @@ from typing import Any, Mapping, NamedTuple, Optional
 import jax
 import jax.numpy as jnp
 
+from . import action as ra
 from . import need as nd
 from . import reward as rw
 from . import signals as sg
 from . import value as rv
 
-KEYS = ("value", "signals", "need", "reward")
+KEYS = ("value", "signals", "need", "reward", "action")
 
 
 class ResearchConfig(NamedTuple):
@@ -36,12 +38,16 @@ class ResearchConfig(NamedTuple):
     signals: Optional[sg.SignalConfig] = None
     need: Optional[nd.NeedConfig] = None
     reward: Optional[rw.RewardConfig] = None
+    action: Optional[ra.ActionConfig] = None
 
     @property
     def overlays(self) -> tuple:
-        """The names of the overlays that add observation channels, in channel order, for the layout stamp."""
+        """The names of the overlays that change the layout (observation channels, in channel order, then the action), for
+        the layout stamp."""
         return tuple(
-            n for n, c in (("signals", self.signals), ("need", self.need)) if c is not None
+            n
+            for n, c in (("signals", self.signals), ("need", self.need), ("action", self.action))
+            if c is not None
         )
 
     @property
@@ -64,6 +70,9 @@ class ResState(NamedTuple):
     traits: Optional[nd.Traits] = None  # with need on
     nav: Optional[jax.Array] = (
         None  # int64 [n_agents]: each agent's NAV at the value after the last step, with reward on
+    )
+    last: Optional[jax.Array] = (
+        None  # int32: the last trade price in ticks as the research market keeps it (the order's VWAP), with action on
     )
 
 
@@ -89,13 +98,25 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
     reward = override.get("reward")
     if reward is not None and not isinstance(reward, Mapping):
         raise ValueError(f"research.reward must be a dict of settings; got {reward!r}")
-    return ResearchConfig(
+    action = override.get("action")
+    if action is not None and not isinstance(action, Mapping):
+        raise ValueError(f"research.action must be a dict of settings; got {action!r}")
+    cfg = ResearchConfig(
         enabled=True,
         value=rv.from_config(**dict(value or {})),
         signals=None if signals is None else sg.from_config(**dict(signals)),
         need=None if need is None else nd.from_config(**dict(need)),
         reward=None if reward is None else rw.from_config(**dict(reward)),
+        action=None if action is None else ra.from_config(**dict(action)),
     )
+    if cfg.need is not None and cfg.action is not None:  # both draw targets from the same grid
+        for name in ("position_cap", "target_bins"):
+            if getattr(cfg.need, name) != getattr(cfg.action, name):
+                raise ValueError(
+                    f"research.need.{name} ({getattr(cfg.need, name)}) and research.action.{name} "
+                    f"({getattr(cfg.action, name)}) must be equal: a target is a position of the action's grid"
+                )
+    return cfg
 
 
 def reset(cfg: ResearchConfig, key, start_price, n_agents: int, horizon=0, nav=None) -> ResState:
@@ -104,14 +125,20 @@ def reset(cfg: ResearchConfig, key, start_price, n_agents: int, horizon=0, nav=N
     state = rv.reset(start_price)
     traits = None if cfg.need is None else nd.draw_traits(cfg.need, key, n_agents, horizon)
     nav0 = None if cfg.reward is None else jnp.asarray(nav)
+    last = None if cfg.action is None else jnp.rint(jnp.asarray(start_price)).astype(jnp.int32)
     if cfg.signals is None:
         return ResState(
-            state, jnp.zeros(n_agents, jnp.int32), jnp.zeros(n_agents, jnp.float32), traits, nav0
+            state,
+            jnp.zeros(n_agents, jnp.int32),
+            jnp.zeros(n_agents, jnp.float32),
+            traits,
+            nav0,
+            last,
         )
     k = jax.random.split(key, 11)
     quality = sg.draw_quality(cfg.signals, k[0], n_agents)
     return ResState(
-        state, quality, sg.signal(cfg.signals, k[6], state.value, quality), traits, nav0
+        state, quality, sg.signal(cfg.signals, k[6], state.value, quality), traits, nav0, last
     )
 
 
