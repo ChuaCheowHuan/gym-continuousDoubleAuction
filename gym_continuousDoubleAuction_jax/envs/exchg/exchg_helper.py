@@ -26,6 +26,7 @@ from ..account import money
 from ..agent import trader as jt
 from ..orderbook import orderbook as ob
 from ..research import overlay as ro
+from ..research import reward as rw
 from . import action_helper as ah
 from . import done_helper as dh
 from . import exogenous as ex
@@ -282,7 +283,9 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key
         if res_key is None:
             raise ValueError("a research overlay needs res_key (the reset key's research split)")
         state = state._replace(
-            res=ro.reset(cfg.research, res_key, last_price, cfg.n_agents, horizon)
+            res=ro.reset(
+                cfg.research, res_key, last_price, cfg.n_agents, horizon, accs.nav[: cfg.n_agents]
+            )
         )
         reference = sh.reference_price(cfg.state, obs.raw, last_price)
         extra = ro.observation_block(cfg.research, state.res, reference, 0, horizon)
@@ -476,6 +479,12 @@ def step_core(
         has_over = has_over | ~last_step
         prev_nav = jnp.where(state.has_step_nav, state.step_nav, ag.prev_nav)
     rew = rh.set_reward(cfg.reward, ag, state.drawdown[:n_a], nav_over, prev_nav)
+    if (
+        cfg.research.reward is not None
+    ):  # the research market's profit: reward_scale x the change in NAV at the value
+        nav_value = tv.settlement_nav(ag, res.value.value.astype(_F) / tick)
+        rew = rew._replace(reward=rw.profit(cfg.research.reward, nav_value, state.res.nav))
+        res = res._replace(nav=nav_value)
     need = ro.reward_terms(cfg.research, res, ag.net_position, t_step + 1)
     if need is not None:  # the research market's order: (x - risk term) - deadline term
         rew = rew._replace(reward=(rew.reward - need[0]) - need[1])

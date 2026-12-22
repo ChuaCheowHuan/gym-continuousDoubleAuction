@@ -250,6 +250,8 @@
     "target_penalty": 0.05,
     "deadline_min_frac": 0.25,
     "position_cap": 50,
-    "target_bins": 11
+    "target_bins": 11,
+    "_note_reward": "Settlement (7d): the research reward. A step's profit is reward_scale x the change in the agent's NAV with its position paid at the hidden value (cash plus position x value), in tick-contracts; with it on, the exchange's six-term reward is replaced by this (and the need penalties, if on, are taken off it). Positions settle at the value, so profit plus fees sums to zero over the agents.",
+    "reward_scale": 0.001
   }
 }
