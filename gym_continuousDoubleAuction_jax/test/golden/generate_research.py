@@ -166,11 +166,65 @@ def run_need(settings, seed, steps=30):
     return out
 
 
+ACTION_SETTINGS = [
+    {},
+    {"quote_offsets": [0, 1, 2, 4, 7, 9], "quote_size": 8, "max_market_order": 10, "position_cap": 30,
+     "target_bins": 7, "target_max": 20},
+    {"maker_fee_bps": 0.0, "taker_fee_bps": 0.0},
+    {"position_cap": 12, "quote_size": 12, "max_market_order": 24, "target_bins": 5, "target_max": 12},
+]  # fmt: skip
+
+
+def side_rows(book, side):
+    """A side's resting orders in priority order (best price first, then oldest): [price, qty, owner]."""
+    price, qty = np.asarray(book.price[side]), np.asarray(book.qty[side])
+    owner, time = np.asarray(book.owner[side]), np.asarray(book.time[side])
+    live = np.flatnonzero(qty > 0)
+    sign = -1 if side == 0 else 1  # bids: highest first
+    order = sorted(live, key=lambda i: (sign * int(price[i]), int(time[i])))
+    return [[int(price[i]), int(qty[i]), int(owner[i])] for i in order]
+
+
+def run_action(settings, seed, steps=25):
+    """Three learning seats under the three-head action, no random seats: the actions, the arrival order the market drew,
+    and, after each step, the positions, cash and fees, the last price and both sides of the book."""
+    cfg = cfgmod.load(learning_seats=3, learning_seats_min=3, random_seats=0, random_seats_min=0,
+                      episode_len=steps, **settings)  # fmt: skip
+    state = mk.reset(cfg, jax.random.PRNGKey(seed))
+    rng = np.random.default_rng(seed)
+    out = {
+        "settings": settings,
+        "seed": seed,
+        "start_price": cfg.start_price,
+        "n": cfg.learning_seats,
+        "steps": [],
+    }
+    for _ in range(steps):
+        acts = np.stack([rng.integers(0, cfg.target_bins, 3), rng.integers(0, len(cfg.quote_offsets), 3),
+                         rng.integers(0, len(cfg.quote_offsets), 3)], axis=1)  # fmt: skip
+        order = jax.random.permutation(jax.random.split(state.key, 8)[1], cfg.n_seats)
+        state, *_ = mk.step(cfg, state, jnp.asarray(acts, jnp.int32))
+        out["steps"].append(
+            {
+                "actions": acts.tolist(),
+                "order": [int(x) for x in np.asarray(order)],
+                "pos": [int(x) for x in np.asarray(state.pos)],
+                "cash": hexf(state.cash),
+                "fees": hexf(state.fees_paid),
+                "last": int(state.last),
+                "bid": side_rows(state.book, 0),
+                "ask": side_rows(state.book, 1),
+            }
+        )
+    return out
+
+
 def build():
     return {
         "value": [run(s, 100 + i) for i, s in enumerate(SETTINGS)],
         "signals": [run_signals(s, 200 + i) for i, s in enumerate(SIGNAL_SETTINGS)],
         "need": [run_need(s, 300 + i) for i, s in enumerate(NEED_SETTINGS)],
+        "action": [run_action(s, 400 + i) for i, s in enumerate(ACTION_SETTINGS)],
     }
 
 
