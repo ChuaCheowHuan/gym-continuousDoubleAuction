@@ -260,6 +260,12 @@
     "_note_ranges": "Per-episode ranges (7f): `research.ranges` in an env config lists settings that are drawn afresh each episode, uniformly in [low, high] (a whole number, for the whole-number settings), instead of taking the value in this group. capital_mult is each agent's starting capital as a multiple of the base: its position cap is round(position_cap x multiple), at least 1, and the targets and quotes scale with it. Ranges draw only what the overlays in use read; fee_tier_spread is each agent's own fee multiple, drawn uniformly in [1 - spread, 1 + spread] and applied to the maker and taker rate (0, the default, gives everyone the same fee); pro_rata_prob is the chance an episode matches pro-rata instead of first-in first-out (the maker and taker rates are the env config's unless ranged). The settings that belong to the later steps of the research layer (the tick size, the episode length, random seats) are refused until those are built. With ranges on, each agent's observation has seven more channels that tell it this episode's market: the share of the episode left, the maker and taker fee, its capital, its cap as a share of position_cap, the tick size and whether matching is pro-rata.",
     "capital_mult": 1.0,
     "fee_tier_spread": 0.0,
-    "pro_rata_prob": 0.0
+    "pro_rata_prob": 0.0,
+    "_note_seats": "Random seats and sitting out (7f-iii): `research.seats` adds `random_seats` scripted accounts after the agents (at most 16). Each episode `random_seats_min`..`random_seats` of them take part, and `learning_min`..all of the agents (null is all: nobody sits out); which seats take part is drawn too, and a seat that sits out sends no orders and gets no reward that episode. A taking-part random seat, each step, acts with a probability drawn per episode in [0, random_order_prob_max]: it cancels its resting orders and sends one random limit or market order, on a random side, 1 to random_max_offset ticks from the reference price and 1 to random_max_size contracts, within its position cap. The three settings can have per-episode ranges.",
+    "random_seats": 2,
+    "random_seats_min": 2,
+    "random_order_prob_max": 1.0,
+    "random_max_size": 10,
+    "random_max_offset": 5
   }
 }

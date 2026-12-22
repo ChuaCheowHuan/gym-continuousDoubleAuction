@@ -36,6 +36,8 @@ BOUNDS = {
     "signal_sd_low": (1e-6, 1e5, False), "signal_sd_high": (1e-6, 1e5, False),
     "maker_fee_bps": (0.0, 1000.0, False), "taker_fee_bps": (0.0, 1000.0, False),
     "fee_tier_spread": (0.0, 0.99, False), "pro_rata_prob": (0.0, 1.0, False),
+    "random_order_prob_max": (0.0, 1.0, False), "random_max_size": (1, 10_000, True),
+    "random_max_offset": (1, 1_000, True),
     "position_cap": (1, 10_000, True), "quote_size": (1, 10_000, True),
     "max_market_order": (1, 20_000, True), "risk_max": (0.0, 1.0, False),
     "target_prob": (0.0, 1.0, False), "target_max": (0, 10_000, True),
@@ -43,13 +45,7 @@ BOUNDS = {
     "capital_mult": (0.01, 100.0, False),
 }  # fmt: skip
 #: The settings of the research market's list that a later step of the research layer owns.
-LATER = (
-    "tick_size",
-    "episode_len",
-    "random_order_prob_max",
-    "random_max_size",
-    "random_max_offset",
-)
+LATER = ("tick_size", "episode_len")
 
 
 class Drawn(NamedTuple):
@@ -60,6 +56,8 @@ class Drawn(NamedTuple):
     cap: jax.Array  # int32 [n]
     fee_mult: jax.Array  # float32 [n]: each agent's fee tier (1 for everyone with no spread)
     pro_rata: jax.Array  # int32: 1 if this episode matches pro-rata
+    seat_cap: jax.Array  # int32 [n + random seats]: every seat's position cap (the agents first)
+    seat_fee_mult: jax.Array  # float32 [n + random seats]
 
 
 def parse(ranges) -> Tuple[Tuple[str, float, float], ...]:
@@ -94,9 +92,11 @@ def parse(ranges) -> Tuple[Tuple[str, float, float], ...]:
     return tuple(sorted(out))
 
 
-def draw(base: dict, ranges, key, n_agents: int) -> Drawn:
+def draw(base: dict, ranges, key, n_agents: int, n_seats=None) -> Drawn:
     """An episode's settings from its (research) key. `base` maps each setting the overlays use to its configured value; a setting with
-    a range is drawn, the rest are not in the result."""
+    a range is drawn, the rest are not in the result. Capital and fee tiers are drawn for `n_seats` seats (the agents, then random seats; default the
+    agents) and the agents' are the first `n_agents`."""
+    n_seats = n_agents if n_seats is None else n_seats
     span = {name: (lo, hi) for name, lo, hi in ranges}
     keys = dict(zip(NAMES, jax.random.split(key, len(NAMES) + 3)))
     k_extra = jax.random.split(jax.random.fold_in(key, 7), 3)
@@ -111,9 +111,9 @@ def draw(base: dict, ranges, key, n_agents: int) -> Drawn:
             values[name] = jax.random.uniform(keys[name], (), _F, lo, hi)
     if "capital_mult" in span:
         lo, hi = span["capital_mult"]
-        capital = jax.random.uniform(k_extra[0], (n_agents,), _F, lo, hi)
+        capital = jax.random.uniform(k_extra[0], (n_seats,), _F, lo, hi)
     else:
-        capital = jnp.full((n_agents,), base["capital_mult"], _F)
+        capital = jnp.full((n_seats,), base["capital_mult"], _F)
     cap_ep = (
         values["position_cap"]
         if "position_cap" in values
@@ -125,14 +125,16 @@ def draw(base: dict, ranges, key, n_agents: int) -> Drawn:
         if "fee_tier_spread" in values
         else jnp.asarray(base["fee_tier_spread"], _F)
     )
-    fee_mult = 1.0 + jax.random.uniform(k_extra[1], (n_agents,), _F, -1.0, 1.0) * spread
+    fee_mult = 1.0 + jax.random.uniform(k_extra[1], (n_seats,), _F, -1.0, 1.0) * spread
     pro_p = (
         values["pro_rata_prob"]
         if "pro_rata_prob" in values
         else jnp.asarray(base["pro_rata_prob"], _F)
     )
     pro_rata = (jax.random.uniform(k_extra[2], (), _F) < pro_p).astype(jnp.int32)
-    return Drawn(values, capital, cap, fee_mult, pro_rata)
+    return Drawn(
+        values, capital[:n_agents], cap[:n_agents], fee_mult[:n_agents], pro_rata, cap, fee_mult
+    )
 
 
 def fee_bps(base: dict, drawn: Drawn):
@@ -151,10 +153,10 @@ def fee_bps(base: dict, drawn: Drawn):
 
 
 def rate_units(base: dict, drawn: Drawn, market, rate_decimals: int):
-    """Each agent's maker and taker fee rate in the ledger's units (`money.rate_to_units`), tier included, as int64 `[n]`."""
+    """Every seat's maker and taker fee rate in the ledger's units (`money.rate_to_units`), tier included, as int64 `[n + random seats]`."""
     maker, taker = fee_bps({**base, "maker_fee_bps": market[0], "taker_fee_bps": market[1]}, drawn)
     scale = jnp.float64(10**rate_decimals)
-    tier = drawn.fee_mult.astype(jnp.float64)
+    tier = drawn.seat_fee_mult.astype(jnp.float64)  # every seat's, the agents first
     return (
         jnp.rint(maker.astype(jnp.float64) * tier * scale).astype(jnp.int64),
         jnp.rint(taker.astype(jnp.float64) * tier * scale).astype(jnp.int64),

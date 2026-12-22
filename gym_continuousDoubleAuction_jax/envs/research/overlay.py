@@ -11,6 +11,7 @@ extra state and no extra observation channel, and the exchange is gym-CDA's exac
         "reward":  {...},   # present (even empty) replaces the exchange's reward by the research market's profit (7d)
         "action":  {...},   # present (even empty) replaces the exchange's five-head action by the three-head one (7e)
         "ranges":  {name: [low, high]},  # settings drawn afresh each episode (7f), for the overlays in use
+        "seats":   {...},   # present (even empty) adds random seats and lets seats sit out (7f-iii): any of `seats.BOUNDS`
     }
 
 Each lays its settings over `tunable_constants.json` -> `jax_research`. With signals or need on, each agent's
@@ -28,11 +29,12 @@ from . import action as ra
 from . import episode
 from . import need as nd
 from . import reward as rw
+from . import seats as st
 from . import signals as sg
 from . import value as rv
 from ... import config_loader
 
-KEYS = ("value", "signals", "need", "reward", "action", "ranges")
+KEYS = ("value", "signals", "need", "reward", "action", "ranges", "seats")
 
 #: The overlay each rangeable setting belongs to (a range needs its overlay on).
 OWNER = {
@@ -51,6 +53,7 @@ OWNER = {
     **{
         n: "value" for n in ("maker_fee_bps", "taker_fee_bps", "fee_tier_spread", "pro_rata_prob")
     },  # on the exchange itself
+    **{n: "seats" for n in ("random_order_prob_max", "random_max_size", "random_max_offset")},
 }
 
 
@@ -62,6 +65,12 @@ class ResearchConfig(NamedTuple):
     reward: Optional[rw.RewardConfig] = None
     action: Optional[ra.ActionConfig] = None
     ranges: tuple = ()  # ((name, low, high), ...): the settings drawn per episode
+    seats: Optional[st.SeatsConfig] = None
+
+    @property
+    def n_random(self) -> int:
+        """Random seats (accounts after the agents)."""
+        return 0 if self.seats is None else self.seats.random_seats
 
     @property
     def overlays(self) -> tuple:
@@ -129,6 +138,12 @@ class ResState(NamedTuple):
         None  # int32: the last trade price in ticks as the research market keeps it (the order's VWAP), with action on
     )
     ep: Optional[episode.Drawn] = None  # this episode's drawn settings, with ranges on
+    active: Optional[jax.Array] = (
+        None  # bool [agents + random seats]: who takes part this episode, with seats on
+    )
+    rate: Optional[jax.Array] = (
+        None  # float32: the chance a random seat acts on a step this episode, with seats on
+    )
 
 
 def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
@@ -157,6 +172,9 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
     if action is not None and not isinstance(action, Mapping):
         raise ValueError(f"research.action must be a dict of settings; got {action!r}")
     ranges = episode.parse(override.get("ranges"))
+    seats = override.get("seats")
+    if seats is not None and not isinstance(seats, Mapping):
+        raise ValueError(f"research.seats must be a dict of settings; got {seats!r}")
     cfg = ResearchConfig(
         enabled=True,
         value=rv.from_config(**dict(value or {})),
@@ -165,6 +183,7 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
         reward=None if reward is None else rw.from_config(**dict(reward)),
         action=None if action is None else ra.from_config(**dict(action)),
         ranges=ranges,
+        seats=None if seats is None else st.from_config(**dict(seats)),
     )
     _check_ranges(cfg)
     if cfg.need is not None and cfg.action is not None:  # both draw targets from the same grid
@@ -184,6 +203,7 @@ def _check_ranges(cfg: ResearchConfig) -> None:
         "signals": cfg.signals is not None,
         "need": cfg.need is not None,
         "action": cfg.action is not None,
+        "seats": cfg.seats is not None,
     }
     for name, _low, _high in cfg.ranges:
         owner = OWNER[name]
@@ -219,11 +239,26 @@ def effective(cfg: ResearchConfig, drawn) -> ResearchConfig:
     )
 
 
+def seat_settings(cfg: ResearchConfig, drawn):
+    """The random seats' settings this episode as `(order_prob_max, max_size, max_offset)`: drawn if ranged, else configured."""
+    s = cfg.seats
+    v = {} if drawn is None else drawn.values
+    return (
+        v.get("random_order_prob_max", s.random_order_prob_max),
+        v.get("random_max_size", s.random_max_size),
+        v.get("random_max_offset", s.random_max_offset),
+    )
+
+
 def reset(cfg: ResearchConfig, key, start_price, n_agents: int, horizon=0, nav=None) -> ResState:
     """The overlay at an episode's start: this episode's drawn settings (split 9 of the reset key split eleven ways), the value at the
-    opening price, the qualities and first signals (splits 0 and 6) and the need traits (splits 1 to 4), as the research market does."""
+    opening price, the qualities and first signals (splits 0 and 6), the need traits (splits 1 to 4) and, with seats, the random seats' rate
+    (split 5) and who takes part (split 8), as the research market does."""
     k = jax.random.split(key, 11)
-    drawn = episode.draw(cfg.base_settings(), cfg.ranges, k[9], n_agents) if cfg.ranges else None
+    seats = n_agents + cfg.n_random
+    drawn = (
+        episode.draw(cfg.base_settings(), cfg.ranges, k[9], n_agents, seats) if cfg.ranges else None
+    )
     eff = effective(cfg, drawn)
     state = rv.reset(start_price)
     traits = None
@@ -238,7 +273,11 @@ def reset(cfg: ResearchConfig, key, start_price, n_agents: int, horizon=0, nav=N
     if cfg.signals is not None:
         quality = sg.draw_quality(eff.signals, k[0], n_agents)
         signal = sg.signal(eff.signals, k[6], state.value, quality)
-    return ResState(state, quality, signal, traits, nav0, last, drawn)
+    active = rate = None
+    if cfg.seats is not None:
+        active = st.draw_active(cfg.seats, k[8], n_agents)
+        rate = st.draw_rate(cfg.seats, k[5], seat_settings(cfg, drawn)[0])
+    return ResState(state, quality, signal, traits, nav0, last, drawn, active, rate)
 
 
 def advance(cfg: ResearchConfig, state: ResState, key) -> ResState:
