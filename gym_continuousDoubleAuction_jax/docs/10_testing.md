@@ -4,7 +4,7 @@ How the JAX package is shown to behave like gym-CDA, and what is in the suite. T
 ([parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) section 4); each phase's document says what it checked and how.
 
 ```bash
-python -m pytest gym_continuousDoubleAuction_jax/test -q      # 791 tests, about 15 minutes on CPU
+python -m pytest gym_continuousDoubleAuction_jax/test -q      # 798 tests, about 25 minutes on CPU
 python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 ```
 
@@ -25,7 +25,7 @@ python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 A test that needs a second implementation says so by importing gym-CDA's module, so the package's CI job installs gym-CDA. Tests
 that need pyarrow or matplotlib use `importorskip` or the job installs the extra (`.[plot]`).
 
-## The inventory (791 tests)
+## The inventory (798 tests)
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
@@ -51,7 +51,7 @@ that need pyarrow or matplotlib use `importorskip` or the job installs the extra
 | `test_run_driver.py` | 17 | statistics, the NAV audit, the run loop, restore, evaluation, the CLI |
 | `test_visualize.py` | 5 | every chart from a JAX run's own files |
 | `test_probe.py` | 8 | the probe against gym-CDA's |
-| `test_research_value.py`, `test_research_signals.py` | 7, 8 | the research layer's hidden value and signals against `cda_selfplay` (golden fixture, regenerated and compared), and the overlay's wiring |
+| `test_research_value.py`, `test_research_signals.py`, `test_research_need.py` | 7, 8, 7 | the research layer's hidden value, signals and need traits against `cda_selfplay` (golden fixture, regenerated and compared), and the overlay's wiring |
 
 `worldkit.py` is the shared harness (a gym-CDA world and a JAX world fed the same events). When a test file is added, this table, the
 total above and the README's phase list move together ([AGENTS.md](../../AGENTS.md) rule 7).
@@ -59,5 +59,5 @@ total above and the README's phase list move together ([AGENTS.md](../../AGENTS.
 ## CI
 
 The `jax-port` job of `.github/workflows/tests.yml` installs gym-CDA with CPU torch, the `plot` extra, CPU JAX and optax, and runs the
-suite with `JAX_PLATFORMS=cpu` (time limit 45 minutes). No test needs a GPU; GPU speed is measured by `bench/` on the author's PC and
+suite with `JAX_PLATFORMS=cpu` (time limit 60 minutes). No test needs a GPU; GPU speed is measured by `bench/` on the author's PC and
 reported in [phase4.md](phase4.md).

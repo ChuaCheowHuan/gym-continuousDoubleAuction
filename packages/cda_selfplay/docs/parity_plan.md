@@ -83,7 +83,8 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 6c. Docs | **Done 2026-12-22** ([map.md](../../../gym_continuousDoubleAuction_jax/docs/map.md)) |
 | 7a. The hidden value (the research layer's first overlay) | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md), which splits Phase 7 into 7a to 7h) |
 | 7b. Signals, and the overlay mechanism | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7c to 7h | Not started |
+| 7c. Need traits | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
+| 7d to 7h | Not started |
 
 ## 7. What the plan does not promise
 
