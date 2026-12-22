@@ -74,7 +74,8 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 4. Env wrapper | **Done 2026-12-21** ([phase4.md](../../../gym_continuousDoubleAuction_jax/docs/phase4.md)): `reset`, `step`, `step_auto`, `sample_action`, batching under `vmap`, a scanned rollout, the layout stamp, `CDA_rand` |
 | 5a. The policy (`mlp` network, action distribution, mask) | **Done 2026-12-21** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md), which splits Phase 5 into 5a to 5f) |
 | 5b. PPO (GAE, the loss, schedules, Adam) | **Done 2026-12-21** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
-| 5c to 5f, 6, 7 | Not started |
+| 5c. Rollouts and the update loop | **Done 2026-12-22** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
+| 5d to 5f, 6, 7 | Not started |
 
 ## 7. What the plan does not promise
 

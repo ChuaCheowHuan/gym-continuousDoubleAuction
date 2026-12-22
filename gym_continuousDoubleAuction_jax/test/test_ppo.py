@@ -334,12 +334,12 @@ def test_the_constants_are_rllibs_defaults_and_the_rest_are_gym_cdas_train_confi
     assert rl.grad_clip is None and c["grad_clip"] is None
     gym = TrainConfig()
     cfg = ppo.from_config(gym.train_batch_size)
+    assert gym.minibatch_size is None and cfg.minibatch_size == rl.minibatch_size == 128
     for k in (
         "gamma",
         "lambda_",
         "lr",
         "num_epochs",
-        "minibatch_size",
         "entropy_coeff",
         "entropy_coeff_final",
     ):

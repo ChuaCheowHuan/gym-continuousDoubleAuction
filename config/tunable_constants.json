@@ -212,7 +212,7 @@
   },
   "jax_ppo": {
     "_source": "gym_continuousDoubleAuction_jax/train/ppo.py",
-    "_note": "The PPO settings gym-CDA leaves at RLlib's PPOConfig defaults, which the JAX trainer has to state because it does not use RLlib: clip_param (the surrogate's ratio clip), vf_clip_param (the squared value error is clipped at this), vf_loss_coeff, use_kl_loss with kl_coeff (the start value of the adaptive KL penalty's coefficient) and kl_target (the coefficient is multiplied by 1.5 when the mean KL of an update is above twice the target and by 0.5 when it is below half of it), adv_std_floor (the advantages of a batch are standardised by max(adv_std_floor, std)), adam_eps and grad_clip (null: no clipping; a number clips by global norm). The values are RLlib's, so a run with them is the run gym-CDA makes.",
+    "_note": "The PPO settings gym-CDA leaves at RLlib's PPOConfig defaults, which the JAX trainer has to state because it does not use RLlib: clip_param (the surrogate's ratio clip), vf_clip_param (the squared value error is clipped at this), vf_loss_coeff, use_kl_loss with kl_coeff (the start value of the adaptive KL penalty's coefficient) and kl_target (the coefficient is multiplied by 1.5 when the mean KL of an update is above twice the target and by 0.5 when it is below half of it), adv_std_floor (the advantages of a batch are standardised by max(adv_std_floor, std)), minibatch_size (the samples of one SGD step when train_config.json's ppo.minibatch_size is null: RLlib's default), adam_eps and grad_clip (null: no clipping; a number clips by global norm). The values are RLlib's, so a run with them is the run gym-CDA makes.",
     "clip_param": 0.3,
     "vf_clip_param": 10.0,
     "vf_loss_coeff": 1.0,
@@ -220,7 +220,13 @@
     "kl_coeff": 0.2,
     "kl_target": 0.01,
     "adv_std_floor": 0.0001,
+    "minibatch_size": 128,
     "adam_eps": 1e-08,
     "grad_clip": null
+  },
+  "jax_train": {
+    "_source": "gym_continuousDoubleAuction_jax/train/trainer.py",
+    "_note": "num_envs is how many environments the JAX trainer steps side by side: an iteration collects train_batch_size environment steps (num_episodes_per_iter episodes' worth), so each environment runs ceil(train_batch_size / num_envs) steps of it, and a chunk ends where the iteration does (the advantage recursion bootstraps from the value of the observation it stopped at, as RLlib's does at the end of a sample). RLlib's num_envs_per_env_runner is 1 and its runners are Python processes; a batch of environments is what makes the GPU worth using, and more of them make an iteration cost less time, not more. Episodes that end meanwhile restart at once.",
+    "num_envs": 64
   }
 }

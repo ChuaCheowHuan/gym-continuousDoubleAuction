@@ -1,0 +1,175 @@
+"""Collecting experience from a batch of environments: the counterpart of the RLlib runners and
+connectors gym-CDA's `train/runtime.py` and `build.py` set up.
+
+Every agent seat of every environment is played by a module: a trainable network, a frozen one
+(a league champion), or the uniform random baseline (`RANDOM`). `Seating.module[env, seat]` names
+it as an index into a stack of parameter sets (all with one network shape), or `RANDOM`. The
+trainable modules sit in fixed seats, the opponents are drawn per episode: when an episode ends the
+`reseat` function you pass draws the next one's opponents (the league does this, Phase 5d); with
+none, the seating stays.
+
+A step runs every module of the stack on every observation and keeps each seat's own output (a
+network is cheap beside the exchange, and it avoids gathering a copy of the parameters for every
+seat). The random baseline is `RandomRLModule`: every head uniform over its range, and a category
+the observation's mask refuses redrawn uniformly among the allowed ones.
+
+The result is a `Trajectory` of arrays `[time, env, seat, ...]` with what the update needs: the
+action and its log-probability and logits under the behaviour policy, the value, the reward, and
+the flags and bootstrap values that cut the advantage recursion at the end of an episode.
+"""
+
+from typing import Callable, NamedTuple, Optional
+
+import jax
+import jax.numpy as jnp
+
+from ..envs.exchg import exchg_helper as xh
+from .model import action_dist as ad
+from .model import model_handler as mh
+
+RANDOM = -1
+
+
+class Seating(NamedTuple):
+    module: jax.Array  # int32 [envs, seats]: an index into the parameter stack, or RANDOM
+
+
+def constant_seating(n_envs, modules) -> Seating:
+    """Every environment seats `modules` (a list over seats) in the same way."""
+    return Seating(jnp.tile(jnp.asarray(modules, jnp.int32)[None, :], (n_envs, 1)))
+
+
+class Trajectory(NamedTuple):
+    """Arrays `[T, envs, seats, ...]` unless noted. Rows with `reported` False (the agent is out of
+    the episode) are padding."""
+
+    obs: jax.Array
+    actions: dict
+    logp: jax.Array
+    logits: jax.Array
+    value: jax.Array
+    next_value: (
+        jax.Array
+    )  # the value of the state after the step (the terminal one at an episode's end)
+    reward: jax.Array
+    reported: jax.Array
+    terminated: jax.Array  # the agent terminated on this step
+    truncated: jax.Array  # the episode ended on this step without the agent terminating
+    module: jax.Array  # int32: who played the seat
+    done: jax.Array  # bool [T, envs]: the episode ended on this step
+
+
+def random_action(key, obs, mcfg: mh.ModelConfig, size_low, size_high):
+    """The `RandomRLModule` draw for observations `obs [..., D]`: every head uniform over its
+    range, `size` over [`size_low`, `size_high`], and a category the mask refuses redrawn
+    uniformly among the allowed ones."""
+    k = jax.random.split(key, 6)
+    shape = obs.shape[:-1]
+    h = mcfg.heads
+    first = jax.random.randint(k[0], shape, 0, h.category)
+    allowed = obs[..., -h.category :] > 0.5
+    refused = ~jnp.take_along_axis(allowed, first[..., None], -1)[..., 0]
+    redraw = jax.random.categorical(k[1], jnp.where(allowed, 0.0, -1e9), axis=-1)
+    category = jnp.where(refused & allowed.any(-1), redraw, first)
+    return {
+        "category": category,
+        "order_slot": jax.random.randint(k[2], shape, 0, h.order_slot),
+        "price": jax.random.randint(k[3], shape, 0, h.price),
+        "price_offset": jax.random.randint(k[4], shape, 0, h.price_offset),
+        "size": jax.random.uniform(k[5], shape, jnp.float32, size_low, size_high),
+    }
+
+
+def policy_all(mcfg, params_stack, obs):
+    """(logits [M, ..., L], values [M, ...]) of every module in the stack on `obs`."""
+    return jax.vmap(lambda p: mh.forward(mcfg, p, obs))(params_stack)
+
+
+def _pick(per_module, module):
+    """`per_module [M, envs, seats, ...]` at each seat's module (a RANDOM seat reads module 0)."""
+    idx = jnp.maximum(module, 0)
+    extra = per_module.ndim - 3
+    idx = idx.reshape(idx.shape[:2] + (1,) * extra)[None]
+    return jnp.take_along_axis(per_module, jnp.broadcast_to(idx, (1,) + per_module.shape[1:]), 0)[0]
+
+
+def act(mcfg, params_stack, obs, module, key, size_low, size_high):
+    """The seats' actions for `obs [envs, seats, D]`. Returns (actions, logp, logits, value)."""
+    logits_all, values_all = policy_all(mcfg, params_stack, obs)
+    logits = _pick(logits_all, module)
+    value = _pick(values_all, module)
+    k_net, k_rand = jax.random.split(key)
+    net = ad.sample(k_net, logits, mcfg.heads)
+    rnd = random_action(k_rand, obs, mcfg, size_low, size_high)
+    is_random = module == RANDOM
+    actions = {n: jnp.where(is_random, rnd[n], net[n]) for n in net}
+    logp = jnp.where(is_random, 0.0, ad.logp(logits, actions, mcfg.heads))
+    return actions, logp, logits, value
+
+
+def values_of(mcfg, params_stack, obs, module):
+    """The value each seat's module gives `obs`."""
+    return _pick(policy_all(mcfg, params_stack, obs)[1], module)
+
+
+def collect(
+    env,
+    mcfg: mh.ModelConfig,
+    params_stack,
+    states,
+    obs,
+    seating: Seating,
+    key,
+    n_steps: int,
+    reseat: Optional[Callable] = None,
+):
+    """Play `n_steps` of a batch of environments under `seating`. `states` and `obs` are the
+    batch's (`env.reset_batch`). `reseat(key, n_envs)` returns the `Seating` an environment takes
+    when its episode ends. Returns (states, obs, seating, Trajectory)."""
+    a = env.cfg.action
+    n_envs, n_seats = obs.shape[:2]
+
+    def body(carry, k):
+        states, obs, seating = carry
+        k_act, k_step, k_seat = jax.random.split(k, 3)
+        actions, logp, logits, value = act(
+            mcfg, params_stack, obs, seating.module, k_act, a.size_low, a.size_high
+        )
+        action = xh.Action(
+            actions["category"], actions["size"], actions["price"], actions["price_offset"],
+            actions["order_slot"],
+        )  # fmt: skip
+        new_states, out = env.step_batch(states, action, jax.random.split(k_step, n_envs))
+        v_terminal = jax.lax.cond(
+            out.done.any(),
+            lambda: values_of(mcfg, params_stack, out.terminal_obs, seating.module),
+            lambda: jnp.zeros_like(value),
+        )
+        next_seating = seating
+        if reseat is not None:
+            drawn = reseat(k_seat, n_envs)
+            next_seating = Seating(jnp.where(out.done[:, None], drawn.module, seating.module))
+        row = {
+            "obs": obs, "actions": actions, "logp": logp, "logits": logits, "value": value,
+            "v_terminal": v_terminal, "reward": out.reward, "reported": out.reported,
+            "terminated": out.terminated, "done": out.done, "module": seating.module,
+        }  # fmt: skip
+        return (new_states, out.obs, next_seating), row
+
+    (states, obs, seating), rows = jax.lax.scan(
+        body, (states, obs, seating), jax.random.split(key, n_steps)
+    )
+    v_last = values_of(mcfg, params_stack, obs, seating.module)
+    values = rows["value"]
+    after = jnp.concatenate([values[1:], v_last[None]], axis=0)
+    done = rows["done"][:, :, None]
+    # a step that ends the episode bootstraps from the terminal observation, the others from the
+    # next step's value (the last of the chunk from the observation the chunk stopped at)
+    next_value = jnp.where(done, rows["v_terminal"], after)
+    truncated = done & ~rows["terminated"]
+    traj = Trajectory(
+        rows["obs"], rows["actions"], rows["logp"], rows["logits"], values, next_value,
+        rows["reward"], rows["reported"], rows["terminated"], truncated, rows["module"],
+        rows["done"],
+    )  # fmt: skip
+    return states, obs, seating, traj
