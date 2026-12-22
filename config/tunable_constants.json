@@ -267,5 +267,28 @@
     "random_order_prob_max": 1.0,
     "random_max_size": 10,
     "random_max_offset": 5
+  },
+  "jax_instruments": {
+    "_note": "Thresholds of the JAX port's research instruments (train/instruments.py), the provisional ones of packages/cda_selfplay/docs/stage0.md; each is also a keyword argument of its function, so the stage that freezes one passes the value. bands: the five gated stylized facts as [low, high] open intervals, null for no bound.",
+    "bands": {
+      "kurtosis": [1.0, null],
+      "vol_clustering": [0.05, null],
+      "abs_acf10": [null, 0.1],
+      "bounce": [null, 0.0],
+      "flow_moves_price": [0.1, null]
+    },
+    "abs_acf_block": 10,
+    "rule_pnl_share": 0.10,
+    "census_share": 0.8,
+    "census_diversity_max": 0.7,
+    "probe_lam": 10.0,
+    "probe_shuffles": 5,
+    "probe_min_score": 0.1,
+    "probe_sds": 3.0,
+    "probe_seed": 0,
+    "lean_horizon": 16,
+    "dormant_tau": 0.025,
+    "fixed_probe_lam": 1.0,
+    "collapse_std_min": 0.1
   }
 }
