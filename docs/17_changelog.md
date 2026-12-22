@@ -5813,3 +5813,14 @@ trading, and the observation carried order flow only as per-frame sums.
   -> `jax_research` (the research market's values). Not yet used by the step. `docs/phase7.md` splits Phase 7 into 7a to 7h.
 - `test/golden/generate_research.py` and `research_value.json`: the oracle for Phase 7, generated from `cda_selfplay` in a process of its own,
   regenerated and compared by the test. The divergence register has entry 56.
+
+## 196. The JAX port, Phase 7b: signals, and the research overlay mechanism (2026-12-22)
+
+- `envs/research/overlay.py` (the `research` env-config key, `EnvState.res`, the overlay's step and reset hooks) and `envs/research/signals.py`:
+  each agent draws a signal quality per episode (none, low, high) and sees the hidden value plus noise of that quality, as four observation
+  channels placed before the action mask. Off by default; with the value alone or with signals the exchange's own observation (minus the
+  channels), rewards and dones are bit-identical to a run without an overlay. The layout stamp gains an `overlays` entry only when an overlay
+  adds fields, and a checkpoint trained under another set of overlays is refused.
+- Equal to `cda_selfplay`'s qualities, signals and observation channels on recorded episodes (golden fixture, regenerated and compared);
+  twenty of twenty planted bugs failed the tests. The divergence register has entry 57.
+

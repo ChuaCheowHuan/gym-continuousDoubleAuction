@@ -25,6 +25,7 @@ from ..account import account as ja
 from ..account import money
 from ..agent import trader as jt
 from ..orderbook import orderbook as ob
+from ..research import overlay as ro
 from . import action_helper as ah
 from . import done_helper as dh
 from . import exogenous as ex
@@ -68,6 +69,7 @@ class ExchgConfig(NamedTuple):
     reward: rh.RewardConfig
     liquidation: lh.LiqConfig
     exogenous: ex.ExoConfig
+    research: ro.ResearchConfig = ro.OFF
 
     @property
     def n_traders(self):
@@ -91,6 +93,7 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
     if get("market_variety"):
         raise NotImplementedError("market_variety is not ported (register entry 43)")
     exo_over = ov.pop("exogenous", {}) or {}
+    research = ro.from_config(ov.pop("research", None))
     max_step_max = int(get("max_step_max"))
     max_step = int(get("max_step"))
     episode_length_mode = get("episode_length_mode")
@@ -148,6 +151,7 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
         reward=rh.from_config(**reward_kw),
         liquidation=lh.from_config(**liq_kw),
         exogenous=exo,
+        research=research,
     )
     if ov:
         raise NotImplementedError(
@@ -172,6 +176,7 @@ class EnvState(NamedTuple):
     drawdown: jax.Array  # int64 [n_traders]: the drawdown level the next reward measures from
     step_nav: jax.Array  # int64 [n_agents]: `step_valuation: "liquidation"`'s previous value
     has_step_nav: jax.Array  # bool [n_agents]
+    res: object = None  # `research.overlay.ResState`, or None with no research overlay
 
 
 class StepOut(NamedTuple):
@@ -188,7 +193,7 @@ class StepOut(NamedTuple):
 
 
 def obs_dim(cfg: ExchgConfig) -> int:
-    return int(sh.bounds(cfg.state)[0].shape[0])
+    return int(sh.bounds(cfg.state)[0].shape[0]) + cfg.research.signal_width
 
 
 # --- accounts, marking -------------------------------------------------------------------------
@@ -232,7 +237,7 @@ def _steptrades(cfg, tape: tp.Tape) -> sh.StepTrades:
 # --- reset -------------------------------------------------------------------------------------
 
 
-def _observe(cfg, state, public, i, elapsed):
+def _observe(cfg, state, public, i, elapsed, extra=None):
     private = sh.private_state(
         cfg.state,
         cfg.action,
@@ -244,10 +249,15 @@ def _observe(cfg, state, public, i, elapsed):
         cfg.allow_multiple,
         state.liq.steps_left[i],
     )
-    return sh.observation(cfg.state, public, private)
+    obs, clipped = sh.observation(cfg.state, public, private)
+    if extra is not None:
+        # a research overlay's channels go before the action mask, which must stay last (the policy reads it there)
+        m = cfg.action.category_n
+        obs = jnp.concatenate([obs[:-m], extra[i].astype(obs.dtype), obs[-m:]])
+    return obs, clipped
 
 
-def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0):
+def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key=None):
     """Start an episode from a given opening price and horizon (gym-CDA's `reset`, whose seeded
     draws of those two are `reset`'s). Returns (state, observations [n_agents, D])."""
     book = ob.empty(cfg.book_capacity)
@@ -267,13 +277,27 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0):
         book, accs, lh.reset(n), jnp.zeros(n, bool), obs, exo_state, tape, last_price, _I(0),
         horizon, jnp.zeros(n, _L), jnp.zeros(cfg.n_agents, _L), jnp.zeros(cfg.n_agents, bool),
     )  # fmt: skip
+    extra = None
+    if cfg.research.enabled:
+        if res_key is None:
+            raise ValueError("a research overlay needs res_key (the reset key's research split)")
+        state = state._replace(res=ro.reset(cfg.research, res_key, last_price, cfg.n_agents))
+        reference = sh.reference_price(cfg.state, obs.raw, last_price)
+        extra = ro.observation_block(cfg.research, state.res, reference)
     public = sh.stack(cfg.state, obs.frames, obs.prev_mid)
     if (
         cfg.state.trade_history
     ):  # the recent-trade block, empty at the start (gym-CDA's reset has it)
         public = jnp.concatenate([public, sh.trade_block(cfg.state, obs, obs.prev_mid)])
-    first = jax.vmap(lambda i: _observe(cfg, state, public, i, 0)[0])(jnp.arange(cfg.n_agents))
+    first = jax.vmap(lambda i: _observe(cfg, state, public, i, 0, extra)[0])(
+        jnp.arange(cfg.n_agents)
+    )
     return state, first
+
+
+#: Folded into a reset or step key to make the research overlay's key, so the exchange's own draws are the
+#: same with the overlay on or off.
+RESEARCH_SALT = 0x7E57
 
 
 def reset(cfg: ExchgConfig, key, frames=None):
@@ -285,7 +309,8 @@ def reset(cfg: ExchgConfig, key, frames=None):
     if cfg.episode_length_mode == "random":
         horizon = jax.random.randint(k2, (), cfg.max_step_min, cfg.max_step_max + 1)
     u_row = jax.random.uniform(k3, (), _F)
-    return reset_from(cfg, frames, price.astype(_F), horizon, u_row)
+    res_key = jax.random.fold_in(key, RESEARCH_SALT) if cfg.research.enabled else None
+    return reset_from(cfg, frames, price.astype(_F), horizon, u_row, res_key)
 
 
 # --- the step ----------------------------------------------------------------------------------
@@ -319,8 +344,9 @@ def _clear_rows(accs, liq, i):
 
 
 def step_core(
-    cfg: ExchgConfig, state: EnvState, action: Action, order, draws, frames=None, key=None
-):
+    cfg: ExchgConfig, state: EnvState, action: Action, order, draws, frames=None, key=None,
+    res_key=None,
+):  # fmt: skip
     """One step. `order` is the arrival order of the step's orders as indices into the slots
     (the agents, then the background takers; the acting ones first), `draws` the background
     traders' random numbers for the step (ignored when there are none). Returns
@@ -416,6 +442,13 @@ def step_core(
         cfg.state, state.obs, book, last_price, _steptrades(cfg, tape)
     )
     tape = tp.consume(tape)
+    res, extra = state.res, None
+    if cfg.research.enabled:
+        if res_key is None:
+            raise ValueError("a research overlay needs res_key (the step key's research split)")
+        res = ro.advance(cfg.research, state.res, res_key)
+        reference = sh.reference_price(cfg.state, obs_state.raw, last_price)
+        extra = ro.observation_block(cfg.research, res, reference)
 
     # 6. outputs, agent by agent
     t_step = state.t_step
@@ -453,7 +486,7 @@ def step_core(
         book, accs, liq, done, obs_out, info, drawdown, step_nav, has_sn, term, clipped = c
         live = live0[i]
         st = state._replace(book=book, accs=accs, liq=liq, last_price=last_price)
-        o, nclip = _observe(cfg, st, public, i, t_step + 1)
+        o, nclip = _observe(cfg, st, public, i, t_step + 1, extra)
         newly = live & (accs.nav[i] <= 0) & ~done[i]
         cancelled = jt.cancel_all_orders(book, accs, i)
         book = jax.tree_util.tree_map(lambda a, b: jnp.where(newly, a, b), cancelled[0], book)
@@ -493,9 +526,13 @@ def step_core(
     all_done = dh.set_all_done(term, done[:n_a], live0, t_step, state.horizon)
     new = EnvState(
         book, accs, liq, done, obs_state, exo_state, tape, last_price, t_step + 1, state.horizon,
-        drawdown, step_nav, has_sn,
+        drawdown, step_nav, has_sn, res,
     )  # fmt: skip
-    fundamental = ex.value(exo_state) if cfg.exogenous.enabled else jnp.asarray(0.0, _F)
+    fundamental = jnp.asarray(0.0, _F)
+    if cfg.exogenous.enabled:
+        fundamental = ex.value(exo_state)
+    elif cfg.research.enabled:
+        fundamental = res.value.value.astype(_F)
     out = StepOut(
         obs_out, rew.reward, live0, term, all_done.all_terminated, all_done.all_truncated,
         all_done.agents, info, fundamental, clipped,
@@ -513,4 +550,5 @@ def step(cfg: ExchgConfig, state: EnvState, action: Action, key, frames=None):
     background traders' draws."""
     k_order, k_draw = jax.random.split(key)
     draws = ex.draw(cfg.exogenous, k_draw) if cfg.exogenous.enabled else None
-    return step_core(cfg, state, action, None, draws, frames, key=k_order)
+    res_key = jax.random.fold_in(key, RESEARCH_SALT) if cfg.research.enabled else None
+    return step_core(cfg, state, action, None, draws, frames, key=k_order, res_key=res_key)

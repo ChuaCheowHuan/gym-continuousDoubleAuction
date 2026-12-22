@@ -28,7 +28,8 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 6b. The probe harness | done ([phase6.md](docs/phase6.md)) |
 | 6c. Docs (a [map](docs/map.md) to gym-CDA's numbered documents; getting started, testing, logging, configuration) | done |
 | 7a. Research layer: the hidden value | done ([phase7.md](docs/phase7.md)) |
-| 7b to 7h. Signals, need traits, settlement, the three-head action, episode ranges, instruments, K1 and Stage 2 | not started |
+| 7b. Signals, and the overlay mechanism | done ([phase7.md](docs/phase7.md)) |
+| 7c to 7h. Need traits, settlement, the three-head action, episode ranges, instruments, K1 and Stage 2 | not started |
 
 Every place this package differs from gym-CDA is in [docs/parity_divergences.md](docs/parity_divergences.md).
 

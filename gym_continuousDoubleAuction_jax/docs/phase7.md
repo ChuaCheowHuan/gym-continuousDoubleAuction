@@ -10,7 +10,7 @@ itself.
 | Step | The research feature (`cda_selfplay/market.py`) | Where it hooks into the exchange | State |
 | --- | --- | --- | --- |
 | 7a | The hidden value: a random walk with jumps and calm/volatile regimes | `envs/research/value.py`, a process beside the exogenous fundamental | **done below** |
-| 7b | Signals: each learning seat draws a quality per episode (none, low, high) and sees the value plus fresh noise of that quality | extra channels in the private observation block, behind a layout-version bump when on | not started |
+| 7b | Signals: each learning seat draws a quality per episode (none, low, high) and sees the value plus fresh noise of that quality | `envs/research/signals.py` and the overlay's state, four extra observation channels before the action mask, a layout-stamp entry | **done below** |
 | 7c | Need traits: a quadratic inventory penalty, a target position by a deadline with a shortfall penalty, per-seat capital that sets the position cap | reward terms (`reward_helper`) and per-seat caps in the trader's approval | not started |
 | 7d | Settlement at the hidden value (positions settle at the value; P&L plus fees sums to zero) and positions held without escrow | `terminal_value` and the ledger's settlement mode | not started |
 | 7e | The three-head action: a target position, a bid offset and an ask offset (cancel, market toward the target, then quote) | an alternative decode in `action_helper` | not started |
@@ -54,3 +54,46 @@ times as much.
 
 Planted bugs, one at a time (measured): 13 of 13 failed the tests; one survived at first (the start price ignored, which the fixtures all
 share) and got a case.
+
+## The overlay mechanism (7b)
+
+`envs/research/overlay.py` is the hook the later steps use.
+
+- **Switch.** An env config's `research` key: `{"value": {...}, "signals": {...}}`. Absent is no overlay; `research` given at all runs the
+  hidden value; `signals` present (even `{}`) adds signals. An unknown overlay or setting is refused by name.
+- **State.** `EnvState.res` is `None` without an overlay (so the pytree of every default run is unchanged), else a `ResState`: the
+  value's state, each agent's quality and current signal. The step key's research split (`fold_in(key, RESEARCH_SALT)`) is made only with an
+  overlay on, so the exchange's own draws are the same on or off.
+- **Observation.** The overlay's channels go **before the action mask**, which must stay last: the policy reads it there. `obs_dim` grows by
+  the channels' width.
+- **Layout stamp.** `layout_stamp(..., overlays)` adds an `overlays` entry (name to fields) only when an overlay adds fields, so the default
+  stamp is gym-CDA's; `check_layout_stamp(..., overlays=)` refuses a checkpoint trained under another set of overlays, both ways, and the run
+  driver saves and checks it.
+- **Value.** In price units (the same as the reference price), starting at the episode's opening price; it is the step's `fundamental`
+  when there is no exogenous market. With `tick_size` 1 the research market's ticks are the same units.
+
+## 7b: signals
+
+`envs/research/signals.py`: `SignalConfig` (`signal_p_none`, `signal_p_high`, `signal_sd_low`, `signal_sd_high`), `draw_quality`,
+`signal`, `draw_signal`, `block`.
+
+- A quality (`NONE`, `LOW`, `HIGH`) is drawn per agent per episode with the probabilities `[none, low, high]` (low is the rest); an agent's
+  signal is the value plus normal noise of the quality's sd, refreshed each step, and nothing at all for none.
+- The observation has four channels, `signal` (the signal's distance from the reference price in units of `signal_sd_low`, 0 for none) and
+  the three quality flags.
+- `float32` and the research market's draws (a quality is a `choice` with `float32` probabilities from split 0 of the reset key split eleven
+  ways; a signal's noise is split 6 of the step key split eight ways), so a recorded `cda_selfplay` episode is reproduced bit for bit under
+  `jit`, as its step is.
+
+Register entry 57.
+
+### How 7b is checked
+
+`test/test_research_signals.py`: four recorded `cda_selfplay` episodes (default, other probabilities and sds, all-none, all-high with
+regimes) replayed bit for bit (qualities, signals, observation channels, from the recorded key and reference price); the defaults and ranges
+equal to `cda_selfplay`'s and every bad setting refused by name; the quality probabilities and signal noise statistically; and the wiring:
+with the value alone, or with signals, the exchange's own observation (minus the channels), rewards and dones are bit-identical to a run with no
+overlay, the action mask is still last, the channels are the block of the step's state, a batch resets qualities per episode, the layout stamp
+names the overlay and refuses a checkpoint under another, and a run trains with signals on and a restore without them is refused.
+
+Planted bugs, one at a time (measured): 20 of 20 failed the tests, among them each draw's key split, the noise sd of each quality, the block's scale, mask and flags, the channels placed after the action mask, a signal that is not refreshed, an overlay missing from the stamp or from its check, and a stale block at a step.
