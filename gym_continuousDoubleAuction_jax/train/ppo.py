@@ -58,7 +58,9 @@ def from_config(train_batch_size: int, **override) -> PPOConfig:
         lambda_=float(ppo["lambda_"]),
         lr=float(ppo["lr"]),
         num_epochs=int(ppo["num_epochs"]),
-        minibatch_size=ppo["minibatch_size"],
+        minibatch_size=int(
+            const["minibatch_size"] if ppo["minibatch_size"] is None else ppo["minibatch_size"]
+        ),
         entropy_coeff=float(ppo["entropy_coeff"]),
         entropy_coeff_final=float(ppo["entropy_coeff_final"]),
         entropy_decay_steps=int(train_batch_size) * int(ppo["entropy_decay_iters"]),
