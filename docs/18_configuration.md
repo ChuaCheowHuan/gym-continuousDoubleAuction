@@ -601,7 +601,9 @@ of `cda_selfplay`'s `core_market.json`. Need traits (7c) add `risk_max`, `target
 `target_bins`: each agent draws a risk aversion uniform in `[0, risk_max]` (its reward loses `risk x position^2` a step) and, with
 probability `target_prob`, a target position (a nonzero one of `target_bins` positions evenly spaced over
 `[-position_cap, position_cap]`, within `target_max`) and a deadline step (uniform from `deadline_min_frac` of the episode on) at which
-its reward loses `target_penalty x |target - position|`. The three-head action (7e) adds `quote_offsets`, `quote_size` and `max_market_order` (and shares `position_cap` and
+its reward loses `target_penalty x |target - position|`. Per-episode ranges (7f-i) add `capital_mult` (an agent's starting capital as a multiple, whose position cap is `round(position_cap x multiple)`, at
+least 1) and the env config's `research.ranges`, a dict of settings drawn afresh each episode, uniformly in `[low, high]`, instead of taking the value in this group.
+The three-head action (7e) adds `quote_offsets`, `quote_size` and `max_market_order` (and shares `position_cap` and
 `target_bins`): each step an agent cancels its quotes, sends a market order toward a target position (at most `max_market_order`
 contracts), then quotes a bid and an ask, each `quote_size` contracts (fewer if the cap would be passed) at the `quote_offsets` entry
 its head names (0 is no quote). Settlement (7d) adds `reward_scale`: with the reward overlay on, a step's profit is `reward_scale` times the

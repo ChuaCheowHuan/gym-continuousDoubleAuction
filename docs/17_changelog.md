@@ -5853,3 +5853,12 @@ trading, and the observation carried order flow only as per-frame sums.
   order in priority order) and last price after every step, and cash and fees equal to the research market's accounting; twenty-six of twenty-seven planted bugs failed
   the tests (one is equivalent). The divergence register has entry 60.
 
+## 200. The JAX port, Phase 7f-i: per-episode ranges and per-agent capital (2026-12-22)
+
+- `envs/research/episode.py` and `research.ranges`: settings of the value, signals, need and action overlays can be drawn afresh each episode, uniformly in a range; each agent draws a
+  capital multiple that sets its own position cap (and so its target grid and quote sizes). The overlays read an `effective` config with the episode's draw laid over the configured one;
+  seven observation channels tell the agent the episode's market (time left, fees, capital, cap share, tick, matching). Off by default. The fees, ticks, episode length, matching draw and
+  random seats are refused by name until 7f-ii and 7f-iii.
+- Equal to `cda_selfplay`'s drawn settings, traits, signals and observation channels on recorded episodes (golden fixture, regenerated and compared); twenty-five of twenty-five planted bugs
+  failed the tests. The divergence register has entry 61.
+
