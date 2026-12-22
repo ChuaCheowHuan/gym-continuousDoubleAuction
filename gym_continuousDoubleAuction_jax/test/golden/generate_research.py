@@ -60,8 +60,60 @@ def run(settings, seed, steps=40):
     }
 
 
+SIGNAL_SETTINGS = [
+    {},
+    {"signal_probs": [0.1, 0.3, 0.6], "signal_sd_low": 20.0, "signal_sd_high": 5.0},
+    {"signal_probs": [1.0, 0.0, 0.0]},
+    {"signal_probs": [0.0, 0.0, 1.0], "regime_switch_prob": 0.2, "regime_high_mult": 3.0},
+]
+
+
+def snap(cfg, state, own):
+    """The signals, qualities, reference price and observation channels of every learning seat."""
+    obs = mk.observe(cfg, state)
+    ref = mk.ref_price(state.book, state.last, state.ep.tick_size)
+    return {
+        "signal": hexf(state.signal),
+        "quality": [int(q) for q in np.asarray(state.quality)],
+        "ref": float(np.float32(ref)).hex(),
+        "block": hexf(obs[:, own : own + 4]),
+    }
+
+
+def run_signals(settings, seed, steps=30):
+    cfg = cfgmod.load(learning_seats=3, learning_seats_min=3, random_seats=1, random_seats_min=1,
+                      episode_len=steps, **settings)  # fmt: skip
+    key0 = jax.random.PRNGKey(seed)
+    state = mk.reset(cfg, key0)
+    own = mk.obs_dim(cfg) - 17 + 2  # the signal channel in a seat's own block
+    rng = np.random.default_rng(seed)
+    out = {
+        "settings": settings,
+        "seed": seed,
+        "reset_key": np.asarray(key0).tolist(),
+        "n": cfg.learning_seats,
+        "start_price": cfg.start_price,
+        "signal_sd_low": cfg.signal_sd_low,
+        "initial": snap(cfg, state, own),
+        "steps": [],
+    }
+    for _ in range(steps):
+        actions = jnp.asarray(
+            np.stack([rng.integers(0, cfg.target_bins, 3), rng.integers(0, len(cfg.quote_offsets), 3),
+                      rng.integers(0, len(cfg.quote_offsets), 3)], axis=1), jnp.int32)  # fmt: skip
+        key_in = np.asarray(state.key).tolist()
+        state, *_ = mk.step(cfg, state, actions)
+        out["steps"].append(
+            {"key": key_in, "value": float(state.value).hex(), **snap(cfg, state, own)}
+        )
+    return out
+
+
 def build():
-    return {"value": [run(s, 100 + i) for i, s in enumerate(SETTINGS)]}
+    return {
+        "value": [run(s, 100 + i) for i, s in enumerate(SETTINGS)],
+        "signals": [run_signals(s, 200 + i) for i, s in enumerate(SIGNAL_SETTINGS)],
+    }
 
 
 if __name__ == "__main__":

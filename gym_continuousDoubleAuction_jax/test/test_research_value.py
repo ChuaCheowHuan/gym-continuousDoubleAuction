@@ -24,7 +24,8 @@ from gym_continuousDoubleAuction_jax.envs.research import value as rv
 
 GOLDEN = Path(__file__).resolve().parent / "golden"
 ROOT = GOLDEN.parents[2]
-FIXTURE = json.loads((GOLDEN / "research_value.json").read_text())["value"]
+RESEARCH = json.loads((GOLDEN / "research_value.json").read_text())
+FIXTURE = RESEARCH["value"]
 
 
 def _cfg(settings):
@@ -70,7 +71,7 @@ def test_the_fixture_is_what_cda_selfplay_generates_now():
     )
     assert out.returncode == 0, out.stderr[-800:]
     start = out.stdout.index("{")
-    assert json.loads(out.stdout[start:]) == {"value": FIXTURE}
+    assert json.loads(out.stdout[start:]) == RESEARCH
 
 
 def test_the_defaults_and_the_ranges_are_cda_selfplays():
