@@ -324,6 +324,51 @@ def run_action_ranges(setting, seed, steps=60):
     return out
 
 
+SEATS_SETTINGS = [  # (ranges, the market's own settings): three learning seats, random seats, seats sitting out
+    ({}, {"random_seats": 2, "random_seats_min": 2}),
+    ({}, {"random_seats": 3, "random_seats_min": 1, "learning_seats_min": 2, "random_order_prob_max": 0.6}),
+    ({"random_order_prob_max": [0.3, 1.0], "random_max_size": [3, 12], "random_max_offset": [2, 6], "capital_mult": [0.5, 1.5]},
+     {"random_seats": 2, "random_seats_min": 1, "learning_seats_min": 2}),
+    ({}, {"random_seats": 4, "random_seats_min": 1, "learning_seats_min": 1}),
+    ({"random_max_size": [20, 40], "capital_mult": [0.2, 2.0]}, {"random_seats": 4, "random_seats_min": 2, "random_order_prob_max": 1.0}),
+    ({"position_cap": [10, 40], "maker_fee_bps": [0.0, 60.0], "fee_tier_spread": [0.1, 0.4]}, {"random_seats": 2, "random_seats_min": 2}),
+]  # fmt: skip
+
+
+def run_seats(setting, seed, steps=40):
+    """Three learning seats and random seats: the draw of who takes part and the random seats' rate, the caps and tiers, and after each step the positions, cash
+    and fees of every seat, the last price and the book. Also the step key the research market used (the random seats' draws come from it)."""
+    ranges, config = setting
+    cfg = cfgmod.load(learning_seats=3, learning_seats_min=config.get("learning_seats_min", 3), random_seats=config["random_seats"],
+                      random_seats_min=config["random_seats_min"], episode_len=steps, episode_ranges=ranges,
+                      **{k: v for k, v in config.items() if k not in ("random_seats", "random_seats_min", "learning_seats_min")})  # fmt: skip
+    key0 = jax.random.PRNGKey(seed)
+    state = mk.reset(cfg, key0)
+    ep = state.ep
+    rng = np.random.default_rng(seed)
+    S = cfg.n_seats
+    out = {
+        "config": config, "ranges": ranges, "seed": seed, "reset_key": np.asarray(key0).tolist(), "start_price": cfg.start_price,
+        "n": cfg.learning_seats, "seats": S, "active": [bool(x) for x in np.asarray(state.active)], "rate": float(state.rand_p).hex(),
+        "cap": [int(c) for c in np.asarray(ep.cap)], "capital": hexf(ep.capital), "fee_mult": hexf(ep.fee_mult),
+        "random_max_size": int(ep.random_max_size), "random_max_offset": int(ep.random_max_offset), "steps": [],
+    }  # fmt: skip
+    for _ in range(steps):
+        acts = np.stack([rng.integers(0, cfg.target_bins, 3), rng.integers(0, len(cfg.quote_offsets), 3),
+                         rng.integers(0, len(cfg.quote_offsets), 3)], axis=1)  # fmt: skip
+        key_in = np.asarray(state.key).tolist()
+        order = jax.random.permutation(jax.random.split(state.key, 8)[1], S)
+        state, *_ = mk.step(cfg, state, jnp.asarray(acts, jnp.int32))
+        out["steps"].append(
+            {
+                "key": key_in, "actions": acts.tolist(), "order": [int(x) for x in np.asarray(order)],
+                "pos": [int(x) for x in np.asarray(state.pos)], "cash": hexf(state.cash), "fees": hexf(state.fees_paid),
+                "last": int(state.last), "bid": side_rows(state.book, 0), "ask": side_rows(state.book, 1),
+            }
+        )  # fmt: skip
+    return out
+
+
 def build():
     return {
         "value": [run(s, 100 + i) for i, s in enumerate(SETTINGS)],
@@ -334,6 +379,7 @@ def build():
         "action_ranges": [
             run_action_ranges(r, 600 + i) for i, r in enumerate(ACTION_RANGE_SETTINGS)
         ],
+        "seats": [run_seats(s, 700 + i) for i, s in enumerate(SEATS_SETTINGS)],
     }
 
 
