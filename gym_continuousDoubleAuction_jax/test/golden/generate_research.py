@@ -109,10 +109,68 @@ def run_signals(settings, seed, steps=30):
     return out
 
 
+NEED_SETTINGS = [
+    {},
+    {"risk_max": 1e-3, "target_prob": 1.0, "target_max": 30, "target_penalty": 0.5, "deadline_min_frac": 0.1,
+     "position_cap": 40, "target_bins": 9},
+    {"target_prob": 0.0, "risk_max": 0.0},
+    {"target_prob": 1.0, "target_max": 10, "position_cap": 50, "deadline_min_frac": 0.9, "risk_max": 5e-4},
+]  # fmt: skip
+
+
+#: With this reward scale the profit term is ~1e-28, far below the penalties, so a step's reward is the penalties alone:
+#: the profit is computed inside a jitted step (where XLA may fuse `cash + position x value`) and cannot be recomputed
+#: outside it to the last place, but the penalties can.
+TINY_SCALE = 1e-30
+
+
+def run_need(settings, seed, steps=30):
+    cfg = cfgmod.load(learning_seats=3, learning_seats_min=3, random_seats=1, random_seats_min=1,
+                      episode_len=steps, reward_scale=TINY_SCALE, **settings)  # fmt: skip
+    key0 = jax.random.PRNGKey(seed)
+    state = mk.reset(cfg, key0)
+    own = mk.obs_dim(cfg) - 17 + 6  # the first need channel in a seat's own block
+    L = cfg.learning_seats
+    rng = np.random.default_rng(seed)
+
+    def traits(s):
+        return {
+            "risk": hexf(s.risk),
+            "has_target": [bool(x) for x in np.asarray(s.has_target)],
+            "target": [int(x) for x in np.asarray(s.target)],
+            "deadline": [int(x) for x in np.asarray(s.deadline)],
+        }
+
+    out = {
+        "settings": settings,
+        "seed": seed,
+        "reset_key": np.asarray(key0).tolist(),
+        "n": L,
+        "horizon": steps,
+        "initial": {**traits(state), "block": hexf(mk.observe(cfg, state)[:, own : own + 4])},
+        "steps": [],
+    }
+    for _ in range(steps):
+        actions = jnp.asarray(
+            np.stack([rng.integers(0, cfg.target_bins, L), rng.integers(0, len(cfg.quote_offsets), L),
+                      rng.integers(0, len(cfg.quote_offsets), L)], axis=1), jnp.int32)  # fmt: skip
+        state, reward, _done, _after = mk.step(cfg, state, actions)
+        out["steps"].append(
+            {
+                "step": int(state.t),
+                "pos": [int(x) for x in np.asarray(state.pos[:L])],
+                "reward": hexf(reward),
+                "block": hexf(mk.observe(cfg, state)[:, own : own + 4]),
+            }
+        )
+    return out
+
+
 def build():
     return {
         "value": [run(s, 100 + i) for i, s in enumerate(SETTINGS)],
         "signals": [run_signals(s, 200 + i) for i, s in enumerate(SIGNAL_SETTINGS)],
+        "need": [run_need(s, 300 + i) for i, s in enumerate(NEED_SETTINGS)],
     }
 
 

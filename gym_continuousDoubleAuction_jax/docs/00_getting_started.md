@@ -77,5 +77,5 @@ gym-CDA ([phase4.md](phase4.md)).
 ## Test
 
 ```bash
-python -m pytest gym_continuousDoubleAuction_jax/test -q                 # about 15 minutes on CPU
+python -m pytest gym_continuousDoubleAuction_jax/test -q                 # about 25 minutes on CPU
 ```

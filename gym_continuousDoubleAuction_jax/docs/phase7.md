@@ -11,7 +11,7 @@ itself.
 | --- | --- | --- | --- |
 | 7a | The hidden value: a random walk with jumps and calm/volatile regimes | `envs/research/value.py`, a process beside the exogenous fundamental | **done below** |
 | 7b | Signals: each learning seat draws a quality per episode (none, low, high) and sees the value plus fresh noise of that quality | `envs/research/signals.py` and the overlay's state, four extra observation channels before the action mask, a layout-stamp entry | **done below** |
-| 7c | Need traits: a quadratic inventory penalty, a target position by a deadline with a shortfall penalty, per-seat capital that sets the position cap | reward terms (`reward_helper`) and per-seat caps in the trader's approval | not started |
+| 7c | Need traits: a quadratic inventory penalty, a target position by a deadline with a shortfall penalty (per-seat capital and the position cap are 7f) | `envs/research/need.py`, penalties applied to the reward in `step_core`, four observation channels | **done below** |
 | 7d | Settlement at the hidden value (positions settle at the value; P&L plus fees sums to zero) and positions held without escrow | `terminal_value` and the ledger's settlement mode | not started |
 | 7e | The three-head action: a target position, a bid offset and an ask offset (cancel, market toward the target, then quote) | an alternative decode in `action_helper` | not started |
 | 7f | Per-episode ranges of the settings, fee tiers per seat, a pro-rata draw per episode, random seats and seats sitting out | an `EpisodeParams` draw at reset, and a random-seat policy | not started |
@@ -97,3 +97,34 @@ overlay, the action mask is still last, the channels are the block of the step's
 names the overlay and refuses a checkpoint under another, and a run trains with signals on and a restore without them is refused.
 
 Planted bugs, one at a time (measured): 20 of 20 failed the tests, among them each draw's key split, the noise sd of each quality, the block's scale, mask and flags, the channels placed after the action mask, a signal that is not refreshed, an overlay missing from the stamp or from its check, and a stale block at a step.
+
+## 7c: need traits
+
+`envs/research/need.py`: `NeedConfig`, `Traits` (risk, has-target, target, deadline per agent), `draw_traits`, `risk_term`, `deadline_term`, `block`.
+
+- **Drawn per agent per episode** from the reset key: a risk aversion uniform in `[0, risk_max]`; with probability `target_prob` a target
+  position, from the grid of `target_bins` positions evenly spaced over `[-position_cap, position_cap]`, among the nonzero ones within
+  `target_max` (so it can be met exactly), and a deadline step uniform from `deadline_min_frac` of the episode (the exchange's horizon, so a
+  `random` episode length works) to its end.
+- **Reward.** Each step loses `risk x position^2` (the position after the step); at its deadline step an agent loses
+  `target_penalty x |target - position|`. They are applied as `(reward - risk_term) - deadline_term`, the research market's order, in the
+  exchange's reward units; `Info`'s reward is the penalised one, and the six `reward_terms` stay the exchange's. (Replacing the exchange's
+  reward by the research market's `reward_scale x profit` form is 7d.)
+- **Observation.** Four channels after the signals' (`CHANNELS`): the risk as a share of `risk_max`, whether there is a target, the target as a
+  share of the cap, and the time left to the deadline as a share of the episode. The stamp's `overlays` entry lists them, and the overlay order
+  is signals, then need.
+- Every agent's cap is `position_cap` here; per-agent capital comes with 7f.
+
+Register entry 58.
+
+### How 7c is checked
+
+`test/test_research_need.py`: four recorded `cda_selfplay` episodes (default, many targets with a heavy risk and penalty, no targets and no risk,
+late deadlines): traits, initial and per-step channels bit for bit (eagerly), and each step's penalties equal to the recorded reward to the last place
+(the profit term is made negligible there, with `reward_scale` 1e-30, because the research step's profit cannot be recomputed outside its jitted step to the
+last place); defaults and ranges equal to `cda_selfplay`'s and bad settings refused by name; the trait distributions; and the wiring: with need on the
+exchange's own observation (minus the channels) and dones are bit-identical to a run without it and the reward differs by exactly the two penalties in
+order, with both overlays the channels are in order before the mask and the stamp refuses any other set, a random horizon contains every deadline and a batch redraws
+traits, and a run trains with both overlays on.
+
+Planted bugs, one at a time (measured): 21 of 21 failed the tests, among them each draw's key split, the zero target and the `target_max` limit, the deadline's floor and clip, the penalties' square, comparison and sign, each channel's scale, the overlay order, a reward that is not penalised, and a stale step count in the penalty or the observation; one survived at first (the observation's step count) and got a case.

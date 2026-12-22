@@ -5824,3 +5824,13 @@ trading, and the observation carried order flow only as per-frame sums.
 - Equal to `cda_selfplay`'s qualities, signals and observation channels on recorded episodes (golden fixture, regenerated and compared);
   twenty of twenty planted bugs failed the tests. The divergence register has entry 57.
 
+## 197. The JAX port, Phase 7c: need traits (2026-12-22)
+
+- `envs/research/need.py` and the `research.need` overlay: each agent draws a risk aversion and, with a probability, a target position and a
+  deadline per episode; its reward loses `risk x position^2` a step and `target_penalty x |target - position|` at its deadline, applied after the
+  exchange's reward in the research market's order; four more observation channels after the signals'. Off by default; with it on the exchange's own
+  observation (minus the channels) and dones are bit-identical to a run without it. Settings in `jax_research` (docs/18).
+- Equal to `cda_selfplay`'s traits and channels on recorded episodes and to its rewards to the last place (golden fixture, regenerated and compared);
+  twenty-one of twenty-one planted bugs failed the tests. The divergence register has entry 58.- The `jax-port` CI job's time limit goes from 45 to 60 minutes: the suite takes about 25 minutes locally now (the research layer's tests compile many
+  environments).
+

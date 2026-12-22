@@ -193,7 +193,7 @@ class StepOut(NamedTuple):
 
 
 def obs_dim(cfg: ExchgConfig) -> int:
-    return int(sh.bounds(cfg.state)[0].shape[0]) + cfg.research.signal_width
+    return int(sh.bounds(cfg.state)[0].shape[0]) + cfg.research.obs_width
 
 
 # --- accounts, marking -------------------------------------------------------------------------
@@ -281,9 +281,11 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key
     if cfg.research.enabled:
         if res_key is None:
             raise ValueError("a research overlay needs res_key (the reset key's research split)")
-        state = state._replace(res=ro.reset(cfg.research, res_key, last_price, cfg.n_agents))
+        state = state._replace(
+            res=ro.reset(cfg.research, res_key, last_price, cfg.n_agents, horizon)
+        )
         reference = sh.reference_price(cfg.state, obs.raw, last_price)
-        extra = ro.observation_block(cfg.research, state.res, reference)
+        extra = ro.observation_block(cfg.research, state.res, reference, 0, horizon)
     public = sh.stack(cfg.state, obs.frames, obs.prev_mid)
     if (
         cfg.state.trade_history
@@ -448,7 +450,7 @@ def step_core(
             raise ValueError("a research overlay needs res_key (the step key's research split)")
         res = ro.advance(cfg.research, state.res, res_key)
         reference = sh.reference_price(cfg.state, obs_state.raw, last_price)
-        extra = ro.observation_block(cfg.research, res, reference)
+        extra = ro.observation_block(cfg.research, res, reference, state.t_step + 1, state.horizon)
 
     # 6. outputs, agent by agent
     t_step = state.t_step
@@ -474,6 +476,9 @@ def step_core(
         has_over = has_over | ~last_step
         prev_nav = jnp.where(state.has_step_nav, state.step_nav, ag.prev_nav)
     rew = rh.set_reward(cfg.reward, ag, state.drawdown[:n_a], nav_over, prev_nav)
+    need = ro.reward_terms(cfg.research, res, ag.net_position, t_step + 1)
+    if need is not None:  # the research market's order: (x - risk term) - deadline term
+        rew = rew._replace(reward=(rew.reward - need[0]) - need[1])
     book0 = book  # the market snapshot every trader's info shows is taken before any is out
     live0 = ~state.done[:n_a]
     info0 = ih.set_info(

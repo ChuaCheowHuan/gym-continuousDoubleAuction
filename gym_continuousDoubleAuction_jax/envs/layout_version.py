@@ -10,7 +10,7 @@ to Phase 5, with the checkpoints.
 from .. import config_loader
 from .exchg import action_helper as ah
 from .exchg import state_helper as sh
-from .research import signals
+from .research import need, signals
 
 #: The key the stamp is stored under in `league_state.json`.
 LAYOUT_KEY = "layout"
@@ -54,7 +54,7 @@ def action_head_sizes(cfg: ah.ActionConfig = None) -> dict:
 
 
 #: What each research overlay adds to the observation, by name (the fields, in order).
-OVERLAY_FIELDS = {"signals": signals.CHANNELS}
+OVERLAY_FIELDS = {"signals": signals.CHANNELS, "need": need.CHANNELS}
 
 
 def layout_stamp(book_mode=None, trade_history=0, overlays=()) -> dict:

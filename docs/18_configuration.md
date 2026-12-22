@@ -597,7 +597,11 @@ ticks whose step has sd `value_step_sd` and, with probability `jump_prob`, a jum
 `signal_sd_high`: each agent's signal quality for the episode is none (probability `signal_p_none`), high
 (`signal_p_high`) or low (the rest), and it sees the hidden value plus normal noise of sd `signal_sd_high` or
 `signal_sd_low` (nothing, for none); `signal_sd_low` also scales the signal in the observation. The defaults are those
-of `cda_selfplay`'s `core_market.json`. The overlays are switched on by an env config's `research` key, not by these
+of `cda_selfplay`'s `core_market.json`. Need traits (7c) add `risk_max`, `target_prob`, `target_max`, `target_penalty`, `deadline_min_frac`, `position_cap` and
+`target_bins`: each agent draws a risk aversion uniform in `[0, risk_max]` (its reward loses `risk x position^2` a step) and, with
+probability `target_prob`, a target position (a nonzero one of `target_bins` positions evenly spaced over
+`[-position_cap, position_cap]`, within `target_max`) and a deadline step (uniform from `deadline_min_frac` of the episode on) at which
+its reward loses `target_penalty x |target - position|`. The overlays are switched on by an env config's `research` key, not by these
 values. See `gym_continuousDoubleAuction_jax/docs/phase7.md`.
 
 ---
