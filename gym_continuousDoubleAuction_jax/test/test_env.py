@@ -209,3 +209,24 @@ def test_cda_rand_runs_with_the_configs_defaults_and_from_the_command_line():
     assert run.returncode == 0 and "completed 8 steps with 3 random agents" in run.stdout, (
         run.stderr
     )
+
+
+def test_an_episode_with_a_trade_block_resets_to_gym_cdas_width_with_a_zero_block():
+    """`reset` left the recent-trade block out of the first observation, so a run with `trade_history` > 0
+    failed at its first step (239-wide bounds against a 233-wide row). gym-CDA's reset has the block, all zeros."""
+    from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv as GymEnv,
+    )
+
+    config = {"num_of_agents": 3, "max_step": 5, "trade_history": 2}
+    theirs, _ = GymEnv(dict(config, is_render=False)).reset(seed=0)
+    env = continuousDoubleAuctionEnv(config)
+    state, obs, _ = env.reset(jax.random.PRNGKey(0))
+    assert obs.shape == (3, 239) == (3, theirs["agent_0"].shape[0])
+    book = 4 * 48
+    assert (
+        not np.asarray(obs[:, book : book + 6]).any()
+        and not theirs["agent_0"][book : book + 6].any()
+    )
+    state, out = env.step(state, env.sample_action(jax.random.PRNGKey(1)), jax.random.PRNGKey(2))
+    assert out.obs.shape == (3, 239)
