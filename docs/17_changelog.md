@@ -5790,3 +5790,12 @@ trading, and the observation carried order flow only as per-frame sums.
   `visualize_training` reads the JAX `progress.jsonl`, and `run_all` draws everything. No Ray or torch import.
 - Checked end to end: a JAX training run and an evaluated league go through the JAX recorder and the shared
   reader and every chart is drawn. The divergence register has entry 54.
+
+## 193. The JAX port, Phase 6b: the probe harness, and a reset fix (2026-12-22)
+
+- `gym_continuousDoubleAuction_jax/train/probe/` (corpus from JAX rollouts or the episode record, features
+  for the `mlp` and checkpoints, the CLI) and `train/model/obs_layout.py`. `targets`, `probe`, `rank` and `report`
+  are gym-CDA's code with the imports changed, asserted equal on the same arrays; no Ray or torch import.
+- Fix: the JAX `reset` omitted the recent-trade block when `trade_history` > 0, so such a run failed at its
+  first step; the block (zeros) is now in the first observation, as in gym-CDA's.
+- Fourteen of fifteen planted bugs failed the tests (one is equivalent). The divergence register has entry 55.
