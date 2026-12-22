@@ -11,7 +11,7 @@ from .. import config_loader
 from .exchg import action_helper as ah
 from .exchg import state_helper as sh
 from .research import action as research_action
-from .research import need, signals
+from .research import episode, need, signals
 
 #: The key the stamp is stored under in `league_state.json`.
 LAYOUT_KEY = "layout"
@@ -58,6 +58,7 @@ def action_head_sizes(cfg: ah.ActionConfig = None) -> dict:
 OVERLAY_FIELDS = {
     "signals": signals.CHANNELS,
     "need": need.CHANNELS,
+    "episode": episode.CHANNELS,
     "action": research_action.HEADS,
 }
 

@@ -14,7 +14,9 @@ itself.
 | 7c | Need traits: a quadratic inventory penalty, a target position by a deadline with a shortfall penalty (per-seat capital and the position cap are 7f) | `envs/research/need.py`, penalties applied to the reward in `step_core`, four observation channels | **done below** |
 | 7d | Settlement at the hidden value (positions settle at the value; P&L plus fees sums to zero) | `envs/research/reward.py`, the exchange's existing `settlement_nav` applied every step; no escrow change was needed (see below) | **done below** |
 | 7e | The three-head action: a target position, a bid offset and an ask offset (cancel, market toward the target, then quote) | `envs/research/action.py`, an agent's whole turn as one arrival in `step_core`, categorical-only policy heads, an `action` entry in the layout stamp | **done below** |
-| 7f | Per-episode ranges of the settings, fee tiers per seat, a pro-rata draw per episode, random seats and seats sitting out | an `EpisodeParams` draw at reset, and a random-seat policy | not started |
+| 7f-i | Per-episode ranges of the overlays' settings, and per-agent capital (the position cap) | `envs/research/episode.py`, the overlay's drawn settings and an `effective` config, seven observation channels that tell the agent this episode's market | **done below** |
+| 7f-ii | Per-episode fee rates, per-agent fee tiers and a pro-rata draw per episode | the accounts' fee rates, and the matching rule made a per-episode value | not started |
+| 7f-iii | Random seats, and seats that sit out an episode | a random-seat policy and an `active` mask in the step | not started |
 | 7g | The instruments and the known-truth checks (`instruments.py`, `known_truth.py`) | `train/` tools over the exchange's records | not started |
 | 7h | The K1 and Stage 2 runners (`stage2.py`, `scripts/`) | on the Phase 5 trainer, with the research market's PPO settings | not started |
 
@@ -192,3 +194,37 @@ near uniform, KL zero against itself) and `env.action_heads`; a run trains under
 an agent that is out of the episode does not act; and the stamp, policy heads and mask.
 
 Planted bugs, one at a time (measured): 26 of 27 failed the tests; the survivor is equivalent (posting the ask before the bid: the two sides never cross, so nothing differs). Among the others: the grid, the clip, the market order's side, the quote sizes and their room, the reference price's rounding and fallback, the VWAP last price, each configuration check, the cancel, the quote prices, the market order read from the step's starting position, the research last price not kept, a done agent acting, the stamp's keys and sizes, and a mask applied to the research heads; three survived at first (a negative quote size, a done agent, the mask on one path) and got cases.
+
+## 7f-i: per-episode ranges and capital
+
+`envs/research/episode.py`: `NAMES`, `BOUNDS`, `LATER`, `parse`, `draw`, `Drawn`, `CHANNELS`, `block`. `research.ranges = {name: [low, high]}` lists settings drawn afresh each episode,
+uniformly in the range (whole numbers for the whole-number settings), instead of taking their configured value.
+
+- **Which settings.** The ones the overlays in use read: the value's five, the signals' four, the need's five (`risk_max`, `target_prob`, `target_max`, `target_penalty`,
+  `deadline_min_frac`), the action's two (`quote_size`, `max_market_order`), `position_cap` and `capital_mult`. A range needs its overlay on, and `position_cap` may not
+  rise above the configured one. The fees, fee tiers, tick size, episode length, matching draw and random-seat settings are refused by name until 7f-ii and 7f-iii.
+- **Capital.** Each agent draws its own `capital_mult`; its position cap is `max(round(episode position_cap x multiple), 1)`, and its target grid, targets and quote sizes
+  scale with it. The cap is per agent (an array) in the need and action settings.
+- **The draw** is the research market's: split 9 of the reset key split eleven ways, split again `len(NAMES) + 3` ways with one key per setting by its place in `NAMES`, capital
+  from `fold_in(key, 7)`. The drawn settings live in `ResState.ep`; `overlay.effective(cfg, drawn)` lays them over the configured ones, and the overlays' step functions read that.
+  Only what has a range is drawn, so a run without ranges has no extra state.
+- **Observation.** Seven more channels (`episode.CHANNELS`) tell the agent this episode's market: the share of the episode left, the maker and taker fee (percent), its capital, its
+  cap as a share of the configured cap, the tick size and whether matching is pro-rata. Like the research market's observation, the signal, risk and cap channels scale by the *configured*
+  settings, not the drawn ones.
+- The settings with a range are the draw's, so with the three-head action the exchange itself differs from a run without (caps and quote sizes change what is posted); with the five-head
+  action a range on the value, signals or traits changes only the overlay.
+
+Register entry 61.
+
+### How 7f-i is checked
+
+`test/test_research_ranges.py`: four recorded `cda_selfplay` episodes with ranges (the value's settings; the signals' and the need's; the action's, the cap and capital; a mix): every drawn
+setting, each agent's capital and cap, the signal probabilities (to the last place: the research market builds them inside a jitted reset), the traits, qualities and first signals, and at
+every step the value, the signals and all fifteen observation channels, bit for bit; parsing and every refusal by name; the draw uniform over its range and whole numbers whole; the exchange's
+own observation (minus the channels), rewards and dones bit-identical with a range on the value and signals; each agent's cap following its capital and bounding its position;
+the stamp's episode entry and a batch that redraws every episode; a cap of at least one that starts from the configured cap; a resting quote sized to its own agent's room, not another's;
+and a run that trains with ranges on every overlay.
+
+Planted bugs, one at a time (measured): 25 of 25 failed the tests, among them the key of each setting and of capital, the open end of an integer range, the cap's rounding and floor, every
+parsing check, the key of the episode draw, the base or drawn settings read at the wrong place, the cap not per agent (in the overlay and in the turn), the channels' scaling, order and
+presence; three survived at first (the cap's floor, the configured cap, the cap in the turn) and got cases.

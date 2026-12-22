@@ -26,6 +26,7 @@ import jax
 import jax.numpy as jnp
 
 from ... import config_loader
+from .action import target_grid
 
 _F = jnp.float32
 
@@ -100,17 +101,19 @@ def from_config(**override) -> NeedConfig:
 
 def grid(cfg: NeedConfig) -> jax.Array:
     """The positions an agent's target is drawn from: `target_bins` evenly spaced over `[-position_cap, position_cap]`."""
-    frac = jnp.linspace(_F(-1.0), _F(1.0), cfg.target_bins, dtype=_F)
-    return jnp.round(frac * _F(cfg.position_cap)).astype(jnp.int32)
+    return target_grid(cfg.position_cap, cfg.target_bins)
 
 
-def draw_traits(cfg: NeedConfig, key, n: int, horizon) -> Traits:
-    """`n` agents' traits for an episode of `horizon` steps, from the reset key (split eleven ways, as the research market does)."""
+def draw_traits(cfg: NeedConfig, key, n: int, horizon, cap=None) -> Traits:
+    """`n` agents' traits for an episode of `horizon` steps, from the reset key (split eleven ways, as the research market does). `cap`
+    is each agent's position cap (an array `[n]`); None is `cfg.position_cap` for everyone."""
     k = jax.random.split(key, 11)
     risk = jax.random.uniform(k[1], (n,), _F) * _F(cfg.risk_max)
     has_target = jax.random.uniform(k[2], (n,), _F) < _F(cfg.target_prob)
-    positions = jnp.broadcast_to(grid(cfg), (n, cfg.target_bins))
-    ok = (jnp.abs(positions) <= min(cfg.target_max, cfg.position_cap)) & (positions != 0)
+    cap = cfg.position_cap if cap is None else cap
+    positions = jnp.broadcast_to(target_grid(cap, cfg.target_bins), (n, cfg.target_bins))
+    limit = jnp.minimum(jnp.asarray(cfg.target_max), jnp.asarray(cap))[..., None]
+    ok = (jnp.abs(positions) <= limit) & (positions != 0)
     score = jnp.where(ok, jax.random.uniform(k[3], positions.shape, _F), _F(-1.0))
     pick = jnp.argmax(score, axis=1)
     drawn = jnp.take_along_axis(positions, pick[:, None], axis=1)[:, 0]
@@ -137,9 +140,10 @@ def deadline_term(cfg: NeedConfig, traits: Traits, position, step) -> jax.Array:
     return jnp.where(at_deadline, _F(cfg.target_penalty) * shortfall, _F(0.0))
 
 
-def block(cfg: NeedConfig, traits: Traits, elapsed, horizon) -> jax.Array:
-    """The observation channels `[n, 4]` (`CHANNELS`) after `elapsed` steps of an episode of `horizon`."""
-    cap = _F(cfg.position_cap)
+def block(cfg: NeedConfig, traits: Traits, elapsed, horizon, cap=None) -> jax.Array:
+    """The observation channels `[n, 4]` (`CHANNELS`) after `elapsed` steps of an episode of `horizon`. `cfg` is the configured
+    (base) settings, which scale the risk; `cap` each agent's position cap, which scales the target (None is the base cap)."""
+    cap = _F(cfg.position_cap) if cap is None else jnp.asarray(cap).astype(_F)
     total = jnp.asarray(horizon, jnp.int32).astype(_F)
     left = jnp.clip(
         traits.deadline - jnp.asarray(elapsed, jnp.int32), 0, jnp.asarray(horizon, jnp.int32)

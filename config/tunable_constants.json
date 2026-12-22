@@ -256,6 +256,8 @@
     "_note_action": "The three-head action (7e), replacing the exchange's five-head action: each step an agent cancels its quotes, sends a market order toward a target position (at most max_market_order contracts), then quotes a bid and an ask. The heads are a target (one of target_bins positions evenly spaced over [-position_cap, position_cap]), a bid offset and an ask offset (an index into quote_offsets, 0 = no quote; otherwise that many ticks from the reference price). A quote is for quote_size contracts, fewer if the position cap would be passed; no order takes an agent past position_cap. position_cap and target_bins are shared with the need traits.",
     "quote_offsets": [0, 1, 2, 3, 5],
     "quote_size": 5,
-    "max_market_order": 20
+    "max_market_order": 20,
+    "_note_ranges": "Per-episode ranges (7f): `research.ranges` in an env config lists settings that are drawn afresh each episode, uniformly in [low, high] (a whole number, for the whole-number settings), instead of taking the value in this group. capital_mult is each agent's starting capital as a multiple of the base: its position cap is round(position_cap x multiple), at least 1, and the targets and quotes scale with it. Ranges draw only what the overlays in use read; the settings that belong to the later steps of the research layer (fees and fee tiers, the tick size, the episode length, matching, random seats) are refused until those are built. With ranges on, each agent's observation has seven more channels that tell it this episode's market: the share of the episode left, the maker and taker fee, its capital, its cap as a share of position_cap, the tick size and whether matching is pro-rata.",
+    "capital_mult": 1.0
   }
 }
