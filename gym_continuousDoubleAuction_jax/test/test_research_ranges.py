@@ -57,6 +57,16 @@ def test_the_drawn_settings_traits_and_signals_replay_the_research_markets_recor
                 name,
             )
         np.testing.assert_array_equal(np.asarray(state.ep.capital), _hexes(case["capital"]))
+        # `1 + u x spread`: the research reset is jitted, where it may be one fused multiply-add (a last-place difference)
+        np.testing.assert_allclose(
+            np.asarray(state.ep.fee_mult), _hexes(case["fee_mult"]), rtol=2e-7, atol=0
+        )
+        assert int(state.ep.pro_rata) == case["pro_rata"]
+        maker, taker = episode.fee_bps(
+            {**cfg.base_settings(), "maker_fee_bps": MARKET[0], "taker_fee_bps": MARKET[1]},
+            state.ep,
+        )
+        np.testing.assert_array_equal(np.asarray([maker, taker]), _hexes(case["fees"]))
         assert np.asarray(state.ep.cap).tolist() == case["cap"]
         # the research market builds them inside a jitted reset, where XLA may round `1 - p_none - p_high` differently
         np.testing.assert_allclose(
@@ -109,7 +119,21 @@ def channels(cfg, case, s, step, row):
         ],
         axis=1,
     )
-    np.testing.assert_array_equal(block, want, err_msg=str((case["ranges"], step)))
+    fee_cols = [
+        9,
+        10,
+    ]  # the maker and taker fee, each times the agent's tier (see the fee_mult note in the replay test)
+    other = [c for c in range(block.shape[1]) if c not in fee_cols]
+    np.testing.assert_array_equal(
+        block[:, other], want[:, other], err_msg=str((case["ranges"], step))
+    )
+    np.testing.assert_allclose(
+        block[:, fee_cols],
+        want[:, fee_cols],
+        rtol=3e-7,
+        atol=0,
+        err_msg=str((case["ranges"], step)),
+    )
 
 
 def episode_value_names(eff):
@@ -135,6 +159,32 @@ def test_ranges_are_parsed_and_every_bad_one_is_refused_by_name():
     for name in episode.LATER:
         with pytest.raises(NotImplementedError, match=name):
             episode.parse({name: [1, 2]})
+    assert episode.LATER == (
+        "tick_size",
+        "episode_len",
+        "random_order_prob_max",
+        "random_max_size",
+        "random_max_offset",
+    )
+    assert [
+        n
+        for n, _, _ in episode.parse(
+            {
+                "maker_fee_bps": [0, 5],
+                "taker_fee_bps": [1, 9],
+                "fee_tier_spread": [0.0, 0.5],
+                "pro_rata_prob": [0, 1],
+            }
+        )
+    ] == ["fee_tier_spread", "maker_fee_bps", "pro_rata_prob", "taker_fee_bps"]
+    for name, span in (
+        ("maker_fee_bps", [0, 1001]),
+        ("taker_fee_bps", [-1, 5]),
+        ("fee_tier_spread", [0, 1.0]),
+        ("pro_rata_prob", [0, 1.1]),
+    ):
+        with pytest.raises(ValueError, match=name):
+            episode.parse({name: span})
     with pytest.raises(ValueError, match="unknown research range"):
         episode.parse({"greed": [0, 1]})
     for name, span in (
@@ -173,6 +223,9 @@ def test_a_draw_without_ranges_changes_nothing_and_the_effective_config_is_the_d
     assert ro.effective(cfg, None) is cfg and cfg.base_settings() == {
         "position_cap": 50,
         "capital_mult": 1.0,
+        "fee_tier_spread": 0.0,
+        "pro_rata_prob": 0.0,
+        "pro_rata_ranged": False,
     }
     ranged = ro.from_config(
         {

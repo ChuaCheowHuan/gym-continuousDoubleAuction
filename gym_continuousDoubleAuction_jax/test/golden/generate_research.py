@@ -228,6 +228,9 @@ RANGE_SETTINGS = [
     {"position_cap": [10, 50], "capital_mult": [0.4, 2.5], "quote_size": [2, 8], "max_market_order": [5, 30]},
     {"value_step_sd": [2.0, 4.0], "signal_sd_low": [30.0, 50.0], "position_cap": [20, 50], "capital_mult": [0.5, 1.5],
      "risk_max": [0.0, 5e-4], "target_max": [10, 30], "quote_size": [3, 5]},
+    {"maker_fee_bps": [10.0, 60.0], "taker_fee_bps": [20.0, 100.0], "fee_tier_spread": [0.1, 0.6]},
+    {"pro_rata_prob": [0.4, 0.9], "maker_fee_bps": [5.0, 30.0]},
+    {"taker_fee_bps": [30.0, 90.0], "fee_tier_spread": [0.2, 0.5]},
 ]  # fmt: skip
 RANGE_STEPS = 20
 
@@ -263,6 +266,8 @@ def run_ranges(ranges, seed, steps=RANGE_STEPS):
                   "deadline_min_frac", "episode_len", "quote_size", "max_market_order", "target_max")},
         "signal_probs": hexf(ep.signal_probs),
         "capital": hexf(ep.capital[:3]), "cap": [int(c) for c in np.asarray(ep.cap[:3])],
+        "fee_mult": hexf(ep.fee_mult[:3]), "pro_rata": int(ep.pro_rata),
+        "fees": hexf(jnp.stack([ep.maker_fee_bps, ep.taker_fee_bps])),
         "traits": {"risk": hexf(state.risk), "has_target": [bool(x) for x in np.asarray(state.has_target)],
                    "target": [int(x) for x in np.asarray(state.target)], "deadline": [int(x) for x in np.asarray(state.deadline)]},
         "initial": snap(state), "steps": [],
@@ -279,6 +284,46 @@ def run_ranges(ranges, seed, steps=RANGE_STEPS):
     return out
 
 
+ACTION_RANGE_SETTINGS = [  # (ranges, the market's own settings)
+    ({"maker_fee_bps": [10.0, 60.0], "taker_fee_bps": [20.0, 100.0], "fee_tier_spread": [0.2, 0.6]}, {}),
+    ({"pro_rata_prob": [0.99, 1.0]}, {"quote_offsets": [0, 1, 2], "quote_size": 10, "position_cap": 60, "max_market_order": 30}),
+    ({"pro_rata_prob": [0.5, 0.9], "capital_mult": [0.5, 1.5], "position_cap": [20, 50], "maker_fee_bps": [0.0, 50.0],
+      "taker_fee_bps": [10.0, 80.0]}, {}),
+]  # fmt: skip
+
+
+def run_action_ranges(setting, seed, steps=60):
+    """`run_action` with per-episode ranges: the reset key, the episode's fee draw and matching, and, after each step, the market's state."""
+    ranges, config = setting
+    cfg = cfgmod.load(learning_seats=3, learning_seats_min=3, random_seats=0, random_seats_min=0, episode_len=steps,
+                      episode_ranges=ranges, **config)  # fmt: skip
+    key0 = jax.random.PRNGKey(seed)
+    state = mk.reset(cfg, key0)
+    ep = state.ep
+    rng = np.random.default_rng(seed)
+    out = {"config": config, "settings": ranges, "seed": seed, "start_price": cfg.start_price, "n": cfg.learning_seats, "ranges": ranges, "reset_key": np.asarray(key0).tolist(), "pro_rata": int(ep.pro_rata),
+           "fee_mult": hexf(ep.fee_mult[:3]), "fees_bps": hexf(jnp.stack([ep.maker_fee_bps, ep.taker_fee_bps])),
+           "cap": [int(c) for c in np.asarray(ep.cap[:3])], "steps": []}  # fmt: skip
+    for _ in range(steps):
+        acts = np.stack([rng.integers(0, cfg.target_bins, 3), rng.integers(0, len(cfg.quote_offsets), 3),
+                         rng.integers(0, len(cfg.quote_offsets), 3)], axis=1)  # fmt: skip
+        order = jax.random.permutation(jax.random.split(state.key, 8)[1], cfg.n_seats)
+        state, *_ = mk.step(cfg, state, jnp.asarray(acts, jnp.int32))
+        out["steps"].append(
+            {
+                "actions": acts.tolist(),
+                "order": [int(x) for x in np.asarray(order)],
+                "pos": [int(x) for x in np.asarray(state.pos)],
+                "cash": hexf(state.cash),
+                "fees": hexf(state.fees_paid),
+                "last": int(state.last),
+                "bid": side_rows(state.book, 0),
+                "ask": side_rows(state.book, 1),
+            }
+        )
+    return out
+
+
 def build():
     return {
         "value": [run(s, 100 + i) for i, s in enumerate(SETTINGS)],
@@ -286,6 +331,9 @@ def build():
         "need": [run_need(s, 300 + i) for i, s in enumerate(NEED_SETTINGS)],
         "action": [run_action(s, 400 + i) for i, s in enumerate(ACTION_SETTINGS)],
         "ranges": [run_ranges(r, 500 + i) for i, r in enumerate(RANGE_SETTINGS)],
+        "action_ranges": [
+            run_action_ranges(r, 600 + i) for i, r in enumerate(ACTION_RANGE_SETTINGS)
+        ],
     }
 
 
