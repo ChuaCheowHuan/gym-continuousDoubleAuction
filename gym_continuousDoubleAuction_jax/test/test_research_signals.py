@@ -109,7 +109,7 @@ def test_the_defaults_and_ranges_are_cda_selfplays_and_a_bad_setting_is_refused(
         ro.from_config({"momentum": {}})
     with pytest.raises(ValueError, match="research.signals"):
         ro.from_config({"signals": 3})
-    assert ro.from_config(None) is ro.OFF and not ro.OFF.enabled and ro.OFF.signal_width == 0
+    assert ro.from_config(None) is ro.OFF and not ro.OFF.enabled and ro.OFF.obs_width == 0
     assert ro.from_config({}).enabled and ro.from_config({}).signals is None
 
 
