@@ -228,5 +228,15 @@
     "_source": "gym_continuousDoubleAuction_jax/train/trainer.py",
     "_note": "num_envs is how many environments the JAX trainer steps side by side: an iteration collects train_batch_size environment steps (num_episodes_per_iter episodes' worth), so each environment runs ceil(train_batch_size / num_envs) steps of it, and a chunk ends where the iteration does (the advantage recursion bootstraps from the value of the observation it stopped at, as RLlib's does at the end of a sample). RLlib's num_envs_per_env_runner is 1 and its runners are Python processes; a batch of environments is what makes the GPU worth using, and more of them make an iteration cost less time, not more. Episodes that end meanwhile restart at once.",
     "num_envs": 64
+  },
+  "jax_research": {
+    "_source": "gym_continuousDoubleAuction_jax/envs/research/",
+    "_note": "The research layer (Phase 7 of packages/cda_selfplay/docs/parity_plan.md): optional overlays on the JAX exchange that rebuild the cda_selfplay market. Off by default; read only by gym_continuousDoubleAuction_jax, and gym-CDA's behavior is unchanged whatever is set here. The values are those of packages/cda_selfplay/cda_selfplay/config/core_market.json, so a run reproduces its market.",
+    "_note_value": "The hidden value (7a): a random walk in ticks with jumps and an optional calm/volatile regime. Each step adds a normal draw of sd value_step_sd and, with probability jump_prob, a jump of sd jump_sd, both multiplied by regime_high_mult while the regime is volatile; the regime flips with probability regime_switch_prob a step. With regime_switch_prob 0 the regime never turns on.",
+    "value_step_sd": 4.4,
+    "jump_prob": 0.002,
+    "jump_sd": 40.0,
+    "regime_switch_prob": 0.0,
+    "regime_high_mult": 1.0
   }
 }
