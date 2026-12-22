@@ -298,5 +298,33 @@
     "census_completion_min": 0.95,
     "trade_floor_per": 50,
     "trade_floor_min": 1.0
+  },
+  "jax_research_ppo": {
+    "_note": "The research market's PPO settings (packages/cda_selfplay config/ppo.json, the PureJaxRL defaults) laid over the JAX trainer's PPOConfig for the K1 and Stage 2 runners (train/research_ppo.py): one shared network of two tanh layers of `hidden` units (separate policy and value networks), Adam at `lr`, gradient clipped at `max_grad_norm`, GAE with `gamma` and `gae_lambda`, the surrogate clipped at `clip` and the value error at `vf_clip`, `vf_coef`, a constant entropy bonus `ent_coef`, `epochs` over `minibatches` minibatches of each iteration's batch, no KL penalty, and `n_envs` markets stepped `rollout_len` steps an iteration.",
+    "hidden": 256,
+    "activation": "tanh",
+    "lr": 0.0003,
+    "max_grad_norm": 0.5,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip": 0.2,
+    "vf_clip": 10.0,
+    "vf_coef": 0.5,
+    "ent_coef": 0.01,
+    "epochs": 4,
+    "minibatches": 8,
+    "n_envs": 64,
+    "rollout_len": 128,
+    "market": {
+      "num_of_agents": 8,
+      "init_cash": 1000000,
+      "max_step": 512,
+      "max_step_min": 512,
+      "max_step_max": 512,
+      "initial_price_min": 1000,
+      "initial_price_max": 1000,
+      "maker_fee_bps": 40,
+      "taker_fee_bps": 80
+    }
   }
 }

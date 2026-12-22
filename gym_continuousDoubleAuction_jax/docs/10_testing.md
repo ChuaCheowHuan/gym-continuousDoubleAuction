@@ -4,7 +4,7 @@ How the JAX package is shown to behave like gym-CDA, and what is in the suite. T
 ([parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) section 4); each phase's document says what it checked and how.
 
 ```bash
-python -m pytest gym_continuousDoubleAuction_jax/test -q      # 859 tests, about 30 minutes on CPU
+python -m pytest gym_continuousDoubleAuction_jax/test -q      # 865 tests, about 30 minutes on CPU
 python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 ```
 
@@ -25,7 +25,7 @@ python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 A test that needs a second implementation says so by importing gym-CDA's module, so the package's CI job installs gym-CDA. Tests
 that need pyarrow or matplotlib use `importorskip` or the job installs the extra (`.[plot]`).
 
-## The inventory (859 tests)
+## The inventory (865 tests)
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
@@ -53,6 +53,7 @@ that need pyarrow or matplotlib use `importorskip` or the job installs the extra
 | `test_probe.py` | 8 | the probe against gym-CDA's |
 | `test_instruments.py` | 9 | the research instruments that read arrays (7g-i): stylized facts and their bands, ridge probes, lean-move and position gap, plasticity monitors and alarms, the census pass and attribution alarms, against `cda_selfplay.instruments` on recorded inputs (`golden/instruments.json`), and by hand |
 | `test_research_record.py`, `test_known_truth.py` | 4, 6 | the exchange's record of an episode and the census, accounting and attribution over it, and the told-value market of K1, against recorded `cda_selfplay` episodes (`golden/research_record.json`), the alarms by hand, a batch snapshot and the refusals |
+| `test_k1.py` | 6 | the K1 runner (7h-i): the research PPO settings on the trainer, the told overlay at every reset, the verdict by hand and a two-iteration run end to end |
 | `test_research_value.py`, `test_research_signals.py`, `test_research_need.py`, `test_research_reward.py`, `test_research_action.py`, `test_research_ranges.py`, `test_research_fees.py`, `test_research_seats.py` | 7, 8, 7, 10, 8, 10, 7, 7 | the research layer's hidden value, signals, need traits, settlement, three-head action, per-episode ranges, fees, matching, random seats and sitting out against `cda_selfplay` (golden fixture, regenerated and compared), and the overlay's wiring |
 
 `worldkit.py` is the shared harness (a gym-CDA world and a JAX world fed the same events). When a test file is added, this table, the

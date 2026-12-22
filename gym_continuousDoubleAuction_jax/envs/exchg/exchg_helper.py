@@ -30,6 +30,7 @@ from ..research import episode
 from ..research import overlay as ro
 from ..research import record as rc
 from ..research import seats as rs
+from ..research.told import told as told_edit
 from ..research import reward as rw
 from . import action_helper as ah
 from . import done_helper as dh
@@ -321,6 +322,8 @@ def reset_from(
             cfg.research, res_key, last_price, cfg.n_agents, horizon, accs.nav[: cfg.n_agents],
             cfg.max_step_max,
         )  # fmt: skip
+        if res_edit is None and cfg.research.told:  # K1: seat 0 is told the value
+            res_edit = told_edit
         if res_edit is not None:
             res = res_edit(res)
         state = state._replace(res=res)

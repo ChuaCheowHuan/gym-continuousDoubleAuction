@@ -12,6 +12,7 @@ extra state and no extra observation channel, and the exchange is gym-CDA's exac
         "action":  {...},   # present (even empty) replaces the exchange's five-head action by the three-head one (7e)
         "ranges":  {name: [low, high]},  # settings drawn afresh each episode (7f), for the overlays in use
         "seats":   {...},   # present (even empty) adds random seats and lets seats sit out (7f-iii): any of `seats.BOUNDS`
+        "told":    {},      # present (empty: no settings) tells seat 0 the value and gives it no need, at every reset (K1; needs "signals", "need", "action")
         "instruments": {},  # present (empty: it has no settings) records the episode for `train/instruments.py` (7g-ii); needs "action"
     }
 
@@ -36,7 +37,7 @@ from . import signals as sg
 from . import value as rv
 from ... import config_loader
 
-KEYS = ("value", "signals", "need", "reward", "action", "ranges", "seats", "instruments")
+KEYS = ("value", "signals", "need", "reward", "action", "ranges", "seats", "instruments", "told")
 
 #: The overlay each rangeable setting belongs to (a range needs its overlay on).
 OWNER = {
@@ -69,6 +70,7 @@ class ResearchConfig(NamedTuple):
     ranges: tuple = ()  # ((name, low, high), ...): the settings drawn per episode
     seats: Optional[st.SeatsConfig] = None
     instruments: bool = False
+    told: bool = False
 
     @property
     def n_random(self) -> int:
@@ -188,6 +190,13 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
         raise ValueError(
             "research.instruments needs the action overlay (the record follows its turn)"
         )
+    told = override.get("told")
+    if told is not None and (not isinstance(told, Mapping) or told):
+        raise ValueError(f"research.told takes no settings (an empty dict); got {told!r}")
+    if told is not None:
+        for needed in ("signals", "need", "action"):
+            if override.get(needed) is None:
+                raise ValueError(f"research.told needs the {needed} overlay")
     cfg = ResearchConfig(
         enabled=True,
         value=rv.from_config(**dict(value or {})),
@@ -198,6 +207,7 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
         ranges=ranges,
         seats=None if seats is None else st.from_config(**dict(seats)),
         instruments=instruments is not None,
+        told=told is not None,
     )
     _check_ranges(cfg)
     if cfg.need is not None and cfg.action is not None:  # both draw targets from the same grid

@@ -11,7 +11,7 @@ import numpy as np
 
 from ..envs.exchg import exchg_helper as xh
 from ..envs.research import action as ra
-from ..envs.research import signals as sg
+from ..envs.research.told import told
 
 
 def _check(env):
@@ -25,17 +25,6 @@ def _check(env):
         raise ValueError(
             "the told-value market needs one opening price (initial_price_min == initial_price_max)"
         )
-
-
-def told(res):
-    """The research state with seat 0 told the value and given no need: quality HIGH (the others NONE), its signal the value, no risk or target, taking part."""
-    quality = jnp.full(res.quality.shape, sg.NONE, jnp.int32).at[0].set(sg.HIGH)
-    signal = jnp.where(quality == sg.HIGH, res.value.value.astype(jnp.float32), 0.0)
-    traits = res.traits._replace(
-        risk=res.traits.risk.at[0].set(0.0), has_target=res.traits.has_target.at[0].set(False)
-    )
-    active = None if res.active is None else res.active.at[0].set(True)
-    return res._replace(quality=quality, signal=signal, traits=traits, active=active)
 
 
 def reset_told(env, key, res_key=None):
