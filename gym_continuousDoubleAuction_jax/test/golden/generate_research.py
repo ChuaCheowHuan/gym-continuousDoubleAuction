@@ -219,12 +219,73 @@ def run_action(settings, seed, steps=25):
     return out
 
 
+RANGE_SETTINGS = [
+    {"value_step_sd": [1.0, 8.0], "jump_prob": [0.0, 0.3], "jump_sd": [5.0, 30.0], "regime_switch_prob": [0.0, 0.4],
+     "regime_high_mult": [1.0, 4.0]},
+    {"signal_p_none": [0.1, 0.5], "signal_p_high": [0.0, 0.4], "signal_sd_low": [20.0, 60.0], "signal_sd_high": [3.0, 12.0],
+     "risk_max": [0.0, 1e-3], "target_prob": [0.3, 1.0], "target_max": [10, 40], "target_penalty": [0.01, 0.5],
+     "deadline_min_frac": [0.1, 0.8]},
+    {"position_cap": [10, 50], "capital_mult": [0.4, 2.5], "quote_size": [2, 8], "max_market_order": [5, 30]},
+    {"value_step_sd": [2.0, 4.0], "signal_sd_low": [30.0, 50.0], "position_cap": [20, 50], "capital_mult": [0.5, 1.5],
+     "risk_max": [0.0, 5e-4], "target_max": [10, 30], "quote_size": [3, 5]},
+]  # fmt: skip
+RANGE_STEPS = 20
+
+
+def run_ranges(ranges, seed, steps=RANGE_STEPS):
+    """Three learning seats with per-episode ranges: the drawn settings, the traits, qualities and signals, and at every step the value,
+    signals and the observation channels (signals, need, and the episode's market)."""
+    cfg = cfgmod.load(learning_seats=3, learning_seats_min=3, random_seats=0, random_seats_min=0, episode_len=steps,
+                      episode_ranges=ranges)  # fmt: skip
+    key0 = jax.random.PRNGKey(seed)
+    state = mk.reset(cfg, key0)
+    own = mk.obs_dim(cfg) - 17
+    rng = np.random.default_rng(seed)
+
+    def snap(s):
+        obs = mk.observe(cfg, s)
+        ref = mk.ref_price(s.book, s.last, s.ep.tick_size)
+        return {
+            "signal": hexf(s.signal),
+            "quality": [int(q) for q in np.asarray(s.quality)],
+            "ref": float(np.float32(ref)).hex(),
+            "signals_block": hexf(obs[:, own + 2 : own + 6]),
+            "need_block": hexf(obs[:, own + 6 : own + 10]),
+            "episode_block": hexf(obs[:, own + 10 : own + 17]),
+        }
+
+    ep = state.ep
+    out = {
+        "ranges": ranges, "seed": seed, "reset_key": np.asarray(key0).tolist(), "n": cfg.learning_seats,
+        "horizon": steps, "start_price": cfg.start_price,
+        "drawn": {k: float(getattr(ep, k)).hex() for k in ("value_step_sd", "jump_prob", "jump_sd", "regime_switch_prob",
+                  "regime_high_mult", "signal_sd_low", "signal_sd_high", "risk_max", "target_prob", "target_penalty",
+                  "deadline_min_frac", "episode_len", "quote_size", "max_market_order", "target_max")},
+        "signal_probs": hexf(ep.signal_probs),
+        "capital": hexf(ep.capital[:3]), "cap": [int(c) for c in np.asarray(ep.cap[:3])],
+        "traits": {"risk": hexf(state.risk), "has_target": [bool(x) for x in np.asarray(state.has_target)],
+                   "target": [int(x) for x in np.asarray(state.target)], "deadline": [int(x) for x in np.asarray(state.deadline)]},
+        "initial": snap(state), "steps": [],
+    }  # fmt: skip
+    for _ in range(steps):
+        actions = jnp.asarray(
+            np.stack([rng.integers(0, cfg.target_bins, 3), rng.integers(0, len(cfg.quote_offsets), 3),
+                      rng.integers(0, len(cfg.quote_offsets), 3)], axis=1), jnp.int32)  # fmt: skip
+        key_in = np.asarray(state.key).tolist()
+        state, *_ = mk.step(cfg, state, actions)
+        out["steps"].append(
+            {"key": key_in, "t": int(state.t), "value": float(state.value).hex(), **snap(state)}
+        )
+    return out
+
+
 def build():
     return {
         "value": [run(s, 100 + i) for i, s in enumerate(SETTINGS)],
         "signals": [run_signals(s, 200 + i) for i, s in enumerate(SIGNAL_SETTINGS)],
         "need": [run_need(s, 300 + i) for i, s in enumerate(NEED_SETTINGS)],
         "action": [run_action(s, 400 + i) for i, s in enumerate(ACTION_SETTINGS)],
+        "ranges": [run_ranges(r, 500 + i) for i, r in enumerate(RANGE_SETTINGS)],
     }
 
 
