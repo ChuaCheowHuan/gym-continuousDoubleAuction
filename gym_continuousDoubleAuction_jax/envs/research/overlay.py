@@ -8,11 +8,13 @@ extra state and no extra observation channel, and the exchange is gym-CDA's exac
                             # `research` is given at all
         "signals": {...},   # present (even empty) switches signals on (7b): any of `signals.BOUNDS`
         "need":    {...},   # present (even empty) switches need traits on (7c): any of `need.BOUNDS` and target_bins
+        "reward":  {...},   # present (even empty) replaces the exchange's reward by the research market's profit (7d)
     }
 
 Each lays its settings over `tunable_constants.json` -> `jax_research`. With signals or need on, each agent's
 observation has four more channels each (`signals.CHANNELS`, `need.CHANNELS`, in that order) placed before the
-action mask, which must stay last. With need on, the reward loses the need penalties (`reward_terms`).
+action mask, which must stay last. With reward on, the reward is the profit at the hidden value (`reward.profit`) instead of the exchange's six terms.
+With need on, the reward loses the need penalties (`reward_terms`).
 """
 
 from typing import Any, Mapping, NamedTuple, Optional
@@ -21,10 +23,11 @@ import jax
 import jax.numpy as jnp
 
 from . import need as nd
+from . import reward as rw
 from . import signals as sg
 from . import value as rv
 
-KEYS = ("value", "signals", "need")
+KEYS = ("value", "signals", "need", "reward")
 
 
 class ResearchConfig(NamedTuple):
@@ -32,6 +35,7 @@ class ResearchConfig(NamedTuple):
     value: Optional[rv.ValueConfig] = None
     signals: Optional[sg.SignalConfig] = None
     need: Optional[nd.NeedConfig] = None
+    reward: Optional[rw.RewardConfig] = None
 
     @property
     def overlays(self) -> tuple:
@@ -58,6 +62,9 @@ class ResState(NamedTuple):
     quality: jax.Array  # int32 [n_agents]
     signal: jax.Array  # float32 [n_agents]
     traits: Optional[nd.Traits] = None  # with need on
+    nav: Optional[jax.Array] = (
+        None  # int64 [n_agents]: each agent's NAV at the value after the last step, with reward on
+    )
 
 
 def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
@@ -79,26 +86,33 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
     need = override.get("need")
     if need is not None and not isinstance(need, Mapping):
         raise ValueError(f"research.need must be a dict of settings; got {need!r}")
+    reward = override.get("reward")
+    if reward is not None and not isinstance(reward, Mapping):
+        raise ValueError(f"research.reward must be a dict of settings; got {reward!r}")
     return ResearchConfig(
         enabled=True,
         value=rv.from_config(**dict(value or {})),
         signals=None if signals is None else sg.from_config(**dict(signals)),
         need=None if need is None else nd.from_config(**dict(need)),
+        reward=None if reward is None else rw.from_config(**dict(reward)),
     )
 
 
-def reset(cfg: ResearchConfig, key, start_price, n_agents: int, horizon=0) -> ResState:
+def reset(cfg: ResearchConfig, key, start_price, n_agents: int, horizon=0, nav=None) -> ResState:
     """The overlay at an episode's start: the value at the opening price, the qualities and the first signals (the
     reset key split eleven ways, qualities from split 0 and the noise from split 6, as the research market does)."""
     state = rv.reset(start_price)
     traits = None if cfg.need is None else nd.draw_traits(cfg.need, key, n_agents, horizon)
+    nav0 = None if cfg.reward is None else jnp.asarray(nav)
     if cfg.signals is None:
         return ResState(
-            state, jnp.zeros(n_agents, jnp.int32), jnp.zeros(n_agents, jnp.float32), traits
+            state, jnp.zeros(n_agents, jnp.int32), jnp.zeros(n_agents, jnp.float32), traits, nav0
         )
     k = jax.random.split(key, 11)
     quality = sg.draw_quality(cfg.signals, k[0], n_agents)
-    return ResState(state, quality, sg.signal(cfg.signals, k[6], state.value, quality), traits)
+    return ResState(
+        state, quality, sg.signal(cfg.signals, k[6], state.value, quality), traits, nav0
+    )
 
 
 def advance(cfg: ResearchConfig, state: ResState, key) -> ResState:
