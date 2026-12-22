@@ -601,7 +601,11 @@ of `cda_selfplay`'s `core_market.json`. Need traits (7c) add `risk_max`, `target
 `target_bins`: each agent draws a risk aversion uniform in `[0, risk_max]` (its reward loses `risk x position^2` a step) and, with
 probability `target_prob`, a target position (a nonzero one of `target_bins` positions evenly spaced over
 `[-position_cap, position_cap]`, within `target_max`) and a deadline step (uniform from `deadline_min_frac` of the episode on) at which
-its reward loses `target_penalty x |target - position|`. Fee rates and matching (7f-ii) add `fee_tier_spread` and `pro_rata_prob`: with `research.ranges` on `maker_fee_bps`, `taker_fee_bps`, `fee_tier_spread` or
+its reward loses `target_penalty x |target - position|`. Random seats (7f-iii) add `random_seats`, `random_seats_min`, `random_order_prob_max`, `random_max_size` and `random_max_offset`, read through the env config's `research.seats`
+(which also takes `learning_min`, the fewest agents that take part; none, the default, means all): `random_seats` scripted accounts sit after the agents; each episode between
+`random_seats_min` and `random_seats` of them take part, and between `learning_min` and all of the agents, and a seat that sits out sends no orders and gets no reward. A random
+seat acts on a step with a probability drawn per episode in `[0, random_order_prob_max]`: it cancels its resting orders and sends one random limit or market order, 1 to `random_max_offset`
+ticks from the reference price and 1 to `random_max_size` contracts, within its position cap. The last three can have per-episode ranges. Fee rates and matching (7f-ii) add `fee_tier_spread` and `pro_rata_prob`: with `research.ranges` on `maker_fee_bps`, `taker_fee_bps`, `fee_tier_spread` or
 `pro_rata_prob`, an episode's maker and taker fee rate (the env config's unless ranged) are drawn afresh and each agent's own rate is that times its tier, a
 multiple drawn in `[1 - fee_tier_spread, 1 + fee_tier_spread]` (spread 0 gives everyone the same fee); an episode matches pro-rata with probability `pro_rata_prob`,
 first-in first-out otherwise. Per-episode ranges (7f-i) add `capital_mult` (an agent's starting capital as a multiple, whose position cap is `round(position_cap x multiple)`, at

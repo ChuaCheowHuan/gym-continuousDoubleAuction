@@ -172,7 +172,8 @@ Counts re-measured with `--collect-only`.
 | `test_local_ci.py` | 7 | `tools/local_ci.py`, the pre-push local CI (§7): gym-CDA's checks run on every push (the only area), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, a branch deleted from the checkout is pruned from the test clone, and untracked leftovers (a removed package's submodule checkouts included) are cleaned from it; a worktree is cloned and fetched from its own git dir, through `/mnt/<drive>` in WSL (#437) |
 | `test_dev_env.py` | 6 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): every package under `packages/` is installed, all editable in one pip call with the lock file, the lock file's torch line left out, the CPU and CUDA torch builds, and pip's cache off with git checking out LF |
 | `test_pins.py` | 6 | Each pin has one value (CONTRIBUTING §3): torch read from `requirements-lock.txt` by the workflows and `tools/` (and the same in the Docker image), ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
-| **unit total** | **2,220** | |
+| `test_jax_shards.py` | 2 | The `jax-port` CI job runs the JAX suite in shards (`tools/jax_test_shards.py`): every test file is in exactly one shard, and the workflow's matrix is the shards |
+| **unit total** | **2,222** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |

@@ -16,7 +16,7 @@ itself.
 | 7e | The three-head action: a target position, a bid offset and an ask offset (cancel, market toward the target, then quote) | `envs/research/action.py`, an agent's whole turn as one arrival in `step_core`, categorical-only policy heads, an `action` entry in the layout stamp | **done below** |
 | 7f-i | Per-episode ranges of the overlays' settings, and per-agent capital (the position cap) | `envs/research/episode.py`, the overlay's drawn settings and an `effective` config, seven observation channels that tell the agent this episode's market | **done below** |
 | 7f-ii | Per-episode fee rates, per-agent fee tiers and a pro-rata draw per episode | the accounts' fee rates set at each reset, and the matching rule made a per-episode value in `step_core` | **done below** |
-| 7f-iii | Random seats, and seats that sit out an episode | a random-seat policy and an `active` mask in the step | not started |
+| 7f-iii | Random seats, and seats that sit out an episode | `envs/research/seats.py`, accounts after the agents each with a slot in the arrival order and a scripted turn, a per-seat key, `done` for a seat that sits out | **done below** |
 | 7g | The instruments and the known-truth checks (`instruments.py`, `known_truth.py`) | `train/` tools over the exchange's records | not started |
 | 7h | The K1 and Stage 2 runners (`stage2.py`, `scripts/`) | on the Phase 5 trainer, with the research market's PPO settings | not started |
 
@@ -202,7 +202,7 @@ uniformly in the range (whole numbers for the whole-number settings), instead of
 
 - **Which settings.** The ones the overlays in use read: the value's five, the signals' four, the need's five (`risk_max`, `target_prob`, `target_max`, `target_penalty`,
   `deadline_min_frac`), the action's two (`quote_size`, `max_market_order`), `position_cap` and `capital_mult`. A range needs its overlay on, and `position_cap` may not
-  rise above the configured one. The tick size, episode length and random-seat settings are refused by name until 7f-iii (the fees, tiers and matching draw are 7f-ii, below).
+  rise above the configured one. The tick size and episode length are refused by name (they are static in the exchange: register entry 63).
 - **Capital.** Each agent draws its own `capital_mult`; its position cap is `max(round(episode position_cap x multiple), 1)`, and its target grid, targets and quote sizes
   scale with it. The cap is per agent (an array) in the need and action settings.
 - **The draw** is the research market's: split 9 of the reset key split eleven ways, split again `len(NAMES) + 3` ways with one key per setting by its place in `NAMES`, capital
@@ -253,3 +253,29 @@ test does exercise pro-rata); the exchange's own five-head action plays a pro-ra
 run trains with every overlay and fee, tier and matching ranges.
 
 Planted bugs, one at a time (measured): 18 of 18 failed the tests (the key of the tier and of the matching draw, the drawn spread and probability, the rate scale, the tier left off either rate, maker and taker swapped, the channels, the rule static or inverted, the accounts' rates not set, batch pro-rata allowed); two survived at first (the configured maker rate when only the taker is ranged, and the rule in the ordinary placement path) and got cases.
+
+## 7f-iii: random seats and sitting out
+
+`envs/research/seats.py`: `SeatsConfig`, `from_config`, `draw_active`, `draw_rate`, `order`. `research.seats = {random_seats, random_seats_min, learning_min, random_order_prob_max,
+random_max_size, random_max_offset}`; the three settings after the counts can have per-episode ranges.
+
+- **Seats.** `random_seats` scripted accounts sit after the agents (the exchange's accounts, `n_traders = agents + random seats`), each with a slot in the arrival order beside the agents', so the
+  research market's random permutation of all seats is the exchange's. The seats and the agents are one set for the draws of capital, caps and fee tiers.
+- **Who takes part.** At each reset a count of each kind is drawn (`random_seats_min`..`random_seats`; `learning_min`..all agents) and which seats they are is drawn by a random ranking (split 8 of the
+  reset key). An agent that sits out is **out of the episode from the start**: its observation is zero, it is not reported, it sends no orders and gets no reward; a random seat that sits out sends nothing.
+- **A random seat's turn.** With the episode's probability (uniform in `[0, random_order_prob_max]`, split 5 of the reset key) it cancels its resting orders and sends one order: a bid or an ask, a limit or a
+  market order, each with equal chance, `1` to `random_max_offset` ticks from the step's reference price and `1` to `random_max_size` contracts, cut to its room under its cap. Its draws come from its own key, one of
+  split 5 of the step key split once per seat. The order and the last price it leaves are the research market's.
+- **Refused.** Random seats with the exogenous market (both add accounts after the agents) and with batch clearing; a `tick_size` or `episode_len` range (static in the exchange).
+
+Register entry 63.
+
+### How 7f-iii is checked
+
+`test/test_research_seats.py`: recorded `cda_selfplay` episodes of three learning seats and random seats (all taking part; seats sitting out and a lower rate; ranges on the random seats' settings and on capital; ranges on
+the cap and fees): the exchange, reset from the research market's key and given the same learning seats' actions, arrival order and step key, has the same active seats and rate, the same caps, and after each of 40 steps the same
+positions of **every seat**, the same book and last price, with cash and fees to the research market's accounting; a seat that sits out never trades; the settings' parsing and every refusal; a random seat's action rate, side, kind,
+offset and size distributions and its cut to its room; the draw's counts and even choice of seats; a seat that sits out has no observation, report, order, reward or position, with the three-head action and the exchange's own; money is conserved
+across agents and random seats; and a run trains with random seats and sitting out.
+
+Planted bugs, one at a time (measured): 31 of 31 failed the tests (the polarity and keys of each draw of a random seat's order, the offset's and the count's open ends, the room's sign and clip, the ranking of seats, the sitting-out flag and its observation, the slot dispatch, the seat key's split, a cancel that always happens, the price's sign, each seat's own cap and rates, the last price a random seat leaves, and every refusal); three survived at first (the ranking of random seats, a seat's own cap, and a symmetric polarity) until the fixtures gained episodes where a random seat sits out and caps differ.
