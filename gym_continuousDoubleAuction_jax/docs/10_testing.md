@@ -4,7 +4,7 @@ How the JAX package is shown to behave like gym-CDA, and what is in the suite. T
 ([parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) section 4); each phase's document says what it checked and how.
 
 ```bash
-python -m pytest gym_continuousDoubleAuction_jax/test -q      # 840 tests, about 30 minutes on CPU
+python -m pytest gym_continuousDoubleAuction_jax/test -q      # 849 tests, about 30 minutes on CPU
 python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 ```
 
@@ -25,7 +25,7 @@ python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 A test that needs a second implementation says so by importing gym-CDA's module, so the package's CI job installs gym-CDA. Tests
 that need pyarrow or matplotlib use `importorskip` or the job installs the extra (`.[plot]`).
 
-## The inventory (840 tests)
+## The inventory (849 tests)
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
@@ -51,6 +51,7 @@ that need pyarrow or matplotlib use `importorskip` or the job installs the extra
 | `test_run_driver.py` | 17 | statistics, the NAV audit, the run loop, restore, evaluation, the CLI |
 | `test_visualize.py` | 5 | every chart from a JAX run's own files |
 | `test_probe.py` | 8 | the probe against gym-CDA's |
+| `test_instruments.py` | 9 | the research instruments that read arrays (7g-i): stylized facts and their bands, ridge probes, lean-move and position gap, plasticity monitors and alarms, the census pass and attribution alarms, against `cda_selfplay.instruments` on recorded inputs (`golden/instruments.json`), and by hand |
 | `test_research_value.py`, `test_research_signals.py`, `test_research_need.py`, `test_research_reward.py`, `test_research_action.py`, `test_research_ranges.py`, `test_research_fees.py`, `test_research_seats.py` | 7, 8, 7, 10, 8, 10, 7, 7 | the research layer's hidden value, signals, need traits, settlement, three-head action, per-episode ranges, fees, matching, random seats and sitting out against `cda_selfplay` (golden fixture, regenerated and compared), and the overlay's wiring |
 
 `worldkit.py` is the shared harness (a gym-CDA world and a JAX world fed the same events). When a test file is added, this table, the

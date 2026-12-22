@@ -5879,3 +5879,10 @@ trading, and the observation carried order flow only as per-frame sums.
   trading, seats sitting out, ranges on their settings, on capital and on fees), with cash and fees equal to its accounting; thirty-one of thirty-one planted bugs failed the tests. The divergence register has entry 63.- The `jax-port` CI job runs in three shards (`tools/jax_test_shards.py`, a matrix of `core`, `train` and `research`; `gym_continuousDoubleAuction/test/test_jax_shards.py` checks them): PR 493's single job took
   57 of its 60 minutes, and the suite has grown since. A new test file is in `core` unless it is `test_research_*.py` or named in the `train` list.
 
+## 203. The JAX port, Phase 7g-i: the instruments that read arrays (2026-12-22)
+
+- `gym_continuousDoubleAuction_jax/train/instruments.py`: the part of `cda_selfplay`'s instruments that needs no record of an episode (stylized facts and bands, ridge probes with a shuffled baseline, lean-move, position gap, dormancy, gradient norms, the fixed-probe fit,
+  the collapse and model-exploitation alarms, the census pass, rule P&L and P&L by counterparty class), numpy on the host. Thresholds are `jax_instruments` in `config/tunable_constants.json` (rule 1).
+- Every function matches `cda_selfplay.instruments` on the seeded inputs of `golden/instruments.json` (`generate_instruments.py`); forty planted bugs failed the tests but two equivalent mutants. Divergence register entry 64. The census over a finished episode, the accounting and attribution
+  and the known-truth markets are 7g-ii.
+

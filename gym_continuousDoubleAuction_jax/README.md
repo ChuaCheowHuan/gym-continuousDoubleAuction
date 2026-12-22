@@ -35,7 +35,8 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 7f-i. Per-episode ranges and per-agent capital | done ([phase7.md](docs/phase7.md)) |
 | 7f-ii. Per-episode fees, fee tiers and the matching draw | done ([phase7.md](docs/phase7.md)) |
 | 7f-iii. Random seats and sitting out | done ([phase7.md](docs/phase7.md)) |
-| 7g, 7h. Instruments and known truth, K1 and Stage 2 | not started |
+| 7g-i. The instruments that read arrays | done ([phase7.md](docs/phase7.md)) |
+| 7g-ii, 7h. The exchange's record and known truth, K1 and Stage 2 | not started |
 
 Every place this package differs from gym-CDA is in [docs/parity_divergences.md](docs/parity_divergences.md).
 

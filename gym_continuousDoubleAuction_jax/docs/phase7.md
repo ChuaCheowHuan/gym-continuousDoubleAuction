@@ -17,7 +17,8 @@ itself.
 | 7f-i | Per-episode ranges of the overlays' settings, and per-agent capital (the position cap) | `envs/research/episode.py`, the overlay's drawn settings and an `effective` config, seven observation channels that tell the agent this episode's market | **done below** |
 | 7f-ii | Per-episode fee rates, per-agent fee tiers and a pro-rata draw per episode | the accounts' fee rates set at each reset, and the matching rule made a per-episode value in `step_core` | **done below** |
 | 7f-iii | Random seats, and seats that sit out an episode | `envs/research/seats.py`, accounts after the agents each with a slot in the arrival order and a scripted turn, a per-seat key, `done` for a seat that sits out | **done below** |
-| 7g | The instruments and the known-truth checks (`instruments.py`, `known_truth.py`) | `train/` tools over the exchange's records | not started |
+| 7g-i | The instruments that read arrays (`instruments.py`): stylized facts, probes, plasticity monitors, alarms, census pass, attribution alarms | `train/instruments.py` (numpy, host side), `jax_instruments` thresholds | **done below** |
+| 7g-ii | The exchange's record of an episode, with the census, accounting and attribution over it, and the known-truth markets (`known_truth.py`, but not its training check, which is 7h) | `research.instruments` overlay | not started |
 | 7h | The K1 and Stage 2 runners (`stage2.py`, `scripts/`) | on the Phase 5 trainer, with the research market's PPO settings | not started |
 
 An overlay is a key in the env config (`research`), default off, validated by name like `exogenous`; its settings are in
@@ -279,3 +280,19 @@ offset and size distributions and its cut to its room; the draw's counts and eve
 across agents and random seats; and a run trains with random seats and sitting out.
 
 Planted bugs, one at a time (measured): 31 of 31 failed the tests (the polarity and keys of each draw of a random seat's order, the offset's and the count's open ends, the room's sign and clip, the ranking of seats, the sitting-out flag and its observation, the slot dispatch, the seat key's split, a cancel that always happens, the price's sign, each seat's own cap and rates, the last price a random seat leaves, and every refusal); three survived at first (the ranking of random seats, a seat's own cap, and a symmetric polarity) until the fixtures gained episodes where a random seat sits out and caps differ.
+
+## 7g-i: the instruments that read arrays
+
+`train/instruments.py`, a port of the part of `cda_selfplay/instruments.py` that needs no record of an episode: `stylized_facts` and `facts_in_bands` (kurtosis, volatility clustering, bounce, 10-step absolute autocorrelation and the
+imbalance-price correlation, with a dead market giving nan and so failing every band), `probe` (ridge against a shuffled-label baseline, regression or classes), `lean_move`, `pos_gap`, `dormant_share`, `grad_norms`, `fixed_probe_fit`,
+`collapse_alarm`, `model_exploitation_alarm`, `census_pass`, `rule_pnl_alarm` and `pnl_by_class`. Numpy on the host: nothing here touches the exchange's step or an agent. The thresholds are `stage0.md`'s provisional ones, now in
+`config/tunable_constants.json` -> `jax_instruments` (rule 1), where the research market had literal keyword defaults; each is still a keyword argument. 7g-ii adds what needs the exchange's record: the census itself, the accounting and position alarms, attribution,
+`market_facts`, `trade_floor` and the known-truth markets.
+
+### How 7g-i is checked
+
+`test_instruments.py`: `generate_instruments.py` runs `cda_selfplay.instruments` on seeded inputs (heavy-tailed, reverting, clustered, dead, short and flat-imbalance series; regression, noise and class probes with other penalties, shuffle counts and seeds; activations, a
+nested gradient tree, latents that are healthy, collapsed and correlated; random and degenerate census arrays and an attribution) and stores inputs and outputs, and the test reproduces every number. By hand: the block statistic's minimum, the bands being open,
+dormancy ignoring sign, lean-move and position gap on constructed series, the census pass on a hand-made table. Planted bugs, one at a time (measured): 40 of 40 (the constants of each statistic, the series alignment, the ridge's centring, penalty and standardization,
+the probe's floor, baseline, seed and decision rule, the census's cells, slice and sat-out handling, each alarm's direction) failed the tests but two equivalent mutants (a guard on a comparison that is false for nan and infinity anyway, and the boundary of an
+already-nan result); five survivors at first got cases.
