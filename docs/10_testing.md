@@ -1012,7 +1012,7 @@ What stays here is what this repository promises the packages and the people who
 | Install | CPU torch wheel explicitly first (so the CUDA wheel is not pulled transitively), then `requirements.txt`, then `pip install -e ".[dev]"` |
 | Permissions | `contents: read` at the top level; neither job writes to the repository (#363) |
 | Action pins | every `uses:` is a full commit SHA with the tag in a trailing comment; `.github/dependabot.yml` updates them weekly (#363) |
-| Lockfile audit | after the install, `pip-audit -r requirements-lock.txt --no-deps --disable-pip` fails the job on a known vulnerability (#365). Dependabot only opens a PR; this is the step that fails a build |
+| Lockfile audit | after the install, `pip-audit -r requirements-lock.txt --no-deps --disable-pip` fails the job on a known vulnerability (#365). Dependabot only opens a PR; this is the step that fails a build. One finding is ignored by ID, with its reason beside it in the workflow: CVE-2026-137940 in pillow 13.0.0 (`ImageMath` divide overflow on a crafted TIFF; no fixed version on 2026-12-22; matplotlib's dependency, not imported here). Remove the `--ignore-vuln` when Pillow ships a fix |
 
 After the lockfile audit, the `test` job runs three staged steps, so an env-level break and an
 RLlib-level break are distinguishable from the step name alone:
