@@ -7,7 +7,7 @@ the way Phase 5 was.
 | --- | --- | --- |
 | 6a | `visualize/`: the per-episode charts, the module comparison, the training chart, `run_all` | **done below** |
 | 6b | The probe harness: corpus, targets, features, probe, rank, report | **done below** |
-| 6c | Docs that mirror gym-CDA's numbered documents | not started |
+| 6c | Docs that mirror gym-CDA's numbered documents | **done below** |
 
 ## 6a: `visualize/`
 
@@ -72,3 +72,24 @@ only); a checkpoint's trainable modules and champions are restored by id and equ
 and no Ray or torch is imported.
 
 Planted bugs, one at a time (measured): 14 of 15 failed the tests; the survivor is equivalent (the rollout loop's early `break` when the episode ends: afterwards no agent is reported, so no row is added either way). Two survived at first (a seed shared by every episode, and a champion read from slot 0) and each got a case.
+
+## 6c: the docs
+
+gym-CDA's numbered documents describe behavior, which the JAX package shares, so they are not copied. `docs/map.md` says,
+for each numbered document, where it applies unchanged and where the JAX package's own text is, and maps gym-CDA's files to
+the JAX package's. The ones that differ in content are written:
+
+- `00_getting_started.md`: install, the environment, training, evaluation, charts, the probe, speed and tests, with the commands.
+- `10_testing.md`: the four kinds of check, the inventory of the 776 tests by file, and the CI job.
+- `11_logging_and_observability.md`: a run's directory, the `progress.jsonl` record, the NAV audit, checkpoints and the episode record.
+- `18_configuration.md`: which config files and keys the JAX package reads, and the four groups only it reads.
+
+The root `docs/map.md` points to the JAX map. Not written: the rest of the numbered set (matching engine, accounting, observation,
+action, reward, league, perspectives, glossary), whose text applies; a difference is a register entry, not prose.
+
+### How 6c is checked
+
+The commands in `00_getting_started.md` were run (the `--help` text of `CDA_rand` and the training CLI matches the flags listed),
+the test inventory is the output of `pytest --collect-only` per file (776 in total), and every relative link in the JAX docs was
+resolved by hand: `tools/check_links.py` covers `docs/` and the root files, not this folder. The root `docs/map.md` change is checked by it.
+
