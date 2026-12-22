@@ -1,0 +1,1643 @@
+{
+ "value": [
+  {
+   "settings": {},
+   "seed": 100,
+   "start_price": 1000,
+   "steps": [
+    {
+     "key": [
+      596911297,
+      3050503155
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f2b6e20000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      919499543,
+      1097144559
+     ],
+     "value_in": "0x1.f2b6e20000000p+9",
+     "regime_in": false,
+     "value": "0x1.f5c9bc0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2277545399,
+      3699694972
+     ],
+     "value_in": "0x1.f5c9bc0000000p+9",
+     "regime_in": false,
+     "value": "0x1.f5079e0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3871984218,
+      2167356772
+     ],
+     "value_in": "0x1.f5079e0000000p+9",
+     "regime_in": false,
+     "value": "0x1.f320080000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      682590981,
+      2470870672
+     ],
+     "value_in": "0x1.f320080000000p+9",
+     "regime_in": false,
+     "value": "0x1.f19a7c0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3914024427,
+      350367886
+     ],
+     "value_in": "0x1.f19a7c0000000p+9",
+     "regime_in": false,
+     "value": "0x1.f142920000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      889914075,
+      2554895925
+     ],
+     "value_in": "0x1.f142920000000p+9",
+     "regime_in": false,
+     "value": "0x1.f19eca0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1459655669,
+      4147705968
+     ],
+     "value_in": "0x1.f19eca0000000p+9",
+     "regime_in": false,
+     "value": "0x1.ef4b0e0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      575232389,
+      727785009
+     ],
+     "value_in": "0x1.ef4b0e0000000p+9",
+     "regime_in": false,
+     "value": "0x1.eb3a160000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2309849177,
+      1783145119
+     ],
+     "value_in": "0x1.eb3a160000000p+9",
+     "regime_in": false,
+     "value": "0x1.ec41920000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3061510917,
+      1298178033
+     ],
+     "value_in": "0x1.ec41920000000p+9",
+     "regime_in": false,
+     "value": "0x1.e7f7740000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2879239779,
+      2313027873
+     ],
+     "value_in": "0x1.e7f7740000000p+9",
+     "regime_in": false,
+     "value": "0x1.eb14da0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      4214491435,
+      2804068127
+     ],
+     "value_in": "0x1.eb14da0000000p+9",
+     "regime_in": false,
+     "value": "0x1.ec57a60000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      311057647,
+      4154086953
+     ],
+     "value_in": "0x1.ec57a60000000p+9",
+     "regime_in": false,
+     "value": "0x1.edb84e0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2062879521,
+      2360045730
+     ],
+     "value_in": "0x1.edb84e0000000p+9",
+     "regime_in": false,
+     "value": "0x1.ed48ec0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1608557500,
+      1683292058
+     ],
+     "value_in": "0x1.ed48ec0000000p+9",
+     "regime_in": false,
+     "value": "0x1.ec798a0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3480834208,
+      3550915093
+     ],
+     "value_in": "0x1.ec798a0000000p+9",
+     "regime_in": false,
+     "value": "0x1.f206940000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3516541245,
+      348957339
+     ],
+     "value_in": "0x1.f206940000000p+9",
+     "regime_in": false,
+     "value": "0x1.f2ac1c0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2337368684,
+      3149121848
+     ],
+     "value_in": "0x1.f2ac1c0000000p+9",
+     "regime_in": false,
+     "value": "0x1.f2874c0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      666988526,
+      1964766268
+     ],
+     "value_in": "0x1.f2874c0000000p+9",
+     "regime_in": false,
+     "value": "0x1.efa69e0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3949516152,
+      799130971
+     ],
+     "value_in": "0x1.efa69e0000000p+9",
+     "regime_in": false,
+     "value": "0x1.ec1db00000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1819004489,
+      118255092
+     ],
+     "value_in": "0x1.ec1db00000000p+9",
+     "regime_in": false,
+     "value": "0x1.ee22a00000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      843335050,
+      1830250596
+     ],
+     "value_in": "0x1.ee22a00000000p+9",
+     "regime_in": false,
+     "value": "0x1.ef90040000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      399795590,
+      3278300588
+     ],
+     "value_in": "0x1.ef90040000000p+9",
+     "regime_in": false,
+     "value": "0x1.f0e3360000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2788325742,
+      955310217
+     ],
+     "value_in": "0x1.f0e3360000000p+9",
+     "regime_in": false,
+     "value": "0x1.f17d480000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1263799779,
+      2109838787
+     ],
+     "value_in": "0x1.f17d480000000p+9",
+     "regime_in": false,
+     "value": "0x1.ef043e0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1203928009,
+      3842419530
+     ],
+     "value_in": "0x1.ef043e0000000p+9",
+     "regime_in": false,
+     "value": "0x1.ed06b80000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1888608053,
+      802072326
+     ],
+     "value_in": "0x1.ed06b80000000p+9",
+     "regime_in": false,
+     "value": "0x1.eaf37c0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      4058698710,
+      3641656071
+     ],
+     "value_in": "0x1.eaf37c0000000p+9",
+     "regime_in": false,
+     "value": "0x1.edb2da0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2863480908,
+      4272087271
+     ],
+     "value_in": "0x1.edb2da0000000p+9",
+     "regime_in": false,
+     "value": "0x1.ec24320000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1247224883,
+      2410700959
+     ],
+     "value_in": "0x1.ec24320000000p+9",
+     "regime_in": false,
+     "value": "0x1.ebcc7e0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2852397071,
+      1494852947
+     ],
+     "value_in": "0x1.ebcc7e0000000p+9",
+     "regime_in": false,
+     "value": "0x1.ec94c60000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      817435125,
+      2738000889
+     ],
+     "value_in": "0x1.ec94c60000000p+9",
+     "regime_in": false,
+     "value": "0x1.e6be2a0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2142798243,
+      3281902984
+     ],
+     "value_in": "0x1.e6be2a0000000p+9",
+     "regime_in": false,
+     "value": "0x1.e637c80000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2596633018,
+      3910618690
+     ],
+     "value_in": "0x1.e637c80000000p+9",
+     "regime_in": false,
+     "value": "0x1.e4de700000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3051441419,
+      3521728584
+     ],
+     "value_in": "0x1.e4de700000000p+9",
+     "regime_in": false,
+     "value": "0x1.e26ade0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      824489641,
+      4059504644
+     ],
+     "value_in": "0x1.e26ade0000000p+9",
+     "regime_in": false,
+     "value": "0x1.e326d20000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2922950185,
+      3236646816
+     ],
+     "value_in": "0x1.e326d20000000p+9",
+     "regime_in": false,
+     "value": "0x1.e37b200000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2551204695,
+      3843180496
+     ],
+     "value_in": "0x1.e37b200000000p+9",
+     "regime_in": false,
+     "value": "0x1.e153de0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      4169377164,
+      413685555
+     ],
+     "value_in": "0x1.e153de0000000p+9",
+     "regime_in": false,
+     "value": "0x1.e267360000000p+9",
+     "regime": false
+    }
+   ]
+  },
+  {
+   "settings": {
+    "value_step_sd": 2.0,
+    "jump_prob": 0.2,
+    "jump_sd": 15.0
+   },
+   "seed": 101,
+   "start_price": 1000,
+   "steps": [
+    {
+     "key": [
+      1957483493,
+      2678504722
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f418bc0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      756159431,
+      794672078
+     ],
+     "value_in": "0x1.f418bc0000000p+9",
+     "regime_in": false,
+     "value": "0x1.f52b520000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3304399761,
+      2814111112
+     ],
+     "value_in": "0x1.f52b520000000p+9",
+     "regime_in": false,
+     "value": "0x1.f466d60000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2795662163,
+      1784555484
+     ],
+     "value_in": "0x1.f466d60000000p+9",
+     "regime_in": false,
+     "value": "0x1.f4d0e20000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      734492773,
+      4027576308
+     ],
+     "value_in": "0x1.f4d0e20000000p+9",
+     "regime_in": false,
+     "value": "0x1.f436f20000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      4132692616,
+      2673222033
+     ],
+     "value_in": "0x1.f436f20000000p+9",
+     "regime_in": false,
+     "value": "0x1.f30ed20000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1264072373,
+      917720922
+     ],
+     "value_in": "0x1.f30ed20000000p+9",
+     "regime_in": false,
+     "value": "0x1.f1d3240000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      479140180,
+      2867453170
+     ],
+     "value_in": "0x1.f1d3240000000p+9",
+     "regime_in": false,
+     "value": "0x1.f0cb940000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1831144711,
+      421529469
+     ],
+     "value_in": "0x1.f0cb940000000p+9",
+     "regime_in": false,
+     "value": "0x1.e8a3600000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      737102381,
+      1642481343
+     ],
+     "value_in": "0x1.e8a3600000000p+9",
+     "regime_in": false,
+     "value": "0x1.eae0520000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1130551424,
+      1731291385
+     ],
+     "value_in": "0x1.eae0520000000p+9",
+     "regime_in": false,
+     "value": "0x1.ee3c080000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3198308249,
+      2042682722
+     ],
+     "value_in": "0x1.ee3c080000000p+9",
+     "regime_in": false,
+     "value": "0x1.eec6e20000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1018351622,
+      379227573
+     ],
+     "value_in": "0x1.eec6e20000000p+9",
+     "regime_in": false,
+     "value": "0x1.ee9ef20000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3075240368,
+      938569028
+     ],
+     "value_in": "0x1.ee9ef20000000p+9",
+     "regime_in": false,
+     "value": "0x1.ee0ade0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      970904540,
+      3493673600
+     ],
+     "value_in": "0x1.ee0ade0000000p+9",
+     "regime_in": false,
+     "value": "0x1.edef5c0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3881568533,
+      209009929
+     ],
+     "value_in": "0x1.edef5c0000000p+9",
+     "regime_in": false,
+     "value": "0x1.ed439e0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1885070638,
+      3888141933
+     ],
+     "value_in": "0x1.ed439e0000000p+9",
+     "regime_in": false,
+     "value": "0x1.ec20d20000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3977734969,
+      2717329216
+     ],
+     "value_in": "0x1.ec20d20000000p+9",
+     "regime_in": false,
+     "value": "0x1.ebc0200000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3689365066,
+      867532885
+     ],
+     "value_in": "0x1.ebc0200000000p+9",
+     "regime_in": false,
+     "value": "0x1.eb8a100000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3626498829,
+      1074722645
+     ],
+     "value_in": "0x1.eb8a100000000p+9",
+     "regime_in": false,
+     "value": "0x1.ed371e0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      647293589,
+      3721637103
+     ],
+     "value_in": "0x1.ed371e0000000p+9",
+     "regime_in": false,
+     "value": "0x1.e4d7440000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2040146474,
+      2306698360
+     ],
+     "value_in": "0x1.e4d7440000000p+9",
+     "regime_in": false,
+     "value": "0x1.e426fe0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2166055121,
+      1991029883
+     ],
+     "value_in": "0x1.e426fe0000000p+9",
+     "regime_in": false,
+     "value": "0x1.e4541a0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2048479582,
+      1861881338
+     ],
+     "value_in": "0x1.e4541a0000000p+9",
+     "regime_in": false,
+     "value": "0x1.e069f40000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2300835594,
+      1282272324
+     ],
+     "value_in": "0x1.e069f40000000p+9",
+     "regime_in": false,
+     "value": "0x1.e279140000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2453038619,
+      1259303336
+     ],
+     "value_in": "0x1.e279140000000p+9",
+     "regime_in": false,
+     "value": "0x1.e1ba120000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3295456565,
+      3075151149
+     ],
+     "value_in": "0x1.e1ba120000000p+9",
+     "regime_in": false,
+     "value": "0x1.dc750a0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      365715513,
+      1064285039
+     ],
+     "value_in": "0x1.dc750a0000000p+9",
+     "regime_in": false,
+     "value": "0x1.dcd57a0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2391273710,
+      2973140565
+     ],
+     "value_in": "0x1.dcd57a0000000p+9",
+     "regime_in": false,
+     "value": "0x1.dd73c60000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3626910040,
+      915719235
+     ],
+     "value_in": "0x1.dd73c60000000p+9",
+     "regime_in": false,
+     "value": "0x1.dd84e60000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1689807473,
+      2639853363
+     ],
+     "value_in": "0x1.dd84e60000000p+9",
+     "regime_in": false,
+     "value": "0x1.df2c900000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2775307077,
+      131192521
+     ],
+     "value_in": "0x1.df2c900000000p+9",
+     "regime_in": false,
+     "value": "0x1.de69e00000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      284365056,
+      3789425092
+     ],
+     "value_in": "0x1.de69e00000000p+9",
+     "regime_in": false,
+     "value": "0x1.df28dc0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      379806189,
+      265365343
+     ],
+     "value_in": "0x1.df28dc0000000p+9",
+     "regime_in": false,
+     "value": "0x1.dec20a0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2473779272,
+      3034163899
+     ],
+     "value_in": "0x1.dec20a0000000p+9",
+     "regime_in": false,
+     "value": "0x1.e018ba0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      546838663,
+      1214396001
+     ],
+     "value_in": "0x1.e018ba0000000p+9",
+     "regime_in": false,
+     "value": "0x1.dfe48a0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3370782265,
+      3192493138
+     ],
+     "value_in": "0x1.dfe48a0000000p+9",
+     "regime_in": false,
+     "value": "0x1.e1c5a60000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1463794525,
+      785221314
+     ],
+     "value_in": "0x1.e1c5a60000000p+9",
+     "regime_in": false,
+     "value": "0x1.e11f700000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3234303432,
+      2530508719
+     ],
+     "value_in": "0x1.e11f700000000p+9",
+     "regime_in": false,
+     "value": "0x1.e295480000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      843687522,
+      182875994
+     ],
+     "value_in": "0x1.e295480000000p+9",
+     "regime_in": false,
+     "value": "0x1.e33e2a0000000p+9",
+     "regime": false
+    }
+   ]
+  },
+  {
+   "settings": {
+    "regime_switch_prob": 0.3,
+    "regime_high_mult": 4.0,
+    "jump_prob": 0.1
+   },
+   "seed": 102,
+   "start_price": 1000,
+   "steps": [
+    {
+     "key": [
+      3183190473,
+      1249073825
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f3da2c0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      457708505,
+      3704690171
+     ],
+     "value_in": "0x1.f3da2c0000000p+9",
+     "regime_in": false,
+     "value": "0x1.f409e20000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3040778912,
+      1874851570
+     ],
+     "value_in": "0x1.f409e20000000p+9",
+     "regime_in": false,
+     "value": "0x1.f0e76a0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3051500813,
+      1302362344
+     ],
+     "value_in": "0x1.f0e76a0000000p+9",
+     "regime_in": false,
+     "value": "0x1.efea780000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3815815927,
+      755594855
+     ],
+     "value_in": "0x1.efea780000000p+9",
+     "regime_in": false,
+     "value": "0x1.e7aed60000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      641943570,
+      1318630226
+     ],
+     "value_in": "0x1.e7aed60000000p+9",
+     "regime_in": true,
+     "value": "0x1.ec69c20000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      2691929401,
+      73755013
+     ],
+     "value_in": "0x1.ec69c20000000p+9",
+     "regime_in": true,
+     "value": "0x1.ecf2640000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      936164235,
+      2915854272
+     ],
+     "value_in": "0x1.ecf2640000000p+9",
+     "regime_in": true,
+     "value": "0x1.ebed420000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3964467936,
+      2014453936
+     ],
+     "value_in": "0x1.ebed420000000p+9",
+     "regime_in": false,
+     "value": "0x1.ec6d7e0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2677702281,
+      4194216528
+     ],
+     "value_in": "0x1.ec6d7e0000000p+9",
+     "regime_in": false,
+     "value": "0x1.ed6bb20000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1611500198,
+      449915276
+     ],
+     "value_in": "0x1.ed6bb20000000p+9",
+     "regime_in": false,
+     "value": "0x1.fb93480000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3283265548,
+      3652221939
+     ],
+     "value_in": "0x1.fb93480000000p+9",
+     "regime_in": false,
+     "value": "0x1.f9a08e0000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      3219613067,
+      3115382082
+     ],
+     "value_in": "0x1.f9a08e0000000p+9",
+     "regime_in": true,
+     "value": "0x1.eba59a0000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      2484544966,
+      2635565097
+     ],
+     "value_in": "0x1.eba59a0000000p+9",
+     "regime_in": true,
+     "value": "0x1.f6dae80000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      3700541672,
+      3588972958
+     ],
+     "value_in": "0x1.f6dae80000000p+9",
+     "regime_in": true,
+     "value": "0x1.f43efc0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3792944550,
+      3902191244
+     ],
+     "value_in": "0x1.f43efc0000000p+9",
+     "regime_in": false,
+     "value": "0x1.01cdae0000000p+10",
+     "regime": true
+    },
+    {
+     "key": [
+      1137004245,
+      4107321315
+     ],
+     "value_in": "0x1.01cdae0000000p+10",
+     "regime_in": true,
+     "value": "0x1.0266660000000p+10",
+     "regime": false
+    },
+    {
+     "key": [
+      4271636831,
+      4294413532
+     ],
+     "value_in": "0x1.0266660000000p+10",
+     "regime_in": false,
+     "value": "0x1.02b56c0000000p+10",
+     "regime": false
+    },
+    {
+     "key": [
+      4034360020,
+      2597829919
+     ],
+     "value_in": "0x1.02b56c0000000p+10",
+     "regime_in": false,
+     "value": "0x1.0036e80000000p+10",
+     "regime": true
+    },
+    {
+     "key": [
+      2817927019,
+      4117905444
+     ],
+     "value_in": "0x1.0036e80000000p+10",
+     "regime_in": true,
+     "value": "0x1.04b9f20000000p+10",
+     "regime": true
+    },
+    {
+     "key": [
+      2950019199,
+      3549689341
+     ],
+     "value_in": "0x1.04b9f20000000p+10",
+     "regime_in": true,
+     "value": "0x1.fb67da0000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      2900322323,
+      773396608
+     ],
+     "value_in": "0x1.fb67da0000000p+9",
+     "regime_in": true,
+     "value": "0x1.fe5f340000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      3783635698,
+      3946885726
+     ],
+     "value_in": "0x1.fe5f340000000p+9",
+     "regime_in": true,
+     "value": "0x1.fecc760000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1201962704,
+      213185371
+     ],
+     "value_in": "0x1.fecc760000000p+9",
+     "regime_in": false,
+     "value": "0x1.ffcc740000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      255669633,
+      3043235761
+     ],
+     "value_in": "0x1.ffcc740000000p+9",
+     "regime_in": true,
+     "value": "0x1.01185e0000000p+10",
+     "regime": false
+    },
+    {
+     "key": [
+      3873906084,
+      2953635978
+     ],
+     "value_in": "0x1.01185e0000000p+10",
+     "regime_in": false,
+     "value": "0x1.00c59a0000000p+10",
+     "regime": false
+    },
+    {
+     "key": [
+      2905863733,
+      433949126
+     ],
+     "value_in": "0x1.00c59a0000000p+10",
+     "regime_in": false,
+     "value": "0x1.f50d180000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      2066408713,
+      1164522067
+     ],
+     "value_in": "0x1.f50d180000000p+9",
+     "regime_in": true,
+     "value": "0x1.f8d47a0000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      2513801082,
+      504573956
+     ],
+     "value_in": "0x1.f8d47a0000000p+9",
+     "regime_in": true,
+     "value": "0x1.f905d40000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1474051872,
+      36950201
+     ],
+     "value_in": "0x1.f905d40000000p+9",
+     "regime_in": false,
+     "value": "0x1.f8eb560000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      182243068,
+      1027674516
+     ],
+     "value_in": "0x1.f8eb560000000p+9",
+     "regime_in": true,
+     "value": "0x1.e9bb020000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      3797628591,
+      3753943083
+     ],
+     "value_in": "0x1.e9bb020000000p+9",
+     "regime_in": true,
+     "value": "0x1.b3e7b60000000p+9",
+     "regime": true
+    },
+    {
+     "key": [
+      928300166,
+      239511417
+     ],
+     "value_in": "0x1.b3e7b60000000p+9",
+     "regime_in": true,
+     "value": "0x1.b2847c0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      92022531,
+      2198699459
+     ],
+     "value_in": "0x1.b2847c0000000p+9",
+     "regime_in": false,
+     "value": "0x1.b513740000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      4156066976,
+      51563446
+     ],
+     "value_in": "0x1.b513740000000p+9",
+     "regime_in": false,
+     "value": "0x1.b134bc0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2889206436,
+      1766808233
+     ],
+     "value_in": "0x1.b134bc0000000p+9",
+     "regime_in": false,
+     "value": "0x1.af630e0000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1534794440,
+      1421273081
+     ],
+     "value_in": "0x1.af630e0000000p+9",
+     "regime_in": false,
+     "value": "0x1.abed760000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      178393601,
+      3541533739
+     ],
+     "value_in": "0x1.abed760000000p+9",
+     "regime_in": false,
+     "value": "0x1.a926060000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1585979234,
+      179250217
+     ],
+     "value_in": "0x1.a926060000000p+9",
+     "regime_in": false,
+     "value": "0x1.a982d20000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2149503556,
+      1358869088
+     ],
+     "value_in": "0x1.a982d20000000p+9",
+     "regime_in": false,
+     "value": "0x1.a703b20000000p+9",
+     "regime": true
+    }
+   ]
+  },
+  {
+   "settings": {
+    "value_step_sd": 0.0,
+    "jump_prob": 0.0
+   },
+   "seed": 103,
+   "start_price": 1000,
+   "steps": [
+    {
+     "key": [
+      2386677332,
+      437366960
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      95729226,
+      1499212245
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      804409034,
+      154498361
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1396913565,
+      627992594
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1426163575,
+      2828840798
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      4086639352,
+      862740503
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2660653775,
+      1567249028
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2656786942,
+      4276998519
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      215491939,
+      1961893885
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1518123720,
+      1160208138
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      5264828,
+      2012836580
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1195710521,
+      3563239769
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1037019669,
+      3604446236
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3586954566,
+      1300260775
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2827408474,
+      446306698
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3014235367,
+      3355778588
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      57488682,
+      633646709
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      545664290,
+      4147775186
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2412442601,
+      2417521933
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2231527713,
+      2288944214
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3339942,
+      2671597672
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      4107760941,
+      1212325969
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      4177867772,
+      1240798501
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2305213342,
+      357335766
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3250487899,
+      3909147085
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3009931262,
+      571948938
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1969015100,
+      4077096926
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3159473274,
+      2732366427
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      4031133635,
+      3838590875
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2325335458,
+      2686943294
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1213215237,
+      3669425558
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2321530467,
+      2322992153
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2731942107,
+      3653812552
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      1873200174,
+      2822162266
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      3396754324,
+      4113162193
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      4253975345,
+      2581705136
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      4159332535,
+      908399936
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      674079655,
+      1794410539
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      2717446757,
+      4217482263
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    },
+    {
+     "key": [
+      95570955,
+      178164878
+     ],
+     "value_in": "0x1.f400000000000p+9",
+     "regime_in": false,
+     "value": "0x1.f400000000000p+9",
+     "regime": false
+    }
+   ]
+  }
+ ]
+}

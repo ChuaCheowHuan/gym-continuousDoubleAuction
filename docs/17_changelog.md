@@ -5806,3 +5806,10 @@ trading, and the observation carried order flow only as per-frame sums.
   side by side), `00_getting_started.md`, `10_testing.md`, `11_logging_and_observability.md`, `18_configuration.md`. `docs/map.md`
   links to it. Documentation only; no code changed.
 
+## 195. The JAX port, Phase 7a: the research layer's hidden value (2026-12-22)
+
+- `gym_continuousDoubleAuction_jax/envs/research/value.py`: `cda_selfplay`'s hidden value (a random walk with jumps and calm/volatile
+  regimes) as pure `float32` functions, reproducing recorded `cda_selfplay` paths bit for bit; settings in `tunable_constants.json`
+  -> `jax_research` (the research market's values). Not yet used by the step. `docs/phase7.md` splits Phase 7 into 7a to 7h.
+- `test/golden/generate_research.py` and `research_value.json`: the oracle for Phase 7, generated from `cda_selfplay` in a process of its own,
+  regenerated and compared by the test. The divergence register has entry 56.

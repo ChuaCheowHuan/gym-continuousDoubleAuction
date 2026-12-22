@@ -588,6 +588,14 @@ decay are the `ppo` and `optimizer` groups of `train_config.json`, read as gym-C
 how many environments it steps side by side. An iteration still collects `train_batch_size` environment steps, so
 each environment runs `ceil(train_batch_size / num_envs)` of them. See `gym_continuousDoubleAuction_jax/docs/phase5.md`.
 
+**JAX research layer** (`jax_research`: `value_step_sd`, `jump_prob`, `jump_sd`, `regime_switch_prob`,
+`regime_high_mult`). Read only by `gym_continuousDoubleAuction_jax/envs/research/value.py`, the hidden value of
+the research layer (Phase 7, off by default, so gym-CDA's behavior is unchanged whatever is set): a random walk in
+ticks whose step has sd `value_step_sd` and, with probability `jump_prob`, a jump of sd `jump_sd`, both multiplied by
+`regime_high_mult` while a volatile regime is on; the regime flips with probability `regime_switch_prob` a step
+(0, the default, keeps it calm). The defaults are those of `cda_selfplay`'s `core_market.json`. See
+`gym_continuousDoubleAuction_jax/docs/phase7.md`.
+
 ---
 
 ## 5. Training config

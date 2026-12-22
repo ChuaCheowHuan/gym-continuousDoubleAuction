@@ -81,7 +81,8 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 6a. `visualize/` | **Done 2026-12-22** ([phase6.md](../../../gym_continuousDoubleAuction_jax/docs/phase6.md)) |
 | 6b. The probe harness | **Done 2026-12-22** ([phase6.md](../../../gym_continuousDoubleAuction_jax/docs/phase6.md)) |
 | 6c. Docs | **Done 2026-12-22** ([map.md](../../../gym_continuousDoubleAuction_jax/docs/map.md)) |
-| 7 | Not started |
+| 7a. The hidden value (the research layer's first overlay) | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md), which splits Phase 7 into 7a to 7h) |
+| 7b to 7h | Not started |
 
 ## 7. What the plan does not promise
 
