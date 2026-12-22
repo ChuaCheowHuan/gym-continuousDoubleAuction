@@ -29,6 +29,7 @@ build log is the `phase*.md` files, one per phase, each with how it was checked.
 | [23 Probe harness](../../docs/23_probe_harness.md) | Same method ([phase6.md](phase6.md), 6b; entry 55) |
 | [26 Runbook](../../docs/26_runbook.md), [27 Agent skills](../../docs/27_agent_skills.md) | The commands are in [00_getting_started.md](00_getting_started.md); the skills are the repository's |
 | [28 Glossary](../../docs/28_glossary.md) | gym-CDA's, plus: **unit** (the money scale, 10^-8), **seat** (an agent position that a module plays), **slot** (a place in the champion store) |
+| (no gym-CDA counterpart) the research market of `cda_selfplay` | [phase7.md](phase7.md): optional overlays, off by default |
 | [30 Extensions](../../docs/30_extensions.md), [32 Algorithms](../../docs/32_algorithms.md) | Not ported: PPO with the `mlp` only (entries 48, 49, 55) |
 | [31 Exogenous market](../../docs/31_exogenous_market.md) | Same ([phase3.md](phase3.md), 3e) |
 
