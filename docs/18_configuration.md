@@ -593,8 +593,12 @@ each environment runs `ceil(train_batch_size / num_envs)` of them. See `gym_cont
 the research layer (Phase 7, off by default, so gym-CDA's behavior is unchanged whatever is set): a random walk in
 ticks whose step has sd `value_step_sd` and, with probability `jump_prob`, a jump of sd `jump_sd`, both multiplied by
 `regime_high_mult` while a volatile regime is on; the regime flips with probability `regime_switch_prob` a step
-(0, the default, keeps it calm). The defaults are those of `cda_selfplay`'s `core_market.json`. See
-`gym_continuousDoubleAuction_jax/docs/phase7.md`.
+(0, the default, keeps it calm). Signals (7b) add `signal_p_none`, `signal_p_high`, `signal_sd_low` and
+`signal_sd_high`: each agent's signal quality for the episode is none (probability `signal_p_none`), high
+(`signal_p_high`) or low (the rest), and it sees the hidden value plus normal noise of sd `signal_sd_high` or
+`signal_sd_low` (nothing, for none); `signal_sd_low` also scales the signal in the observation. The defaults are those
+of `cda_selfplay`'s `core_market.json`. The overlays are switched on by an env config's `research` key, not by these
+values. See `gym_continuousDoubleAuction_jax/docs/phase7.md`.
 
 ---
 
