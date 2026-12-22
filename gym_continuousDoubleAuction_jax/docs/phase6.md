@@ -6,7 +6,7 @@ the way Phase 5 was.
 | Step | Scope | State |
 | --- | --- | --- |
 | 6a | `visualize/`: the per-episode charts, the module comparison, the training chart, `run_all` | **done below** |
-| 6b | The probe harness: corpus, targets, features, probe, rank, report | not started |
+| 6b | The probe harness: corpus, targets, features, probe, rank, report | **done below** |
 | 6c | Docs that mirror gym-CDA's numbered documents | not started |
 
 ## 6a: `visualize/`
@@ -36,3 +36,39 @@ Ray nor torch loaded; the path rules; the module families; the training chart on
 marked, a NaN dropped, a killed-mid-write line skipped, a missing or empty file refused); and an end to end run: a
 short JAX training run and an evaluated league written through the JAX recorder, loaded through the shared reader
 (NAV summing to the starting cash in the file), and every chart drawn by `run_all`.
+
+## 6b: the probe harness
+
+`gym_continuousDoubleAuction_jax/train/probe/` is gym-CDA's reward-free encoder probe ([docs/23](../../docs/23_probe_harness.md)
+describes the method; it is the same): freeze an encoder, fit a ridge readout from its latents to a public
+microstructure quantity a few steps ahead, score it held out, on identical rows for every feature set.
+
+- `targets`, `probe`, `rank`, `report` are gym-CDA's code with the import lines changed (its imports reach RLlib
+  through the encoder package). The test runs both on the same arrays and asserts equal targets, scores, ranks
+  and rendered report, so they cannot drift unnoticed.
+- `train/model/obs_layout.py` is the layout of the flat observation as a (time, level, field) grid, built from the
+  exchange's `StateConfig` or from a bare width (a Parquet file records no space); the `grid` mode only.
+- `corpus` has `from_rollouts` (random agents on the JAX exchange, one agent's row per step, a seed per episode)
+  and `from_parquet` (the episode record). `features` has `raw`, the `mlp` untrained and `load_module`, which
+  restores a trainable module or a champion from a checkpoint by id. `__main__` is the command line.
+- A latent is the actor trunk's last hidden layer (the shared encoder with `vf_share_layers`).
+
+Not in 6b: the transformer, LSTM, MoE and JEPA encoders and `--pretrained` (only the `mlp` is ported; the config's
+default list is filtered to it with a log line); the `levels` book mode. Differences are entry 55 of the
+[register](parity_divergences.md).
+
+**A fix found on the way.** The JAX `reset` left the recent-trade block out of the first observation, so a run with
+`trade_history` > 0 failed at its first step (a 239-wide bounds vector against a 233-wide row). The block is now
+there, all zeros, as in gym-CDA's reset (its own commit and a regression test that failed first).
+
+### How 6b is checked
+
+`test/test_probe.py`: the layout equals gym-CDA's for several histories and trade blocks; targets (every target at
+two horizons), `fit_and_score` (regression and binary), the rank table and the report equal gym-CDA's on the same
+arrays; a rollout corpus is one row per step, reproducible by seed, opens on a reset book, shares the public prefix
+across agents, honours a trade block; `from_parquet` on a JAX record equals gym-CDA's reader (observations,
+episodes, layout); the latents equal an independent forward pass (shared and separate trunks, batching a memory knob
+only); a checkpoint's trainable modules and champions are restored by id and equal its arrays; the command line;
+and no Ray or torch is imported.
+
+Planted bugs, one at a time (measured): 14 of 15 failed the tests; the survivor is equivalent (the rollout loop's early `break` when the episode ends: afterwards no agent is reported, so no row is added either way). Two survived at first (a seed shared by every episode, and a champion read from slot 0) and each got a case.

@@ -79,7 +79,8 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 5e. Checkpoints and the episode record | **Done 2026-12-22** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
 | 5f. The run driver, evaluation, activity and NAV audit | **Done 2026-12-22** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
 | 6a. `visualize/` | **Done 2026-12-22** ([phase6.md](../../../gym_continuousDoubleAuction_jax/docs/phase6.md)) |
-| 6b, 6c, 7 | Not started |
+| 6b. The probe harness | **Done 2026-12-22** ([phase6.md](../../../gym_continuousDoubleAuction_jax/docs/phase6.md)) |
+| 6c, 7 | Not started |
 
 ## 7. What the plan does not promise
 
