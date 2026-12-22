@@ -12,6 +12,7 @@ extra state and no extra observation channel, and the exchange is gym-CDA's exac
         "action":  {...},   # present (even empty) replaces the exchange's five-head action by the three-head one (7e)
         "ranges":  {name: [low, high]},  # settings drawn afresh each episode (7f), for the overlays in use
         "seats":   {...},   # present (even empty) adds random seats and lets seats sit out (7f-iii): any of `seats.BOUNDS`
+        "instruments": {},  # present (empty: it has no settings) records the episode for `train/instruments.py` (7g-ii); needs "action"
     }
 
 Each lays its settings over `tunable_constants.json` -> `jax_research`. With signals or need on, each agent's
@@ -28,13 +29,14 @@ import jax.numpy as jnp
 from . import action as ra
 from . import episode
 from . import need as nd
+from . import record as rc
 from . import reward as rw
 from . import seats as st
 from . import signals as sg
 from . import value as rv
 from ... import config_loader
 
-KEYS = ("value", "signals", "need", "reward", "action", "ranges", "seats")
+KEYS = ("value", "signals", "need", "reward", "action", "ranges", "seats", "instruments")
 
 #: The overlay each rangeable setting belongs to (a range needs its overlay on).
 OWNER = {
@@ -66,6 +68,7 @@ class ResearchConfig(NamedTuple):
     action: Optional[ra.ActionConfig] = None
     ranges: tuple = ()  # ((name, low, high), ...): the settings drawn per episode
     seats: Optional[st.SeatsConfig] = None
+    instruments: bool = False
 
     @property
     def n_random(self) -> int:
@@ -144,6 +147,7 @@ class ResState(NamedTuple):
     rate: Optional[jax.Array] = (
         None  # float32: the chance a random seat acts on a step this episode, with seats on
     )
+    rec: Optional[rc.Record] = None  # the episode's record, with instruments on
 
 
 def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
@@ -175,6 +179,15 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
     seats = override.get("seats")
     if seats is not None and not isinstance(seats, Mapping):
         raise ValueError(f"research.seats must be a dict of settings; got {seats!r}")
+    instruments = override.get("instruments")
+    if instruments is not None and (not isinstance(instruments, Mapping) or instruments):
+        raise ValueError(
+            f"research.instruments takes no settings (an empty dict); got {instruments!r}"
+        )
+    if instruments is not None and override.get("action") is None:
+        raise ValueError(
+            "research.instruments needs the action overlay (the record follows its turn)"
+        )
     cfg = ResearchConfig(
         enabled=True,
         value=rv.from_config(**dict(value or {})),
@@ -184,6 +197,7 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
         action=None if action is None else ra.from_config(**dict(action)),
         ranges=ranges,
         seats=None if seats is None else st.from_config(**dict(seats)),
+        instruments=instruments is not None,
     )
     _check_ranges(cfg)
     if cfg.need is not None and cfg.action is not None:  # both draw targets from the same grid
@@ -250,7 +264,9 @@ def seat_settings(cfg: ResearchConfig, drawn):
     )
 
 
-def reset(cfg: ResearchConfig, key, start_price, n_agents: int, horizon=0, nav=None) -> ResState:
+def reset(
+    cfg: ResearchConfig, key, start_price, n_agents: int, horizon=0, nav=None, max_steps=0
+) -> ResState:
     """The overlay at an episode's start: this episode's drawn settings (split 9 of the reset key split eleven ways), the value at the
     opening price, the qualities and first signals (splits 0 and 6), the need traits (splits 1 to 4) and, with seats, the random seats' rate
     (split 5) and who takes part (split 8), as the research market does."""
@@ -277,7 +293,8 @@ def reset(cfg: ResearchConfig, key, start_price, n_agents: int, horizon=0, nav=N
     if cfg.seats is not None:
         active = st.draw_active(cfg.seats, k[8], n_agents)
         rate = st.draw_rate(cfg.seats, k[5], seat_settings(cfg, drawn)[0])
-    return ResState(state, quality, signal, traits, nav0, last, drawn, active, rate)
+    rec = rc.empty(n_agents + cfg.n_random, n_agents, max_steps) if cfg.instruments else None
+    return ResState(state, quality, signal, traits, nav0, last, drawn, active, rate, rec)
 
 
 def advance(cfg: ResearchConfig, state: ResState, key) -> ResState:
