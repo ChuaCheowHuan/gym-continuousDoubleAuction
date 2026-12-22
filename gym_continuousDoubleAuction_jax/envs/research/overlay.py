@@ -7,10 +7,12 @@ extra state and no extra observation channel, and the exchange is gym-CDA's exac
         "value":   {...},   # the hidden value's settings (7a), any of `value.BOUNDS`; the value runs whenever
                             # `research` is given at all
         "signals": {...},   # present (even empty) switches signals on (7b): any of `signals.BOUNDS`
+        "need":    {...},   # present (even empty) switches need traits on (7c): any of `need.BOUNDS` and target_bins
     }
 
-Both lay their settings over `tunable_constants.json` -> `jax_research`. With signals on, each agent's
-observation has four more channels (`signals.CHANNELS`) placed before the action mask, which must stay last.
+Each lays its settings over `tunable_constants.json` -> `jax_research`. With signals or need on, each agent's
+observation has four more channels each (`signals.CHANNELS`, `need.CHANNELS`, in that order) placed before the
+action mask, which must stay last. With need on, the reward loses the need penalties (`reward_terms`).
 """
 
 from typing import Any, Mapping, NamedTuple, Optional
@@ -18,37 +20,44 @@ from typing import Any, Mapping, NamedTuple, Optional
 import jax
 import jax.numpy as jnp
 
+from . import need as nd
 from . import signals as sg
 from . import value as rv
 
-KEYS = ("value", "signals")
+KEYS = ("value", "signals", "need")
 
 
 class ResearchConfig(NamedTuple):
     enabled: bool = False
     value: Optional[rv.ValueConfig] = None
     signals: Optional[sg.SignalConfig] = None
-
-    @property
-    def signal_width(self) -> int:
-        """Extra observation channels per agent."""
-        return len(sg.CHANNELS) if self.signals is not None else 0
+    need: Optional[nd.NeedConfig] = None
 
     @property
     def overlays(self) -> tuple:
-        """The names of the overlays on, for the layout stamp."""
-        return ("signals",) if self.signals is not None else ()
+        """The names of the overlays that add observation channels, in channel order, for the layout stamp."""
+        return tuple(
+            n for n, c in (("signals", self.signals), ("need", self.need)) if c is not None
+        )
+
+    @property
+    def obs_width(self) -> int:
+        """Extra observation channels per agent."""
+        return (len(sg.CHANNELS) if self.signals is not None else 0) + (
+            len(nd.CHANNELS) if self.need is not None else 0
+        )
 
 
 OFF = ResearchConfig()
 
 
 class ResState(NamedTuple):
-    """The overlay's state: the hidden value, and each agent's signal quality and current signal."""
+    """The overlay's state: the hidden value, each agent's signal quality and current signal, and its need traits."""
 
     value: rv.ValueState
     quality: jax.Array  # int32 [n_agents]
     signal: jax.Array  # float32 [n_agents]
+    traits: Optional[nd.Traits] = None  # with need on
 
 
 def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
@@ -67,22 +76,29 @@ def from_config(override: Optional[Mapping[str, Any]]) -> ResearchConfig:
     signals = override.get("signals")
     if signals is not None and not isinstance(signals, Mapping):
         raise ValueError(f"research.signals must be a dict of settings; got {signals!r}")
+    need = override.get("need")
+    if need is not None and not isinstance(need, Mapping):
+        raise ValueError(f"research.need must be a dict of settings; got {need!r}")
     return ResearchConfig(
         enabled=True,
         value=rv.from_config(**dict(value or {})),
         signals=None if signals is None else sg.from_config(**dict(signals)),
+        need=None if need is None else nd.from_config(**dict(need)),
     )
 
 
-def reset(cfg: ResearchConfig, key, start_price, n_agents: int) -> ResState:
+def reset(cfg: ResearchConfig, key, start_price, n_agents: int, horizon=0) -> ResState:
     """The overlay at an episode's start: the value at the opening price, the qualities and the first signals (the
     reset key split eleven ways, qualities from split 0 and the noise from split 6, as the research market does)."""
     state = rv.reset(start_price)
+    traits = None if cfg.need is None else nd.draw_traits(cfg.need, key, n_agents, horizon)
     if cfg.signals is None:
-        return ResState(state, jnp.zeros(n_agents, jnp.int32), jnp.zeros(n_agents, jnp.float32))
+        return ResState(
+            state, jnp.zeros(n_agents, jnp.int32), jnp.zeros(n_agents, jnp.float32), traits
+        )
     k = jax.random.split(key, 11)
     quality = sg.draw_quality(cfg.signals, k[0], n_agents)
-    return ResState(state, quality, sg.signal(cfg.signals, k[6], state.value, quality))
+    return ResState(state, quality, sg.signal(cfg.signals, k[6], state.value, quality), traits)
 
 
 def advance(cfg: ResearchConfig, state: ResState, key) -> ResState:
@@ -95,8 +111,23 @@ def advance(cfg: ResearchConfig, state: ResState, key) -> ResState:
     )
 
 
-def observation_block(cfg: ResearchConfig, state: ResState, reference):
-    """The agents' extra observation channels `[n_agents, signal_width]`, or None with signals off."""
-    if cfg.signals is None:
+def observation_block(cfg: ResearchConfig, state: ResState, reference, elapsed=0, horizon=0):
+    """The agents' extra observation channels `[n_agents, obs_width]` (signals, then need), or None with neither on.
+    `elapsed` and `horizon` are the episode's step count and length, which the need channels read."""
+    parts = []
+    if cfg.signals is not None:
+        parts.append(sg.block(cfg.signals, state.signal, state.quality, reference))
+    if cfg.need is not None:
+        parts.append(nd.block(cfg.need, state.traits, elapsed, horizon))
+    return jnp.concatenate(parts, axis=1) if parts else None
+
+
+def reward_terms(cfg: ResearchConfig, state: ResState, position, step):
+    """The need penalties of the step just taken, `(risk_term, deadline_term)` per agent, or None with need off.
+    `position` is each agent's position after the step and `step` the step count after it. The reward loses
+    `(x - risk_term) - deadline_term`, in that order (the research market's)."""
+    if cfg.need is None:
         return None
-    return sg.block(cfg.signals, state.signal, state.quality, reference)
+    return nd.risk_term(state.traits, position), nd.deadline_term(
+        cfg.need, state.traits, position, step
+    )

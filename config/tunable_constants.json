@@ -242,6 +242,14 @@
     "signal_p_none": 0.4,
     "signal_p_high": 0.2,
     "signal_sd_low": 40.0,
-    "signal_sd_high": 8.0
+    "signal_sd_high": 8.0,
+    "_note_need": "Need traits (7c): each agent draws, per episode, a risk aversion uniform in [0, risk_max] (its reward loses risk x position^2 a step) and, with probability target_prob, a target position (a nonzero one of target_bins positions evenly spaced over [-position_cap, position_cap], within target_max) and a deadline (a step uniform from deadline_min_frac of the episode on) at which its reward loses target_penalty x |target - position|. position_cap is every agent's cap here; per-agent capital comes with 7f.",
+    "risk_max": 2e-05,
+    "target_prob": 0.5,
+    "target_max": 40,
+    "target_penalty": 0.05,
+    "deadline_min_frac": 0.25,
+    "position_cap": 50,
+    "target_bins": 11
   }
 }
