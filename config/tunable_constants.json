@@ -289,6 +289,14 @@
     "lean_horizon": 16,
     "dormant_tau": 0.025,
     "fixed_probe_lam": 1.0,
-    "collapse_std_min": 0.1
+    "collapse_std_min": 0.1,
+    "accounting_abs_tol": 1.0,
+    "accounting_rel_tol": 1e-6,
+    "census_two_sided_min": 0.5,
+    "census_half_life_max": 20.0,
+    "census_alignment_min": 0.2,
+    "census_completion_min": 0.95,
+    "trade_floor_per": 50,
+    "trade_floor_min": 1.0
   }
 }

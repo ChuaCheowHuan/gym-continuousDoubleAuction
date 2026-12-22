@@ -111,7 +111,7 @@ def end_of_step(
     if traits is not None:
         L = deadline_pos.shape[0]
         hit = traits.has_target & (t + 1 == traits.deadline)
-        deadline_pos = jnp.where(hit, pos1[:L], deadline_pos)
+        deadline_pos = jnp.where(hit, pos1[:L].astype(_I), deadline_pos)
     idx = jnp.minimum(t, rec.mid_hist.shape[0] - 1)
     return rec._replace(
         align=align,

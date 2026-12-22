@@ -290,9 +290,12 @@ def _observe(cfg, state, public, i, elapsed, extra=None):
     return obs, clipped
 
 
-def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key=None):
+def reset_from(
+    cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key=None, res_edit=None
+):
     """Start an episode from a given opening price and horizon (gym-CDA's `reset`, whose seeded
-    draws of those two are `reset`'s). Returns (state, observations [n_agents, D])."""
+    draws of those two are `reset`'s). Returns (state, observations [n_agents, D]).
+    `res_edit`, if given, is applied to the research overlay's state as drawn, before anything reads it (the known-truth markets' told seat)."""
     book = ob.empty(cfg.book_capacity)
     accs = _accounts(cfg)
     tape = tp.empty(0)
@@ -318,6 +321,8 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key
             cfg.research, res_key, last_price, cfg.n_agents, horizon, accs.nav[: cfg.n_agents],
             cfg.max_step_max,
         )  # fmt: skip
+        if res_edit is not None:
+            res = res_edit(res)
         state = state._replace(res=res)
         if cfg.research.fees_ranged():  # this episode's fee rates and tiers, from the draw
             maker, taker = episode.rate_units(
@@ -355,7 +360,7 @@ def reset_from(cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key
 RESEARCH_SALT = 0x7E57
 
 
-def reset(cfg: ExchgConfig, key, frames=None):
+def reset(cfg: ExchgConfig, key, frames=None, res_edit=None, res_key=None):
     """Start an episode from a key: the opening price and, in `random` mode, the horizon, drawn
     from it as gym-CDA draws them from its generator."""
     k1, k2, k3 = jax.random.split(key, 3)
@@ -364,8 +369,11 @@ def reset(cfg: ExchgConfig, key, frames=None):
     if cfg.episode_length_mode == "random":
         horizon = jax.random.randint(k2, (), cfg.max_step_min, cfg.max_step_max + 1)
     u_row = jax.random.uniform(k3, (), _F)
-    res_key = jax.random.fold_in(key, RESEARCH_SALT) if cfg.research.enabled else None
-    return reset_from(cfg, frames, price.astype(_F), horizon, u_row, res_key)
+    if (
+        cfg.research.enabled and res_key is None
+    ):  # the research key is the reset key's own unless one is given (to replay the research market)
+        res_key = jax.random.fold_in(key, RESEARCH_SALT)
+    return reset_from(cfg, frames, price.astype(_F), horizon, u_row, res_key, res_edit)
 
 
 # --- the step ----------------------------------------------------------------------------------
