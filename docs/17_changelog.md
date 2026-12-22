@@ -5744,3 +5744,15 @@ trading, and the observation carried order flow only as per-frame sums.
   `test_ci_configuration` holds every ignore to a reason and the local CI to the same list. Remove
   both when Pillow ships a fix. Checked: with the flag `pip-audit` reports "No known
   vulnerabilities found, 1 ignored"; without it, the one finding.
+
+## 189. The JAX port, Phase 5d: the league (2026-12-22)
+
+- `gym_continuousDoubleAuction_jax/train/callbk/league.py` (the champion check, snapshots, eviction,
+  the sidecar and its reconciliation, the opponent pool), `league_stats.py`,
+  `policy/policy_handler.py` (module ids) and `returns.py`. A `ChampionStore` of fixed slots holds
+  the frozen modules, and the pool goes into the jitted iteration as arrays, so a promotion
+  recompiles nothing.
+- Equal to gym-CDA's `League` through 160-iteration runs in three settings (assessment, history,
+  pool, counters, sidecar, modules held), on random restores, and against its mapping function's
+  draws. Twenty-three of twenty-four planted bugs failed the tests (the other is equivalent). The
+  divergence register has entry 51.
