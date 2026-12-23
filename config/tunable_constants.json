@@ -326,5 +326,24 @@
       "maker_fee_bps": 40,
       "taker_fee_bps": 80
     }
+  },
+  "jax_stage2": {
+    "_source": "gym_continuousDoubleAuction_jax/train/stage2.py",
+    "_note": "Stage 2's pre-registered plan (packages/cda_selfplay/docs/stage2_plan.json) and curriculum (cda_selfplay config/curriculum.json) for the JAX runner: the population seeds and how many must pass each criterion (seeds, seeds_required), the curriculum phases and its schedule, the final evaluation's episodes and the criteria's thresholds. Each phase is a name plus what it changes: market holds env-config keys (the fees) and research holds settings of an overlay (signals: signal_p_none and signal_p_high replace signal_probs of the research market, low takes the rest). The last phase changes nothing, so it is the market of jax_research_ppo.market and jax_research.",
+    "seeds": [0, 1, 2, 3, 4, 5, 6, 7],
+    "seeds_required": 7,
+    "phases": [
+      {"name": "a", "market": {"maker_fee_bps": 0, "taker_fee_bps": 0}, "research": {"signals": {"signal_p_none": 0.5, "signal_p_high": 0.5}}},
+      {"name": "b", "market": {"maker_fee_bps": 20, "taker_fee_bps": 40}},
+      {"name": "c"}
+    ],
+    "eval_every": 50,
+    "eval_episodes": 16,
+    "advance_after": 3,
+    "completion_target": 0.9,
+    "max_early_phase_iterations": 1000,
+    "final_phase_iterations": 2000,
+    "final_eval_episodes": 64,
+    "criteria": {"target_completion": 0.95, "trade_floor": 1.0, "census_presence": 0.8}
   }
 }
