@@ -60,6 +60,9 @@ class Trajectory(NamedTuple):
     residual: jax.Array = (
         None  # int64 [T, envs]: the step's NAV conservation residual (`nav_residual`)
     )
+    capacity: jax.Array = (
+        None  # int32 [T, envs, 3]: dropped for lack of room (`callbk/capacity.py`)
+    )
 
 
 def random_action(key, obs, mcfg: mh.ModelConfig, size_low, size_high):
@@ -160,6 +163,9 @@ def collect(
                  out.info.num_unmatched_step[:, :n_seats]], axis=-1,
             ).astype(jnp.int32),
             "residual": out.nav_residual,
+            "capacity": jnp.stack(
+                [out.info.book_overflow_step, out.info.batch_dropped_step, out.info.tape_dropped_step], axis=-1,
+            ).astype(jnp.int32),
         }  # fmt: skip
         return (new_states, out.obs, next_seating), row
 
@@ -177,6 +183,6 @@ def collect(
     traj = Trajectory(
         rows["obs"], rows["actions"], rows["logp"], rows["logits"], values, next_value,
         rows["reward"], rows["reported"], rows["terminated"], truncated, rows["module"],
-        rows["done"], rows["activity"], rows["residual"],
+        rows["done"], rows["activity"], rows["residual"], rows["capacity"],
     )  # fmt: skip
     return states, obs, seating, traj

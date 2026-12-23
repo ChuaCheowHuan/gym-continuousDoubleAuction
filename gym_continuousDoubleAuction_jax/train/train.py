@@ -28,7 +28,7 @@ from ..envs.account import money
 from ..envs.continuousDoubleAuction_env import continuousDoubleAuctionEnv
 from . import checkpoint as ck
 from . import ppo, trainer
-from .callbk import activity, nav_audit
+from .callbk import activity, capacity, nav_audit
 from .callbk import league as jl
 from .model import model_handler as mh
 from .policy.policy_handler import trainable_policy_ids
@@ -298,7 +298,10 @@ def train(cfg: RunConfig):
             return_traj=True,
         )  # fmt: skip
         tally, ended = activity.finish(tally, traj)
-        return s, metrics, tally, ended, nav_audit.violations(traj), nav_audit.worst(traj)
+        return (
+            s, metrics, tally, ended, nav_audit.violations(traj), nav_audit.worst(traj),
+            capacity.counts(traj),
+        )  # fmt: skip
 
     n_seats = cfg.num_agents
     # an environment whose clock was staggered is not in its episode from the start: its first
@@ -323,7 +326,9 @@ def train(cfg: RunConfig):
     for _ in range(target - start):
         iteration += 1
         index, prob = league.reseat_arrays(store, n_slots)
-        state, metrics, tally, ended, violations, residual = step_fn(state, tally, index, prob)
+        state, metrics, tally, ended, violations, residual, dropped = step_fn(
+            state, tally, index, prob
+        )
         violations, residual = float(violations), float(residual)
         slots = list(store.slots)
         stats = activity.module_stats(
@@ -342,6 +347,8 @@ def train(cfg: RunConfig):
         result = _record(
             iteration, state, metrics, stats, assessment, league, violations, trainable
         )
+        dropped = [int(v) for v in dropped]
+        result.update(zip(capacity.METRICS, dropped))  # issue #521
         logger.info(
             format_iteration(
                 iteration,
@@ -353,6 +360,9 @@ def train(cfg: RunConfig):
         )
         append_progress(result, cfg.progress_path)
         warning = nav_audit.check(iteration, violations, cfg.strict_nav_check, residual, money.UNIT)
+        if warning:
+            logger.warning(warning)
+        warning = capacity.check(iteration, dropped, cfg.strict_nav_check)
         if warning:
             logger.warning(warning)
         if cfg.chkpt_freq and iteration % cfg.chkpt_freq == 0:
