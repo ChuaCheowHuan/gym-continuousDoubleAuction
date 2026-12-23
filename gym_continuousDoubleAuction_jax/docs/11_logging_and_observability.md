@@ -29,6 +29,7 @@ warning, never a stop. Each line (`train.train._record`):
 | `vf_explained_var` | per trainable module; near zero is a critic that explains nothing |
 | `league`, `league_mean`, `league_std`, `champions` | the champion check's state, the league's mean return and spread, how many champions exist |
 | `nav_conservation_error` | episodes this iteration that ended with money created or destroyed (0 is conserved) |
+| `book_overflow`, `batch_dropped`, `tape_dropped` | what the exchange dropped this iteration for lack of room: limit remainders that found their book side full, orders the batch queue could not hold, trades past the tape's capacity (0 while the JAX market equals gym-CDA's) |
 
 NaN and infinities are written as `null`. `visualize.visualize_training` plots it ([phase6.md](phase6.md)).
 
@@ -38,6 +39,15 @@ The exchange computes, with every step, `nav_residual`: the traders' NAVs plus t
 integer units. The run counts the episode-ending steps where it is not 0. With `strict_nav_check` true (the default) the run stops with
 `NavConservationError`, an `AssertionError`, after the iteration and before its checkpoint; otherwise it logs a warning and goes on.
 There is no tolerance: the arithmetic is integer.
+
+## The capacity guard
+
+The book's sides (`jax_exchange.book_capacity`), the batch queue and the tape are fixed-size where gym-CDA's are unbounded
+(register entries 44 and 47). Each step's `Info` counts what they dropped (`book_overflow_step`, `batch_dropped_step`,
+`tape_dropped_step`); the run sums them per iteration into `progress.jsonl`, and on a non-zero count it stops with `CapacityError`
+under `strict_nav_check`, or logs a warning naming `book_capacity` (`train/callbk/capacity.py`, issue #521). An agent's limit
+remainder that finds its side full is a rejection it sees (`num_rejected_step`), counted as placed only if part of it traded,
+with nothing escrowed.
 
 ## Checkpoints
 

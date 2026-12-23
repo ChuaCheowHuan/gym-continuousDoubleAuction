@@ -142,3 +142,41 @@ def test_every_info_field_equals_gym_cdas(seed, one_sided):
     assert nonzero["unrealised"] > 0 and nonzero["carrying"] > 0 and nonzero["pass"] > 0
     if one_sided:
         assert nonzero["none"] >= 2
+
+
+def test_a_full_side_refuses_the_order_visibly_and_the_step_counts_it():
+    """Issue #521: a book of 8 slots a side, and one agent bidding one level further away each step.
+    The ninth bid finds no free slot. It used to vanish: counted as placed (and so charged the order
+    penalty), not as rejected, nothing escrowed. It is now a rejection the agent sees, and the step's
+    info counts the drop."""
+    import jax
+
+    from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv as JaxEnv,
+    )
+    from gym_continuousDoubleAuction_jax.envs.exchg import exchg_helper as xh
+
+    env = JaxEnv(
+        {"num_of_agents": 2, "init_cash": 1_000_000, "max_step": 40, "initial_price_min": 100,
+         "initial_price_max": 100},
+        book_capacity=8,
+    )  # fmt: skip
+    state, _, _ = env.reset(jax.random.PRNGKey(0))
+    step = jax.jit(env.step)
+    rows = []
+    for t in range(9):
+        act = xh.Action(
+            jnp.array([2, 0]), jnp.zeros(2, jnp.float32), jnp.array([t, 0]), jnp.array([1, 1]),
+            jnp.array([0, 0]),
+        )  # fmt: skip
+        state, out = step(state, act, jax.random.PRNGKey(10 + t))
+        i = out.info
+        rows.append(
+            (int(i.order_step_placed[0]), int(i.num_rejected_step[0]), float(i.cash_on_hold[0]),
+             int(i.book_overflow_step), int(i.batch_dropped_step), int(i.tape_dropped_step))
+        )  # fmt: skip
+    assert int((state.book.qty[0] > 0).sum()) == 8 and int(state.book.overflow) == 1
+    assert all(r[:2] == (1, 0) and r[3:] == (0, 0, 0) for r in rows[:8])  # eight bids rest
+    placed, rejected, hold, overflow, batch, tape = rows[8]
+    assert (placed, rejected, overflow, batch, tape) == (0, 1, 1, 0, 0)
+    assert hold == rows[7][2]  # nothing escrowed for the dropped bid
