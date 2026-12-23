@@ -117,7 +117,17 @@ class EpisodeStatus(object):
         # mode and differ when the horizon was drawn at reset.
         episode_timed_out = t_step + 1 >= episode_horizon
 
-        terminateds["__all__"] = True if all_agents_done else False
-        truncateds["__all__"] = True if episode_timed_out else False
+        # The horizon is a true end, not a truncation (issue #506): the terminal valuation is
+        # taken on this step and no state follows it, so every agent still in the episode is
+        # terminated. Reported as a truncation, it made PPO bootstrap the last step from the
+        # value of an observation no agent ever acts on. `truncateds` is never set by the env;
+        # RLlib truncates only where its own sampling stops.
+        if episode_timed_out:
+            for agent in terminateds:
+                terminateds[agent] = True
+            agents = []
+
+        terminateds["__all__"] = bool(all_agents_done or episode_timed_out)
+        truncateds["__all__"] = False
 
         return terminateds, truncateds, agents
