@@ -20,7 +20,7 @@ itself.
 | 7g-i | The instruments that read arrays (`instruments.py`): stylized facts, probes, plasticity monitors, alarms, census pass, attribution alarms | `train/instruments.py` (numpy, host side), `jax_instruments` thresholds | **done below** |
 | 7g-ii | The exchange's record of an episode, with the census, accounting and attribution over it, and the known-truth markets (`known_truth.py`, but not its training check, which is 7h) | `research.instruments` overlay, `envs/research/record.py`, `train/instruments.py`, `train/known_truth.py` | **done below** |
 | 7h-i | The K1 training check (`known_truth.k1_check`, `scripts/train_k1.py`) on the Phase 5 trainer with the research PPO settings | `research.told`, `train/research_ppo.py`, `train/k1.py` | **done below** |
-| 7h-ii | The Stage 2 runner (`stage2.py`, `scripts/stage2.py`): the curriculum, resumable seeds, the final evaluation and the judge | on the same trainer | not started |
+| 7h-ii | The Stage 2 runner (`stage2.py`, `scripts/stage2.py`): the curriculum, resumable seeds, the final evaluation and the judge | `train/stage2.py`, `jax_stage2` (the plan and curriculum) | **done below** |
 
 An overlay is a key in the env config (`research`), default off, validated by name like `exogenous`; its settings are in
 `config/tunable_constants.json` -> `jax_research` (rule 1) and its layout, where it changes one, is in the layout stamp, so a checkpoint
@@ -330,3 +330,31 @@ What is **not** shown here: that the trained seat passes. The research market's 
 
 `test_k1.py`: the settings against the research file's values, the market's keys and the refusals, every reset (the automatic ones too) telling seat 0 the value, seat 0 playing the network and the other seats the random baseline, the verdict by hand (the share and the three standard errors at their boundaries, a negative scripted mean, no scripted earnings), and a two-iteration run end to end: seeded and repeatable, greedy play repeatable
 and on the scripted seat's reset draws, fees paid. Planted bugs, one at a time (measured): 19 of 19 failed the tests (the verdict's share, standard-error multiple and divisor, the market's fee-free signal and agents, each research PPO setting, the told default at reset and its overlay requirements, which seat plays the network, greedy against sampled, the random baseline's source and the evaluation key); five survived at first and got cases.
+
+## 7h-ii: the Stage 2 runner
+
+`train/stage2.py` is `cda_selfplay/stage2.py` and `scripts/stage2.py` on the Phase 5 rollout and update. The plan (`seeds`, `seeds_required`, the curriculum phases and schedule, `final_eval_episodes`, the criteria's thresholds) is the group
+`jax_stage2` of `config/tunable_constants.json` (rule 1), the values of `docs/stage2_plan.json` and `curriculum.json`; `--plan FILE` reads one of the same shape, and the run logs the sha-256 of the plan it used (`plan_digest`, over the canonical JSON,
+not over the file's bytes). A phase says what it changes: `market` (env-config keys: the fees) and `research` (overlay settings: phase a's `signal_probs` of `[0.5, 0, 0.5]` is `signals: {signal_p_none: 0.5, signal_p_high: 0.5}`, low taking the rest).
+
+- **The market.** `env_config(phase)` is the research market's settings (`jax_research_ppo.market`) with the overlays `value`, `signals`, `need`, `reward`, `action`, `seats` (the two random seats) and `instruments` (the record), then the phase's changes. The final evaluation sets the random seats' `random_order_prob_max` to 0.
+- **Training.** One network plays every learning seat (`init_state` seats module 0 in every agent seat; the trainer itself seats one module per seat). `iterate` is one `rollout.collect` and one `update.update_module` over `shared_batch`: value targets and advantages per seat,
+  the advantages standardised once over every reported sample of every seat, the seats' samples flattened together (`minibatches` minibatches of `n_envs x rollout_len x seats` samples, as the research loop). The phases, the streak, the stall rule, the evaluations (`eval_every`, and
+  at a phase's last iteration), the keys (`fold_in(PRNGKey(seed), iteration)`; the final evaluation `PRNGKey(1_000_000 + seed)`) and the result's fields are the research runner's.
+- **Resuming.** A seed saves a checkpoint at every evaluation and when a phase ends: the parameters and the optimizer's state as flat arrays in an `.npz` and the schedule in a JSON sidecar, no pickle, rebuilt on a fresh `init`'s tree. A finished seed's `result.json` is returned without training.
+- **Measures.** `play` runs whole episodes of a batch (greedy or sampled, or the random baseline) with `env.step` and no auto-reset, and reads them as an `Episode` (`snapshot`, which now also carries each agent's signal quality and each seat's maker fee per contract at the opening price). `quick_eval` (the trade floor and
+  need-driven completion), `strict_cells` (a maker must capture more per contract than its own maker fee, or it falls to the next cell it qualifies for), `presence` (informed takers among markets with a high-signal seat, executors among markets with a target), `final_measures`, `random_baseline`.
+- **The judge.** `seed_criteria` and `judge` are the research functions' text; the thresholds are the plan's.
+
+`python -m gym_continuousDoubleAuction_jax.train.stage2 --out RUN_DIR` (the plan of the config; eight seeds of up to 4,000 iterations each at the research settings is a GPU run on the author's PC; Stage 2 is paused, so nothing was run).
+
+What is **not** shown: that a population passes. The trainer differs from the research loop (register entries 66 and 67), and the tests train for a handful of iterations.
+
+### How 7h-ii is checked
+
+`test_stage2.py` (26 tests): the plan and the curriculum against the research files' values; the plan's refusals and digest; the market each phase builds; the criteria and the verdict against `golden/stage2_judge.json` (32 made-up results on both sides of every threshold, `generate_stage2.py`);
+the cells, the presence shares and the batch by hand; the schedule (advance after the streak, a failed evaluation resetting it, stalling, the last phase running its iterations, an evaluation at a phase's end, the evaluation keys and random share) and the checkpoints (an interrupted seed resumes to the same history, parameters and key; a finished seed is not trained again)
+with the network and the markets stubbed; one iteration, `play` and a small seed through the real trainer. `test_research_record.py` (two more tests, and the recorded episodes now run with `signals`): on the five recorded `cda_selfplay` episodes, the strict cells, the target metrics, the presence shares and the whole of `final_eval`'s output (the research function run on the recorded final state) are the research market's;
+the medians over markets by hand. Planted bugs, one at a time (measured): 37 of 37 failed the tests (the learning target's two comparisons, the streak reset, the advance and stall rules, the phase limits, the evaluation at a phase's end, the evaluation and final keys, the final evaluation's random share, the cost pair, the finished seed's skip, the restored key,
+the plan's checks and digest, what a phase changes, each overlay of the market, the judge's comparisons, the shared seating, the batch's mask, flattening and discount, the strict maker rule, the fallback cell, the presence denominators, the target metrics' mask, the position cap, the P&L, the median over markets, the maker fee and the quality in the episode);
+six survived at first (the restored key, the judge at a count met exactly, the seating, the fallback's alignment, the executor denominator, the median) and got tests. A first version of the evaluation stepped with the batch step, which resets a finished episode, so every evaluation read a fresh market: the episode-length assertion in the `play` test caught it.
