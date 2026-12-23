@@ -227,7 +227,9 @@
   "jax_train": {
     "_source": "gym_continuousDoubleAuction_jax/train/trainer.py",
     "_note": "num_envs is how many environments the JAX trainer steps side by side: an iteration collects train_batch_size environment steps (num_episodes_per_iter episodes' worth), so each environment runs ceil(train_batch_size / num_envs) steps of it, and a chunk ends where the iteration does (the advantage recursion bootstraps from the value of the observation it stopped at, as RLlib's does at the end of a sample). RLlib's num_envs_per_env_runner is 1 and its runners are Python processes; a batch of environments is what makes the GPU worth using, and more of them make an iteration cost less time, not more. Episodes that end meanwhile restart at once.",
-    "num_envs": 64
+    "num_envs": 64,
+    "_note_stagger_start": "stagger_start (issue #503): whether the run driver (train/train.py build, so a fresh run and a restore alike) sets each environment's step clock to a random point of [0, its horizon) before the first iteration. With every environment reset together and a fixed horizon they end their episodes on the same iteration, every num_envs / num_episodes_per_iter iterations (16 at the defaults), so the league is assessed on one iteration in 16 and each update sees one stretch of an episode. Staggered, episodes end on every iteration. Only the clocks move: nothing is played, traded, trained on or counted, the first episode of each environment is simply shorter, and the episode tally leaves those partial first episodes out of the league's statistics. The first observation's time_left still reads the start (it is recomputed from the next step). K1 and Stage 2 build their own states and are not staggered: cda_selfplay, their parity target, runs in lockstep.",
+    "stagger_start": true
   },
   "jax_market_presets": {
     "_source": "gym_continuousDoubleAuction_jax/train/train.py (RunConfig.env_config) and train/cli.py (--market-preset)",

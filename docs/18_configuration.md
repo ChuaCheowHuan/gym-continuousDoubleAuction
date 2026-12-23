@@ -584,8 +584,10 @@ RLlib. The learning rate, `gamma`, `lambda_`, the entropy schedule, the epochs a
 decay are the `ppo` and `optimizer` groups of `train_config.json`, read as gym-CDA reads them. See
 `gym_continuousDoubleAuction_jax/docs/phase5.md`.
 
-**JAX trainer** (`jax_train`: `num_envs`, default `64`). Read only by `gym_continuousDoubleAuction_jax/train/trainer.py`:
-how many environments it steps side by side. An iteration still collects `train_batch_size` environment steps, so
+**JAX trainer** (`jax_train`: `num_envs`, default `64`; `stagger_start`, default `true`). Read only by
+`gym_continuousDoubleAuction_jax/train/trainer.py`: how many environments it steps side by side, and whether the run driver
+staggers their step clocks at the start so their episodes do not all end on the same iteration (issue #503; only the clocks
+move, and the partial first episodes are left out of the league's statistics). An iteration still collects `train_batch_size` environment steps, so
 each environment runs `ceil(train_batch_size / num_envs)` of them. See `gym_continuousDoubleAuction_jax/docs/phase5.md`.
 
 **JAX market presets** (`jax_market_presets`: `default`, default `closed`; one group per preset). Read only by
