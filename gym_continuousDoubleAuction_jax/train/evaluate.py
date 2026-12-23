@@ -52,7 +52,8 @@ def roll_episode(
     for steps in range(1, 1_000_000):
         key, k_act, k_step = jax.random.split(key, 3)
         actions, _, _, _ = act(obs, k_act)
-        action = env.action_from({h: v[0] for h, v in actions.items()})
+        sent = rollout.env_actions(a, mcfg.heads, actions, module)
+        action = env.action_from({h: v[0] for h, v in sent.items()})
         state, out = step(state, action, k_step)
         reported = np.asarray(out.reported)
         ret += np.where(reported, np.asarray(out.reward), 0.0)
