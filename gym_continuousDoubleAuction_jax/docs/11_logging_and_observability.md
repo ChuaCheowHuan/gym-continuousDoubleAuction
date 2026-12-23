@@ -27,7 +27,8 @@ warning, never a stop. Each line (`train.train._record`):
 | `modules` | per trainable module, the last minibatch's loss terms and statistics |
 | `module_stats` | per module that finished an episode: mean `return`, `trades`, `rejected`, `unmatched` per episode, and `episodes` |
 | `vf_explained_var` | per trainable module; near zero is a critic that explains nothing |
-| `league`, `league_mean`, `league_std`, `champions` | the champion check's state, the league's mean return and spread, how many champions exist |
+| `league`, `league_mean`, `league_std`, `champions` | the champion check's state, the league's mean return and spread, how many champions exist; the state's `refused_head_to_head` and `gate` say whether the head-to-head gate refused a candidate and with what numbers (issue #509) |
+| `league_payoff`, `league_elo` | every `jax_league.payoff_every` iterations with two champions or more: each champion's mean NAV change against each other, and an Elo rating per champion |
 | `nav_conservation_error` | episodes this iteration that ended with money created or destroyed (0 is conserved) |
 | `book_overflow`, `batch_dropped`, `tape_dropped` | what the exchange dropped this iteration for lack of room: limit remainders that found their book side full, orders the batch queue could not hold, trades past the tape's capacity (0 while the JAX market equals gym-CDA's) |
 

@@ -589,6 +589,11 @@ decay are the `ppo` and `optimizer` groups of `train_config.json`, read as gym-C
 policy's size head. The default is a Beta on (0, 1) whose draw the policy maps to an order of `round(min_size x (M / min_size)^u)`
 contracts (`M` the largest of the order's type) before the env, whose decoding is unchanged; `gaussian` is RLlib's head (issue #518).
 
+**JAX league** (`jax_league`: `gate_episodes` 4, `gate_margin` 0.0, `payoff_every` 4, `payoff_episodes` 2, `elo_k` 32,
+`elo_start` 1500). Read only by `gym_continuousDoubleAuction_jax/train/callbk/league_eval.py` and the JAX run driver: the
+head-to-head gate a candidate must pass before it is promoted, and how often the champions' payoff matrix and Elo ratings are
+recorded (issue #509; gym-CDA's league has neither).
+
 **JAX trainer** (`jax_train`: `num_envs`, default `64`; `stagger_start`, default `true`). Read only by
 `gym_continuousDoubleAuction_jax/train/trainer.py`: how many environments it steps side by side, and whether the run driver
 staggers their step clocks at the start so their episodes do not all end on the same iteration (issue #503; only the clocks
