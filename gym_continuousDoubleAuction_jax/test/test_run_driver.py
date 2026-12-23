@@ -705,3 +705,26 @@ def test_a_run_gates_promotions_and_records_the_payoff_matrix_and_elo(tmp_path, 
     assert rated, "no iteration with two champions recorded a rating"
     last = rated[-1]
     assert set(last["league_elo"]) == set(last["league_payoff"]) == set(last["league"]["champions"])
+
+
+# --- the batch under a random horizon (issue #522) -------------------------------------------------
+
+
+@pytest.mark.parametrize("mode", ["fixed", "random"])
+def test_an_iteration_collects_what_gym_cdas_does_in_either_episode_length_mode(mode):
+    """gym-CDA sizes an iteration by the expected episode length (the mean of the range under a random
+    horizon); the JAX run driver used `max_step` in both modes, a third more steps per update at the
+    default range of 2,048-4,096 (issue #522)."""
+    from gym_continuousDoubleAuction.train.config import TrainConfig
+
+    gym = TrainConfig(episode_length_mode=mode)
+    jax_cfg = tr.RunConfig(run_id="x", env_overrides={"episode_length_mode": mode})
+    assert jax_cfg.train_batch_size == gym.train_batch_size
+    if mode == "random":
+        lo, hi = gym.max_step_min, gym.max_step_max
+        assert jax_cfg.train_batch_size == (lo + hi) // 2 * gym.num_episodes_per_iter
+        narrow = tr.RunConfig(
+            run_id="x",
+            env_overrides={"episode_length_mode": "random", "max_step_min": 10, "max_step_max": 20},
+        )
+        assert narrow.train_batch_size == 15 * narrow.num_episodes_per_iter
