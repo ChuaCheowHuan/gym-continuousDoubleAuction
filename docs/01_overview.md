@@ -121,8 +121,8 @@ from the outside flow rather than only from each other.
 | Instrument | a single unnamed contract, no expiry, no carry | [`account.py`](../gym_continuousDoubleAuction/envs/account/account.py) |
 | Observation | 233 floats — 4 stacked 48-float grid snapshots of the shared book (including its 6 market scalars), plus a 41-float per-agent private block (9 account fields, the agent's own resting size at each of the 10 levels per side, its 2 order counts, the dead-action flag, and the 9 `can_*` action-mask entries) | `observation_layout`, [`tunable_constants.json`](../config/tunable_constants.json) |
 | Action | `Dict{category:9, order_slot:5, price:10, price_offset:3, size:Box}` | `action_space`, [`tunable_constants.json`](../config/tunable_constants.json) |
-| Termination | only when *every* agent is bankrupt | `set_all_done` in [`done_helper.py`](../gym_continuousDoubleAuction/envs/exchg/done_helper.py) |
-| Truncation | at `max_step` | `set_all_done` in [`done_helper.py`](../gym_continuousDoubleAuction/envs/exchg/done_helper.py) |
+| Termination | when *every* agent is bankrupt, or at the horizon (every agent still in the episode; #506) | `set_all_done` in [`done_helper.py`](../gym_continuousDoubleAuction/envs/exchg/done_helper.py) |
+| Truncation | never set by the env (RLlib truncates only where its own sampling stops) | `set_all_done` in [`done_helper.py`](../gym_continuousDoubleAuction/envs/exchg/done_helper.py) |
 
 Note the env's **own** defaults differ from what `TrainConfig` passes — a bare
 `continuousDoubleAuctionEnv({})` gets 5 agents, `init_cash=1,000,000` and `max_step=64`. (`init_cash` was `0` until it was found to make the bare env inert — every
@@ -159,15 +159,18 @@ flowchart TD
     B2 --> D{"episode over?"}
 
     D -->|"every agent bankrupt"| T["terminated __all__"]
-    D -->|"t + 1 >= episode horizon"| U["truncated __all__"]
+    D -->|"t + 1 >= episode horizon"| U["every live agent terminated,<br/>terminated __all__"]
     D -->|"otherwise"| S
 
     T --> E["on_episode_end:<br/>NAV conservation check + metrics"]
     U --> E
 ```
 
-Note what the exits mean. Truncation at the horizon is the normal ending. The horizon is
-`max_step`, or a length drawn at reset when `episode_length_mode` is `random`. A bankrupt agent
+Note what the exits mean. The horizon is the normal ending, and it is a termination: the
+terminal valuation is taken on that step and no state follows, so every agent still in the
+episode is reported terminated and nothing is bootstrapped past it (#506; until then it was a
+truncation). The horizon is `max_step`, or a length drawn at reset when `episode_length_mode` is
+`random`. A bankrupt agent
 is terminated on the step its NAV reaches zero and stops being stepped; the episode as a whole
 terminates only when every agent is bankrupt ([02](02_architecture.md) §2.5,
 [S2-4](29_fixed_issues.md#s2-4--bankrupt-agents-are-never-terminated-verified-fixed)).

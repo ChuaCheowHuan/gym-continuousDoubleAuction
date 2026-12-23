@@ -70,7 +70,7 @@ Counts re-measured with `--collect-only`.
 | `test_order_slot.py` | 17 | `order_slot`: cancel by slot, cancel-all, modify by slot and by FIFO, clamping, the cash check on the slotted order, the head in the action space, and a random-play hit-rate floor (S3-24 phase 2) |
 | `test_dead_action_penalty.py` | 3 | The sixth reward term: zero by default and bit-for-bit neutral, charged per miss when set, forwarded by `TrainConfig` |
 | `test_layout_version.py` | 16 | The layout stamp: written beside every checkpoint, passes for the current layout, refuses a version, field or `book_mode` mismatch by name (S4-19, S3-15) |
-| `test_evaluate.py` | 14 | `train.evaluate`'s pure half: unbatching a Dict action, per-module means, the rendered table, the CLI defaults (S4-12), a relative checkpoint path reaching Ray absolute (#316), the extension and class guards before a restore (#336), the Python-minor refusal before unpickling (#367), and `act` on a stateful `lstm` module: its state carried step to step in a per-agent `memory`, a clear refusal without one, a stateless module unchanged, and `roll_episode` playing it (#401) |
+| `test_evaluate.py` | 15 | `train.evaluate`'s pure half: only a bankruptcy, not the horizon, reported as terminated (#506); unbatching a Dict action, per-module means, the rendered table, the CLI defaults (S4-12), a relative checkpoint path reaching Ray absolute (#316), the extension and class guards before a restore (#336), the Python-minor refusal before unpickling (#367), and `act` on a stateful `lstm` module: its state carried step to step in a per-agent `memory`, a clear refusal without one, a stateless module unchanged, and `roll_episode` playing it (#401) |
 | `test_tick_grid.py` | 18 | Every action price sits on the `tick_size` grid; upsert and cancel find their order on a fractional tick (S3-4) |
 | `test_modify_order.py` | 6 | The six modify-order accounting scenarios |
 | `test_new_action_space.py` | 20 | Action decoding, ghost pricing, `tick_size` reaching the action layer, price levels matching book depth, the largest reachable order exposed (#435) |
@@ -78,13 +78,13 @@ Counts re-measured with `--collect-only`.
 | `test_observation_history.py` | 6 | Temporal stacking, and the shared-book / private-tail split (S1-2) |
 | `test_obs_market_features.py` | 18 | `log_mid` under every branch of the reference-price chain, `log1p_spread_ticks`, observation shape across `n_hist` |
 | `test_action_mask.py` | 19 | The action mask (06 section 7): its place in the private block and in the logits is derived from the spaces; nothing resting masks modify and cancel, no cash masks opening orders, a position can still be closed, a near-broke trader keeps the limit bid it can afford at a deeper price (#356), the mask agrees with the cash check at the judged price under random play; the PPO module penalises masked logits and never samples them, the random baseline redraws, a masked random episode has no unmatched actions; the flag emits all ones |
-| `test_episode_horizon.py` | 17 | Fixed horizons truncate at `max_step` as before; random ones are drawn inside the range, reproduce under a seed, truncate on the draw, and keep `time_left` against the upper bound; validation; batch sizing by the expected length |
+| `test_episode_horizon.py` | 20 | Fixed horizons end at `max_step` as before; random ones are drawn inside the range, reproduce under a seed, end on the draw; the horizon terminates every live agent and truncates nothing (#506), and keep `time_left` against the upper bound; validation; batch sizing by the expected length |
 | `test_grid_book.py` | 13 | The fixed tick-offset grid (S3-15): a quote sits in the cell of its tick offset, the same price lands in the same cell of every frame, out-of-window levels are not shown, price code j is j ticks from the reference whatever rests, own block and tokeniser alignment, `ObsLayout` reads both modes |
 | `test_occupancy_channel.py` | 11 | The two occupancy rows equal `size > 0` on every cell of every step and ride with their frame; an absent level and a quote at the reference price differ; a one-sided book is referenced to the last trade, agreeing with `mark_price`; layout version 4 (S3-14) |
 | `test_reward_logic.py` | 8 | Reward formula components: normalisation by `init_nav`, scale invariance, the signed drawdown telescoping, zero-sum symmetry |
 | `test_liquidation.py` | 41 | Maintenance margin and close-out (04 section 8): the trigger, the book inside the bankruptcy band (priced to include the taker fee, #233) then ADL, the counters, a bankrupt trader terminated flat, the pro-rata ADL split, `gradual_adl` slices and freeze, and refusing a non-numeric margin or horizon by name |
 | `test_visualize_reward_terms.py` | 3 | Every reward term is drawn in the charts, each in its own colour, so the plotted terms still sum to the total |
-| `test_env_lifecycle.py` | 10 | The bare env is tradable (S1-4) and truncation lands exactly on `max_step` (S3-19) |
+| `test_env_lifecycle.py` | 10 | The bare env is tradable (S1-4) and the end lands exactly on `max_step` (S3-19), as a termination (#506) |
 | `test_envs_import_without_ray.py` | 4 | `envs.orderbook`, `envs.account` and `envs.agent` import without loading Ray, in a fresh interpreter each; the env class is still reachable by name from the package and through `gymnasium.make`, and a missing name raises `AttributeError` |
 | `test_seeding.py` | 11 | `reset(seed=...)` really seeds the episode: anchor, sizes, queueing order; the global NumPy stream is not the source; `sklearn` is not imported (S3-5, S3-6) |
 | `test_nav_callback.py` | 30 | Episode-end NAV conservation, in both halves: the hook counts a violation without raising, the driver stops the run from the count, tolerance, exactness at a scale `float` cannot resolve, a missing metric or RLlib's NaN for an iteration in which no episode ended reading as "nothing seen", a violation beside an idle runner still stopping the run, and the report giving the exact gap and the market it broke in (#409) |
@@ -161,7 +161,7 @@ Counts re-measured with `--collect-only`.
 | `test_train_module_split.py` | 13 | The `train/` module split, its re-exports and import order (#254) |
 | `test_callback_refactor.py` | 31 | The callback as a `League` plus an `ActivityLog` plus the NAV audit and league statistics, a real pickle from before that split still loading (skipped on another Python minor, #368), and the league and activity log working alone (#253) |
 | `test_docs_pointers.py` | 4 | The layout-version pointer and doc 27's built skills (#273, #267) |
-| `test_ci_configuration.py` | 12 | The CI smoke command, the integration suite collected once, and the 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/` (one case each; the packages' suites no longer repeat them, #433), Dependabot, the lockfile audit, loopback Jupyter, the Docker-socket warning and the checkpoint code warning (#266, #363-#365, #357/#362); `python_requires` admitting only the minor CI tests (#398); the Docker images running unprivileged from digest-pinned bases with versioned tools (#378); a package under `packages/` with a `pyproject.toml` has a workflow of its own (none does now, §7) |
+| `test_ci_configuration.py` | 13 | The CI smoke command, the integration suite collected once, and the 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/` (one case each; the packages' suites no longer repeat them, #433), Dependabot, the lockfile audit, loopback Jupyter, the Docker-socket warning and the checkpoint code warning (#266, #363-#365, #357/#362); `python_requires` admitting only the minor CI tests (#398); the Docker images running unprivileged from digest-pinned bases with versioned tools (#378); a package under `packages/` with a `pyproject.toml` has a workflow of its own (none does now, §7) |
 | `test_docs_coverage.py` | 3 | Every config key and CLI flag is mentioned in some document (#249, #250) |
 | `test_logging_multi_runner.py` | 40 | The logging review's issues under multiple env runners: the kept start of a run log, pruning of worker logs, Ray's own records in the run log (once per record), the driver learning each process's log path, the iteration broadcast to remote learners, a missed broadcast reading `-`, and a worker's console not repeating its file (#216-#221) |
 | `test_terminal_valuation.py` | 15 | `terminal_valuation: liquidation`: the last step's `nav_term` valued against the final book, hand-worked for a long and a short, the haircut at 0 and 1, the taker fee, earlier steps and accounts unchanged, and training's default (S2-16); `step_valuation: liquidation`: every step valued against the book, hand-worked, the same episode total, reset between episodes |
@@ -173,7 +173,7 @@ Counts re-measured with `--collect-only`.
 | `test_dev_env.py` | 6 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): every package under `packages/` is installed, all editable in one pip call with the lock file, the lock file's torch line left out, the CPU and CUDA torch builds, and pip's cache off with git checking out LF |
 | `test_pins.py` | 6 | Each pin has one value (CONTRIBUTING §3): torch read from `requirements-lock.txt` by the workflows and `tools/` (and the same in the Docker image), ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
 | `test_jax_shards.py` | 2 | The `jax-port` CI job runs the JAX suite in shards (`tools/jax_test_shards.py`): every test file is in exactly one shard, and the workflow's matrix is the shards |
-| **unit total** | **2,222** | |
+| **unit total** | **2,227** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -200,7 +200,7 @@ Counts re-measured with `--collect-only`.
 
 ```mermaid
 mindmap
-  root((2,360 tests))
+  root((2,367 tests))
     Simulator
       orderbook 88
         the demo scripts as tests, a shadow model
@@ -250,7 +250,7 @@ mindmap
         modify and cancel aimed by slot
       env lifecycle 68
         bare env tradable
-        truncation on max_step, or on a drawn horizon
+        termination on max_step, or on a drawn horizon
         seeded episodes, bankruptcy
         margin, liquidation in the book, ADL
       market variety 20
