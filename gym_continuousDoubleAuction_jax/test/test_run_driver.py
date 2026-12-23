@@ -24,7 +24,7 @@ from gym_continuousDoubleAuction_jax.envs import continuousDoubleAuction_env as 
 from gym_continuousDoubleAuction_jax.envs.account import money
 from gym_continuousDoubleAuction_jax.train import cli, evaluate, ppo, progress, rollout, trainer
 from gym_continuousDoubleAuction_jax.train import train as tr
-from gym_continuousDoubleAuction_jax.train.callbk import activity, nav_audit
+from gym_continuousDoubleAuction_jax.train.callbk import activity, capacity, nav_audit
 from gym_continuousDoubleAuction_jax.train.callbk import league as jl
 from gym_continuousDoubleAuction_jax.train.model import model_handler as mh
 
@@ -372,6 +372,8 @@ def test_a_run_writes_progress_checkpoints_and_trains(run):
     assert [r["training_iteration"] for r in rows] == [1, 2, 3]
     assert [r["env_steps"] for r in rows] == [64, 128, 192]
     assert all(r[nav_audit.NAV_VIOLATIONS_METRIC] == 0 for r in rows)
+    # nothing dropped for lack of room in the book, the batch queue or the tape (#521)
+    assert all(r[k] == 0 for r in rows for k in capacity.METRICS)
     assert set(rows[-1]["vf_explained_var"]) == {"policy_0", "policy_1"}
     assert result["training_iteration"] == 3
     # chkpt_freq 2 saves iteration 2, and the run's end saves 3 (a final checkpoint when the last is not on the cadence)
@@ -652,3 +654,31 @@ def test_staggered_environments_give_the_league_an_assessment_every_iteration(
     league is assessed on every iteration from the third on."""
     assert _assessed(tmp_path / "lockstep", monkeypatch, False) == [2, 4, 6, 8]
     assert _assessed(tmp_path / "staggered", monkeypatch, True) == [3, 4, 5, 6, 7, 8]
+
+
+# --- the capacity guard (issue #521) ---------------------------------------------------------------
+
+
+def test_a_drop_for_lack_of_room_stops_a_strict_run_and_only_warns_otherwise(
+    tmp_path, monkeypatch, caplog
+):
+    monkeypatch.setattr(capacity, "counts", lambda traj: jnp.asarray([3, 0, 1]))
+    with pytest.raises(capacity.CapacityError, match="iteration 1"):
+        tr.train(_cfg(tmp_path / "s", num_iters=2, strict_nav_check=True))
+    with caplog.at_level(logging.WARNING, logger="gym_continuousDoubleAuction_jax"):
+        out = tr.train(_cfg(tmp_path / "w", num_iters=2, strict_nav_check=False))
+    record = out[3]
+    assert [record[k] for k in capacity.METRICS] == [3, 0, 1]
+    assert any("book_capacity" in r.getMessage() for r in caplog.records)
+
+
+def test_the_counts_sum_a_trajectorys_drops():
+    from typing import NamedTuple
+
+    class Traj(NamedTuple):
+        capacity: jax.Array
+
+    c = np.zeros((4, 3, 3), np.int32)
+    c[1, 0, 0], c[2, 2, 0], c[3, 1, 2] = 2, 1, 5
+    assert np.asarray(capacity.counts(Traj(jnp.asarray(c)))).tolist() == [3, 0, 5]
+    assert capacity.check(4, [0, 0, 0], strict=True) is None
