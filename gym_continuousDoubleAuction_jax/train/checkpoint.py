@@ -151,6 +151,8 @@ def config_fingerprint(num_of_agents, num_trained, n_hist, book_mode, trade_hist
 def check_config(saved: dict, current: dict) -> None:
     """Refuse a restore under a configuration that changes the shape of the problem the
     checkpoint was trained on. Raises ValueError naming each key and both values."""
+    # a checkpoint from before the size head was recorded played RLlib's Gaussian (issue #518)
+    saved = {"size_distribution": "gaussian", **saved} if "size_distribution" in current else saved
     diverged = {
         k: (saved[k], current[k]) for k in set(saved) & set(current) if saved[k] != current[k]
     }

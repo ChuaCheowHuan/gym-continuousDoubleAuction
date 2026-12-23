@@ -4,7 +4,7 @@ How the JAX package is shown to behave like gym-CDA, and what is in the suite. T
 ([parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) section 4); each phase's document says what it checked and how.
 
 ```bash
-python -m pytest gym_continuousDoubleAuction_jax/test -q      # 905 tests, about 30 minutes on CPU
+python -m pytest gym_continuousDoubleAuction_jax/test -q      # 909 tests, about 30 minutes on CPU
 python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 ```
 
@@ -25,7 +25,7 @@ python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 A test that needs a second implementation says so by importing gym-CDA's module, so the package's CI job installs gym-CDA. Tests
 that need pyarrow or matplotlib use `importorskip` or the job installs the extra (`.[plot]`).
 
-## The inventory (905 tests)
+## The inventory (909 tests)
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
@@ -42,7 +42,7 @@ that need pyarrow or matplotlib use `importorskip` or the job installs the extra
 | `test_info_helper.py`, `test_exogenous.py` | 4, 14 | the info record (a full book side's visible rejection), the background market |
 | `test_exchg_helper.py`, `test_batch_flow.py` | 7, 14 | the step, whole episodes against gym-CDA |
 | `test_env.py` | 11 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp |
-| `test_policy.py` | 8 | the network, the action distribution and mask against an RLlib module |
+| `test_policy.py` | 12 | the network, the action distribution and mask against an RLlib module; the Beta size head against scipy, the log mapping, the size-distribution guard |
 | `test_ppo.py` | 8 | GAE, the loss, the gradients and Adam steps against RLlib's learner |
 | `test_rollout.py` | 16 | collection, per-episode GAE, the minibatch stream, the horizon as a true end |
 | `test_league.py` | 14 | promotion, eviction, the sidecar, the opponent pool |

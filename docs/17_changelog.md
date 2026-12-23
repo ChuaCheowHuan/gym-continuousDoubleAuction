@@ -5986,3 +5986,30 @@ trading, and the observation carried order flow only as per-frame sums.
   training settings all three counters stay 0 (the most orders resting on one side were 17 of 64).
 - Three tests (JAX suite 902 to 905), all failing on the previous source. Register entries 44 and 47 and the JAX logging doc say what is
   reported. Whether a trained league reaches the limit is a GPU run, which now reports it.
+
+## 211. The JAX policy's size head is a Beta with a logarithmic mapping (2026-12-23)
+
+- **What was wrong (#516).** The size head was RLlib's diagonal Gaussian, whose raw sample the env clips to `[0, 1]`.
+  - At initialisation 66% of the draws were clipped, to exactly 0 or 1.
+  - The log-probability PPO trains on was that of a number the env never sent.
+  - The entropy bonus, `log_std` plus a constant, rewarded a wider spread without bound, while a wider spread only clips more draws.
+- **What changed (#517, revised and amended; #518).**
+  - The two size outputs are a Beta on (0, 1), with `alpha` and `beta` each 1 + softplus. Sample, mode, log-probability, entropy and KL
+    are exact, and the entropy is never above 0.
+  - The policy maps the draw `u` to the fraction the env's unchanged decoding reads (`rollout.size_fraction`), so an order sends
+    `round(min x (M / min)^u)` contracts: 1 to 51 for a market order, 1 to 501 for a limit order. The batch keeps `u`.
+  - Random seats keep RLlib's uniform draw.
+  - The settings are the `jax_policy` group. `model_config(size_dist="gaussian")` is RLlib's head, which the comparisons with RLlib now ask
+    for.
+  - A checkpoint records the size distribution, and one of the other kind is refused (one without the key played the Gaussian).
+- **Not bumped.** The decision named `ACTION_LAYOUT_VERSION`. After the amendment the env's action layout and decoding are unchanged, so
+  the version stays; the checkpoint guard refuses a policy of the other kind instead.
+- **Measured** at initialisation over 512 observations, for a limit order:
+
+  | | clipped | at 1 contract | at 501 | median | 10th–90th percentile |
+  |---|---|---|---|---|---|
+  | Gaussian | 66.1% | 51.5% | 14.8% | 1 | 1–501 |
+  | Beta + log | 0% | 2.1% | 0% | 21 | 3–165 |
+
+- Four tests in `test_policy.py` (JAX suite 905 to 909), all failing on the previous source. Register entry 48. Whether trained policies
+  size better is a GPU run.

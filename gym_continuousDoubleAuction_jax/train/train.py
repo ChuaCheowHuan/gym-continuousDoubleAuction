@@ -211,7 +211,8 @@ def checkpoint_state(state, store) -> dict:
 
 def config_fingerprint(cfg: RunConfig, env, mcfg) -> dict:
     ppo_group = config_loader.group("train_config.json", "ppo")
-    return ck.config_fingerprint(
+    size = {"size_distribution": getattr(mcfg.heads, "size_dist", "gaussian")}
+    return size | ck.config_fingerprint(
         cfg.num_agents,
         cfg.num_trained_agents,
         env.cfg.state.n_hist,
