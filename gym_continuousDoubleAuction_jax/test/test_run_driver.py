@@ -478,3 +478,104 @@ def test_the_command_line_overrides_only_what_it_is_given():
         cli._parse_args([]).chkpt_freq == file.chkpt_freq
         and cli._parse_args([]).is_restore == file.is_restore
     )
+
+
+# --- market presets (issue #515) ----------------------------------------------------------------
+
+
+def test_the_default_market_preset_is_the_closed_market_and_changes_nothing():
+    from gym_continuousDoubleAuction_jax import config_loader
+
+    presets = config_loader.constants("jax_market_presets")
+    cfg = tr.RunConfig(run_id="x")
+    assert cfg.market_preset == presets["default"] == "closed" and presets["closed"] == {}
+    raw = {
+        k: v
+        for k, v in config_loader.group("train_config.json", "environment").items()
+        if k not in tr._NOT_ENV and k not in tr._LAYOUT_KEYS
+    }
+    env = cfg.env_config()
+    assert {k: env[k] for k in raw if k != "max_step"} == {
+        k: v for k, v in raw.items() if k != "max_step"
+    }
+
+
+def test_the_realistic_preset_sets_the_decided_market_and_keeps_the_rest():
+    from gym_continuousDoubleAuction_jax import config_loader
+
+    closed = tr.RunConfig(run_id="x").env_config()
+    real = tr.RunConfig(run_id="x", market_preset="realistic").env_config()
+    assert (real["initial_price_min"], real["initial_price_max"], real["tick_size"]) == (
+        1000,
+        2000,
+        1,
+    )
+    assert real["exogenous"]["enabled"] is True and real["terminal_valuation"] == "settlement"
+    # cash grows with the price (x20), so an order is the same share of an account as in the closed market
+    assert real["init_cash"] == 20 * closed["init_cash"]
+    for group in ("noise_traders", "informed_traders", "market_makers"):
+        assert real["exogenous"][group]["cash"] == 20 * closed["exogenous"][group]["cash"]
+        # a key the preset does not name keeps its value (the merge is deep)
+        assert real["exogenous"][group]["count"] == closed["exogenous"][group]["count"]
+    assert real["exogenous"]["fundamental"] == closed["exogenous"]["fundamental"]
+    # nothing else moves, and the preset changes no layout key (the observation keeps its shape)
+    changed = {k for k in closed if closed[k] != real[k]}
+    assert changed == {
+        "initial_price_min",
+        "initial_price_max",
+        "init_cash",
+        "terminal_valuation",
+        "exogenous",
+    }
+    assert not set(config_loader.constant("jax_market_presets", "realistic")) & set(tr._LAYOUT_KEYS)
+    assert (
+        ce.continuousDoubleAuctionEnv(real).obs_dim == ce.continuousDoubleAuctionEnv(closed).obs_dim
+    )
+
+
+def test_env_overrides_win_over_the_preset_and_a_bad_preset_is_refused(monkeypatch):
+    from gym_continuousDoubleAuction_jax import config_loader
+
+    cfg = tr.RunConfig(
+        run_id="x", market_preset="realistic", env_overrides={"initial_price_min": 1500}
+    )
+    assert cfg.env_config()["initial_price_min"] == 1500
+    with pytest.raises(ValueError, match="no_such"):
+        tr.RunConfig(run_id="x", market_preset="no_such").env_config()
+    presets = dict(config_loader.constants("jax_market_presets"), bad={"n_hist": 2})
+    monkeypatch.setattr(config_loader, "constants", lambda g: presets)
+    with pytest.raises(ValueError, match="n_hist"):
+        tr.RunConfig(run_id="x", market_preset="bad").env_config()
+
+
+def test_the_command_line_selects_a_market_preset():
+    assert cli._parse_args(["--market-preset", "realistic"]).market_preset == "realistic"
+    assert cli._parse_args([]).market_preset == tr.RunConfig(run_id="x").market_preset
+
+
+def _tick_and_book(preset, n_envs=8, steps=128):
+    env = ce.continuousDoubleAuctionEnv(
+        tr.RunConfig(run_id="x", market_preset=preset, max_step=steps).env_config()
+    )
+    states, _, _ = jax.vmap(env.reset)(jax.random.split(jax.random.PRNGKey(0), n_envs))
+
+    def one(s, k):
+        ka, ks = jax.random.split(k)
+        s2, _ = env.step(s, env.sample_action(ka), ks)
+        bid = jnp.max(jnp.where(s2.book.qty[0] > 0, s2.book.price[0], -1))
+        ask = jnp.min(jnp.where(s2.book.qty[1] > 0, s2.book.price[1], 2**30))
+        return s2, (bid, ask)
+
+    run = jax.jit(jax.vmap(lambda s, k: jax.lax.scan(one, s, jax.random.split(k, steps))))
+    _, (bid, ask) = run(states, jax.random.split(jax.random.PRNGKey(1), n_envs))
+    bid, ask = np.asarray(bid), np.asarray(ask)
+    two = (bid > 0) & (ask < 2**30)
+    tick_share = 2.0 / (bid + ask)[two]  # one tick (tick_size 1) as a share of the mid
+    return float(np.median(tick_share)), float(tick_share.max()), float(two.mean())
+
+
+def test_the_realistic_market_has_a_fine_tick_and_a_two_sided_book_and_the_closed_one_does_not():
+    median, worst, two_sided = _tick_and_book("realistic")
+    assert worst < 0.001 and two_sided > 0.9  # every quoted mid: one tick under 0.1% of the price
+    median_closed, _, _ = _tick_and_book("closed")
+    assert median_closed > 0.005  # the closed market's tick is about 1% of the price
