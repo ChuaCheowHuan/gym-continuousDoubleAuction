@@ -79,10 +79,13 @@ def test_replaying_the_stored_actions_through_the_env_gives_the_stored_rewards_a
     seen_done = 0
     for t in range(T):
         _, k_step, _ = jax.random.split(keys[t], 3)
-        a = traj.actions
+        # what the env was sent: a Beta seat's stored draw becomes the env's fraction (issue #518)
+        a = rollout.env_actions(
+            env.cfg.action, mcfg.heads, {n: v[t] for n, v in traj.actions.items()}, traj.module[t]
+        )
         action = xh.Action(
             *(
-                jnp.asarray(a[n][t])
+                jnp.asarray(a[n])
                 for n in ("category", "size", "price", "price_offset", "order_slot")
             )
         )
