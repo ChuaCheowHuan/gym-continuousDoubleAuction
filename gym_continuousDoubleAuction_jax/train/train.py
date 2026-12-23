@@ -28,7 +28,7 @@ from ..envs.account import money
 from ..envs.continuousDoubleAuction_env import continuousDoubleAuctionEnv
 from . import checkpoint as ck
 from . import ppo, trainer
-from .callbk import activity, capacity, nav_audit
+from .callbk import activity, capacity, league_eval, nav_audit
 from .callbk import league as jl
 from .model import model_handler as mh
 from .policy.policy_handler import trainable_policy_ids
@@ -291,6 +291,15 @@ def train(cfg: RunConfig):
         return state, league, store, {}
     n_steps = trainer.rollout_length(cfg.train_batch_size, cfg.num_envs)
     n_slots = league.max_champions
+    # the head-to-head gate and the payoff matrix and Elo (issue #509): their own episodes, seeded
+    # apart from training's
+    lc = config_loader.constants("jax_league")
+    evaluator = league_eval.Evaluator(env, mcfg)
+    eval_key = jax.random.PRNGKey(1_000_003 + (0 if cfg.seed is None else int(cfg.seed)))
+
+    def champions_now():
+        held = [(s, c) for s, c in enumerate(store.slots) if c is not None]
+        return [cfg.num_trained_agents + s for s, _ in held], [c for _, c in held]
 
     @jax.jit
     def step_fn(s, tally, index, prob):
@@ -336,12 +345,23 @@ def train(cfg: RunConfig):
             ended, activity.module_ids(cfg.num_trained_agents, n_seats, slots)
         )
         returns, env_results = activity.league_inputs(stats, league.available_modules)
+        k_gate, k_payoff = jax.random.split(jax.random.fold_in(eval_key, iteration))
+        stack = trainer.stack_params(state.modules, state.frozen)
+        codes = champions_now()[0]
+
+        def gate(candidate, stack=stack, codes=codes, key=k_gate):
+            return league_eval.gate(
+                evaluator, stack, int(candidate.split("_")[-1]), codes, key,
+                int(lc["gate_episodes"]), float(lc["gate_margin"]),
+            )  # fmt: skip
+
         assessment = league.assess(
             store,
             lambda m, modules=state.modules: modules[int(m.split("_")[-1])].params,
             returns,
             env_results,
             iteration,
+            gate=gate,
         )
         if assessment is not None and assessment.promoted:
             state = state._replace(frozen=store.stack())
@@ -350,6 +370,17 @@ def train(cfg: RunConfig):
         )
         dropped = [int(v) for v in dropped]
         result.update(zip(capacity.METRICS, dropped))  # issue #521
+        codes, ids = champions_now()
+        every = int(lc["payoff_every"])
+        if every and iteration % every == 0 and len(ids) >= 2:
+            matrix = league_eval.payoff(
+                evaluator, trainer.stack_params(state.modules, state.frozen), codes, ids, k_payoff,
+                int(lc["payoff_episodes"]),
+            )  # fmt: skip
+            result["league_payoff"] = matrix
+            result["league_elo"] = league_eval.elo(
+                matrix, ids, float(lc["elo_k"]), float(lc["elo_start"])
+            )
         logger.info(
             format_iteration(
                 iteration,
