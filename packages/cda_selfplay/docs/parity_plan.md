@@ -92,7 +92,7 @@ Each phase ends with its differential tests passing (section 4) before the next 
 | 7g-i. The instruments that read arrays | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
 | 7g-ii. The exchange's record, the census over it, known truth | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
 | 7h-i. The K1 training check | **Done 2026-12-23** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7h-ii. Stage 2 | Not started |
+| 7h-ii. Stage 2 | **Done 2026-12-23** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
 
 ## 7. What the plan does not promise
 

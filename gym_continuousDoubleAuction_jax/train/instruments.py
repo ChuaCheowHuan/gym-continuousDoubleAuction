@@ -320,6 +320,12 @@ class Episode(NamedTuple):
     active: np.ndarray  # [..., S]
     cap: np.ndarray  # [..., S] each seat's position cap
     rec: object
+    quality: np.ndarray = (
+        None  # [..., L] each agent's signal quality (`signals.NONE`, `LOW`, `HIGH`)
+    )
+    maker_fee: np.ndarray = (
+        None  # [..., S] each seat's maker fee per contract at the opening price, in price units
+    )
 
 
 def snapshot(cfg, state) -> Episode:
@@ -351,6 +357,10 @@ def snapshot(cfg, state) -> Episode:
         target = tr.target if tr is not None else jnp.zeros(L, jnp.int32)
         has = tr.has_target if tr is not None else jnp.zeros(L, bool)
         active = res.active if res.active is not None else jnp.ones(S, bool)
+        ranged = {} if res.ep is None else res.ep.values  # this episode's drawn settings
+        maker_bps = ranged.get("maker_fee_bps", cfg.maker_fee_bps)
+        mult = jnp.ones(S) if res.ep is None else res.ep.seat_fee_mult
+        maker_fee = jnp.float64(cfg.initial_price_min) * maker_bps * mult / 1e4
         return Episode(
             cash,
             s.accs.fees_paid[:S] / money.UNIT,
@@ -363,6 +373,8 @@ def snapshot(cfg, state) -> Episode:
             active,
             cap,
             res.rec,
+            res.quality,
+            maker_fee,
         )
 
     batched = jnp.ndim(state.t_step) > 0

@@ -38,7 +38,7 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 7g-i. The instruments that read arrays | done ([phase7.md](docs/phase7.md)) |
 | 7g-ii. The exchange's record, the census over it, known truth | done ([phase7.md](docs/phase7.md)) |
 | 7h-i. The K1 training check | done ([phase7.md](docs/phase7.md)) |
-| 7h-ii. Stage 2 | not started |
+| 7h-ii. Stage 2 | done ([phase7.md](docs/phase7.md)) |
 
 Every place this package differs from gym-CDA is in [docs/parity_divergences.md](docs/parity_divergences.md).
 

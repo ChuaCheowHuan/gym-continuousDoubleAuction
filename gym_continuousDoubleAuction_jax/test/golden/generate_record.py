@@ -22,6 +22,7 @@ from cda_selfplay import config as cfgmod  # noqa: E402
 from cda_selfplay import instruments as ins  # noqa: E402
 from cda_selfplay import known_truth as kt  # noqa: E402
 from cda_selfplay import market as mk  # noqa: E402
+from cda_selfplay import stage2 as s2  # noqa: E402
 
 hexf = gr.hexf
 
@@ -29,6 +30,15 @@ hexf = gr.hexf
 def num(x):
     x = float(x)
     return "nan" if np.isnan(x) else ("inf" if np.isinf(x) else x)
+
+
+def plain(x):
+    """A result as JSON: nan as the string "nan"."""
+    if isinstance(x, dict):
+        return {k: plain(v) for k, v in x.items()}
+    if isinstance(x, (bool, int, str)) or x is None:
+        return x
+    return num(x)
 
 
 def run_record(setting, seed, steps=40):
@@ -78,6 +88,28 @@ def run_record(setting, seed, steps=40):
         "trade_floor": [num(rate), bool(ok)],
         "rule_alarm": [bool(ins.rule_pnl_alarm(att, i)) for i in range(S)],
     }  # fmt: skip
+    # Stage 2's measures of the episode: the strict census cells, the target metrics, the share of markets (here one) with each cell, and the inputs they use
+    cells = s2.strict_cells(state, cfg, cen)
+    one = jax.tree.map(lambda x: np.asarray(x)[None], state)
+    pres = s2.presence(one, cfg, cells[None])
+    comp, cost = s2._target_metrics(state, cfg)
+    fee = (
+        cfg.start_price
+        * np.asarray(state.ep.maker_fee_bps)[..., None]
+        * np.asarray(state.ep.fee_mult)
+        / 1e4
+    )
+    out["stage2"] = {
+        "cells": [int(c) for c in np.asarray(cells)], "completion": num(comp), "cost": num(cost), "presence": {k: num(v) for k, v in pres.items()},
+        "quality": [int(q) for q in np.asarray(state.quality)], "maker_fee": hexf(fee),
+    }  # fmt: skip
+    # `final_eval` on this one episode (as a batch of one): the evaluation is replaced by the recorded final state
+    real_evaluate = s2.ppo.evaluate
+    s2.ppo.evaluate = lambda *a, **k: one
+    try:
+        out["stage2"]["final"] = plain(s2.final_eval(cfg, None, None, jax.random.PRNGKey(0), 1))
+    finally:
+        s2.ppo.evaluate = real_evaluate
     return out
 
 

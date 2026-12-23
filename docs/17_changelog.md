@@ -5898,3 +5898,8 @@ trading, and the observation carried order flow only as per-frame sums.
 - `research.told` (seat 0 told the value at every reset), `train/research_ppo.py` (the research PPO settings over the trainer's `PPOConfig`; group `jax_research_ppo`) and `train/k1.py` (`k1_check`, `k1_verdict`, `play_trained`, a command line).
 - Tested end to end for two iterations and by hand; whether the trained seat passes is a GPU run. Divergence register entry 66. The Stage 2 runner is 7h-ii.
 
+
+## 206. The JAX port, Phase 7h-ii: the Stage 2 runner (2026-12-23)
+
+- `train/stage2.py`: the frozen plan and curriculum (group `jax_stage2`), the Stage 2 market of each phase, one shared network in every learning seat on the Phase 5 rollout and update, resumable seeds (npz and JSON checkpoints), the evaluation (greedy, random share zero), the strict census cells, `final_measures`, the random baseline, `judge`, and a command line.
+- Checked against recorded `cda_selfplay` episodes (the strict cells, target metrics, presence and the whole of `final_eval`) and a fixture of judged results; the schedule and the checkpoints with the training stubbed; one small seed through the real trainer. The evaluation's first version read the auto-reset state of a finished episode: a test of the episode's length caught it. Divergence register entry 67. Whether the population passes Stage 2 is a GPU run.
