@@ -126,8 +126,8 @@ The consolidated directory roles are:
 - `packages/`: `cda_selfplay`, the JAX simulator, with its tests and documentation. The RLlib
   extension packages (`cda_jepa`, `cda_cbp`, `cda_disco_rl`) and the RSI judge and runner (`cda_rsi`)
   were removed on 2026-12-21; they stay in the git history.
-- `.worktree/`: the workspace folder for the independent local linked worktrees `wt-option-b` and
-  `wt-stage0`, and the link `.worktree/runs` to `runs/archive` that keeps the frozen runners' relative
+- `.worktree/`: the workspace folder for the independent local linked worktree `wt-option-b`
+  and the link `.worktree/runs` to `runs/archive` that keeps the frozen runners' relative
   run paths working. Stage 1c reproduction uses `.worktree/wt-option-b` at
   `73f7cfeb2f067088ddbcea0656f3a860ddcc414f`.
 - `.ruff_cache/`: generated lint cache; the checkout also retains its `.venv`.
