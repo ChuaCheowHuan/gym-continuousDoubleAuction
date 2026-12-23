@@ -149,7 +149,7 @@ Counts re-measured with `--collect-only`.
 | `test_orderbook_and_league_fixes.py` | 27 | Several orders per level, default replace-in-place, escrow and clearing modes (#122); and `promotion_reference` (#124) |
 | `test_batch_clearing_hardening.py` | 6 | Batch clearing checks its volume without an `assert`, `settle_batch` refuses before booking, and a fresh book has no unaffordable batch (#247) |
 | `test_market_and_accounting_hardening.py` | 6 | One definition of a market price, mark-to-market through the profit rule, one agent lookup and one pooling definition (#247, #248) |
-| `test_config_and_env_hardening.py` | 11 | Defaults read when the object is built, `TrainConfig`'s cached `flat_view`, and env reset forwarding `options` (#247, #248) |
+| `test_config_and_env_hardening.py` | 12 | Defaults read when the object is built, `TrainConfig`'s cached `flat_view`, and env reset forwarding `options` (#247, #248); `initial_margin` accepted only at 1.0 (#512) |
 | `test_info_and_reference_cache.py` | 30 | `_plain`'s fast path, and the reference price cached per snapshot (#248) |
 | `test_run_logging_records.py` | 4 | An earlier `ray_log_encoding` run no longer leaves `propagate=False` (#238) |
 | `test_episode_record_cap.py` | 5 | The byte cap never deletes the newest episode file, and warns once (#246) |
@@ -173,7 +173,7 @@ Counts re-measured with `--collect-only`.
 | `test_dev_env.py` | 6 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): every package under `packages/` is installed, all editable in one pip call with the lock file, the lock file's torch line left out, the CPU and CUDA torch builds, and pip's cache off with git checking out LF |
 | `test_pins.py` | 6 | Each pin has one value (CONTRIBUTING §3): torch read from `requirements-lock.txt` by the workflows and `tools/` (and the same in the Docker image), ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
 | `test_jax_shards.py` | 3 | The `jax-port` CI job runs the JAX suite in shards (`tools/jax_test_shards.py`): every test file is in exactly one shard, and the workflow's matrix is the shards; four shards balanced by measured time, the runners in their own (#526) |
-| **unit total** | **2,228** | |
+| **unit total** | **2,229** | |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -200,7 +200,7 @@ Counts re-measured with `--collect-only`.
 
 ```mermaid
 mindmap
-  root((2,368 tests))
+  root((2,369 tests))
     Simulator
       orderbook 88
         the demo scripts as tests, a shadow model

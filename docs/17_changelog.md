@@ -6050,3 +6050,26 @@ trading, and the observation carried order flow only as per-frame sums.
 - **The workflow.** The matrix in `.github/workflows/tests.yml` becomes `[core, train, research, runners]`. An agent's token cannot push
   that file, so the owner applies it (the PR gives the line); until then `test_jax_shards` fails on purpose, because the matrix must be
   the shards. One new test (unit suite 2,227 to 2,228), failing on the previous source.
+
+## 214. The JAX ledger takes an initial margin: leverage, exact to the unit (2026-12-24)
+
+- **What was wrong (#510).** Every account was fully funded. An opening order escrowed its whole notional, so a long could never breach
+  `maintenance_margin`, and a short needed a 54% rise. Measured under random play at the training settings, nobody was ever liquidated, so
+  the margin engine was untested by play.
+- **What changed (#511 option A, #512).**
+  - **The key:** `initial_margin`, in `env_defaults.json` and `train_config.json`, default 1.0. Below 1.0 the JAX exchange posts that
+    share of a position's notional (and a resting order's) and lends the rest.
+  - **The ledger:** the borrowed part is `(1 - initial_margin) x cost_basis`. `money.borrowed` computes it exactly: the margin is held in
+    even money units, and every notional is a multiple of half a unit, so no account state is added. A position's value to its holder is
+    its fully funded value less the borrowed part.
+  - **Cash:** fills, escrows, releases, cancels, self-trades and the batch rebase move the posted part, and fees stay on the whole
+    notional.
+  - **The cash check** approves against the margin on the opening part. Cover losses and the closing escrow count the borrowed part.
+  - **Valuation:** the terminal valuation adds the borrowed part back to recover the mark.
+  - **Who:** the background traders stay fully funded. gym-CDA accepts the key only at 1.0.
+- **Unchanged at 1.0.** The borrowed part is 0 and every formula is the one it was: field for field on random fills, and through every
+  parity test against gym-CDA.
+- **Measured** over 32 environments x 200 steps of random play, 4 agents, maintenance margin 0.05: 0 liquidations at `initial_margin` 1.0
+  and 0.5, 0.16 per 1,000 agent-steps at 0.1, and NAV plus fees equal to the starting cash to the unit on every step in all three.
+- Fourteen JAX tests (suite 915 to 929) and one gym-CDA test (unit 2,228 to 2,229), all failing on the previous source. Register entry 68,
+  `docs/04` section 8, `docs/18` section 3.0.3. Training with leverage is a GPU run.
