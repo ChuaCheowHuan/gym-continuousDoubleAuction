@@ -24,7 +24,9 @@ All four groups are in `config/tunable_constants.json` and described in gym-CDA'
   with it. A limit remainder that finds its side full is dropped and counted in the book's `overflow` (entry 47).
 - `jax_ppo`: `clip_param`, `vf_clip_param`, `vf_loss_coeff`, `use_kl_loss`, `kl_coeff`, `kl_target`, `adv_std_floor`, `minibatch_size`,
   `adam_eps`, `grad_clip`. Equal to RLlib's `PPOConfig` defaults, which gym-CDA leaves unset.
-- `jax_train.num_envs` (64): environments per iteration; each runs `ceil(train_batch_size / num_envs)` steps.
+- `jax_train.num_envs` (64): environments per iteration; each runs `ceil(train_batch_size / num_envs)` steps. `train_batch_size` is
+  `num_episodes_per_iter` episodes of the expected length, as gym-CDA's: `max_step`, or under a random horizon the mean of
+  `[max_step_min, max_step_max]` (issue #522).
 
 Adding a key follows the same rule as in gym-CDA: it goes in the file, is read through the loader, and is mentioned in
 `docs/18_configuration.md` (a test fails otherwise).
