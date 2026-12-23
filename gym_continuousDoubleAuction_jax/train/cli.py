@@ -15,6 +15,7 @@ def _parse_args(argv=None) -> RunConfig:
     p.add_argument("--trained-agents", type=int, dest="num_trained_agents")
     p.add_argument("--iters", type=int, dest="num_iters")
     p.add_argument("--num-envs", type=int, dest="num_envs")
+    p.add_argument("--market-preset", dest="market_preset")
     p.add_argument("--max-step", type=int, dest="max_step")
     p.add_argument("--episodes-per-iter", type=int, dest="num_episodes_per_iter")
     p.add_argument("--chkpt-freq", type=int, dest="chkpt_freq")
