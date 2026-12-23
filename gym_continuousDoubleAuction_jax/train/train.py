@@ -48,6 +48,28 @@ _LAYOUT_KEYS = (
 )  # fmt: skip
 
 
+def _merge(base: Dict[str, Any], over: Dict[str, Any]) -> Dict[str, Any]:
+    """`base` with `over` merged in, a nested group key by key (so a preset can set one trader's cash)."""
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def market_preset(name: str) -> Dict[str, Any]:
+    """The keys of the named market in `config/tunable_constants.json` `jax_market_presets` (issue #515).
+    A preset that names a layout key is refused: every preset keeps the observation and action layout."""
+    presets = {
+        k: v for k, v in config_loader.constants("jax_market_presets").items() if k != "default"
+    }
+    if name not in presets:
+        raise ValueError(f"unknown market preset {name!r}; the presets are {sorted(presets)}")
+    layout = sorted(set(presets[name]) & set(_LAYOUT_KEYS + _NOT_ENV))
+    if layout:
+        raise ValueError(f"market preset {name!r} sets {layout}, which no preset may change")
+    return presets[name]
+
+
 def generate_run_id() -> str:
     return time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
 
@@ -72,6 +94,7 @@ class RunConfig:
     seed: Optional[int] = None
     strict_nav_check: bool = None
     num_envs: int = None
+    market_preset: str = None
     env_overrides: Dict[str, Any] = field(default_factory=dict)
     ppo_overrides: Dict[str, Any] = field(default_factory=dict)
     league_overrides: Dict[str, Any] = field(default_factory=dict)
@@ -99,6 +122,8 @@ class RunConfig:
                 setattr(self, name, source[name])
         if self.num_envs is None:
             self.num_envs = trainer.num_envs()
+        if self.market_preset is None:
+            self.market_preset = config_loader.constant("jax_market_presets", "default")
         if self.run_id is None:
             self.run_id = generate_run_id()
 
@@ -131,9 +156,10 @@ class RunConfig:
                         f"environment.{key} in train_config.json differs from env_defaults.json; the JAX "
                         "exchange reads it from env_defaults.json (set both to the same value)"
                     )
+        env = _merge(env, market_preset(self.market_preset))
         env["num_of_agents"] = self.num_agents
         env["max_step"] = self.max_step
-        env.update(self.env_overrides)
+        env.update(self.env_overrides)  # a run's own override replaces a whole group, as before
         return env
 
 
