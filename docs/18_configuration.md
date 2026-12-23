@@ -588,6 +588,14 @@ decay are the `ppo` and `optimizer` groups of `train_config.json`, read as gym-C
 how many environments it steps side by side. An iteration still collects `train_batch_size` environment steps, so
 each environment runs `ceil(train_batch_size / num_envs)` of them. See `gym_continuousDoubleAuction_jax/docs/phase5.md`.
 
+**JAX market presets** (`jax_market_presets`: `default`, default `closed`; one group per preset). Read only by
+`gym_continuousDoubleAuction_jax/train/train.py` (`RunConfig.market_preset`, `--market-preset`). A preset is a set of
+`environment` keys merged, key by key, over `train_config.json` before a run's own `env_overrides`; one that names a
+layout key is refused, so every preset has the same observation and action layout. `closed` (empty) is today's market.
+`realistic` opens at 1,000-2,000 at tick 1 (one tick is 0.05-0.1% of the price), turns the background market on with
+settlement at the fundamental ([31](31_exogenous_market.md)), and multiplies every cash by 20 so an order is the same
+share of an account (issue #515). gym-CDA does not read the group.
+
 **JAX research layer** (`jax_research`: `value_step_sd`, `jump_prob`, `jump_sd`, `regime_switch_prob`,
 `regime_high_mult`). Read only by `gym_continuousDoubleAuction_jax/envs/research/value.py`, the hidden value of
 the research layer (Phase 7, off by default, so gym-CDA's behavior is unchanged whatever is set): a random walk in

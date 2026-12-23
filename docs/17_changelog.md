@@ -5903,3 +5903,20 @@ trading, and the observation carried order flow only as per-frame sums.
 
 - `train/stage2.py`: the frozen plan and curriculum (group `jax_stage2`), the Stage 2 market of each phase, one shared network in every learning seat on the Phase 5 rollout and update, resumable seeds (npz and JSON checkpoints), the evaluation (greedy, random share zero), the strict census cells, `final_measures`, the random baseline, `judge`, and a command line.
 - Checked against recorded `cda_selfplay` episodes (the strict cells, target metrics, presence and the whole of `final_eval`) and a fixture of judged results; the schedule and the checkpoints with the training stubbed; one small seed through the real trainer. The evaluation's first version read the auto-reset state of a finished episode: a test of the episode's length caught it. Divergence register entry 67. Whether the population passes Stage 2 is a GPU run.
+
+## 207. The JAX trainer's market presets: a realistic market beside the closed one (2026-12-23)
+
+- `config/tunable_constants.json` `jax_market_presets`: named markets for the JAX trainer, merged key by key over
+  `train_config.json`'s `environment` group before a run's `env_overrides`, never naming a layout key.
+  `closed` (empty) is today's market and stays the default, because `config/` is shared with gym-CDA and the parity
+  tests. `realistic` is the market decided on #514: opening prices 1,000-2,000 at tick 1, the background market on
+  with settlement at the fundamental, every cash 20x. Selected by `RunConfig.market_preset` or `--market-preset`.
+- The decision also named `mkt_max_size`, `position_scale` and `k_rows` for rescaling. They are layout keys, which the
+  JAX exchange reads from `env_defaults.json` only (register entry 53), so the preset scales cash with the price
+  instead: an order of a given size is about the same share of an account as before, and the layout is unchanged.
+- Measured over 32 environments x 512 steps of random play, closed then realistic: one tick 1.15% then 0.072% of the
+  mid (median); the book two-sided on 91.6% then 98.4% of steps; median spread 4 then 3 ticks; median move per step
+  1.80% then 0.12%; prices ending 0.48-6.2x then 0.99-1.05x their opening; no book overflow, dropped print,
+  liquidation or bankruptcy in either.
+- Five tests in `test_run_driver.py` (JAX suite 893 to 898), all failing on the previous source. Training on the
+  preset is a GPU run. Issue #515 (parent #513); docs/15 S3-4 stays open, for the default market.
