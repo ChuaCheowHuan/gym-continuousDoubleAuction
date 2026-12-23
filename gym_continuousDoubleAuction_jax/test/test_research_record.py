@@ -21,6 +21,7 @@ from gym_continuousDoubleAuction_jax.envs.exchg import exchg_helper as xh
 from gym_continuousDoubleAuction_jax.envs.research import action as ra
 from gym_continuousDoubleAuction_jax.envs.research import overlay as ro
 from gym_continuousDoubleAuction_jax.train import instruments as ins
+from gym_continuousDoubleAuction_jax.train import stage2
 
 FIXTURE = json.loads(
     (Path(__file__).resolve().parent / "golden" / "research_record.json").read_text()
@@ -53,7 +54,7 @@ def _env(case):
     config = {
         "num_of_agents": 3, "init_cash": 1_000_000, "max_step": 40, "max_step_min": 40, "max_step_max": 40,
         "initial_price_min": 1000, "initial_price_max": 1000, "maker_fee_bps": 40, "taker_fee_bps": 80,
-        "research": {"action": {}, "need": {}, "seats": seats, "value": {}, "instruments": {}, "ranges": case["ranges"]},
+        "research": {"action": {}, "need": {}, "seats": seats, "value": {}, "signals": {}, "instruments": {}, "ranges": case["ranges"]},
     }  # fmt: skip
     return continuousDoubleAuctionEnv(config)
 
@@ -162,6 +163,78 @@ def test_the_record_and_the_instruments_match_the_research_market_on_recorded_ep
         ins.OTHER,
         ins.SAT_OUT,
     }  # the recorded episodes have a seat in each of these cells
+
+
+def _nan_all(x):
+    if isinstance(x, dict):
+        return {k: _nan_all(v) for k, v in x.items()}
+    return float("nan") if x == "nan" else x
+
+
+def _same(got, want, where, path=""):
+    """A result of `final_measures` against the research market's `final_eval`: the same keys, booleans equal, numbers close."""
+    assert set(got) == set(want), (where, path)
+    for k, w in want.items():
+        g = got[k]
+        if isinstance(w, dict):
+            _same(g, w, where, f"{path}/{k}")
+        elif isinstance(w, bool):
+            assert bool(g) == w, (where, path, k)
+        else:
+            np.testing.assert_allclose(
+                g, w, rtol=2e-3, atol=2e-3, equal_nan=True, err_msg=f"{where} {path}/{k}"
+            )
+
+
+def test_stage_2_measures_match_the_research_market_on_recorded_episodes(replayed):
+    """The strict census cells, the target metrics, the presence shares and the inputs they read (each agent's quality, each seat's maker fee) of every recorded episode."""
+    strict_differs = 0
+    for case, env, state in replayed:
+        ep = ins.snapshot(env.cfg, state)
+        n, want, where = len(ep.has_target), case["stage2"], (case["config"], case["ranges"])
+        assert ep.quality.tolist() == want["quality"], where
+        np.testing.assert_allclose(
+            ep.maker_fee, _hex(want["maker_fee"]), rtol=1e-6, err_msg=str(where)
+        )
+        cen = ins.census(ep, n)
+        cells = stage2.strict_cells(ep, cen)
+        assert cells.tolist() == want["cells"], where
+        strict_differs += int((cells != cen.cell).sum())
+        completion, cost = stage2.target_metrics(ep, cen, n)
+        np.testing.assert_allclose(
+            [completion, cost],
+            _num([want["completion"], want["cost"]]),
+            rtol=2e-4,
+            atol=1e-3,
+            equal_nan=True,
+            err_msg=str(where),
+        )
+        batch = ins.Episode(
+            *[None if x is None else jax.tree_util.tree_map(lambda a: a[None], x) for x in ep]
+        )
+        pres = stage2.presence(batch, n, cells[None])
+        _same(stage2.final_measures(batch, n), _nan_all(want["final"]), str(where))
+        np.testing.assert_allclose(
+            list(pres.values()),
+            _num(list(want["presence"].values())),
+            equal_nan=True,
+            err_msg=str(where),
+        )
+    assert (
+        strict_differs
+    )  # a seat that met the loose maker rule is not one under the plan's, in some recorded episode
+
+
+def test_final_measures_take_the_median_of_the_facts_over_the_markets(replayed, monkeypatch):
+    _, env, state = replayed[0]
+    ep = ins.snapshot(env.cfg, state)
+    n = len(ep.has_target)
+    three = jax.tree_util.tree_map(lambda x: np.stack([np.asarray(x)] * 3), ep)
+    kurtosis = iter([1.0, 1.0, 10.0])  # the median is 1, the mean 4
+    real = ins.market_facts
+    monkeypatch.setattr(ins, "market_facts", lambda e: {**real(e), "kurtosis": next(kurtosis)})
+    got = stage2.final_measures(three, n)
+    assert got["facts_median"]["kurtosis"] == 1.0
 
 
 def test_the_record_needs_the_action_overlay_and_takes_no_settings():
