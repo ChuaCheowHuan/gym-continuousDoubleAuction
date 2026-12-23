@@ -4,7 +4,7 @@ How the JAX package is shown to behave like gym-CDA, and what is in the suite. T
 ([parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) section 4); each phase's document says what it checked and how.
 
 ```bash
-python -m pytest gym_continuousDoubleAuction_jax/test -q      # 899 tests, about 30 minutes on CPU
+python -m pytest gym_continuousDoubleAuction_jax/test -q      # 902 tests, about 30 minutes on CPU
 python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 ```
 
@@ -25,7 +25,7 @@ python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 A test that needs a second implementation says so by importing gym-CDA's module, so the package's CI job installs gym-CDA. Tests
 that need pyarrow or matplotlib use `importorskip` or the job installs the extra (`.[plot]`).
 
-## The inventory (899 tests)
+## The inventory (902 tests)
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
@@ -48,7 +48,7 @@ that need pyarrow or matplotlib use `importorskip` or the job installs the extra
 | `test_league.py` | 14 | promotion, eviction, the sidecar, the opponent pool |
 | `test_checkpoint.py` | 7 | saves, retention, restore checks, the layout stamp |
 | `test_episode_record.py` | 7 | the recorder against gym-CDA's Parquet output |
-| `test_run_driver.py` | 22 | statistics, the NAV audit, the run loop, restore, evaluation, the CLI, the market presets |
+| `test_run_driver.py` | 25 | statistics, the NAV audit, the run loop, restore, evaluation, the CLI, the market presets, the staggered start |
 | `test_visualize.py` | 5 | every chart from a JAX run's own files |
 | `test_probe.py` | 8 | the probe against gym-CDA's |
 | `test_instruments.py` | 9 | the research instruments that read arrays (7g-i): stylized facts and their bands, ridge probes, lean-move and position gap, plasticity monitors and alarms, the census pass and attribution alarms, against `cda_selfplay.instruments` on recorded inputs (`golden/instruments.json`), and by hand |

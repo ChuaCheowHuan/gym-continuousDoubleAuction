@@ -5942,3 +5942,25 @@ trading, and the observation carried order flow only as per-frame sums.
   stayed false at the horizon; `test_exchg_helper`'s step-by-step comparison with gym-CDA caught it.
 - **Not comparable.** Checkpoints and results trained before this change learned a different last-step target. The effect on training is a
   GPU run.
+
+## 209. The JAX trainer staggers its environments at the start (2026-12-23)
+
+- **What was wrong (#501).** The run driver reset all `num_envs` environments together. With a fixed horizon they ended their episodes on
+  the same iteration, every `num_envs / num_episodes_per_iter` iterations: 16 at the defaults. `League.assess` had results on one
+  iteration in 16, and each update saw one stretch of an episode (openings, then middles, then ends).
+- **What changed (#502 option A, #503).** `trainer.stagger` sets each environment's step clock to a random point of `[0, its horizon)`.
+  The run driver's `build` applies it when `jax_train.stagger_start` is on (the default). Both a fresh run and a restore go through
+  `build`, and environment states are not checkpointed, so a restore is staggered too.
+- **A clock, not played steps.** The decision described a burn-in of played steps. Advancing the clock ends the first episode at the same
+  point without playing, trading or valuing anything. So there is nothing to keep out of training or the NAV audit, no compute is spent,
+  and the first episode doesn't start from positions random play built up. The first observation's `time_left` still reads the start;
+  it is right from the next step.
+- **Partial first episodes are not counted.** The episode tally (`callbk/activity.py`) carries `whole`, which says whether it has seen
+  each environment's episode from its start. A staggered environment's first, shorter episode is left out of the league's statistics.
+  So the first assessment comes one episode length into the run, as before, and from then on every iteration has one. A restore's first
+  episodes, which used to be counted from mid-episode, are left out too.
+- **Measured.** In `test_run_driver` (16-step episodes, 8 environments, 8 steps of each per iteration), the league is assessed on
+  iterations 2, 4, 6 and 8 in lockstep and on every iteration from the third on when staggered.
+- K1 and Stage 2 build their own states and are not staggered: `cda_selfplay`, their parity target, runs in lockstep. Register entry 50
+  is extended. Three tests in `test_run_driver.py` (JAX suite 899 to 902), all failing on the previous source. The effect on learning is
+  a GPU run.
