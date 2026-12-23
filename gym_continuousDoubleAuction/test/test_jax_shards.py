@@ -24,14 +24,32 @@ def test_every_jax_test_file_is_in_exactly_one_shard():
     seen = [f for s in shards.SHARDS for f in shards.files(s)]
     assert sorted(seen) == every and len(seen) == len(set(seen))
     assert all(shards.files(s) for s in shards.SHARDS)  # none is empty
-    assert all(f.rsplit("/", 1)[1].startswith("test_research_") for f in shards.files("research"))
+    name = lambda f: f.rsplit("/", 1)[1]  # noqa: E731
+    assert all(name(f).startswith("test_research_") for f in shards.files("research"))
     assert not any(
-        f.rsplit("/", 1)[1].startswith("test_research_")
-        for f in shards.files("core") + shards.files("train")
+        name(f).startswith("test_research_") for f in shards.files("core") + shards.files("train")
     )
-    assert set(shards.TRAIN) <= {
-        f.rsplit("/", 1)[1] for f in shards.files("train")
-    }  # a name in TRAIN that no file has would be a typo
+    # a name in TRAIN or RUNNERS that no file has would be a typo
+    assert set(shards.TRAIN) <= {name(f) for f in shards.files("train")}
+    assert set(shards.RUNNERS) == {name(f) for f in shards.files("runners")}
+
+
+def test_the_research_runners_have_a_shard_of_their_own():
+    """Issue #526: the K1 and Stage 2 runners, the told-value market and the instruments sat in `core` by
+    their names, and `core` and `research` each took about 25 minutes in CI (29 measured on one CPU), the
+    wait of every PR. Measured per file, a fourth shard of the runners and three of the research layer's
+    slower files brings the longest shard to about three quarters of that."""
+    shards = _shards()
+    assert shards.SHARDS == ("core", "train", "research", "runners")
+    runners = {f.rsplit("/", 1)[1] for f in shards.files("runners")}
+    assert {"test_k1.py", "test_stage2.py", "test_known_truth.py", "test_instruments.py"} <= runners
+    assert {
+        "test_research_record.py",
+        "test_research_value.py",
+        "test_research_reward.py",
+    } <= runners
+    core = {f.rsplit("/", 1)[1] for f in shards.files("core")}
+    assert not runners & core
 
 
 def test_the_workflow_runs_the_shards_and_only_the_shards():
