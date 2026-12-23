@@ -138,3 +138,15 @@ class TestEnvResetHandsOptionsOn:
         first, _ = env.reset(seed=3, options={"anything": 1})
         again, _ = env.reset(seed=3)
         assert {k: list(v) for k, v in first.items()} == {k: list(v) for k, v in again.items()}
+
+
+def test_gym_cda_accepts_only_full_initial_margin():
+    """`initial_margin` (issue #512) is the JAX exchange's leverage; config/ is shared, so gym-CDA
+    accepts the key, at 1.0 (its accounts are fully funded), and refuses any other value."""
+    from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv,
+    )
+
+    continuousDoubleAuctionEnv({"num_of_agents": 2, "initial_margin": 1.0})
+    with pytest.raises(ValueError, match="initial_margin"):
+        continuousDoubleAuctionEnv({"num_of_agents": 2, "initial_margin": 0.5})

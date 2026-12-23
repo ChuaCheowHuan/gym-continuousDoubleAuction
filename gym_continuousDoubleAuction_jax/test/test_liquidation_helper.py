@@ -433,3 +433,43 @@ def test_a_trader_already_out_is_not_deleveraged_against():
                 np.asarray(got.liq.liquidated_adl_qty_step).sum() > 0
             )
     assert spared > 0, spared
+
+
+def _random_play(cfg, n_envs=32, steps=200):
+    from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv,
+        nav_residual,
+    )
+
+    env = continuousDoubleAuctionEnv(cfg)
+    states, _, _ = jax.vmap(env.reset)(jax.random.split(jax.random.PRNGKey(0), n_envs))
+
+    def one(s, k):
+        ka, ks = jax.random.split(k)
+        s2, out = env.step(s, env.sample_action(ka), ks)
+        return s2, (jnp.sum(out.info.num_liquidations_step), nav_residual(s2.accs))
+
+    run = jax.jit(jax.vmap(lambda s, k: jax.lax.scan(one, s, jax.random.split(k, steps))))
+    _, (liq, residual) = run(states, jax.random.split(jax.random.PRNGKey(1), n_envs))
+    return int(np.asarray(liq).sum()), np.asarray(residual)
+
+
+def test_on_ten_percent_margin_positions_are_liquidated_and_money_is_conserved_exactly():
+    """Issue #512: fully funded, random play liquidates nobody (the margin engine never fires); on 10%
+    initial margin, with a 5% maintenance margin, it does, and NAV plus fees is the starting cash to
+    the unit on every step of every environment, through every close-out and ADL."""
+    base = {"num_of_agents": 4, "init_cash": 20_000, "max_step": 200, "maintenance_margin": 0.05,
+            "initial_price_min": 100, "initial_price_max": 100}  # fmt: skip
+    funded, r_funded = _random_play(base)
+    levered, r_levered = _random_play(dict(base, initial_margin=0.1))
+    assert funded == 0 and levered > 0
+    assert not r_funded.any() and not r_levered.any()
+
+
+def test_an_initial_margin_the_exchange_cannot_hold_is_refused():
+    from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv,
+    )
+
+    with pytest.raises(ValueError, match="initial_margin"):
+        continuousDoubleAuctionEnv({"num_of_agents": 2, "initial_margin": 1.5})
