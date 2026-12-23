@@ -22,6 +22,15 @@ from ..orderbook import orderbook as ob
 _L = jnp.int64
 UNIT = money.UNIT
 HALF = money.UNIT // 2
+#: The part of a notional an account does not post, and the part it does (issue #512: all of it is
+#: posted when the account is fully funded, its `margin_units` UNIT).
+borrowed = money.borrowed
+
+
+def posted(value, margin_units):
+    return value - money.borrowed(value, margin_units)
+
+
 #: Order types. LIMIT and MARKET are the book's; a trader may also modify or cancel.
 LIMIT, MARKET, MODIFY, CANCEL = 0, 1, 2, 3
 _BIG = jnp.int32(2**30)
@@ -121,7 +130,9 @@ def loss_on_cover(book, accs, me, side, size, price2, market):
     swept, filled = sweep_cost(book, me, ob.BID, lots, 0)
     cost = jnp.where(market, swept, lots * price2 * HALF)
     short_of_book = market & (filled < lots)
-    loss = jnp.maximum(0, cost - 2 * accs.cost_basis[me])
+    cb = accs.cost_basis[me]
+    # what the short is worth to its holder is `2 x basis - cost`, less the borrowed part (#512)
+    loss = jnp.maximum(0, cost - 2 * cb + borrowed(cb, accs.margin_units[me]))
     return jnp.where(applies & ~short_of_book, loss, 0)
 
 
@@ -132,7 +143,8 @@ def resting_cover_loss(book, accs, me, exclude_oid):
     bids = _mine(book, ob.BID, me) & (book.oid[ob.BID] != exclude_oid)
     total = jnp.sum(jnp.where(bids, book.qty[ob.BID], 0), dtype=_L)
     worst = jnp.max(jnp.where(bids, book.price[ob.BID], 0)).astype(_L)
-    loss = jnp.maximum(0, lots * worst * UNIT - 2 * accs.cost_basis[me])
+    cb = accs.cost_basis[me]
+    loss = jnp.maximum(0, lots * worst * UNIT - 2 * cb + borrowed(cb, accs.margin_units[me]))
     return jnp.where((pos < 0) & (total >= lots), loss, 0)
 
 
@@ -155,7 +167,9 @@ def closing_escrow(book, accs, me, exclude_oid):
     q = jnp.where(keep, book.qty[side][slots], 0).astype(_L)
     ahead = jnp.cumsum(q) - q
     covered = jnp.clip(jnp.abs(pos) - ahead, 0, q)
-    value = jnp.sum(covered * book.price[side][slots].astype(_L)) * UNIT
+    value = posted(
+        jnp.sum(covered * book.price[side][slots].astype(_L)) * UNIT, accs.margin_units[me]
+    )
     return jnp.where(pos == 0, 0, value)
 
 
@@ -202,14 +216,16 @@ def order_approved(
     rep_oid, rep_price, rep_qty = replaced_order(
         book, me, otype, side, price2 // 2, slot, allow_multiple
     )
-    released = rep_price * rep_qty * UNIT
+    mu = accs.margin_units[me]
+    released = posted(rep_price * rep_qty * UNIT, mu)
     opening, _ = opening_size(book, accs, me, side, size, rep_oid)
     loss = loss_on_cover(book, accs, me, side, size, price2, market)
     swept, filled = sweep_cost(book, me, side, size, size - opening)
     est = jnp.where(last_price2 > 0, last_price2, 2).astype(_L) * HALF
     market_val = jnp.where(filled == 0, opening * est, swept)
     order_val = jnp.where(opening <= 0, 0, jnp.where(market, market_val, opening * price2 * HALF))
-    order_val = _plus_fee(order_val, max_fee_rate(accs, me))
+    # the margin on the opening part (all of it when fully funded), and the fee on its whole notional
+    order_val = posted(order_val, mu) + (_plus_fee(order_val, max_fee_rate(accs, me)) - order_val)
     order_val += resting_maker_fees(book, accs, me, rep_oid) + loss
     order_val += jnp.where(opening > 0, resting_cover_loss(book, accs, me, rep_oid), 0)
     closing = closing_escrow(book, accs, me, rep_oid)
@@ -232,7 +248,7 @@ def can_pay_at_clearing(book, accs, me, side, size, price2, limit2, resting_oid,
     )
     over = jnp.maximum(price2 - jnp.asarray(limit2, _L), 0)
     need = opening * jnp.where(resting, over, price2) * HALF
-    need = _plus_fee(need, max_fee_rate(accs, me))
+    need = posted(need, accs.margin_units[me]) + (_plus_fee(need, max_fee_rate(accs, me)) - need)
     need += loss + resting_maker_fees(book, accs, me, 0)
     need += jnp.where(opening > 0, resting_cover_loss(book, accs, me, exclude), 0)
     funds = accs.cash[me] + closing_escrow(book, accs, me, exclude)
@@ -255,7 +271,8 @@ def _cancel_own(book, accs, me, mask):
     """Cancel the orders in `mask` (a bool [2, C] over the book), one clock tick each, returning
     their reserve to cash."""
     n = mask.sum().astype(jnp.int32)
-    value = jnp.sum(jnp.where(mask, book.price.astype(_L) * book.qty.astype(_L), 0)) * UNIT
+    notional = jnp.sum(jnp.where(mask, book.price.astype(_L) * book.qty.astype(_L), 0)) * UNIT
+    value = posted(notional, accs.margin_units[me])  # what the orders posted returns
     book = book._replace(qty=jnp.where(mask, 0, book.qty), clock=book.clock + n)
     accs = accs._replace(
         cash=accs.cash.at[me].add(value), cash_on_hold=accs.cash_on_hold.at[me].add(-value)
@@ -587,6 +604,7 @@ def settle_batch(accs, batch, cleared):
         q, price2 = t.qty[i].astype(_L), t.price2[i].astype(_L)
         accs = ja.book_trade(accs, init_owner, init_side, q, price2, 0, ja.TAKER)
         rebase = jnp.where(counter_resting & (limit2 > 0), (price2 - limit2) * q * HALF, 0)
+        rebase = posted(rebase, accs.margin_units[counter_owner])
         accs = accs._replace(
             cash_on_hold=accs.cash_on_hold.at[counter_owner].add(rebase),
             cash=accs.cash.at[counter_owner].add(-rebase),

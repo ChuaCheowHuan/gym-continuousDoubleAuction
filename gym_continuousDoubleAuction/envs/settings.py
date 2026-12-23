@@ -54,6 +54,7 @@ class EnvSettings:
     allow_multiple_orders_per_level: bool
     liquidation: str
     maintenance_margin: Any
+    initial_margin: Any
     liquidation_horizon: int
     maker_fee_bps: Any
     taker_fee_bps: Any
@@ -86,6 +87,7 @@ class EnvSettings:
             "allow_multiple_orders_per_level",
             "market_variety",
             "exogenous",
+            "initial_margin",
         }
     )
     #: The keys `market_variety` may redraw at reset: each can change between
@@ -106,6 +108,12 @@ class EnvSettings:
     def __post_init__(self) -> None:
         if self.num_of_agents < 1:
             raise ValueError(f"num_of_agents must be at least 1; got {self.num_of_agents!r}.")
+        if float(self.initial_margin) != 1.0:
+            # config/ is shared with the JAX exchange, whose accounts can post less (issue #512)
+            raise ValueError(
+                f"initial_margin {self.initial_margin!r}: gym-CDA's accounts are fully funded, so it "
+                "accepts only 1.0; a lower value is the JAX exchange's leverage."
+            )
         self._check_order_shape()
         # Validated here so a bad schedule fails at construction, before the book is
         # built; `Account` validates again for callers that skip the env.
