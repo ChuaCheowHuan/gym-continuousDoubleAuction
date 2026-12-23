@@ -63,8 +63,11 @@ total above and the README's phase list move together ([AGENTS.md](../../AGENTS.
 ## CI
 
 The `jax-port` job of `.github/workflows/tests.yml` installs gym-CDA with CPU torch, the `plot` extra, CPU JAX and optax, and runs the suite with `JAX_PLATFORMS=cpu`. The suite
-is about half an hour on one CPU (the research layer's tests alone about 15 minutes), and the job once ran 57 minutes against its 60-minute limit, so it runs in **three shards**, one
-matrix job each (time limit 60 minutes each): `research` (`test_research_*.py`), `train` (the training stack's files, listed in `tools/jax_test_shards.py`) and `core` (every other
-file, by construction, so a new test file cannot be left out). `test_jax_shards.py` (in gym-CDA's suite) checks that the shards partition the files and that the workflow's matrix is
-the shards. To run one locally: `python -m pytest $(python tools/jax_test_shards.py research) -q`. No test needs a GPU; GPU speed is measured by `bench/` on the author's PC and
+is about 78 minutes on one CPU and the job once ran 57 minutes against its 60-minute limit, so it runs in **four shards**, one matrix job each
+(time limit 60 minutes each), split by measured time (issue #526): `core` (every file not listed below, by construction, so a new test file
+cannot be left out; 15.7 minutes on one CPU), `train` (the training stack's files, `TRAIN` in `tools/jax_test_shards.py`; 19.2), `research`
+(the `test_research_*.py` files not in `RUNNERS`; 20.3) and `runners` (the K1 and Stage 2 runners, the told-value market, the instruments
+and three of the research layer's slower files, `RUNNERS`; 22.4). With three shards `core` held the runners by their names alone and
+took 29.5 minutes, beside `research`'s 29.0. `test_jax_shards.py` (in gym-CDA's suite) checks that the shards partition the files and that
+the workflow's matrix is the shards. To run one locally: `python -m pytest $(python tools/jax_test_shards.py research) -q`. No test needs a GPU; GPU speed is measured by `bench/` on the author's PC and
 reported in [phase4.md](phase4.md).
