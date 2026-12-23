@@ -250,7 +250,7 @@ def test_the_beta_size_head_is_an_exact_beta_distribution():
     kl_size = np.asarray(ad.kl(logits, other, h)) - np.asarray(ad.kl(logits, other, discrete))
     for i in range(4):
         num, _ = integrate.quad(
-            lambda x: (
+            lambda x, i=i: (
                 stats.beta.pdf(x, a[i], b[i])
                 * (stats.beta.logpdf(x, a[i], b[i]) - stats.beta.logpdf(x, a2[i], b2[i]))
             ),
