@@ -5964,3 +5964,25 @@ trading, and the observation carried order flow only as per-frame sums.
 - K1 and Stage 2 build their own states and are not staggered: `cda_selfplay`, their parity target, runs in lockstep. Register entry 50
   is extended. Three tests in `test_run_driver.py` (JAX suite 899 to 902), all failing on the previous source. The effect on learning is
   a GPU run.
+
+## 210. The JAX exchange reports what its fixed-size buffers drop (2026-12-23)
+
+- **What was wrong (#519).** A side of the JAX book (`jax_exchange.book_capacity`, 64), the batch queue and the tape (512 trades a step)
+  are fixed-size where gym-CDA's are unbounded, and each silently discarded what did not fit; nothing read their counters. A limit
+  remainder that found its side full vanished. It counted as placed (so it paid the order penalty), not as rejected, and nothing was
+  escrowed, while worse-priced orders kept resting. Register entries 44 and 47 say results equal gym-CDA's only while the counters stay
+  0, and no run reported them.
+- **What changed (#520, A and B; #521).**
+  - Each step's `Info` carries `book_overflow_step`, `batch_dropped_step` and `tape_dropped_step`.
+  - The rollout keeps them (`Trajectory.capacity`), and the run driver sums them per iteration into `progress.jsonl` (`book_overflow`,
+    `batch_dropped`, `tape_dropped`).
+  - On a non-zero count it warns, and a strict run (`strict_nav_check`) stops with `CapacityError` (`train/callbk/capacity.py`).
+  - A dropped remainder is a rejection the agent sees (`num_rejected_step`), counted as placed only if part of it traded, with nothing
+    escrowed.
+  - In batch clearing the queue holds one order per trader, so it cannot drop (register entry 26). A remainder that overflows while the
+    clearing rests it is counted but not attributed to its agent.
+- **Measured.** One agent bidding one level further away each step on a book of 8 slots a side: the ninth bid was placed and silently
+  dropped before (placed 1, rejected 0), and is a rejection now (placed 0, rejected 1, cash on hold unchanged). Under random play at the
+  training settings all three counters stay 0 (the most orders resting on one side were 17 of 64).
+- Three tests (JAX suite 902 to 905), all failing on the previous source. Register entries 44 and 47 and the JAX logging doc say what is
+  reported. Whether a trained league reaches the limit is a GPU run, which now reports it.
