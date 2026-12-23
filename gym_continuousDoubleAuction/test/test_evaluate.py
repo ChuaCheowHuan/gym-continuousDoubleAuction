@@ -317,3 +317,41 @@ class TestAStatefulModule:
             _Algo(), env, lambda agent, ep: "policy_0", 0, seed=0, deterministic=True
         )
         assert record["steps"] == 5
+
+
+class _HorizonEnv(_ScriptedEnv):
+    """`_ScriptedEnv` with the horizon reported as the env reports it since #506: every agent still
+    in the episode is terminated on the last step, and nothing truncates."""
+
+    def step(self, actions):
+        obs, rewards, terminateds, truncateds, infos = super().step(actions)
+        if self.t >= 4:
+            terminateds = {a: True for a in terminateds}
+            truncateds = {"__all__": False}
+            self.agents = []
+        return obs, rewards, terminateds, truncateds, infos
+
+
+def test_the_horizon_is_not_a_bankruptcy(monkeypatch):
+    """Only an agent whose NAV reached zero is reported terminated ("bankrupt" in the table): the
+    horizon terminates everyone still in the episode, and they are solvent."""
+
+    class _Algo:
+        config = type("C", (), {"normalize_actions": True, "clip_actions": False})()
+
+        def get_module(self, module_id):
+            return None
+
+    monkeypatch.setattr(evaluate, "act", lambda *args, **kwargs: {})
+    record = evaluate.roll_episode(
+        _Algo(),
+        _HorizonEnv(),
+        lambda agent, ep: "policy_0",
+        episode_index=0,
+        seed=0,
+        deterministic=True,
+    )
+    rows = {row["agent"]: row for row in record["agents"]}
+    assert record["steps"] == 4
+    assert rows["agent_1"]["terminated"] is True  # NAV 0 on step 2
+    assert rows["agent_0"]["terminated"] is False  # terminated by the horizon, NAV 100

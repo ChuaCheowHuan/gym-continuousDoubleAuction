@@ -170,3 +170,39 @@ class TestTrainConfig:
 
         out = parse_overrides(["episode_length_mode=random", "max_step_min=8", "max_step_max=32"])
         assert out == {"episode_length_mode": "random", "max_step_min": 8, "max_step_max": 32}
+
+
+class TestTheHorizonIsATrueEnd:
+    """Issue #506: the horizon ends the episode for good (the terminal valuation is taken there and
+    no state follows), so it is reported as a termination of every agent still in it, never as a
+    truncation. A truncation made PPO bootstrap the last step from the value of an observation no
+    one will ever act on."""
+
+    def test_every_live_agent_is_terminated_on_the_last_step_and_nothing_truncates(self):
+        env = _env(num_of_agents=3)
+        env.reset(seed=0)
+        for t in range(16):
+            _, _, dones, truncs, _ = env.step(_pass(env))
+            if t < 15:
+                assert not any(dones.values()) and not any(truncs.values()), t
+        assert dones == {"agent_0": True, "agent_1": True, "agent_2": True, "__all__": True}
+        assert not any(truncs.values())
+        assert env.agents == []
+
+    def test_a_random_horizon_terminates_on_its_draw(self):
+        env = _env(episode_length_mode="random", max_step_min=3, max_step_max=9)
+        env.reset(seed=4)
+        steps, _ = _run(env)
+        assert steps == env.episode_horizon
+        assert env.agents == []
+
+    def test_an_agent_out_earlier_is_not_reported_again(self):
+        from gym_continuousDoubleAuction.envs.exchg.done_helper import EpisodeStatus
+
+        status = EpisodeStatus()
+        status.done_set = {"agent_0"}
+        terms, truncs, agents = status.set_all_done({}, ["agent_1"], 2, 9, 10)
+        assert terms == {"agent_1": True, "__all__": True}
+        assert not any(truncs.values()) and agents == []
+        terms, truncs, agents = status.set_all_done({}, ["agent_1"], 2, 8, 10)
+        assert terms == {"agent_1": False, "__all__": False} and agents == ["agent_1"]

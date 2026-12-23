@@ -5920,3 +5920,25 @@ trading, and the observation carried order flow only as per-frame sums.
   liquidation or bankruptcy in either.
 - Five tests in `test_run_driver.py` (JAX suite 893 to 898), all failing on the previous source. Training on the
   preset is a GPU run. Issue #515 (parent #513); docs/15 S3-4 stays open, for the default market.
+
+## 208. The episode horizon is a termination, in gym-CDA and the JAX port (2026-12-23)
+
+- **What was wrong.** The horizon was reported as a truncation (`truncateds["__all__"]`, the JAX `all_truncated`). The last step of every
+  episode then bootstrapped from the value of an observation no agent ever acts on: the terminal valuation is taken on that step and
+  nothing follows it. Measured on the JAX port (#504): the last step's value target was 0.01742 where the true end gives −1.96e-5.
+- **What changed (#505 option A, #506).** On the horizon's last step `EpisodeStatus.set_all_done` and the JAX `set_all_done` terminate every
+  agent still in the episode and set `__all__` terminated; the env truncates nothing (the JAX `all_truncated` is always false, kept for its
+  shape). Both change together, so the parity tests compare the per-agent flags as before. RLlib and the JAX trainer still truncate where
+  their own sampling stops.
+- **Evaluation.** Both `train/evaluate.py` files reported any termination as bankrupt. They now count one only when the agent's NAV reached
+  zero, the env's own rule; otherwise every agent would read as bankrupt at the horizon.
+- **Tests.** New: gym-CDA's last step (fixed and random horizons, an agent out earlier), the horizon not a bankruptcy in evaluation, the JAX
+  rollout's last-step target equal to the reward; the JAX parity check of `set_all_done` compares the per-agent flags. Tests that asserted a
+  truncation at the horizon now assert a termination. Unit suite 2,222 to 2,227 (with the `test_ci_configuration.py` row corrected to 13);
+  JAX suite 898 to 899.
+- **K1 and Stage 2.** Their runners train on the same flags, and `cda_selfplay`, their parity target, already ends an episode
+  without a bootstrap (`(1 - done)` in its GAE). Until this change the JAX runners bootstrapped there; they now match it.
+- **Found by the parity tests.** The first version still passed the newly bankrupt flags to the step's output, so the per-agent flag
+  stayed false at the horizon; `test_exchg_helper`'s step-by-step comparison with gym-CDA caught it.
+- **Not comparable.** Checkpoints and results trained before this change learned a different last-step target. The effect on training is a
+  GPU run.

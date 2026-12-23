@@ -131,11 +131,17 @@ class TestEachComponentWorksAlone:
         status = EpisodeStatus()
         status.done_set.update({"agent_1"})
         term, trunc, agents = status.set_all_done(
-            {"agent_1": True}, ["agent_0", "agent_1"], num_traders=2, t_step=9, episode_horizon=10
+            {"agent_1": True}, ["agent_0", "agent_1"], num_traders=2, t_step=8, episode_horizon=10
         )
         assert agents == ["agent_0"]
         assert term["agent_0"] is False and term["__all__"] is False
-        assert trunc["__all__"] is True  # step 10 of 10
+        assert trunc["__all__"] is False  # step 9 of 10
+        # on the horizon's last step every agent still in the episode is terminated (#506)
+        term, trunc, agents = status.set_all_done(
+            {}, ["agent_0"], num_traders=2, t_step=9, episode_horizon=10
+        )
+        assert agents == [] and term == {"agent_0": True, "__all__": True}
+        assert trunc["__all__"] is False
 
     def test_every_trader_out_ends_the_episode(self):
         status = EpisodeStatus()

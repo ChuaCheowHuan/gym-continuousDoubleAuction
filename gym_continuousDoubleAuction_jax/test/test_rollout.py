@@ -153,7 +153,7 @@ def test_the_flags_cut_the_recursion_where_an_episode_ends(run):
     term = np.asarray(traj.terminated)
     trunc = np.asarray(traj.truncated)
     assert np.array_equal(trunc, done & ~term)
-    assert done.any() and trunc.any()
+    assert done.any() and not trunc.any()  # the env truncates nothing since #506
     assert not (term & trunc).any()
 
 
@@ -407,3 +407,25 @@ def test_a_training_iteration_is_deterministic_counts_its_steps_and_plays_the_fr
     stack = trainer.stack_params(a.modules, frozen)
     assert jax.tree_util.tree_leaves(stack)[0].shape[0] == 3
     assert trainer.num_envs() == 64
+
+
+def test_the_horizon_is_a_true_end_so_the_last_steps_target_is_its_reward():
+    """Issue #506: collected over exactly one episode, the last step of every reported seat is
+    terminated, not truncated, so its value target is its reward with nothing bootstrapped (it was
+    reward + gamma * the value of an observation no one acts on)."""
+    env = continuousDoubleAuctionEnv(CFG)
+    mcfg = mh.model_config(env.obs_dim)
+    stack = jax.tree_util.tree_map(lambda x: x[None], mh.init(mcfg, jax.random.PRNGKey(0)))
+    states, obs, _ = env.reset_batch(jax.random.split(jax.random.PRNGKey(2), N_ENVS))
+    seating = rollout.constant_seating(N_ENVS, [0, 0, 0, 0])
+    steps = CFG["max_step"]
+    *_, traj = rollout.collect(env, mcfg, stack, states, obs, seating, jax.random.PRNGKey(3), steps)
+    last = np.asarray(traj.reported[-1])
+    assert np.asarray(traj.done[-1]).all() and last.any()
+    assert np.asarray(traj.terminated[-1])[last].all() and not np.asarray(traj.truncated).any()
+    targets = np.asarray(gae.value_targets(
+        traj.value, traj.next_value, traj.reward, traj.terminated, traj.truncated, 0.97, 0.9
+    )[0])  # fmt: skip
+    np.testing.assert_allclose(
+        targets[-1][last], np.asarray(traj.reward[-1])[last], rtol=0, atol=1e-6
+    )

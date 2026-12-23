@@ -206,7 +206,7 @@ default and the training value of each (the keys added since have their own subs
 | `init_cash` | 1,000,000 | 1,000,000 | Starting cash per trader — must be > 0, see `env_defaults.json` |
 | `tick_size` | 1 | 1 | The price grid; reaches `Action_Helper.min_tick`, see [02](02_architecture.md) §2.7 |
 | `tape_display_length` | 10 | 10 | Tape rows kept for display |
-| `max_step` | 64 | 4,096 | Steps before truncation |
+| `max_step` | 64 | 4,096 | Steps in an episode (the horizon, a termination) |
 | `is_render` | `False` | `False` | Log book, tape and accounts every step (DEBUG only) |
 | `n_hist` | 4 | 4 | Observation history window |
 | `initial_price_min` | 10 | 10 | Lower bound of the per-episode price anchor |
@@ -386,12 +386,12 @@ the env would have given it; the components read theirs when they are built.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `episode_length_mode` | `"fixed"` | `"fixed"`: every episode truncates at `max_step`. `"random"`: each reset draws the horizon uniformly from `[max_step_min, max_step_max]` (inclusive) with the env's seeded generator, so `reset(seed=...)` reproduces it |
+| `episode_length_mode` | `"fixed"` | `"fixed"`: every episode ends at `max_step`. `"random"`: each reset draws the horizon uniformly from `[max_step_min, max_step_max]` (inclusive) with the env's seeded generator, so `reset(seed=...)` reproduces it |
 | `max_step_min`, `max_step_max` | `max_step / 2`, `max_step` | The range of the draw. Ignored in `"fixed"` mode |
 
 The drawn horizon is reported once, as `episode_horizon` in the reset `infos`, and never shown
 to the policy: `time_left` ([05](05_observation_space.md) §1) counts against `time_left_horizon`,
-the **latest possible end** (`max_step_max` in random mode, `max_step` in fixed), so at truncation
+the **latest possible end** (`max_step_max` in random mode, `max_step` in fixed), so on the last step
 it reads `1 − h / max_step_max` rather than 0. Showing the draw would hand the horizon back.
 Termination on bankruptcy is unchanged in both modes, and `TrainConfig.train_batch_size` is sized
 by the mean of the range (`expected_episode_length`), so `num_episodes_per_iter` is the number of

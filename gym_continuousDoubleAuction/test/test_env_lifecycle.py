@@ -103,10 +103,11 @@ class TestEpisodeLength:
         steps, _trades = _run(env, max_step + 5)
         assert steps == max_step
 
-    def test_the_last_step_is_the_truncated_one(
+    def test_the_last_step_is_the_terminated_one(
         self,
     ):
-        """Truncation is reported *on* the final step, not after it.
+        """The end is reported *on* the final step, not after it. Since #506 it is a termination
+        of every agent still in the episode; until then it was a truncation.
 
         The distinction the off-by-one turned on: a caller that stops when
         `truncateds["__all__"]` is set must have taken `max_step` steps at that
@@ -122,9 +123,10 @@ class TestEpisodeLength:
         )
         env.reset()
         for step in range(1, max_step + 1):
-            _obs, _rew, _term, truncateds, _infos = env.step(
+            _obs, _rew, terminateds, truncateds, _infos = env.step(
                 {a: env.action_spaces[a].sample() for a in env.agents}
             )
-            assert truncateds["__all__"] is (step == max_step), (
-                f"step {step} of {max_step} reported truncateds['__all__']={truncateds['__all__']}"
+            assert terminateds["__all__"] is (step == max_step), (
+                f"step {step} of {max_step} reported terminateds['__all__']={terminateds['__all__']}"
             )
+            assert truncateds["__all__"] is False

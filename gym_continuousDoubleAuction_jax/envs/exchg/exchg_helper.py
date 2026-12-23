@@ -673,7 +673,7 @@ def step_core(
     elif cfg.research.enabled:
         fundamental = res.value.value.astype(_F)
     out = StepOut(
-        obs_out, rew.reward, live0, term, all_done.all_terminated, all_done.all_truncated,
+        obs_out, rew.reward, live0, all_done.terminated, all_done.all_terminated, all_done.all_truncated,
         all_done.agents, info, fundamental, clipped,
     )  # fmt: skip
     return new, out

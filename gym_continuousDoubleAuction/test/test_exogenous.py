@@ -278,7 +278,7 @@ class TestSettlement:
         env.exogenous.anchor = value  # with full reversion and no noise, the value is this
         for actions in SCRIPT:
             _obs, rewards, _term, trunc, infos = env.step(actions)
-        assert trunc["__all__"]
+        assert _term["__all__"] and not trunc["__all__"]  # the horizon terminates (#506)
         assert [t.acc.net_position for t in env.traders] == [11, -11]
         return env, infos
 

@@ -68,8 +68,9 @@ def roll_episode(
             ),
             0,
         )
-        terminated |= np.asarray(out.terminated)
         nav = np.asarray(info.nav)[:n]
+        # a bankruptcy, not the horizon, which terminates every seat still in the episode (#506)
+        terminated |= np.asarray(out.terminated) & (nav <= 0)
         last_nav = nav
         if recorder is not None:
             from .episode_record import info_dicts  # noqa: PLC0415

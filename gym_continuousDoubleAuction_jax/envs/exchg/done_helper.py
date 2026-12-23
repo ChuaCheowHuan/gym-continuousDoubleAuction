@@ -3,8 +3,9 @@
 
 A trader whose NAV is zero or less is terminated, once: its resting orders are cancelled (their
 escrow returned) so the market stops trading against a participant that no longer exists, and it
-is not scored again. The episode terminates when every trader is out and truncates when the step
-being completed is the last of the horizon. The set of traders already out is a bool array the
+is not scored again. The episode terminates when every trader is out or when the step being completed
+is the last of the horizon; at the horizon every agent still in it is terminated (issue #506, as
+gym-CDA), and nothing is truncated: the trainer's own `truncated` marks only where a rollout stops. The set of traders already out is a bool array the
 caller carries (gym-CDA's `done_set`).
 """
 
@@ -45,18 +46,23 @@ def is_live(done):
 
 
 class AllDone(NamedTuple):
-    terminated: jax.Array  # bool [n]: reported terminated this step (the newly out)
-    all_terminated: jax.Array  # bool: every trader is out
-    all_truncated: jax.Array  # bool: this step is the horizon's last
+    terminated: (
+        jax.Array
+    )  # bool [n]: reported terminated this step (the newly out; all at the horizon)
+    all_terminated: jax.Array  # bool: every trader is out, or this step is the horizon's last
+    all_truncated: (
+        jax.Array
+    )  # bool: always False since #506 (kept so the step's outputs keep their shape)
     agents: jax.Array  # bool [n]: the agents still active after this step
 
 
 def set_all_done(newly, done, agents, t_step, episode_horizon) -> AllDone:
     """gym-CDA's `set_all_done`. `agents` are those active going into the step, `t_step` is the
     0-based index of the step being completed."""
+    timed_out = (jnp.asarray(t_step) + 1) >= episode_horizon
     return AllDone(
-        terminated=newly,
-        all_terminated=jnp.all(done),
-        all_truncated=(jnp.asarray(t_step) + 1) >= episode_horizon,
-        agents=agents & ~done,
+        terminated=jnp.where(timed_out, agents, newly),
+        all_terminated=jnp.all(done) | timed_out,
+        all_truncated=jnp.zeros((), bool),
+        agents=agents & ~done & ~timed_out,
     )

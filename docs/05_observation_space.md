@@ -700,7 +700,7 @@ Everything on both lists is shipped. See §1 for the blocks as built, and
 **Time remaining is now in the observation.** It was missing and cheap, and the argument for it
 still explains why it is there: this is a finite-horizon episode, so the optimal policy is
 genuinely time-dependent — inventory should be flattened toward the end. `time_left` is
-`PRIVATE_FIELDS[8]`, carried as `1 - t_step / max_step` so it *falls* to zero at truncation.
+`PRIVATE_FIELDS[8]`, carried as `1 - t_step / max_step` so it *falls* to zero on the last step.
 
 Stacking raw snapshots and normalising the whole stack once at emission is done (§2.2). Explicit
 frame deltas, rather than relying on the network to difference the stack, are not: `mid_return`
