@@ -58,7 +58,7 @@ def _play(**config):
     env.reset(seed=0)
     for actions in SCRIPT:
         _obs, rewards, _term, trunc, infos = env.step(actions)
-    assert trunc["__all__"]
+    assert _term["__all__"] and not trunc["__all__"]  # the horizon terminates (#506)
     # The book and the positions the expected numbers below are worked from.
     assert [t.acc.net_position for t in env.traders] == [11, -11]
     assert {p: env.LOB.bids.get_price_list(p).volume for p in env.LOB.bids.prices} == {
@@ -174,7 +174,7 @@ def _play_steps(episodes=1, **config):
         for actions in SCRIPT + [{"agent_0": PASS, "agent_1": PASS}]:
             _obs, _r, _t, trunc, infos = env.step(actions)
             terms.append(infos["agent_0"]["reward_terms"]["nav_term"])
-        assert trunc["__all__"]
+        assert _t["__all__"] and not trunc["__all__"]  # the horizon terminates (#506)
         runs.append(terms)
     return env, runs
 

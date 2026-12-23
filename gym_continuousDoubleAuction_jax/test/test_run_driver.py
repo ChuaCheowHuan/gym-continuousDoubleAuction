@@ -312,6 +312,8 @@ def test_an_episode_is_played_and_its_rows_report_each_seat():
         "policy_3",
     ]
     assert all(r["rejection_fraction"] <= 1 and r["num_trades"] >= 0 for r in ep["agents"])
+    # only a bankruptcy counts as terminated: the horizon terminates every solvent seat (#506)
+    assert all(r["terminated"] == (r["nav_change_frac"] <= -1) for r in ep["agents"])
     assert ep == evaluate.roll_episode(
         env, mcfg, stack, row, jax.random.PRNGKey(3), module_name=name
     )  # seeded
