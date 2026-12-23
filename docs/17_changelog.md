@@ -6013,3 +6013,25 @@ trading, and the observation carried order flow only as per-frame sums.
 
 - Four tests in `test_policy.py` (JAX suite 905 to 909), all failing on the previous source. Register entry 48. Whether trained policies
   size better is a GPU run.
+
+## 212. The JAX league gates promotions head to head and records a payoff matrix and Elo (2026-12-23)
+
+- **What was wrong (#507).** The league promoted the best trainable module whenever one iteration's return cleared mean +
+  `std_dev_multiplier` x std. That measure is noisy and doesn't ask whether the candidate beats the champions it would join. Recomputed
+  on a recorded gym-CDA run, the best trainable cleared the threshold in 14 of 16 iterations, the first (untrained) one included. Nothing
+  measured whether later champions were stronger than earlier ones.
+- **What changed (#508, B and C; #509), JAX only.**
+  - `League.assess` takes an optional `gate`, asked last before a promotion. Without one the state is gym-CDA's, so the parity tests are
+    unchanged.
+  - The run driver's gate (`train/callbk/league_eval.py`) plays `gate_episodes` episodes with the candidate in seat 0 and the champions
+    in the other seats. It passes when the candidate's mean NAV change beats theirs by more than `gate_margin`, and with no champion it
+    passes.
+  - A refusal is logged and recorded in the league state (`refused_head_to_head`, with the gate's numbers in `gate`).
+  - Every `payoff_every` iterations, with two champions or more, every pair of champions plays `payoff_episodes` episodes in alternate
+    seats. `progress.jsonl` gets the payoff matrix (`league_payoff`) and an Elo rating per champion (`league_elo`: every pair one game,
+    won by the higher payoff, k-factor `elo_k`).
+  - The episodes are one compiled scan with every seat fixed and nothing trained, sent through the policy's size mapping (#518, on
+    which this change is stacked).
+  - Settings: `jax_league` in `config/tunable_constants.json`.
+- Six tests (JAX suite 909 to 915), all failing on the previous source. Register entry 51, `docs/08` section 5.1, `docs/18`, the JAX
+  logging doc. A league trained with the gate, and whether its Elo rises over a run, is a GPU run.

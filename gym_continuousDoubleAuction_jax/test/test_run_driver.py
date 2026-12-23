@@ -682,3 +682,26 @@ def test_the_counts_sum_a_trajectorys_drops():
     c[1, 0, 0], c[2, 2, 0], c[3, 1, 2] = 2, 1, 5
     assert np.asarray(capacity.counts(Traj(jnp.asarray(c)))).tolist() == [3, 0, 5]
     assert capacity.check(4, [0, 0, 0], strict=True) is None
+
+
+# --- the league's gate and its progress measures (issue #509) --------------------------------------
+
+
+def test_a_run_gates_promotions_and_records_the_payoff_matrix_and_elo(tmp_path, monkeypatch):
+    from gym_continuousDoubleAuction_jax import config_loader
+
+    league = dict(config_loader.constants("jax_league"), payoff_every=1, gate_margin=-1e9)
+    real = config_loader.constants
+    monkeypatch.setattr(
+        config_loader, "constants", lambda g: league if g == "jax_league" else real(g)
+    )
+    cfg = _cfg(tmp_path, num_iters=6, chkpt_freq=0)
+    tr.train(cfg)
+    with open(cfg.progress_path, encoding="utf-8") as fh:
+        rows = [json.loads(line) for line in fh]
+    gated = [r for r in rows if r["league"] is not None and r["league"].get("gate")]
+    assert gated and all("refused_head_to_head" in r["league"] for r in gated)
+    rated = [r for r in rows if r.get("league_elo")]
+    assert rated, "no iteration with two champions recorded a rating"
+    last = rated[-1]
+    assert set(last["league_elo"]) == set(last["league_payoff"]) == set(last["league"]["champions"])

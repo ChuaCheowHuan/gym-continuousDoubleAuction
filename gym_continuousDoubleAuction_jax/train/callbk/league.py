@@ -161,10 +161,14 @@ class League:
 
     # --- the champion check ------------------------------------------------------------------
 
-    def assess(self, store, source_params, policy_returns, env_runner_results, iteration):
+    def assess(
+        self, store, source_params, policy_returns, env_runner_results, iteration, gate=None
+    ):
         """Run the champion check on one iteration's returns; promote if it clears. `store` is a
         `ChampionStore` and `source_params(module_id)` the parameters of a trainable module.
-        Returns an `Assessment`, or None when there were no usable returns."""
+        `gate(module_id)`, when given, is asked last, before a promotion: `(passed, detail)` from the
+        head-to-head check of `league_eval` (issue #509; gym-CDA's league has none, so without a gate
+        the state is gym-CDA's). Returns an `Assessment`, or None when there were no usable returns."""
         valid_returns, idle_modules = league_stats.split_returns(policy_returns)
         if not valid_returns:
             logger.warning("No valid policy returns found this iteration.")
@@ -213,13 +217,27 @@ class League:
                     iteration, best_candidate, best_return, threshold, trades,
                     self.min_champion_trades,
                 )  # fmt: skip
+        refused_head_to_head, gate_detail = False, None
         if best_candidate and best_return > threshold and not refused_passive:
             if self.should_create(best_return, iteration):
-                self.create_snapshot(store, source_params, best_candidate, best_return, iteration)
-                # Only if a champion was actually added: a failed attempt takes nothing away, even
-                # from a history already over the limit (a lowered `max_champions`).
-                if {c["id"] for c in self.champion_history} - champions_before:
-                    self._evict_over_limit(store)
+                passed = True
+                if gate is not None:
+                    passed, gate_detail = gate(best_candidate)
+                    if not passed:
+                        refused_head_to_head = True
+                        logger.warning(
+                            "iteration %s: %s cleared the return threshold but did not beat the "
+                            "champions head to head (%s); not promoting.",
+                            iteration, best_candidate, gate_detail,
+                        )  # fmt: skip
+                if passed:
+                    self.create_snapshot(
+                        store, source_params, best_candidate, best_return, iteration
+                    )
+                    # Only if a champion was actually added: a failed attempt takes nothing away,
+                    # even from a history already over the limit (a lowered `max_champions`).
+                    if {c["id"] for c in self.champion_history} - champions_before:
+                        self._evict_over_limit(store)
         promoted = len({c["id"] for c in self.champion_history} - champions_before)
         league_state = {
             "size": self.num_trainable + self.num_random + self.champion_count,
@@ -233,6 +251,9 @@ class League:
             "idle_modules": len(idle_modules),
             "champions": [c["id"] for c in self.champion_history],
         }
+        if gate is not None:
+            league_state["refused_head_to_head"] = int(refused_head_to_head)
+            league_state["gate"] = gate_detail
         if self.champion_history:
             league_state["iterations_since_champion"] = (
                 iteration - self.champion_history[-1]["iteration"]
