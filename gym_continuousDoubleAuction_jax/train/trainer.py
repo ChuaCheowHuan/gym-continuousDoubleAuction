@@ -31,6 +31,22 @@ def num_envs() -> int:
     return int(config_loader.constant("jax_train", "num_envs"))
 
 
+def stagger_start() -> bool:
+    """Whether the run driver staggers its environments' clocks (`jax_train.stagger_start`)."""
+    return bool(config_loader.constant("jax_train", "stagger_start"))
+
+
+def stagger(state: TrainState) -> TrainState:
+    """Set each environment's step clock to a random point of `[0, its horizon)` (issue #503), so
+    that environments reset together stop ending their episodes on the same iteration. Only the
+    clocks move: the books, accounts and observations are the fresh episode's, nothing is played or
+    valued, and the first episode of each environment ends early. The key is advanced."""
+    key, k = jax.random.split(state.key)
+    horizon = state.states.horizon
+    t = jax.random.randint(k, horizon.shape, 0, horizon).astype(state.states.t_step.dtype)
+    return state._replace(states=state.states._replace(t_step=t), key=key)
+
+
 def rollout_length(train_batch_size: int, n_envs: int) -> int:
     """Steps each environment runs in an iteration."""
     return -(-int(train_batch_size) // int(n_envs))

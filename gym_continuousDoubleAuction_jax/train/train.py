@@ -185,6 +185,8 @@ def build(cfg: RunConfig):
     state = trainer.init(
         env, mcfg, pcfg, tx, key, cfg.num_trained_agents, frozen=store.stack(), n_envs=cfg.num_envs
     )
+    if trainer.stagger_start():  # a restore builds its states here too, so it is staggered alike
+        state = trainer.stagger(state)
     return (
         env,
         mcfg,
@@ -299,7 +301,9 @@ def train(cfg: RunConfig):
         return s, metrics, tally, ended, nav_audit.violations(traj), nav_audit.worst(traj)
 
     n_seats = cfg.num_agents
-    tally = activity.new_tally(cfg.num_envs, n_seats)
+    # an environment whose clock was staggered is not in its episode from the start: its first
+    # episode is left out of the statistics
+    tally = activity.new_tally(cfg.num_envs, n_seats, whole=state.states.t_step == 0)
     trainable = trainable_policy_ids(cfg.num_trained_agents)
     os.makedirs(cfg.run_dir, exist_ok=True)
     fingerprint = config_fingerprint(cfg, env, mcfg)
