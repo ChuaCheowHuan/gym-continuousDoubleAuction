@@ -58,7 +58,7 @@ reference package wrote as an early return computes both branches.
 ## 5.3 Dependency management
 
 gym-CDA's wheel requires numpy, `jax==0.12.1` and `optax==0.2.9`, the versions the CI workflow
-installs, and nothing else (2026-12-25, [17 §224](17_changelog.md)). That list is what
+installs, and nothing else (2026-12-25, [17 §225](17_changelog.md)). That list is what
 `gym_continuousDoubleAuction_jax` imports at module level outside its tests; the charts and the
 episode record are the `plot` and `parquet` extras. gym-CDA imports nothing of the deprecated package
 at run time: it has its own [`config_loader`](../gym_continuousDoubleAuction_jax/config_loader.py)
@@ -75,16 +75,14 @@ tests import the reference implementation ([MOVED.md](../deprecated/MOVED.md)).
   `tools/`, and ruff is pinned once.
 - **The wheel is tested as a user gets it**: the `packaging` job installs it into a clean venv and
   steps an env from a directory with no checkout.
-- **gym-CDA installs without the RL stack**: a clean venv with the wheel and no extras has numpy,
-  jax, optax and their dependencies, runs `CDA_rand` and imports the trainer, and has no Ray, torch
-  or gymnasium.
+- **gym-CDA installs without the RL stack**: the `packaging` job installs the wheel with no extras in
+  a clean venv, runs `CDA_rand` and imports the trainer from a directory with no checkout, and fails
+  if Ray, torch or gymnasium is installed.
 
 ### What is open
 
 - **The wheel still carries the reference package**, `deprecated/gym_continuousDoubleAuction`,
   which without the `rllib` extra cannot be imported. Removing the reference ends that.
-- **The `packaging` job's change to step a gym-CDA env from the wheel without extras** is written
-  but not yet applied to `.github/workflows/tests.yml`, which only Huan can push.
 - **The loader exists twice** (gym-CDA's and the reference's) until the reference is removed;
   `test_runtime_independence.py` checks that both find the same directory and read the same values.
 
@@ -221,15 +219,13 @@ Low risk overall (a self-contained simulator):
 ## 5.11 Prioritised engineering agenda
 
 Every reference feature now has a JAX counterpart: gym-CDA no longer imports the deprecated package
-at run time ([17 §222](17_changelog.md)), and the `levels` observation mode is ported
+at run time ([17 §222](17_changelog.md)), the `levels` observation mode is ported
 ([17 §223](17_changelog.md)), and the wheel requires only numpy, jax and optax, with Ray, torch and
-gymnasium behind the `rllib` extra ([17 §224](17_changelog.md)). The reference package's removal now
+gymnasium behind the `rllib` extra ([17 §225](17_changelog.md)). The reference package's removal now
 waits only on the parity tests that use it.
 
-1. **Step a gym-CDA env from the wheel, without extras, in the `packaging` job**: the workflow change
-   is written ([17 §224](17_changelog.md)) and waits to be applied.
-2. **A container for GPU runs**, replacing the RLlib image.
-3. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
+1. **A container for GPU runs**, replacing the RLlib image.
+2. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
 
 The agenda this document first set for the RLlib code is in
 [29](29_fixed_issues.md#14-511--the-engineering-agenda-as-first-set) and

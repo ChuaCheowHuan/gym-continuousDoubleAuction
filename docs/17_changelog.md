@@ -6213,7 +6213,24 @@ trading, and the observation carried order flow only as per-frame sums.
   package map.
 - **Counts.** The JAX suite goes from 961 to 969.
 
-## 224. Installing gym-CDA no longer pulls in Ray and torch (2026-12-25)
+## 224. `cda_selfplay` stops importing the RLlib package (2026-12-25)
+
+- **Why.** Issue #549, stage 2 of the RLlib package's removal (#547): two of `packages/cda_selfplay`'s tests and one script
+  imported `gym_continuousDoubleAuction`, so the package could not be removed. The tests also skipped wherever it was not
+  installed.
+- **What changed.** `test_jax_book.py` and `test_accounting_vs_envs.py` compare `cda_selfplay` against the RLlib order book and
+  ledger's outputs frozen in `packages/cda_selfplay/tests/fixtures/` (`book_reference.json`, `accounting_reference.json`), made
+  from that package at `efc4c53`; the fixtures' README holds the generator and how to rerun it. Fixtures were chosen over gym-CDA's
+  JAX book and ledger because importing `gym_continuousDoubleAuction_jax` turns on JAX's 64-bit mode for the whole process
+  (register entry 5), which `cda_selfplay` does not assume, and the reference stays the same independent implementation the tests
+  were written against. The accounting test fails if `market.reset` no longer draws the frozen fee rates or the order stream
+  changes. `scripts/profile_env.py`, which only timed the RLlib env (Stage 1a), is removed; `stage1a.md` and the package README
+  point to it in the git history.
+- **Tests.** The old tests, run against the RLlib package, and the new ones, with that package blocked from import, pass on the
+  same cases. Each file gains a test that the fixture holds every case. `cda_selfplay`'s suite is 76 tests (74 before).
+- **Docs.** `packages/cda_selfplay`: the README, `stage1a.md`, `stage1b.md`, `jax_benchmark.md`, `parity_plan.md`.
+
+## 225. Installing gym-CDA no longer pulls in Ray and torch (2026-12-25)
 
 - **Why.** Issue #550 (stage 3 of the RLlib removal, #547): since §222 the wheel carried `gym_continuousDoubleAuction_jax`,
   but its `install_requires` were still the deprecated RLlib package's, so `pip install` of gym-CDA installed Ray, torch and
@@ -6227,11 +6244,11 @@ trading, and the observation carried order flow only as per-frame sums.
   jax and optax, and `requirements-lock.txt` gains jax, jaxlib, ml_dtypes, opt_einsum and optax at the versions they resolve
   to, so the lockfile audit covers them. The repository's own installs are unchanged in effect: the `test` job,
   `tools/local_ci.py` and `tools/dev_env.py` install `requirements.txt` or the lock, which carry the reference's stack.
-- **Workflow (not yet applied).** The `selfplay` and `jax-port` jobs install `pip install -e .` without `requirements.txt`, so
-  they need the `rllib` extra now, and the `packaging` job installs the wheel without extras, steps gym-CDA's env with
-  `python -m gym_continuousDoubleAuction_jax.CDA_rand` from a directory with no checkout and fails if `pip show` finds ray,
-  torch or gymnasium, then checks the reference from the wheel with `[rllib]`. The change is in the PR description, for Huan to
-  apply, because the agent's token cannot push `.github/workflows/`.
+- **Workflow.** The `selfplay` and `jax-port` jobs install `pip install -e .` without `requirements.txt`, so they install the
+  `rllib` extra now. The `packaging` job installs the wheel without extras, fails if `pip show` finds ray, torch or gymnasium,
+  runs `python -m gym_continuousDoubleAuction_jax.CDA_rand` from a directory with no checkout and imports the trainer, then
+  checks the reference from the wheel with `[rllib]`. Huan applied the change to `.github/workflows/tests.yml` (188d3f6),
+  because the agent's token cannot push workflows.
 - **Checked.** In a clean Python 3.12 venv (WSL2 Ubuntu), the wheel with no extras installs numpy, jax, jaxlib, ml_dtypes,
   opt_einsum, optax, scipy and absl-py; `pip show ray torch gymnasium` finds none; `CDA_rand --steps 50 --envs 8` completes and
   the trainer imports with none of the three loaded. The same wheel with `[rllib]` and the CPU torch wheel steps the
