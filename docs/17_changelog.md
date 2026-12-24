@@ -6212,3 +6212,20 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Docs.** Register entry 30 closed and 55 no longer says `grid` only; 05, 06, 10, 14 (agenda), 23, 28, AGENTS.md and the
   package map.
 - **Counts.** The JAX suite goes from 961 to 969.
+
+## 224. `cda_selfplay` stops importing the RLlib package (2026-12-25)
+
+- **Why.** Issue #549, stage 2 of the RLlib package's removal (#547): two of `packages/cda_selfplay`'s tests and one script
+  imported `gym_continuousDoubleAuction`, so the package could not be removed. The tests also skipped wherever it was not
+  installed.
+- **What changed.** `test_jax_book.py` and `test_accounting_vs_envs.py` compare `cda_selfplay` against the RLlib order book and
+  ledger's outputs frozen in `packages/cda_selfplay/tests/fixtures/` (`book_reference.json`, `accounting_reference.json`), made
+  from that package at `efc4c53`; the fixtures' README holds the generator and how to rerun it. Fixtures were chosen over gym-CDA's
+  JAX book and ledger because importing `gym_continuousDoubleAuction_jax` turns on JAX's 64-bit mode for the whole process
+  (register entry 5), which `cda_selfplay` does not assume, and the reference stays the same independent implementation the tests
+  were written against. The accounting test fails if `market.reset` no longer draws the frozen fee rates or the order stream
+  changes. `scripts/profile_env.py`, which only timed the RLlib env (Stage 1a), is removed; `stage1a.md` and the package README
+  point to it in the git history.
+- **Tests.** The old tests, run against the RLlib package, and the new ones, with that package blocked from import, pass on the
+  same cases. Each file gains a test that the fixture holds every case. `cda_selfplay`'s suite is 76 tests (74 before).
+- **Docs.** `packages/cda_selfplay`: the README, `stage1a.md`, `stage1b.md`, `jax_benchmark.md`, `parity_plan.md`.

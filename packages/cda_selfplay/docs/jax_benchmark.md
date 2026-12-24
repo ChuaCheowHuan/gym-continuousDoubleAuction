@@ -17,7 +17,7 @@ The JAX version is [`jax_bench/`](../jax_bench/). It is benchmark code: it is no
 
 **Checks** ([`tests/`](../tests/), 5 tests, all passing on Windows, CPU JAX 0.12.1):
 
-- **The book fills exactly as gym-CDA's `OrderBook` does.** On 1,800 random limit orders, market orders and cancels (3 seeds), every order's fills match one for one, in priority order: price, quantity, the resting owner and the order id. Both books also hold the same resting orders at the end. Reversing the time priority makes 3 of the 4 tests fail, so the test can catch a priority error.
+- **The book fills exactly as gym-CDA's `OrderBook` does.** On 1,800 random limit orders, market orders and cancels (3 seeds), every order's fills match one for one, in priority order: price, quantity, the resting owner and the order id. Both books also hold the same resting orders at the end. Reversing the time priority makes 3 of the 4 tests fail, so the test can catch a priority error. Since 2026-12-25 (#549) the reference's orders, fills and resting book are frozen in [`tests/fixtures/`](../tests/fixtures/README.md) instead of run, as the RLlib package is being removed.
 - **The market trades.** On more than 100 of 300 random steps, positions change.
 - **Positions and cash are conserved.** Positions sum to zero after every step, and the agents' cash falls only by fees.
 - **No order is dropped** for lack of a slot.
