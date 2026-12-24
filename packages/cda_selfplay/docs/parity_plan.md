@@ -41,7 +41,7 @@ Each phase ends with its differential tests passing (section 4) before the next 
 
 ## 4. How "the same behavior" is verified
 
-- **One-to-one differential tests.** Each JAX test file mirrors a gym-CDA one. It feeds seeded inputs and the same explicit random draws to both and asserts equal outputs. The book test and `test_accounting_vs_envs.py` already work this way.
+- **One-to-one differential tests.** Each JAX test file mirrors a gym-CDA one. It feeds seeded inputs and the same explicit random draws to both and asserts equal outputs. The book test and `test_accounting_vs_envs.py` already work this way; since #549 they read the RLlib reference's outputs from frozen fixtures ([tests/fixtures/](../tests/fixtures/README.md)) instead of running it.
 - **Golden fixtures.** The oracle outputs are generated once from gym-CDA and stored, so the JAX tests do not need Ray at run time and Ray can be removed later without losing the oracle.
 - **Money exactness.** Money is held in integer ticks with fees at a fixed integer scale, so gym-CDA's `Decimal` exactness becomes exact equality, not a tolerance. The `float32` residual of at most 0.5 ticks measured in [stage1b.md](stage1b.md) section 2 goes away.
 - **Gates.** Order book on random streams; the ledger over random action streams; a 100-step env comparison across seeds; then loss, advantage and mask unit tests; then learning-curve comparison on a small config.
