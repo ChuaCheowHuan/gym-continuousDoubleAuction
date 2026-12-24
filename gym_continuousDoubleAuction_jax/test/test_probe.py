@@ -62,7 +62,8 @@ def test_the_layout_equals_gym_cdas_for_every_history_and_trade_block():
     )
     with pytest.raises(ValueError, match="whole number"):
         obs_layout.ObsLayout.from_width(233 + 7)
-    with pytest.raises(NotImplementedError, match="grid"):
+    # a grid width read as levels is not a whole number of levels snapshots (issue #535)
+    with pytest.raises(ValueError, match="whole number"):
         obs_layout.ObsLayout.from_width(233, "levels")
 
 
