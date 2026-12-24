@@ -3,17 +3,23 @@
 Scope: algorithm choice, reward design, environment interaction, sample efficiency, exploration,
 training stability.
 
-**Headline:** the RLlib *plumbing* is correct and unusually well tested. The *learning problem*
-has three defects that, together, mean the current configuration cannot learn trading behaviour:
-the critic is mathematically frozen, the observation omits everything the reward depends on, and
-the reward makes passivity a dominant strategy.
+**Headline:** the training stack is correct and unusually well tested: gym-CDA's PPO, in JAX, has
+its loss, every gradient and every Adam step checked equal to RLlib's learner
+(`gym_continuousDoubleAuction_jax/test/test_ppo.py`). The three defects that once meant the
+configuration could not learn trading behaviour (a frozen critic, an observation without the
+agent's own state, and a reward that made passivity dominant) are fixed ([29](29_fixed_issues.md));
+what is open is that no run at scale has yet shown a policy learning (§9). This analysis was first
+written against the RLlib implementation, now deprecated; the learning problem it describes is the
+same in both, and its RLlib version is
+[deprecated/docs/12_perspective_rl_researcher.md](../deprecated/docs/12_perspective_rl_researcher.md).
 
 ---
 
 ## 1. Algorithm choice — PPO in a competitive multi-agent game
 
-**What is used.** Independent PPO (`PPOConfig`, `framework("torch")`,
-[`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py)) with `k=2`
+**What is used.** Independent PPO in JAX and optax
+([`ppo.py`](../gym_continuousDoubleAuction_jax/train/ppo.py),
+[`trainer.py`](../gym_continuousDoubleAuction_jax/train/trainer.py)) with `k=2`
 independently-parameterised learners, plus league-based self-play against frozen baselines and
 champion snapshots.
 
@@ -37,8 +43,8 @@ reasonable prioritised-fictitious-play approximation.
   critic is defensible; but combined with the missing private state (§2) the value function is
   being asked to predict a return that depends on unobserved variables — its Bayes-optimal error
   is irreducibly large.
-- **Frozen baselines are genuinely uniform.** `RandomRLModule._forward` samples the action space
-  directly. The docstring's point is correct and non-obvious: a *frozen randomly-initialised* PPO
+- **Frozen baselines are genuinely uniform.** A random seat (`rollout.RANDOM`) samples the action
+  space directly, as the reference package's `RandomRLModule._forward` did. The docstring's point is correct and non-obvious: a *frozen randomly-initialised* PPO
   network is not the same opponent distribution — it draws `Box` components from a clipped
   Gaussian (so `size` piles up on the ends of its range) and carries a fixed bias in the discrete heads for the
   whole run.
@@ -136,12 +142,13 @@ be function-local literals ([29](29_fixed_issues.md#12-36--the-reward-coefficien
 ## 4. The critic
 
 The critic learns. `set_reward` divides every NAV-derived quantity by `acc.init_nav`, so value
-targets are O(1) and RLlib's default `vf_clip_param` of 10.0 does not bind.
-`integration/test_progress_and_vf.py` asserts `|vf_explained_var| >= 1e-3` on a real short run,
-so a regression is caught rather than hidden behind a flat `total_loss`. `vf_explained_var` is the
-metric to watch for this; `total_loss` is not.
+targets are O(1) and `vf_clip_param` of 10.0 (`jax_ppo`, RLlib's default) does not bind. Each
+iteration writes `vf_explained_var` per module to `progress.jsonl`
+([11](11_logging_and_observability.md) §1.2); it is the metric to watch for this, and `total_loss` is
+not. The reference package's `integration/test_progress_and_vf.py` asserts `|vf_explained_var| >=
+1e-3` on a real short run; gym-CDA has no run-length test of it.
 
-`grad_clip` is still unset ([15](15_findings_and_recommendations.md)). With O(1) targets this is a
+`grad_clip` is still unset (`jax_ppo.grad_clip` is `null`, [15](15_findings_and_recommendations.md)). With O(1) targets this is a
 precaution rather than a defect.
 
 How the critic used to receive zero gradient (value targets in the 10⁴–10⁷ range against a clip of
@@ -182,22 +189,21 @@ price, which moved every step ([S3-15](29_fixed_issues.md#s3-15--level-index-is-
 All agents act on the same observation, and arrival order is randomised per step. This makes the
 step a simultaneous-move stage game with a random tie-break — clean and defensible.
 
-**Reproducibility.** An episode is reproducible from its seed: one `Generator` on the env,
-gymnasium's own `self.np_random`, is threaded through the price anchor and the arrival shuffle,
-and `test_seeding.py` pins it, seeding the *global* stream to two different values while asserting
-the seeded episode is unchanged. Seeding used to do nothing at all ([S3-5](29_fixed_issues.md#s3-5--seeding-is-entirely-non-functional-verified-fixed)).
-
-One limitation to keep in view: this makes an *episode* reproducible from its seed. A whole
-distributed training run is not, because RLlib seeds each worker from `config.seed + worker_index`
-once at construction and a restarted runner re-seeds from the same value, rewinding its stream
-mid-run.
+**Reproducibility.** In gym-CDA every random draw (the price anchor, the arrival order, the
+background market, the opponents, the policy's samples) is split from one JAX key passed into
+`reset` and `step`, so an episode is a pure function of its key and a whole training run on one
+device is a function of its seed. Seeding used to do nothing at all in the reference package
+([S3-5](29_fixed_issues.md#s3-5--seeding-is-entirely-non-functional-verified-fixed)), which later
+made an episode, but not a distributed run, reproducible. The draws are not the reference
+package's: the same seed gives a different episode in the two (register entries 1 and 45).
 
 ### 5.6 Silent no-ops are measured, masked and unpenalised
 
 Rejected orders (insufficient cash, NAV ≤ 0) and a `modify` / `cancel` with nothing to target are
-counted: `num_rejected_step`, `is_pass_action` and `num_unmatched_step` reach `info` and become
-the `order_rejection_fraction`, `pass_action_fraction` and `unmatched_action_fraction` metrics, so
-a policy collapsing to always-pass is visible while it happens. The impossible order-management
+counted: `num_rejected_step`, `is_pass_action` and `num_unmatched_step` reach the `Info` and the
+episode record, and `progress.jsonl` carries each module's `rejected` and `unmatched` per episode, so
+a policy collapsing to always-pass is visible while it happens (the reference package reduced them
+to `order_rejection_fraction`, `pass_action_fraction` and `unmatched_action_fraction`). The impossible order-management
 categories are masked, taking the unmatched fraction from 29.6% to 0.2% under random play, and the
 agent sees whether its last order-management action landed (`unmatched_last_step`)
 ([S4-14](29_fixed_issues.md#s4--minor), [S3-24](29_fixed_issues.md#s3-24--modify-and-cancel-cannot-be-aimed-so-they-are-mostly-dead-actions-verified-fixed)).
@@ -232,14 +238,14 @@ a champion was promoted on the first eligible iteration: [S3-11](29_fixed_issues
 
 | Quantity | Value | Source |
 |---|---|---|
-| `train_batch_size_per_learner` | `max_step × num_episodes_per_iter` = 4096 × 4 = **16,384** env steps | [`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py) |
-| `num_epochs` | 4 | [`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py) |
-| `minibatch_size` | `None` → RLlib default 128 | [`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py) |
+| `train_batch_size` | `max_step × num_episodes_per_iter` = 4096 × 4 = **16,384** env steps | `RunConfig` ([18](18_configuration.md) §1.2) |
+| `num_epochs` | 4 | `ppo` |
+| `minibatch_size` | `null` → `jax_ppo.minibatch_size` 128 (RLlib's default) | `ppo`, `jax_ppo` |
 | Gradient steps / iteration | ≈ 16384/128 × 4 = **512** | derived |
-| `lr` | 5e-5, constant | [`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py) |
-| `gamma` | 0.999 (`ppo` config key) → effective horizon ~1,000 steps | config |
-| `lambda_` | 0.95 (`ppo` config key) | config |
-| Default run length | 16 iterations ≈ **262k env steps** | [`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py) |
+| `lr` | 5e-5, constant | `ppo` |
+| `gamma` | 0.999 → effective horizon ~1,000 steps | `ppo` |
+| `lambda_` | 0.95 | `ppo` |
+| Default run length | 16 iterations ≈ **262k env steps** | `run.num_iters` |
 
 Observations:
 
@@ -252,8 +258,14 @@ Observations:
   [S3-13](29_fixed_issues.md#s3-13--γ099-against-4096-step-episodes-verified-fixed), and results trained at those
   values are not comparable.
 - **262k steps is a smoke-test budget**, not a training budget, for an 8-agent competitive game.
-  Realistically this needs 10⁷–10⁸ steps, which is why `num_env_runners` matters — see
-  [09_distributed_training.md](../deprecated/docs/09_distributed_training.md).
+  Realistically this needs 10⁷–10⁸ steps. That is what the JAX port is for: a batch of
+  `jax_train.num_envs` markets is one device program, and on an RTX 4060 the environment alone
+  steps about 135,000 times a second at 4,096 markets, against 1,815 for the RLlib implementation
+  ([phase4](../gym_continuousDoubleAuction_jax/docs/phase4.md)).
+- **Lockstep episodes.** The markets of a batch start together, so with `num_envs` larger than
+  `num_episodes_per_iter` the episodes end together and an iteration can finish none; the trainer
+  staggers the markets' clocks at the start (`jax_train.stagger_start`) so episodes end in every
+  iteration ([02](02_architecture.md)).
 
 ---
 
@@ -263,17 +275,18 @@ Observations:
 
 - `vf_share_layers=False` with a documented rationale — correct for non-stationary opponents.
 - Champion cooldown + rolling eviction prevents league churn.
-- Cross-process-deterministic matchmaking via `crc32`.
-- KL penalty at RLlib defaults (`kl_coeff=0.2`, `kl_target=0.01`).
+- Seeded matchmaking: every non-trainable seat draws its module from the run's key, so a seed repeats
+  its opponents.
+- KL penalty at RLlib's defaults (`jax_ppo`: `kl_coeff=0.2`, `kl_target=0.01`).
 - Advantage standardisation per module keeps the update well-conditioned.
 
 **At risk:**
 
 1. **The default encoder has no normalisation in front of it.** The observation is scaled at the
    source (sizes as `sqrt(V / limit_max_size)`, `log_mid` centred), so the book features land
-   within ±1.2 and the size/price spread is 3.7×; `encoder_type: mlp` relies on that and has no
-   `MeanStdFilter` or normalisation connector. The other encoders LayerNorm after their input
-   projection ([18](18_configuration.md) §5.4). The ~80–250× spread this used to be is
+   within ±1.2 and the size/price spread is 3.7×; gym-CDA's only encoder, `mlp`, relies on that and
+   has no normalisation in front of it. The reference package's other encoders LayerNorm after their
+   input projection ([18](18_configuration.md) §5.4). The ~80–250× spread this used to be is
    [S2-2](29_fixed_issues.md#s2-2--unnormalised-observation-scales-saturate-the-tanh-mlp-verified-fixed).
 
 2. **`grad_clip=None`** (RLlib default). With O(1) value targets (§4) the critic gradient is
@@ -286,8 +299,8 @@ Observations:
    drawn from `randint(10, 100)` the tick is 10% of price at anchor 10 and 1% at anchor 100: a
    large source of episode-to-episode non-stationarity. `log_mid` lets the agent *detect* the
    regime, but it must still learn very different regimes from 4 episodes per iteration.
-   `initial_price_min` / `initial_price_max` are `TrainConfig` fields forwarded to the env, so
-   narrowing the range is a one-line config edit; the checked-in config ships the wide range, so
+   `initial_price_min` / `initial_price_max` are `environment` keys forwarded to the env, so
+   narrowing the range is a one-line config edit (or a market preset); the checked-in config ships the wide range, so
    this is an experiment to run rather than a limitation.
 
 Bankrupt agents terminate individually and stop emitting transitions; that they used to linger as
