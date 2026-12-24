@@ -16,7 +16,7 @@ Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_ma
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 969 | about an hour (1 h 05 min measured during the deprecation) |
+| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 961 | about an hour (1 h 05 min measured during the deprecation) |
 | Repository checks and the reference package's unit tests | `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q` | 2,235 | a few minutes |
 | The reference package's integration tests | `python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q` | 140 | about four minutes |
 
@@ -45,9 +45,28 @@ and each phase's document (`gym_continuousDoubleAuction_jax/docs/phase*.md`) say
    loss and every gradient against RLlib's own learner, the league against the reference `League`,
    the checkpoint and recorder functions on identical trees, the probe's targets, scores and report.
    Money is integer, so "equal" means equal.
-2. **Golden fixtures** (`test/golden/`, 450 of the tests): reference outputs generated once and
-   stored, so a test does not need to run the reference side.
-   `python gym_continuousDoubleAuction_jax/test/golden/generate.py` regenerates them, on purpose only.
+2. **Frozen reference outputs** (`test/golden/`). The RLlib reference is being removed (issue #547),
+   so a differential test reads the reference's answers from a stored fixture instead of running it
+   (issue #548). A generator, `test/golden/generate*.py`, runs the reference on the test's seeded
+   inputs and writes the fixture; the test runs only the JAX side and compares. Where the reference
+   only answers and the inputs are known (fees, the batch auctions, a trader's queries on a stored
+   book and accounts), the fixture holds the inputs and the answers. Where the run itself depends
+   on the reference's answers (an order stream that cancels one of the book's own orders, a world
+   of traders), the run is written once as a script over a small interface that both sides
+   implement (`worldkit.World` in JAX, `generate_world.GymWorld` for the reference), and the fixture
+   holds, per call, a digest of the reference's answer: 12 hex digits of the SHA-256 of its
+   canonical JSON (`test/frozen.py`), which keeps a 200-step run to a few kilobytes; the JAX answer,
+   printed when it differs, says what moved. Quantities the reference keeps as a 28-digit quotient
+   (`entry_vwap`, `realised_pnl`) are stored whole every few calls and held to a bound. Each
+   generator's `FIXTURES` lists its files; `test_golden_fixtures.py` regenerates every one and
+   requires it byte for byte while the reference is importable, and skips that check once it is
+   not. Regenerating a fixture is a deliberate step, with the reason in the commit message:
+   `python gym_continuousDoubleAuction_jax/test/golden/generate_ledger.py` (and the same for
+   `generate.py`, `generate_book.py`, `generate_world.py`). A test asserts that no other file under
+   `test/` imports the reference; the files not yet converted are listed in it (`PENDING`), and the
+   list shrinks to empty as #548 lands. A comparison that could not usefully be frozen became a
+   JAX-only invariant, or was dropped where a stored fixture already covers it; the changelog
+   ([17](17_changelog.md) section 226) lists which.
 3. **Mutation checks.** After the tests pass, bugs are planted one at a time (a dropped term, an
    off-by-one, a swapped sign) and the tests must fail. A survivor is either an equivalent change,
    documented in the phase's text, or a missing test, which is then added.
@@ -57,27 +76,29 @@ and each phase's document (`gym_continuousDoubleAuction_jax/docs/phase*.md`) say
 
 Where the JAX code deliberately behaves differently, the test pins the JAX behaviour and the
 difference is an entry in the
-[divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md). A test that
-needs the reference implementation imports it from `deprecated/`, which is why the JAX CI job
-installs the whole repository. Tests that need pyarrow or matplotlib use `importorskip`, or the job
+[divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md). A test not
+yet converted to a fixture still imports the reference from `deprecated/`, which is why the JAX CI
+job installs the whole repository. Tests that need pyarrow or matplotlib use `importorskip`, or the job
 installs the `plot` extra.
 
-## 2. The JAX suite (969 tests)
+## 2. The JAX suite (961 tests)
 
-Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is the shared harness: a
-reference world and a JAX world fed the same events. Count a file with `--collect-only`; when a file
+Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is the shared harness: a JAX
+world of traders and a book that replays a stored tape of the reference's answers
+(`golden/world_tapes.json`), and the loaders of a stored book and accounts. `frozen.py` reads the
+fixtures and computes their digests. Count a file with `--collect-only`; when a file
 is added, this table, its total and the shard list in `tools/jax_test_shards.py` move together
 ([AGENTS.md](../AGENTS.md) rule 7).
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
-| `test/test_golden_fixtures.py` | 450 | stored gym-CDA outputs: order book streams, batch scenarios, fees |
-| `test/test_money.py` | 35 | the integer money scale, fee rates, limits |
+| `test/test_golden_fixtures.py` | 456 | stored gym-CDA outputs: order book streams, batch scenarios, fees; every fixture regenerated from the reference while it is importable; no test file but a generator imports the reference |
+| `test/test_money.py` | 33 | the integer money scale, fee rates, limits; the fee schedules gym-CDA refuses (`golden/ledger_cases.json`) |
 | `test/test_runtime_independence.py` | 6 | no run-time module imports the deprecated package; gym-CDA's config loader finds the same `config/` as the reference's and reads the same values; its search order (repository root, then the wheel's packaged copy, the marker file, `$CDA_CONFIG_DIR`) |
-| `test/test_account.py` | 35 | the ledger against gym-CDA's `Account`; on initial margin, exact and field for field the old ledger at 1.0 |
-| `test/test_place_order.py` | 24 | placing and settling orders |
-| `test/test_orderbook.py`, `test/test_orderbook_batch.py` | 21, 4 | the book and batch clearing |
-| `test/test_trader.py` | 16 | trader decisions; the cash check on margin |
+| `test/test_account.py` | 31 | the ledger against gym-CDA's `Account` on stored fill streams (`golden/account_runs.json`); on initial margin, exact and field for field the old ledger at 1.0 |
+| `test/test_place_order.py` | 24 | placing and settling orders, against stored tapes (`golden/world_tapes.json`) |
+| `test/test_orderbook.py`, `test/test_orderbook_batch.py` | 17, 2 | the book against stored streams and cases (`golden/book_cases.json`); batch clearing with no affordability rule equal to one that never refuses |
+| `test/test_trader.py` | 14 | trader decisions on stored books and accounts (`golden/trader_checks.json`); the cash check on margin |
 | `test/test_action_helper.py` | 8 | action decoding |
 | `test/test_state_helper.py` | 14 | the observation: public, private, tape, bounds |
 | `test/test_levels_mode.py` | 9 | the `levels` book mode against gym-CDA's: whole episodes (sequential, batch, pro rata with the trade tape), the space and bounds, the layout stamp, a width read as either mode and an ambiguous one refused, and the ghost price by hand (#535) |
