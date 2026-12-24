@@ -6073,3 +6073,14 @@ trading, and the observation carried order flow only as per-frame sums.
   and 0.5, 0.16 per 1,000 agent-steps at 0.1, and NAV plus fees equal to the starting cash to the unit on every step in all three.
 - Fourteen JAX tests (suite 915 to 929) and one gym-CDA test (unit 2,228 to 2,229), all failing on the previous source. Register entry 68,
   `docs/04` section 8, `docs/18` section 3.0.3. Training with leverage is a GPU run.
+
+## 215. The JAX trainer sizes an iteration by the expected episode length (2026-12-24)
+
+- **What was wrong (#522).** gym-CDA's `TrainConfig.train_batch_size` is `num_episodes_per_iter` episodes of the expected length: under a
+  random horizon, the mean of `[max_step_min, max_step_max]`. The JAX `RunConfig.train_batch_size` was `max_step x num_episodes_per_iter`
+  in both modes, so in random mode at the default range of 2,048-4,096 an iteration collected 16,384 steps against gym-CDA's 12,288. That
+  is a third more data per update, and the entropy schedule decayed over a different number of steps. The default fixed mode was not
+  affected.
+- **What changed.** `RunConfig.train_batch_size` is `expected_episode_length x num_episodes_per_iter`, the length read from the run's own
+  env config, so `env_overrides` and a market preset count.
+- Two tests in `test_run_driver.py` (JAX suite 929 to 931), the random case failing on the previous source.

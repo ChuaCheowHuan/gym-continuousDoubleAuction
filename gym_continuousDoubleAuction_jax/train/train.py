@@ -129,7 +129,17 @@ class RunConfig:
 
     @property
     def train_batch_size(self) -> int:
-        return int(self.max_step) * int(self.num_episodes_per_iter)
+        """Environment steps per iteration: `num_episodes_per_iter` episodes of the expected length,
+        as gym-CDA's `TrainConfig.train_batch_size` (`max_step`, or under a random horizon the mean of
+        `[max_step_min, max_step_max]`, read from the run's own env config; issue #522)."""
+        return self.expected_episode_length * int(self.num_episodes_per_iter)
+
+    @property
+    def expected_episode_length(self) -> int:
+        env = self.env_config()
+        if env["episode_length_mode"] == "random":
+            return (int(env["max_step_min"]) + int(env["max_step_max"])) // 2
+        return int(self.max_step)
 
     @property
     def run_dir(self) -> str:
