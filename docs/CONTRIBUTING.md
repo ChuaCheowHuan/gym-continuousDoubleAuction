@@ -26,12 +26,14 @@ update the venv; `--recreate` starts from an empty one and `--check-only` only c
 Windows, run `git config core.autocrlf false` before checking out: the evaluator's freeze check
 hashes file bytes, so a CRLF checkout refuses to score.
 
-For gym-CDA alone:
+For gym-CDA alone (the JAX package, with the deprecated RLlib package it still reads its config
+loader from and its tests compare against):
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pip install -e ".[dev]"      # pytest, pyflakes, hypothesis, pytest-cov, mypy, ruff
+pip install -e ".[dev,plot]"               # pytest, pyflakes, hypothesis, pytest-cov, mypy, ruff
+pip install "jax==0.12.1" "optax==0.2.9"   # CPU JAX
 ```
 
 On a CPU-only machine, install the CPU torch wheel first ([00_getting_started.md](00_getting_started.md) §0.3).
@@ -41,7 +43,8 @@ On a CPU-only machine, install the CPU torch wheel first ([00_getting_started.md
 | Rule | What it means in practice | Details |
 |---|---|---|
 | **Config is the only source of values** | Values live in `config/*.json` and are read through `config_loader`. No literal defaults in Python. A new key goes in both `env_defaults.json` and `train_config.json`. Never edit `deprecated/gym_continuousDoubleAuction/config/`: it is a gitignored build copy | [18_configuration.md](18_configuration.md) |
-| **Test first, and show it failing** | A fix lands with a regression test that fails on the previous source: `git stash push -- deprecated/gym_continuousDoubleAuction/envs`, run the test, `git stash pop` | [10_testing.md](10_testing.md) |
+| **Test first, and show it failing** | A fix lands with a regression test that fails on the previous source: `git stash push -- gym_continuousDoubleAuction_jax/envs`, run the test, `git stash pop` | [10_testing.md](10_testing.md) |
+| **A JAX change keeps the register honest** | A change that makes the JAX implementation behave differently from the RLlib reference adds or updates an entry, with its reason, in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) | |
 | **Atomic commits** | One fix per commit, in the order code, then tests, then docs | |
 | **Reproduce before you fix** | A claim from a review, a linter or a bot is reproduced on the current source before anything is built on it | [`cda-verify-finding`](../.agents/skills/cda-verify-finding/SKILL.md) |
 | **History is append-only** | [16_verification_log.md](16_verification_log.md) and [17_changelog.md](17_changelog.md) record what was true when they were written. New facts get a new section; old ones are not edited to match the code | |
@@ -51,7 +54,9 @@ On a CPU-only machine, install the CPU torch wheel first ([00_getting_started.md
 
 ```bash
 ruff format .                                                      # the suite fails on unformatted code
-python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q               # unit tests, ~3 minutes
+python -m pytest gym_continuousDoubleAuction_jax/test -q           # gym-CDA's suite, ~1 hour on one CPU: run the files you touched
+python gym_continuousDoubleAuction_jax/CDA_rand.py --envs 64       # the JAX smoke run
+python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q               # repository checks + the reference package, ~3 minutes
 python deprecated/gym_continuousDoubleAuction/CDA_rand.py                      # CI's random-agent smoke run
 python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q   # real RLlib builds, ~3.5 minutes
 python tools/check_links.py                            # must report 0 broken links
@@ -66,7 +71,7 @@ The suite also runs:
 
 `pytest --cov` fails below the floor set in `pyproject.toml`.
 
-To see the pyflakes messages directly, run `python -m pyflakes gym_continuousDoubleAuction`
+To see the pyflakes messages directly, run `python -m pyflakes deprecated/gym_continuousDoubleAuction`
 (pyflakes is in the `dev` extra). The Hypothesis-driven `test_orderbook_properties.py` runs in the
 unit step; if it fails, the shrunk failing example it prints is the bug report.
 
@@ -89,7 +94,8 @@ changes it or gym-CDA's own code, on the pushed commit, in WSL on Windows ([10_t
 `python tools/local_ci.py --list` shows what a run would cover; `git push --no-verify` skips it
 once.
 
-What CI runs, job by job, is in [10_testing.md](10_testing.md).
+What CI runs, job by job, is in [10_testing.md](10_testing.md). The JAX suite runs in four shards
+(`tools/jax_test_shards.py`). A new JAX test file goes to `core` unless the tool names it in another shard.
 
 ### Pins
 

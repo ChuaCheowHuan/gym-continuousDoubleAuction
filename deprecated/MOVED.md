@@ -9,8 +9,10 @@ The deprecation lands in three pull requests:
 | Step | What it moves or changes | Status |
 |---|---|---|
 | 1 | The RLlib package, and the repository-wide tests that lived in its test folder | done (#540) |
-| 2 | The documents and diagrams that describe only the RLlib implementation, into `deprecated/docs/`, with the RLlib Docker image | this change |
-| 3 | The current documents, rewritten for the JAX implementation | to follow |
+| 2 | The documents and diagrams that describe only the RLlib implementation, into `deprecated/docs/`, with the RLlib Docker image | done (#541) |
+| 3a | RLlib copies of every document to be rewritten; the README, 00, 01, the map, AGENTS.md and CONTRIBUTING rewritten for JAX | this change |
+| 3b | 02 to 08 and 31 (the architecture, the market, the learning problem, the league), with their diagrams | to follow |
+| 3c | 10 to 14, 18, 23, 26 and 28 (testing, logging, perspectives, configuration, probe, runbook, glossary) | to follow |
 
 ## Why the package is kept, and still importable
 
@@ -102,6 +104,32 @@ documentation maps and the skills. `tools/check_links.py` now also checks `depre
 `deprecated/docs/*.md`. It does not report a link from a history file to a moved document.
 `test_docs_coverage.py` reads `deprecated/docs/` too, because the RLlib package's config keys and
 flags are still read and are documented there.
+
+## Step 3a: RLlib copies, and the entry documents rewritten for JAX
+
+Before a shared document is rewritten for the JAX implementation, its RLlib version is copied into
+`deprecated/docs/` under the same name, with its diagrams. A note under the title says what it is,
+and the links were recomputed, so a link from one RLlib copy leads to another RLlib copy, to the
+deprecated code, or to the shared registers in `docs/`. The step 2 documents' links to these
+documents now lead to the RLlib copies too.
+
+| Copied from | To |
+|---|---|
+| `README.md` | `deprecated/README.md` |
+| `docs/map.md` | `deprecated/docs/map.md` |
+| `docs/00_getting_started.md` to `docs/08_self_play_league.md` | `deprecated/docs/`, same names |
+| `docs/10_testing.md` to `docs/14_perspective_ai_engineer.md` | `deprecated/docs/`, same names |
+| `docs/18_configuration.md`, `23_probe_harness.md`, `26_runbook.md`, `28_glossary.md`, `31_exogenous_market.md` | `deprecated/docs/`, same names |
+
+That is 21 copies, made at once, so they all show the RLlib implementation at the same commit.
+The registers and history (15, 16, 17, 27, 29, CONTRIBUTING) are not copied: they belong to the
+repository.
+
+Rewritten for the JAX implementation in this step: `README.md`, `docs/00_getting_started.md`,
+`docs/01_overview.md` (with its two diagrams redrawn: the README's layer diagram and the episode
+flow), `docs/map.md` (its mind map now has the JAX package and the deprecated documents),
+`AGENTS.md` (the description, the commands and the facts) and `docs/CONTRIBUTING.md`. The JAX
+package's own `00_getting_started.md` and `map.md` point to the root documents now.
 
 ## Not moved
 
