@@ -130,17 +130,17 @@ class TestThe20261108ReviewHardening:
         assert re.findall(r'"--ignore-vuln",\s*"(\S+?)"', local) == ids
 
     def test_the_docker_usage_keeps_jupyter_local_and_warns_about_the_socket(self):
-        ml = Path("docker/ml/dockerfile_ray_torch").read_text(encoding="utf-8")
+        ml = Path("deprecated/docker/ml/dockerfile_ray_torch").read_text(encoding="utf-8")
         assert "-p 127.0.0.1:8888:8888" in ml
         assert "root-equivalent" in ml or "loopback" in ml
         gemini = Path("docker/gemini/dockerfile").read_text(encoding="utf-8")
         assert "root-equivalent" in gemini
-        docs = Path("docs/19_docker.md").read_text(encoding="utf-8")
+        docs = Path("deprecated/docs/19_docker.md").read_text(encoding="utf-8")
         assert "-p 127.0.0.1:8888:8888" in docs
 
     def test_the_docker_images_run_unprivileged_from_pinned_bases(self):
         # #377/#378: no root, no world-writable tree, bases by digest, tools by version.
-        for path in ("docker/ml/dockerfile_ray_torch", "docker/gemini/dockerfile"):
+        for path in ("deprecated/docker/ml/dockerfile_ray_torch", "docker/gemini/dockerfile"):
             text = Path(path).read_text(encoding="utf-8")
             users = re.findall(r"^USER\s+(\S+)", text, re.M)
             assert users and users[-1] not in ("root", "0"), path
@@ -148,7 +148,7 @@ class TestThe20261108ReviewHardening:
             bases = re.findall(r"^FROM\s+(\S+)", text, re.M)
             assert bases and all("@sha256:" in b for b in bases), path
             assert "--extra-index-url" not in text, path
-        ml = Path("docker/ml/dockerfile_ray_torch").read_text(encoding="utf-8")
+        ml = Path("deprecated/docker/ml/dockerfile_ray_torch").read_text(encoding="utf-8")
         assert re.search(r"jupyterlab==\S+ notebook==\S", ml)
         # The CUDA minor of the base names the wheel index (19_docker.md §19.3).
         cuda = re.search(r"nvidia/cuda:(\d+)\.(\d+)\.\d+-cudnn-runtime", ml)

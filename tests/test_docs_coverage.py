@@ -24,8 +24,11 @@ _ENTRY_POINTS = (
 
 
 def _docs_text():
+    # deprecated/docs/ documents the RLlib implementation, whose keys and flags are still read.
     paths = ["README.md"] + sorted(
-        p for p in glob.glob("docs/*.md") if os.path.basename(p) not in _HISTORY
+        p
+        for p in glob.glob("docs/*.md") + glob.glob("deprecated/docs/*.md")
+        if os.path.basename(p) not in _HISTORY
     )
     return "\n".join(Path(p).read_text(encoding="utf-8") for p in paths)
 
