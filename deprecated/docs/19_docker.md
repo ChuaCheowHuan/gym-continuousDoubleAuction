@@ -8,7 +8,7 @@ the four failure modes that account for nearly every build or import error.
 
 The image is defined by
 [`deprecated/docker/ml/dockerfile_ray_torch`](../docker/ml/dockerfile_ray_torch). For what the pinned versions
-are and why, see [18_configuration.md](../../docs/18_configuration.md) and `requirements.txt`.
+are and why, see [18_configuration.md](18_configuration.md) and `requirements.txt`.
 
 ---
 
@@ -53,7 +53,7 @@ docker run --gpus all -it --rm --shm-size=2g -v "$PWD":/workspace/code cda-ray-t
 
 No flags: `config/train_config.json` already supplies every value, so the bare command *is* the
 configured run. Flags are for deviating from it — `--iters 4` for a smoke test,
-`--no-episode-data` to suppress the per-step record ([18_configuration.md](../../docs/18_configuration.md) §2).
+`--no-episode-data` to suppress the per-step record ([18_configuration.md](18_configuration.md) §2).
 
 **The test suite is not in the image.** It installs the package's runtime requirements and
 Jupyter, not the `dev` extra, so `python -m pytest` there says `No module named pytest`. To run the
@@ -83,7 +83,7 @@ hardware profile : gpu
 The profile decides the resource counts, not you: `gpu` gives 2 env runners and a GPU learner,
 `cpu` gives one in-process everything. Both are in
 [`config/runtime_profiles.json`](../../config/runtime_profiles.json), and
-[18_configuration.md](../../docs/18_configuration.md) §8 explains the sizing. If the container has more than
+[18_configuration.md](18_configuration.md) §8 explains the sizing. If the container has more than
 2 CPUs and you want them used, raise `num_env_runners` and `num_cpus` in the `gpu` set together —
 runners are Ray actors, and asking for more CPUs than `ray.init()` was given leaves them pending
 forever rather than failing.
@@ -183,7 +183,7 @@ driver advertising a *newer* CUDA than 12.9 runs the cu129 wheels fine; an older
 ## 19.4 GPU prerequisites
 
 The GPU is optional: it speeds up only the PPO update, and sampling stays on the CPU. Host CPU, RAM
-and disk needs are in [00](../../docs/00_getting_started.md) §0.2. For this image, allow 10 GB of disk for
+and disk needs are in [00](00_getting_started.md) §0.2. For this image, allow 10 GB of disk for
 the CUDA build of torch and the image layers.
 
 Verify passthrough before building anything — it isolates driver problems from build problems:
@@ -256,9 +256,9 @@ WSL2.
 ## 19.7 Related
 
 - [20_colab.md](20_colab.md) — the other supported target, for when there is no local GPU
-- [02_architecture.md](../../docs/02_architecture.md) — where the container sits in the overall stack
+- [02_architecture.md](02_architecture.md) — where the container sits in the overall stack
 - [09_distributed_training.md](09_distributed_training.md) — Ray env runners and learner placement,
   which is what `--shm-size` and `--gpus` actually feed
-- [18_configuration.md](../../docs/18_configuration.md) — `TrainConfig`, including `episode_data_dir` and
+- [18_configuration.md](18_configuration.md) — `TrainConfig`, including `episode_data_dir` and
   `num_gpus_per_learner`; §8 covers `runtime_profiles.json`, which is what makes `CDA_train.ipynb`
   run unchanged in this image and on Colab

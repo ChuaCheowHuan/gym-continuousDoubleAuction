@@ -9,7 +9,7 @@ what to expect from the free tier, and how to survive a disconnect.
 The docker image is the other supported target and is documented separately in
 [19_docker.md](19_docker.md). Both read the same
 [`config/runtime_profiles.json`](../../config/runtime_profiles.json)
-([18_configuration.md](../../docs/18_configuration.md) §8), so a run means the same thing on either.
+([18_configuration.md](18_configuration.md) §8), so a run means the same thing on either.
 
 ---
 
@@ -138,9 +138,9 @@ Plus the PPO update (12.5 s per iteration on a CPU, measured; seconds on a T4) a
 The GPU buys the update, not the run.
 
 > The 1-core row was measured on a 4-vCPU Intel Xeon at 2.1 GHz with policy inference included
-> ([00](../../docs/00_getting_started.md) §0.2). It replaces an earlier extrapolation of ~516 steps/s, which
+> ([00](00_getting_started.md) §0.2). It replaces an earlier extrapolation of ~516 steps/s, which
 > was the environment alone with random actions and no policy. The 2-runner row halves it, as two
-> runners did when timed on a 4-vCPU Xeon ([00](../../docs/00_getting_started.md) §0.2); it has not been timed
+> runners did when timed on a 4-vCPU Xeon ([00](00_getting_started.md) §0.2); it has not been timed
 > on Colab, and a Colab vCPU may be slower.
 
 **Session limits:** free Colab disconnects after ~90 minutes idle and caps sessions at ~12 hours.
@@ -220,7 +220,7 @@ what a disconnect wants:
 It names one save, not the directory holding them; pointing at `runs/results/chkpt` raises and lists
 what is available. There is no separate notebook knob — `PLATFORM` and `USE_GPU` remain the only
 two — but cell 4 prints the resolved `restore` line, so you can see which checkpoint a run will
-pick up before starting it. See [18_configuration.md](../../docs/18_configuration.md) §5.2.
+pick up before starting it. See [18_configuration.md](18_configuration.md) §5.2.
 
 ---
 
@@ -249,9 +249,9 @@ pick up before starting it. See [18_configuration.md](../../docs/18_configuratio
 
 - [19_docker.md](19_docker.md) — the other supported target, and the one to prefer when you have a
   local GPU
-- [18_configuration.md](../../docs/18_configuration.md) §8 — the parameter sets both platforms select between,
+- [18_configuration.md](18_configuration.md) §8 — the parameter sets both platforms select between,
   and the `$CDA_PLATFORM` / `$CDA_USE_GPU` overrides
 - [09_distributed_training.md](09_distributed_training.md) §5.1 — why the `gpu` set is sized the
   way it is
-- [11_logging_and_observability.md](../../docs/11_logging_and_observability.md) — what training records while
+- [11_logging_and_observability.md](11_logging_and_observability.md) — what training records while
   it runs

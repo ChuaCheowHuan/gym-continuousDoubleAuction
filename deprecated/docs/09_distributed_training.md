@@ -5,8 +5,8 @@
 What these two `TrainConfig` / `AlgorithmConfig` settings do, how they interact with league-based
 self-play, and what goes wrong at non-default values if code assumes a single process.
 
-Related: [08_self_play_league.md](../../docs/08_self_play_league.md) (what runs in the callback these
-settings distribute), [10_testing.md](../../docs/10_testing.md) §6
+Related: [08_self_play_league.md](08_self_play_league.md) (what runs in the callback these
+settings distribute), [10_testing.md](10_testing.md) §6
 (`TestLeagueWiringRemoteEnvRunners`, `TestLeagueWiringRemoteLearner`).
 
 ---
@@ -57,7 +57,7 @@ A local `EnvRunner` always exists in the driver too (`algo.env_runner`). At `num
 it is the *only* one and does all the sampling. At `N > 0` it still exists but is idle for
 sampling purposes — the remote actors do the work. (It is still used for
 `RLModuleSpec.from_module` when a champion is created; see
-[08_self_play_league.md](../../docs/08_self_play_league.md) §5.2.)
+[08_self_play_league.md](08_self_play_league.md) §5.2.)
 
 ### 2.2 One training iteration, worked example
 
@@ -218,7 +218,7 @@ EnvRunner, local and remote, so the next sampling round uses the freshly-updated
 
 Note the argument RLlib passes: `policies=modules_to_update`, i.e. **only modules that produced
 losses**. A frozen champion never does, which is precisely why champion weights need the separate
-force-push described in [08_self_play_league.md](../../docs/08_self_play_league.md) §5.2.
+force-push described in [08_self_play_league.md](08_self_play_league.md) §5.2.
 
 ---
 
@@ -234,10 +234,10 @@ itself has not gone away, so the guards against it are part of the design:
 
 | Setting | What would go stale | Guard | Regression test |
 |---|---|---|---|
-| `num_env_runners > 0` | The mapping function `add_module` pickles snapshots `available_modules` at the moment of the call | Append the champion to `available_modules` **before** `add_module`, with a rollback on failure ([08](../../docs/08_self_play_league.md) §5.2 constraint 2) | `TestLeagueWiringRemoteEnvRunners` |
+| `num_env_runners > 0` | The mapping function `add_module` pickles snapshots `available_modules` at the moment of the call | Append the champion to `available_modules` **before** `add_module`, with a rollback on failure ([08](08_self_play_league.md) §5.2 constraint 2) | `TestLeagueWiringRemoteEnvRunners` |
 | `num_env_runners > 0` | A remote runner's `self.available_modules` never contains a champion | The policy-map printout reads `env_runner.config.policy_mapping_fn`, which `add_module` keeps current | `TestLeagueWiringRemoteEnvRunners` |
-| `num_env_runners > 0` | `sync_weights` between two updates carries a `WEIGHTS_SEQ_NO` the runner already has, and is dropped | Force-push without the sequence number ([08](../../docs/08_self_play_league.md) §5.2 constraint 4) | `TestLeagueWiringRemoteEnvRunners` |
-| `num_learners > 0` | `learner_group._learner` is `None` when the `LearnerGroup` is remote | Read module state through the public `learner_group.get_state(components=...)` ([08](../../docs/08_self_play_league.md) §5.2 constraint 1) | `TestLeagueWiringRemoteLearner` |
+| `num_env_runners > 0` | `sync_weights` between two updates carries a `WEIGHTS_SEQ_NO` the runner already has, and is dropped | Force-push without the sequence number ([08](08_self_play_league.md) §5.2 constraint 4) | `TestLeagueWiringRemoteEnvRunners` |
+| `num_learners > 0` | `learner_group._learner` is `None` when the `LearnerGroup` is remote | Read module state through the public `learner_group.get_state(components=...)` ([08](08_self_play_league.md) §5.2 constraint 1) | `TestLeagueWiringRemoteLearner` |
 
 Both test classes are in
 [`test_league_wiring.py`](../gym_continuousDoubleAuction/test/integration/test_league_wiring.py).
@@ -289,7 +289,7 @@ or learning is actually the bottleneck on the target machine — not moved in lo
 
 [`config/runtime_profiles.json`](../../config/runtime_profiles.json) applies the above to the two
 machines this repo is actually run on, under a ceiling of 2 CPUs + 1 GPU
-([18_configuration.md](../../docs/18_configuration.md) §8):
+([18_configuration.md](18_configuration.md) §8):
 
 | | `gpu` (2 CPUs, 1 GPU) | `cpu` (1 CPU) |
 |---|---|---|
@@ -298,7 +298,7 @@ machines this repo is actually run on, under a ceiling of 2 CPUs + 1 GPU
 | `num_gpus_per_learner` | 1.0 | 0.0 |
 
 The gpu set is the second bullet above — `num_env_runners=N, num_learners=0` — chosen because
-sampling is measured at 86–112 env-steps/sec on one core ([00](../../docs/00_getting_started.md) §0.2)
+sampling is measured at 86–112 env-steps/sec on one core ([00](00_getting_started.md) §0.2)
 against a PPO update a GPU finishes in
 seconds. It is deliberately *not* the third bullet: a remote learner would consume one of the two
 CPUs, and `num_learners=0` still puts the learner on the GPU, because `num_gpus_per_learner`
@@ -316,7 +316,7 @@ Going remote adds a deadline the in-process sampler does not have. The driver wa
 arrived** — so an under-sized timeout does not slow an iteration down, it empties it: no batch, no
 gradient step, but a counted iteration and a written checkpoint all the same. RLlib's 60s default
 is below what this environment needs at `max_step=4096`, which is why `train_config.json` sets it
-explicitly. See [18 §5.1](../../docs/18_configuration.md#51-sample_timeout_s-and-the-run-that-trains-on-nothing).
+explicitly. See [18 §5.1](18_configuration.md#51-sample_timeout_s-and-the-run-that-trains-on-nothing).
 
 ### Cost to watch: the per-step episode record
 
@@ -338,4 +338,4 @@ independently:
 The write is handed to a background thread per process, so it is off the sampling path, and every
 failure in it is a warning. Both properties exist because the previous synchronous `pickle.dump`
 could raise into `on_episode_end` - and on a remote runner an exception there is a killed and
-restarted worker, not a stopped run. See [11 §5.2.4](../../docs/11_logging_and_observability.md).
+restarted worker, not a stopped run. See [11 §5.2.4](11_logging_and_observability.md).
