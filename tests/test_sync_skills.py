@@ -9,9 +9,8 @@ import sys
 
 import pytest
 
-import gym_continuousDoubleAuction
 
-REPO_ROOT = pathlib.Path(gym_continuousDoubleAuction.__file__).resolve().parent.parent
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "tools" / "sync_skills.py"
 
 pytestmark = pytest.mark.skipif(

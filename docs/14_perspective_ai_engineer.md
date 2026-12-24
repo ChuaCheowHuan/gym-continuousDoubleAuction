@@ -223,7 +223,7 @@ the observation as `signed_volume` ([13](13_perspective_financial_trader.md) §6
   note about Ray's object store using `/dev/shm`. Both are real operational lessons.
 - **Checkpointing** — `algo.save()` every `chkpt_freq` iterations plus a final save, with
   `--restore` and an Adam-`betas` deserialisation workaround
-  ([`train.py`](../gym_continuousDoubleAuction/train/train.py)).
+  ([`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py)).
 - **A clean CLI** — `python -m gym_continuousDoubleAuction.train.train --help`.
 - **`.gitignore` covers the artefact paths**, including a comment explaining that `episode_data`
   is written relative to the *working directory* so it can land at the repo root. No build

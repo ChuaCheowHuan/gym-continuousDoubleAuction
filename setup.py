@@ -16,7 +16,17 @@ after installing you can do either of:
     env = continuousDoubleAuctionEnv({"num_of_agents": 8, ...})
 
 For RLlib the second form is what you want, registered via tune.register_env -
-see gym_continuousDoubleAuction/train/train.py.
+see deprecated/gym_continuousDoubleAuction/train/train.py.
+
+------------------------------------------------------------------------------
+The RLlib implementation is deprecated
+------------------------------------------------------------------------------
+The JAX port (`gym_continuousDoubleAuction_jax/`, at the repo root) is gym-CDA now.
+The RLlib package moved to `deprecated/gym_continuousDoubleAuction/` and keeps its
+import name: `package_dir` below maps it, so an install still provides
+`import gym_continuousDoubleAuction`. It stays because the JAX port's parity tests
+run it as their reference (deprecated/MOVED.md). This distribution still carries only
+that package; the JAX package is run from a checkout.
 
 ------------------------------------------------------------------------------
 The config tree ships inside the wheel
@@ -30,7 +40,7 @@ default arguments evaluated at class-definition time (`Exchg_Helper`,
 installed copy raised `FileNotFoundError` on *import* rather than on use.
 
 `_BuildPyWithConfig` stages the root `config/*.json` into
-`gym_continuousDoubleAuction/config/` at build time, and `package_data` puts it
+`deprecated/gym_continuousDoubleAuction/config/` at build time, and `package_data` puts it
 in the distribution - which is exactly the second location `config_dir()`
 already searched and never found. Nothing moves and no path in the docs
 changes. The staged copy is a build artefact, is git-ignored, and is never
@@ -45,10 +55,12 @@ from setuptools.command.build_py import build_py as _build_py
 
 _HERE = os.path.abspath(os.path.dirname(__file__))
 _PACKAGE = "gym_continuousDoubleAuction"
+#: The folder the package sits in (deprecated/MOVED.md).
+_SRC = "deprecated"
 
 #: Canonical config tree (repo root) and the in-package copy built from it.
 _CONFIG_SRC = os.path.join(_HERE, "config")
-_CONFIG_DST = os.path.join(_HERE, _PACKAGE, "config")
+_CONFIG_DST = os.path.join(_HERE, _SRC, _PACKAGE, "config")
 
 
 def _stage_config():
@@ -83,12 +95,12 @@ setup(
     # mentioned.
     version="2.8.0",
     description=(
-        "A multi-agent continuous double auction (limit order book) environment "
-        "for reinforcement learning, with RLlib league-based self-play."
+        "Deprecated RLlib implementation of a multi-agent continuous double auction "
+        "(limit order book) environment, with league-based self-play; the JAX port in "
+        "the repository replaces it."
     ),
-    packages=find_packages(
-        exclude=["*test", "*test.*", "test.*", "test", "gym_continuousDoubleAuction_jax*"]
-    ),
+    package_dir={"": _SRC},
+    packages=find_packages(where=_SRC, exclude=["*test", "*test.*", "test.*", "test"]),
     package_data={_PACKAGE: ["config/*.json"]},
     cmdclass={"build_py": _BuildPyWithConfig},
     # Only 3.12 is CI-tested (see .github/workflows/tests.yml). >=3.10 is not

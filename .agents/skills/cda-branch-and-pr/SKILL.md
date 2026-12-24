@@ -29,7 +29,7 @@ apply them in, with the mistakes already made once.
 5. **History is append-only.** A new section at the end of `docs/17_changelog.md` (and the
    package's `CHANGELOG.md` when a package changed). Never edit `docs/16`, an old changelog
    section, or a phase report.
-6. **Check before pushing.** `python -m pytest gym_continuousDoubleAuction/test -q`, each
+6. **Check before pushing.** `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q`, each
    changed package's `python -m pytest -q` from its folder, `ruff format --check .`,
    `python -m pyflakes <package> tests`, `python tools/check_links.py` (`TOTAL 0`). A failure
    that also fails on `origin/master` is not yours: show that, and say so in the PR.

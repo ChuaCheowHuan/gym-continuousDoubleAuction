@@ -4,13 +4,13 @@ The league trained with PPO only: `train/build.py` built a `PPOConfig` whatever 
 The `algorithm` key makes the learning algorithm a choice, so a comparison of algorithms (cda_rsi
 Phase 3) changes one key and nothing else. The default is `"ppo"`, which builds exactly the
 config, Learner and modules every run built before. The code is
-[`train/algorithms.py`](../gym_continuousDoubleAuction/train/algorithms.py) and
-[`train/model/vtrace_learner.py`](../gym_continuousDoubleAuction/train/model/vtrace_learner.py) and
-[`train/model/sac_learner.py`](../gym_continuousDoubleAuction/train/model/sac_learner.py),
-the tests [`test_algorithms.py`](../gym_continuousDoubleAuction/test/test_algorithms.py),
-[`test_sac.py`](../gym_continuousDoubleAuction/test/test_sac.py),
-[`integration/test_algorithms_wiring.py`](../gym_continuousDoubleAuction/test/integration/test_algorithms_wiring.py) and
-[`integration/test_sac_wiring.py`](../gym_continuousDoubleAuction/test/integration/test_sac_wiring.py).
+[`train/algorithms.py`](../deprecated/gym_continuousDoubleAuction/train/algorithms.py) and
+[`train/model/vtrace_learner.py`](../deprecated/gym_continuousDoubleAuction/train/model/vtrace_learner.py) and
+[`train/model/sac_learner.py`](../deprecated/gym_continuousDoubleAuction/train/model/sac_learner.py),
+the tests [`test_algorithms.py`](../deprecated/gym_continuousDoubleAuction/test/test_algorithms.py),
+[`test_sac.py`](../deprecated/gym_continuousDoubleAuction/test/test_sac.py),
+[`integration/test_algorithms_wiring.py`](../deprecated/gym_continuousDoubleAuction/test/integration/test_algorithms_wiring.py) and
+[`integration/test_sac_wiring.py`](../deprecated/gym_continuousDoubleAuction/test/integration/test_sac_wiring.py).
 
 ## 1. The menu
 

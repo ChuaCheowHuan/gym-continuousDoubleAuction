@@ -18,7 +18,8 @@ ROOT = (
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 # History files record what was true when written (AGENTS.md rule 2), so they are not edited when a
 # package or a document is removed: a link from them into packages/, or to one of the documents
-# removed with those packages, that no longer exists is not a finding.
+# removed with those packages, that no longer exists is not a finding. Nor is a link into
+# `gym_continuousDoubleAuction/`: the RLlib package moved to `deprecated/` (deprecated/MOVED.md).
 HISTORY = ("docs/16_verification_log.md", "docs/17_changelog.md")
 REMOVED_DOCS = ("docs/22_jepa_integration.md", "docs/25_continual_backprop.md", "docs/packages.md")
 
@@ -82,7 +83,8 @@ def main():
                     if not os.path.exists(dest):
                         gone = Path(os.path.relpath(dest, ROOT)).as_posix()
                         if rel in HISTORY and (
-                            gone.startswith("packages/") or gone in REMOVED_DOCS
+                            gone.startswith(("packages/", "gym_continuousDoubleAuction/"))
+                            or gone in REMOVED_DOCS
                         ):
                             continue
                         broken.append(f"{rel}:{i} missing {target}")

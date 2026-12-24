@@ -12,7 +12,7 @@ that made the next batch raise `KeyError` (`docs/29_fixed_issues.md`). The Hypot
 
 ## Steps
 
-1. **Before** (only when changing the source): `git stash push -- gym_continuousDoubleAuction/envs`,
+1. **Before** (only when changing the source): `git stash push -- deprecated/gym_continuousDoubleAuction/envs`,
    run step 2, `git stash pop`. Keep the table.
 2. **Run the scan:**
    `CDA_LOG_LEVEL=WARNING python .agents/skills/cda-ledger-invariants/scripts/scan_ledger.py`

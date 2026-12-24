@@ -1,6 +1,6 @@
 """A fixed-size JAX limit order book that behaves as gym-CDA's `OrderBook` does.
 
-The counterpart of `gym_continuousDoubleAuction/envs/orderbook/orderbook.py`, with gym-CDA's
+The counterpart of `deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py`, with gym-CDA's
 `order.py`, `orderlist.py` and `ordertree.py` folded into the arrays below: a side is a row of
 `capacity` slots, an empty slot has quantity 0, and priority is not a pointer chain but an order
 computed from price and time stamp. Prices are integer ticks, quantities integer contracts.

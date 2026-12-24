@@ -8,9 +8,9 @@ processes), [10_testing.md](10_testing.md) §6,
 [11_logging_and_observability.md](11_logging_and_observability.md) (what this callback records).
 
 All of it lives in
-[`league_based_self_play_callback.py`](../gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py)
-(~750 LOC, the RLlib hooks and the NAV audit's orchestration), [`league.py`](../gym_continuousDoubleAuction/train/callbk/league.py) (the champions, the pool, the champion check, restore and the mapping function, as `League`), [`activity.py`](../gym_continuousDoubleAuction/train/callbk/activity.py) (the per-episode tallies and their metrics) and
-[`policy_handler.py`](../gym_continuousDoubleAuction/train/policy/policy_handler.py).
+[`league_based_self_play_callback.py`](../deprecated/gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py)
+(~750 LOC, the RLlib hooks and the NAV audit's orchestration), [`league.py`](../deprecated/gym_continuousDoubleAuction/train/callbk/league.py) (the champions, the pool, the champion check, restore and the mapping function, as `League`), [`activity.py`](../deprecated/gym_continuousDoubleAuction/train/callbk/activity.py) (the per-episode tallies and their metrics) and
+[`policy_handler.py`](../deprecated/gym_continuousDoubleAuction/train/policy/policy_handler.py).
 
 ---
 
@@ -106,7 +106,7 @@ algo = config.build_algo()
 ```
 
 In practice you do not write this by hand —
-[`build.py`](../gym_continuousDoubleAuction/train/build.py) `build_config(cfg)` does it from a
+[`build.py`](../deprecated/gym_continuousDoubleAuction/train/build.py) `build_config(cfg)` does it from a
 `TrainConfig`.
 
 > The older documentation pointed at a runnable
@@ -202,7 +202,7 @@ play. **Recommended 3:1 to 5:1.**
 ### 5.1 The trigger
 
 `on_train_result`
-([`league_based_self_play_callback.py`](../gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py)):
+([`league_based_self_play_callback.py`](../deprecated/gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py)):
 
 ```
 returns   = result[ENV_RUNNER_RESULTS]["module_episode_returns_mean"]   # keyed by real ModuleID
@@ -262,7 +262,7 @@ flowchart TD
 ### 5.2 The four ordering constraints
 
 `League.create_snapshot`
-([`league.py`](../gym_continuousDoubleAuction/train/callbk/league.py), reached through the
+([`league.py`](../deprecated/gym_continuousDoubleAuction/train/callbk/league.py), reached through the
 callback's `_create_champion_snapshot_from_policy`) is the most subtle code in the repository. Its four ordering constraints are **all** load-bearing,
 and each has a dedicated integration test. Each was once a bug; their history is in
 [29](29_fixed_issues.md#09-4--bugs-that-only-existed-at-non-default-values) and
@@ -321,7 +321,7 @@ stays correct, the memory is just held. (The older documentation said otherwise:
 ## 6. Matchmaking
 
 `get_mapping_fn`
-([`league_based_self_play_callback.py`](../gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py))
+([`league_based_self_play_callback.py`](../deprecated/gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py))
 returns a closure over the callback instance:
 
 ```python

@@ -12,9 +12,8 @@ import sys
 
 import pytest
 
-import gym_continuousDoubleAuction
 
-REPO_ROOT = pathlib.Path(gym_continuousDoubleAuction.__file__).resolve().parent.parent
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 CHECKER = REPO_ROOT / "tools" / "check_links.py"
 
 pytestmark = pytest.mark.skipif(

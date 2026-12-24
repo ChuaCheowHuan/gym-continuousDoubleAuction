@@ -8,7 +8,9 @@ is real, and the package is held at zero.
 import subprocess
 import sys
 
-from gym_continuousDoubleAuction.test.test_lint import REPO_ROOT
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_envs_is_mypy_clean():
@@ -16,7 +18,7 @@ def test_envs_is_mypy_clean():
         [sys.executable, "-m", "mypy"], cwd=REPO_ROOT, capture_output=True, text=True, timeout=300
     )
     assert result.returncode == 0, (
-        "mypy found problems in gym_continuousDoubleAuction/envs "
+        "mypy found problems in deprecated/gym_continuousDoubleAuction/envs "
         "(install the dev extra: pip install -e '.[dev]'):\n"
         + result.stdout[-3000:]
         + result.stderr[-500:]

@@ -13,7 +13,7 @@ settings distribute), [10_testing.md](10_testing.md) §6
 
 Both are
 [`ray.rllib.algorithms.algorithm_config.AlgorithmConfig`](https://github.com/ray-project/ray/blob/master/rllib/algorithms/algorithm_config.py)
-settings, exposed on this repo's [`TrainConfig`](../gym_continuousDoubleAuction/train/config.py).
+settings, exposed on this repo's [`TrainConfig`](../deprecated/gym_continuousDoubleAuction/train/config.py).
 They control two independent axes of parallelism:
 
 | Setting | Controls | Default in `TrainConfig` |
@@ -30,7 +30,7 @@ driver only orchestrates.
 
 **Why this matters more than it looks like it should:** at `num_env_runners=0` and
 `num_learners=0`, the driver's
-[`SelfPlayCallback`](../gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py)
+[`SelfPlayCallback`](../deprecated/gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py)
 instance *is* the object doing the sampling, and the driver's `LearnerGroup` *is* local. The
 moment either setting goes above `0`, that stops being true. §4 lists what goes stale across that boundary and the guards and
 regression tests, run at the non-default value, that keep it from mattering.
@@ -238,7 +238,7 @@ itself has not gone away, so the guards against it are part of the design:
 | `num_learners > 0` | `learner_group._learner` is `None` when the `LearnerGroup` is remote | Read module state through the public `learner_group.get_state(components=...)` ([08](08_self_play_league.md) §5.2 constraint 1) | `TestLeagueWiringRemoteLearner` |
 
 Both test classes are in
-[`test_league_wiring.py`](../gym_continuousDoubleAuction/test/integration/test_league_wiring.py).
+[`test_league_wiring.py`](../deprecated/gym_continuousDoubleAuction/test/integration/test_league_wiring.py).
 Each probes the remote actor directly (module presence, weight equality, and the
 `config.policy_mapping_fn` draw distribution) and has a premise guard
 (`test_sampling_actually_happens_remotely`, `test_learner_group_is_actually_remote`) asserting the

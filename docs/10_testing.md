@@ -19,29 +19,29 @@ of `self.assertX(...)`, and pytest's built-in xunit-style hooks (`setup_method` 
 ```bash
 # the unit tests. pyproject.toml's addopts ignores test/integration by default,
 # so this never runs the slow RLlib suite as well
-python -m pytest gym_continuousDoubleAuction/test -q
+python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q
 
 # then the integration suite, named explicitly - everything is these two.
 # RLlib wiring, the real save/restore, the progress log and a real remote
 # runner (builds real Algorithms)
-python -m pytest gym_continuousDoubleAuction/test/integration -q
+python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q
 
 # a single file
-python -m pytest gym_continuousDoubleAuction/test/test_orderbook_new.py -v
+python -m pytest deprecated/gym_continuousDoubleAuction/test/test_orderbook_new.py -v
 ```
 
 **pytest is now required to run any of this**, not just a convenient runner. Two things that used
 to work no longer do, because there is no `unittest.main()` call left to trigger them:
 
-- `python gym_continuousDoubleAuction/test/test_orderbook_new.py` — exits immediately with no
+- `python deprecated/gym_continuousDoubleAuction/test/test_orderbook_new.py` — exits immediately with no
   output; it only *defines* the test classes now.
-- `%run ../gym_continuousDoubleAuction/test/test_observation_history.py` from a notebook — same
-  no-op. Use `%run -m pytest -- ../gym_continuousDoubleAuction/test/test_observation_history.py`
+- `%run ../deprecated/gym_continuousDoubleAuction/test/test_observation_history.py` from a notebook — same
+  no-op. Use `%run -m pytest -- ../deprecated/gym_continuousDoubleAuction/test/test_observation_history.py`
   (or a shell cell) instead.
 
 `python -m unittest discover` also no longer finds anything here — `unittest`'s loader only
 collects `TestCase` subclasses, and none of these classes are one any more. **[verified]**:
-`python -m unittest discover -s gym_continuousDoubleAuction/test -p "test_*.py"` reports
+`python -m unittest discover -s deprecated/gym_continuousDoubleAuction/test -p "test_*.py"` reports
 `Ran 0 tests`.
 
 The totals of both halves are in the file inventory below, the one place this repository states
@@ -49,7 +49,14 @@ them. There is no xfail.
 
 ### File inventory
 
-Counts re-measured with `--collect-only`.
+Counts re-measured with `--collect-only`. Since the RLlib implementation was deprecated
+([MOVED.md](../deprecated/MOVED.md)), the unit suite lives in two folders, and `pytest` with no
+path runs both (`pyproject.toml` `testpaths`). Twelve files in `tests/` check the repository:
+`test_ci_configuration.py`, `test_dev_env.py`, `test_doc_sync_claims.py`, `test_docs_coverage.py`,
+`test_docs_pointers.py`, `test_jax_shards.py`, `test_links.py`, `test_lint.py`,
+`test_local_ci.py`, `test_pins.py`, `test_sync_skills.py` and `test_types.py`. Every other file
+below is in `deprecated/gym_continuousDoubleAuction/test/`, and checks the RLlib package that the
+JAX port's parity tests use as their reference.
 
 | File | Tests | Area |
 |---|---|---|
@@ -193,7 +200,7 @@ Counts re-measured with `--collect-only`.
 
 > **Side effects.** The suite writes no `runs/episode_data/` into the working tree:
 > `test_nav_callback` builds its callback with `episode_data_dir=None`, and `test_episode_record`
-> writes into `tmp_path`. Both `episode_data` and `gym_continuousDoubleAuction/episode_data` are
+> writes into `tmp_path`. Both `episode_data` and `deprecated/gym_continuousDoubleAuction/episode_data` are
 > in `.gitignore`, since a *training* run still writes there by default.
 
 ### Coverage at a glance
@@ -813,7 +820,7 @@ that stops [17](17_changelog.md) §29.1 silently regressing.
 ### 6.3 `test_runtime_profiles.py` — 28 tests
 
 Covers [`config/runtime_profiles.json`](../config/runtime_profiles.json) and
-[`train/runtime.py`](../gym_continuousDoubleAuction/train/runtime.py), the pair that lets
+[`train/runtime.py`](../deprecated/gym_continuousDoubleAuction/train/runtime.py), the pair that lets
 `CDA_train.ipynb` run unchanged on Colab and in the docker image
 ([18_configuration.md](18_configuration.md) §8). Four groups:
 
@@ -1018,9 +1025,9 @@ What stays here is what this repository promises the packages and the people who
 After the lockfile audit, the `test` job runs three staged steps, so an env-level break and an
 RLlib-level break are distinguishable from the step name alone:
 
-1. **Env + order book unit tests** — `pytest gym_continuousDoubleAuction/test -q`
-2. **Random-agent env smoke run** — `python gym_continuousDoubleAuction/CDA_rand.py`
-3. **RLlib integration** — `pytest gym_continuousDoubleAuction/test/integration -q`
+1. **Env + order book unit tests** — `pytest tests deprecated/gym_continuousDoubleAuction/test -q`
+2. **Random-agent env smoke run** — `python deprecated/gym_continuousDoubleAuction/CDA_rand.py`
+3. **RLlib integration** — `pytest deprecated/gym_continuousDoubleAuction/test/integration -q`
 
 Step 1 also lints: `test_lint.py` runs `ruff check` over the package, `tools/` and the skill
 scripts and fails on any message, which is how S4-6's linter reached CI without a workflow edit
@@ -1032,7 +1039,7 @@ Coverage is not a CI step but is one command locally, and the number it produced
 in §8:
 
 ```bash
-python -m pytest gym_continuousDoubleAuction/test -q --ignore=gym_continuousDoubleAuction/test/integration --cov
+python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q --ignore=deprecated/gym_continuousDoubleAuction/test/integration --cov
 ```
 
 Two more jobs run beside it on every pull request:

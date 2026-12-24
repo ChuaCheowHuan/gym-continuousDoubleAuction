@@ -74,7 +74,7 @@ a killed run keeps what it had finished.
 ### 1.1 The per-step episode record (Parquet)
 
 **Where:** `on_episode_step` hands the step to
-[`train/episode_record.py`](../gym_continuousDoubleAuction/train/episode_record.py);
+[`train/episode_record.py`](../deprecated/gym_continuousDoubleAuction/train/episode_record.py);
 `on_episode_end` releases the episode to a background writer thread, which writes
 `<episode_data_dir>/<run_id>/episodes.<pid>.<worker>.<n>.parquet`. A file is written once
 `episode_rows_per_file` rows have accumulated **and at the end of every sample** (`on_sample_end`),
@@ -249,7 +249,7 @@ consistent with 1 of 9 action categories being the pass code for near-uniform un
 ### 1.3 Logging (stdout and a run log, filterable)
 
 Every module reports through the standard library's `logging`, configured in one place by
-[`logging_setup.py`](../gym_continuousDoubleAuction/logging_setup.py):
+[`logging_setup.py`](../deprecated/gym_continuousDoubleAuction/logging_setup.py):
 
 ```python
 from gym_continuousDoubleAuction.logging_setup import get_logger
@@ -767,7 +767,7 @@ missing field.
 ### 2.6 The `info["NAV"]` string round-trip
 
 `InfoBuilder` serialises NAV as a **string**
-([`info_helper.py`](../gym_continuousDoubleAuction/envs/exchg/info_helper.py)) —
+([`info_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/info_helper.py)) —
 presumably to survive `Decimal` JSON encoding — and every consumer parses it back with `float()`
 (the league callback, `visualize_nav.py`). That round trip discards the exactness `Decimal` was
 chosen for, and it makes the info dict awkward for RLlib metric aggregation.

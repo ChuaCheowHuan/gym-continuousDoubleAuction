@@ -13,7 +13,7 @@ the reward makes passivity a dominant strategy.
 ## 1. Algorithm choice — PPO in a competitive multi-agent game
 
 **What is used.** Independent PPO (`PPOConfig`, `framework("torch")`,
-[`train.py`](../gym_continuousDoubleAuction/train/train.py)) with `k=2`
+[`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py)) with `k=2`
 independently-parameterised learners, plus league-based self-play against frozen baselines and
 champion snapshots.
 
@@ -232,14 +232,14 @@ a champion was promoted on the first eligible iteration: [S3-11](29_fixed_issues
 
 | Quantity | Value | Source |
 |---|---|---|
-| `train_batch_size_per_learner` | `max_step × num_episodes_per_iter` = 4096 × 4 = **16,384** env steps | [`train.py`](../gym_continuousDoubleAuction/train/train.py) |
-| `num_epochs` | 4 | [`train.py`](../gym_continuousDoubleAuction/train/train.py) |
-| `minibatch_size` | `None` → RLlib default 128 | [`train.py`](../gym_continuousDoubleAuction/train/train.py) |
+| `train_batch_size_per_learner` | `max_step × num_episodes_per_iter` = 4096 × 4 = **16,384** env steps | [`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py) |
+| `num_epochs` | 4 | [`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py) |
+| `minibatch_size` | `None` → RLlib default 128 | [`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py) |
 | Gradient steps / iteration | ≈ 16384/128 × 4 = **512** | derived |
-| `lr` | 5e-5, constant | [`train.py`](../gym_continuousDoubleAuction/train/train.py) |
+| `lr` | 5e-5, constant | [`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py) |
 | `gamma` | 0.999 (`ppo` config key) → effective horizon ~1,000 steps | config |
 | `lambda_` | 0.95 (`ppo` config key) | config |
-| Default run length | 16 iterations ≈ **262k env steps** | [`train.py`](../gym_continuousDoubleAuction/train/train.py) |
+| Default run length | 16 iterations ≈ **262k env steps** | [`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py) |
 
 Observations:
 

@@ -43,7 +43,7 @@ flowchart LR
     S --> S1["CDA_rand --steps 200 --agents 4<br/>add --render for every step · 26.2"]
 
     G --> V["Check the install"]
-    V --> V1["pytest gym_continuousDoubleAuction/test<br/>then test/integration · 26.2"]
+    V --> V1["pytest deprecated/gym_continuousDoubleAuction/test<br/>then test/integration · 26.2"]
 
     G --> T["Train a league"]
     T --> T1["train.train<br/>--config, --iters, --seed · 26.4"]

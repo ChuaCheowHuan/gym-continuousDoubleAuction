@@ -15,10 +15,11 @@ from pathlib import Path
 
 from gym_continuousDoubleAuction.config_loader import constant
 
-#: `gym_continuousDoubleAuction/`, the directory the configured
-#: chart and dump paths are relative to. Their defaults point to the
-#: repository-level runs directory.
-PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+#: The directory the configured chart and dump paths are relative to. Their defaults
+#: (`../runs/...`) are written for a package one level under the repository root, which
+#: the JAX package is; this one sits in `deprecated/`, so its base is that folder and the
+#: defaults still reach the repository-level runs directory.
+PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 
 
 def directory(key: str, out_dir=None) -> Path:

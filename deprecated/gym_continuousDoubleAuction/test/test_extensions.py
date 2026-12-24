@@ -408,7 +408,7 @@ class TestThePackageVersion:
         import re
         from pathlib import Path
 
-        root = Path(extensions.__file__).resolve().parents[2]
+        root = Path(extensions.__file__).resolve().parents[3]
         found = {
             "setup.py": re.search(r'version="([\d.]+)"', (root / "setup.py").read_text()),
             "CITATION.cff": re.search(

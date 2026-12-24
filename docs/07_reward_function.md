@@ -12,7 +12,7 @@ Related: [04_accounting.md](04_accounting.md) (where the inputs come from),
 ## 1. Stated objectives
 
 From the function's own docstring
-([`reward_helper.py`](../gym_continuousDoubleAuction/envs/exchg/reward_helper.py)),
+([`reward_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/reward_helper.py)),
 the reward is shaped to encourage five behaviours:
 
 1. **Maximize NAV** — the primary growth objective.
@@ -35,9 +35,9 @@ actually binds.
 ## 2. The formula
 
 From
-[`reward_helper.py`](../gym_continuousDoubleAuction/envs/exchg/reward_helper.py).
+[`reward_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/reward_helper.py).
 The six coefficients are `env_config` keys, set on the helper in
-[`reward_helper.py`](../gym_continuousDoubleAuction/envs/exchg/reward_helper.py) —
+[`reward_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/reward_helper.py) —
 see [18_configuration.md](18_configuration.md) §2.2:
 
 ```python
@@ -178,7 +178,7 @@ that values them at the mark. Under `terminal_valuation: "liquidation"` that one
 change to `terminal_value.terminal_nav` instead: the position valued at what the final book would
 pay for it, best price first, the trader's own orders skipped, the taker fee paid, and the
 contracts the book cannot take at the deepest price reached moved `terminal_haircut` against the
-holder ([`terminal_value.py`](../gym_continuousDoubleAuction/envs/exchg/terminal_value.py),
+holder ([`terminal_value.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/terminal_value.py),
 [18](18_configuration.md) §3.0.5). Nothing is traded and no account changes; the other five terms
 and every earlier step are as before. Holders on one side share the book (`liquidation_sharing`,
 default `"pro_rata"`): the longs close into the bids together and the shorts into the asks
@@ -220,7 +220,7 @@ switch changes the game; training defaults to `"liquidation"` (`train_config.jso
 
 The formula needs per-step and high-water-mark state that the account did not originally track.
 
-**[`account.py`](../gym_continuousDoubleAuction/envs/account/account.py)** — added:
+**[`account.py`](../deprecated/gym_continuousDoubleAuction/envs/account/account.py)** — added:
 
 - `max_nav` — historical peak NAV, for the drawdown term.
 - `num_trades_step` — fill events within one environment step.
@@ -231,16 +231,16 @@ The formula needs per-step and high-water-mark state that the account did not or
   order was refused, and those are opposite behaviours.
 - `reward`, `reward_terms`, `drawdown` — what the reward *was*, kept so it can be reported.
 
-**[`calculate.py`](../gym_continuousDoubleAuction/envs/account/calculate.py)** — `cal_nav`
+**[`calculate.py`](../deprecated/gym_continuousDoubleAuction/envs/account/calculate.py)** — `cal_nav`
 recomputes NAV and `update_peak` raises `max_nav` to it; the env calls `update_peak` once per step,
 after the liquidation cascade, so a NAV that existed only between two re-marks is never a peak
 (R-4 in [29](29_fixed_issues.md#from-the-2026-10-07-review)).
 
-**[`trader.py`](../gym_continuousDoubleAuction/envs/agent/trader.py)** — in `place_order`,
+**[`trader.py`](../deprecated/gym_continuousDoubleAuction/envs/agent/trader.py)** — in `place_order`,
 `order_step_placed` is set **only** for `market` and `limit` types. `modify` and `cancel` are
 cost-free, so an agent can manage risk without being penalised for it.
 
-**[`exchg_helper.py`](../gym_continuousDoubleAuction/envs/exchg/exchg_helper.py)** — the per-step
+**[`exchg_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/exchg_helper.py)** — the per-step
 counters (now six, with `num_rejected_step`, `num_unmatched_step` and `num_obs_clipped_step`) are reset to 0 at the end of each step, *after*
 `set_reward` **and** `set_info` have read them. That ordering is correct and easy to break.
 

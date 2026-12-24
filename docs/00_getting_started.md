@@ -106,10 +106,10 @@ unit suite, `CDA_rand`, integration suite, and runs `CDA_rand` with no arguments
 python -m gym_continuousDoubleAuction.CDA_rand --steps 200 --agents 4
 
 # the unit tests (about 3 minutes; test/integration is left out by default, pyproject.toml addopts)
-python -m pytest gym_continuousDoubleAuction/test -q
+python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q
 
 # RLlib wiring, real Algorithm builds, save/restore, evaluate (about 3.5 minutes)
-python -m pytest gym_continuousDoubleAuction/test/integration -q
+python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q
 ```
 
 The first command ends with `completed 200 steps with 4 random agents.`. Use `pytest` to run

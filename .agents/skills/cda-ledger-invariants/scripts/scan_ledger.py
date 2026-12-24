@@ -23,6 +23,10 @@ import itertools
 import sys
 import traceback
 from decimal import Decimal
+from pathlib import Path
+
+# The RLlib package sits in deprecated/ under its own import name (deprecated/MOVED.md).
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "deprecated"))
 
 from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
     continuousDoubleAuctionEnv,

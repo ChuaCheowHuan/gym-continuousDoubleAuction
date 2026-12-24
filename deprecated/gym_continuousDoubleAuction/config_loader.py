@@ -50,11 +50,22 @@ _PACKAGE_DIR = Path(__file__).resolve().parent
 CONFIG_MARKER_FILE = "train_config.json"
 
 
+def _candidates() -> tuple:
+    """Where `config/` may be, in order: the repo root, beside the package, inside it."""
+    return (
+        _PACKAGE_DIR.parents[1] / "config",
+        _PACKAGE_DIR.parent / "config",
+        _PACKAGE_DIR / "config",
+    )
+
+
 def config_dir() -> Path:
     """Locate the `config/` directory.
 
-    Order: `$CDA_CONFIG_DIR`, then the repo layout (`<repo>/config`, i.e.
-    alongside the package), then a packaged copy inside the package itself.
+    Order: `$CDA_CONFIG_DIR`, then the repo layout (`<repo>/config`: the package sits in
+    `<repo>/deprecated/` since the RLlib implementation was deprecated, so the root is two
+    levels up; `alongside the package` is kept for an install that puts it beside one), then a
+    packaged copy inside the package itself.
     The repo layout is the normal case; the in-package location is checked so
     an installed copy that ships the files as package data still works.
     """
@@ -70,13 +81,13 @@ def config_dir() -> Path:
     # installs a top-level `config/` would otherwise be taken for ours and read,
     # or fail on, the wrong files without ever reaching the packaged copy
     # (issue #241).
-    for candidate in (_PACKAGE_DIR.parent / "config", _PACKAGE_DIR / "config"):
+    for candidate in _candidates():
         if (candidate / CONFIG_MARKER_FILE).is_file():
             return candidate
 
     raise FileNotFoundError(
         f"Could not locate the config/ directory (one holding {CONFIG_MARKER_FILE}). Looked in "
-        f"{_PACKAGE_DIR.parent / 'config'} and {_PACKAGE_DIR / 'config'}. "
+        f"{', '.join(str(c) for c in _candidates())}. "
         f"Set {CONFIG_DIR_ENV_VAR} to point at it."
     )
 

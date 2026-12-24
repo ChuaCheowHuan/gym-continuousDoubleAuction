@@ -12,28 +12,38 @@ logging.disable(logging.CRITICAL)
 ROOT = sys.argv[1]
 OUT = sys.argv[2]
 os.chdir(ROOT)
+# The RLlib package sits in deprecated/ and keeps its import name (deprecated/MOVED.md).
+DEPRECATED = os.path.join(ROOT, "deprecated")
 sys.path.insert(0, ROOT)
+sys.path.insert(0, DEPRECATED)
+os.environ["PYTHONPATH"] = os.pathsep.join(
+    p for p in (DEPRECATED, ROOT, os.environ.get("PYTHONPATH")) if p
+)
 facts = {}
 
 
-def collect(path, ignore=None):
-    cmd = [sys.executable, "-m", "pytest", path, "--collect-only", "-q", "-p", "no:cacheprovider"]
+def collect(*paths, ignore=None):
+    cmd = [sys.executable, "-m", "pytest", *paths, "--collect-only", "-q", "-p", "no:cacheprovider"]
     if ignore:
         cmd += [f"--ignore={ignore}"]
     out = subprocess.run(cmd, capture_output=True, text=True).stdout
     per_file = {}
     for line in out.splitlines():
-        m = re.match(r"(gym_continuousDoubleAuction/test/\S+?\.py)::", line)
+        m = re.match(r"((?:deprecated/gym_continuousDoubleAuction/)?tests?/\S+?\.py)::", line)
         if m:
             per_file[m.group(1)] = per_file.get(m.group(1), 0) + 1
     total = int(re.search(r"(\d+) tests? collected", out).group(1))
     return total, per_file
 
 
+# The unit suite is what `pytest` runs by default: the repository checks in tests/ and the
+# deprecated package's own tests (pyproject.toml testpaths).
 unit, unit_files = collect(
-    "gym_continuousDoubleAuction/test", "gym_continuousDoubleAuction/test/integration"
+    "tests",
+    "deprecated/gym_continuousDoubleAuction/test",
+    ignore="deprecated/gym_continuousDoubleAuction/test/integration",
 )
-integ, integ_files = collect("gym_continuousDoubleAuction/test/integration")
+integ, integ_files = collect("deprecated/gym_continuousDoubleAuction/test/integration")
 facts["tests"] = {
     "unit": unit,
     "integration": integ,
@@ -122,7 +132,7 @@ for mod in (
 facts["flags"] = flags
 
 tree = []
-for dirpath, dirnames, filenames in os.walk("gym_continuousDoubleAuction"):
+for dirpath, dirnames, filenames in os.walk("deprecated/gym_continuousDoubleAuction"):
     dirnames[:] = [d for d in dirnames if d not in ("__pycache__", "test")]
     tree += [os.path.join(dirpath, f) for f in filenames if f.endswith((".py", ".ipynb"))]
 facts["files"] = sorted(tree)

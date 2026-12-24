@@ -16,8 +16,8 @@ as ABIDES use:
 
 It is off by default (`enabled: false`), and then nothing is built and nothing is drawn from
 the generator, so a run that does not enable it is the run it was before. The code is
-[`envs/exchg/exogenous.py`](../gym_continuousDoubleAuction/envs/exchg/exogenous.py), the tests
-[`test_exogenous.py`](../gym_continuousDoubleAuction/test/test_exogenous.py).
+[`envs/exchg/exogenous.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/exogenous.py), the tests
+[`test_exogenous.py`](../deprecated/gym_continuousDoubleAuction/test/test_exogenous.py).
 
 ```mermaid
 flowchart LR

@@ -40,8 +40,8 @@ On a CPU-only machine, install the CPU torch wheel first ([00_getting_started.md
 
 | Rule | What it means in practice | Details |
 |---|---|---|
-| **Config is the only source of values** | Values live in `config/*.json` and are read through `config_loader`. No literal defaults in Python. A new key goes in both `env_defaults.json` and `train_config.json`. Never edit `gym_continuousDoubleAuction/config/`: it is a gitignored build copy | [18_configuration.md](18_configuration.md) |
-| **Test first, and show it failing** | A fix lands with a regression test that fails on the previous source: `git stash push -- gym_continuousDoubleAuction/envs`, run the test, `git stash pop` | [10_testing.md](10_testing.md) |
+| **Config is the only source of values** | Values live in `config/*.json` and are read through `config_loader`. No literal defaults in Python. A new key goes in both `env_defaults.json` and `train_config.json`. Never edit `deprecated/gym_continuousDoubleAuction/config/`: it is a gitignored build copy | [18_configuration.md](18_configuration.md) |
+| **Test first, and show it failing** | A fix lands with a regression test that fails on the previous source: `git stash push -- deprecated/gym_continuousDoubleAuction/envs`, run the test, `git stash pop` | [10_testing.md](10_testing.md) |
 | **Atomic commits** | One fix per commit, in the order code, then tests, then docs | |
 | **Reproduce before you fix** | A claim from a review, a linter or a bot is reproduced on the current source before anything is built on it | [`cda-verify-finding`](../.agents/skills/cda-verify-finding/SKILL.md) |
 | **History is append-only** | [16_verification_log.md](16_verification_log.md) and [17_changelog.md](17_changelog.md) record what was true when they were written. New facts get a new section; old ones are not edited to match the code | |
@@ -51,9 +51,9 @@ On a CPU-only machine, install the CPU torch wheel first ([00_getting_started.md
 
 ```bash
 ruff format .                                                      # the suite fails on unformatted code
-python -m pytest gym_continuousDoubleAuction/test -q               # unit tests, ~3 minutes
-python gym_continuousDoubleAuction/CDA_rand.py                      # CI's random-agent smoke run
-python -m pytest gym_continuousDoubleAuction/test/integration -q   # real RLlib builds, ~3.5 minutes
+python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q               # unit tests, ~3 minutes
+python deprecated/gym_continuousDoubleAuction/CDA_rand.py                      # CI's random-agent smoke run
+python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q   # real RLlib builds, ~3.5 minutes
 python tools/check_links.py                            # must report 0 broken links
 ```
 
@@ -96,7 +96,7 @@ What CI runs, job by job, is in [10_testing.md](10_testing.md).
 Each pinned version has one value. Where a file can read it from one place, it does; where it
 cannot (a package's extras, a workflow step), the copy is kept and `test_pins.py` fails when the
 copies disagree. To move a pin, change it where it is set, run `pytest
-gym_continuousDoubleAuction/test/test_pins.py`, and change each copy it names.
+tests/test_pins.py`, and change each copy it names.
 
 | Pin | Set in | Also, kept equal by `test_pins.py` |
 |---|---|---|

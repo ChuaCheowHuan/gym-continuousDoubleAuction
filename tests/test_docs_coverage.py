@@ -59,7 +59,7 @@ class TestEveryConfigKeyAndFlagIsDocumented:
 
     def test_every_cli_flag_is_mentioned_in_some_document(self):
         text = _docs_text()
-        package = "gym_continuousDoubleAuction"
+        package = "deprecated/gym_continuousDoubleAuction"
         missing = []
         for relative in _ENTRY_POINTS:
             source = Path(os.path.join(package, relative)).read_text(encoding="utf-8")
@@ -72,6 +72,8 @@ class TestEveryConfigKeyAndFlagIsDocumented:
 
     def test_the_flag_scan_finds_flags_at_all(self):
         """A regex that silently matched nothing would make the check above vacuous."""
-        source = Path("gym_continuousDoubleAuction/train/compare.py").read_text(encoding="utf-8")
+        source = Path("deprecated/gym_continuousDoubleAuction/train/compare.py").read_text(
+            encoding="utf-8"
+        )
         found = re.findall(r"add_argument\(\s*(?:\"-\w\",\s*)?\"(--[a-z][a-z0-9-]*)\"", source)
         assert "--no-probe" in found and "--probe-seed" in found and len(found) > 10

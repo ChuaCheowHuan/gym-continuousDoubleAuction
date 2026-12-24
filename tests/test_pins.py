@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = sorted(p for p in (ROOT / "packages").iterdir() if (p / "pyproject.toml").exists())
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 # Where a tool can be pinned: gym-CDA's setup.py, the packages' extras, the workflows, the

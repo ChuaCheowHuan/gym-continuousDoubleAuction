@@ -45,7 +45,7 @@ whichever app you are.
 
 - `ruff format --check .`, then the two `ruff check` commands of the `lint` job in
   `.github/workflows/tests.yml`.
-- `python -m pytest gym_continuousDoubleAuction/test -q`, and the tests of each package you changed
+- `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q`, and the tests of each package you changed
   (`gym_continuousDoubleAuction_jax/test` for the JAX port).
 - CI is CPU only, and no test needs a GPU. GPU training and benchmarks run on Huan's PC in WSL2:
   say in the PR if one is needed.
@@ -54,18 +54,18 @@ whichever app you are.
 
 1. **Config is the only source of values.** Values live in `config/*.json` and are read through
    `config_loader`; no literal defaults in Python (`docs/18_configuration.md`). A new key goes in
-   both `env_defaults.json` and `train_config.json`. `gym_continuousDoubleAuction/config/` is a
+   both `env_defaults.json` and `train_config.json`. `deprecated/gym_continuousDoubleAuction/config/` is a
    gitignored build copy: never edit it.
 2. **History files are not edited to match the code.** `docs/16_verification_log.md` and
    `docs/17_changelog.md` record what was true when written. New facts get a new section.
-3. **Run `pytest`, never `python test_x.py`.** `python -m pytest gym_continuousDoubleAuction/test -q`
+3. **Run `pytest`, never `python test_x.py`.** `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q`
    runs the unit tests (`gym_continuousDoubleAuction_jax/test` is the JAX port's, run the same way); `test/integration/` is ignored by default (`pyproject.toml` addopts) and
-   runs only when named: `python -m pytest gym_continuousDoubleAuction/test/integration -q`
+   runs only when named: `python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q`
    (about four minutes for both). CI's smoke run is
-   `python gym_continuousDoubleAuction/CDA_rand.py` (no arguments); `CDA_rand --steps 200 --agents 4`
+   `python deprecated/gym_continuousDoubleAuction/CDA_rand.py` (no arguments); `CDA_rand --steps 200 --agents 4`
    is the manual runbook check. `test_lint` runs pyflakes over the package, `tools/` and the skill scripts, so unused imports fail the suite; `test_types` runs `mypy` over `envs/` (zero errors) and `ruff format --check .`, so run `ruff format .` before committing (dev extra: `pip install -e '.[dev]'`). `pytest --cov` fails below the floor in `pyproject.toml`.
 4. **Test first, and show it failing.** A fix lands with a regression test that fails on the previous
-   source (`git stash push -- gym_continuousDoubleAuction/envs`, run, `git stash pop`).
+   source (`git stash push -- deprecated/gym_continuousDoubleAuction/envs`, run, `git stash pop`).
 5. **Atomic commits**, one fix per commit: code, then tests, then docs. After a PR merges, restart
    the working branch from `origin/master`.
 6. **Do not rest a claim on a review.** Reproduce it first (skill `cda-verify-finding`).

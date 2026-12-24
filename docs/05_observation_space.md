@@ -141,7 +141,7 @@ carry a negative price entry, because they are measured against the *newest* mid
 
 The declared space is a `Box` with **finite, measured bounds** — §1.2 — built by
 `State_Helper.observation_bounds` from `observation_bounds` in `tunable_constants.json`
-([`continuousDoubleAuction_env.py`](../gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py)).
+([`continuousDoubleAuction_env.py`](../deprecated/gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py)).
 It was `Box(-inf, inf)` until the same date (S4-15).
 
 ---
@@ -714,9 +714,9 @@ Anything that slices an observation must use `SNAPSHOT_DIM` / `BOOK_DIM`:
 
 | Site | Usage |
 |---|---|
-| [`continuousDoubleAuction_env.py`](../gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py) | `Box` shape is `(n_hist * SNAPSHOT_DIM + tape_dim + PRIVATE_DIM,)`, `tape_dim` being `3 * trade_history` (§3.6), with `low` / `high` from `State_Helper.observation_bounds` (§1.2) |
-| [`exchg_helper.py`](../gym_continuousDoubleAuction/envs/exchg/exchg_helper.py) `print_table` | Slices the emitted book block (`obs_book_dim`) before reshaping it `(rows, cells)` for the mode, then prints trailing scalars on their own line. Without the slice, `reshape` raises `ValueError` on **every rendered step**. |
-| [`visualize_orderbook.py`](../gym_continuousDoubleAuction/visualize/visualize_orderbook.py) | Slices the newest frame at `[(n_hist-1) * SNAPSHOT_DIM : n_hist * SNAPSHOT_DIM]`, deriving `n_hist` from the width after taking `PRIVATE_DIM` off — deliberately **not** `obs[-SNAPSHOT_DIM:]`, which returns the private block plus a truncated frame — and reads rows by name through `obs_row_slice`, which follows the process default `book_mode` |
+| [`continuousDoubleAuction_env.py`](../deprecated/gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py) | `Box` shape is `(n_hist * SNAPSHOT_DIM + tape_dim + PRIVATE_DIM,)`, `tape_dim` being `3 * trade_history` (§3.6), with `low` / `high` from `State_Helper.observation_bounds` (§1.2) |
+| [`exchg_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/exchg_helper.py) `print_table` | Slices the emitted book block (`obs_book_dim`) before reshaping it `(rows, cells)` for the mode, then prints trailing scalars on their own line. Without the slice, `reshape` raises `ValueError` on **every rendered step**. |
+| [`visualize_orderbook.py`](../deprecated/gym_continuousDoubleAuction/visualize/visualize_orderbook.py) | Slices the newest frame at `[(n_hist-1) * SNAPSHOT_DIM : n_hist * SNAPSHOT_DIM]`, deriving `n_hist` from the width after taking `PRIVATE_DIM` off — deliberately **not** `obs[-SNAPSHOT_DIM:]`, which returns the private block plus a truncated frame — and reads rows by name through `obs_row_slice`, which follows the process default `book_mode` |
 | `test_obs_normalization.py`, `test_observation_history.py`, `test_obs_market_features.py` | All shape literals derive from the constants |
 
 Rendered output for the scalars looks like:

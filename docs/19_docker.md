@@ -32,7 +32,7 @@ PowerShell needs different quoting — `-v "${PWD}:/workspace/code"`. The `127.0
 port is deliberate: it publishes Jupyter on the host's loopback rather than every interface (the
 container still binds `0.0.0.0` internally), and the token is required either way. Then open the
 `http://127.0.0.1:8888/?token=...` URL from the container's output and run
-[`CDA_train.ipynb`](../gym_continuousDoubleAuction/CDA_train.ipynb) top to bottom. **Nothing in the
+[`CDA_train.ipynb`](../deprecated/gym_continuousDoubleAuction/CDA_train.ipynb) top to bottom. **Nothing in the
 notebook needs editing for this image** — `PLATFORM` and `USE_GPU` are both `auto`, and the
 Colab bootstrap cell is a no-op here.
 
@@ -57,7 +57,7 @@ configured run. Flags are for deviating from it — `--iters 4` for a smoke test
 Jupyter, not the `dev` extra, so `python -m pytest` there says `No module named pytest`. To run the
 suite in a container, install the extra for that run only; the venv is root's, so use a scratch
 target: `pip install --target /tmp/pydev "pytest>=8" "hypothesis>=6.100"`, then
-`PYTHONPATH=/tmp/pydev python -m pytest gym_continuousDoubleAuction/test -q` (2026-12-18: all
+`PYTHONPATH=/tmp/pydev python -m pytest deprecated/gym_continuousDoubleAuction/test -q` (2026-12-18: all
 unit tests pass this way, #439). The same day the image ran a one-iteration
 `train.train --iters 1` with `--gpus all` on an RTX 4060 (8 GB) in 102 s, on the `gpu` profile's
 GPU learner (#379).
@@ -129,7 +129,7 @@ ownership for you.
 
 The last two layers `COPY` the source to `/workspace/code` and `pip install --no-deps -e` it. This
 matters because of where the notebook lives:
-[`CDA_train.ipynb`](../gym_continuousDoubleAuction/CDA_train.ipynb) sits *inside* the package directory,
+[`CDA_train.ipynb`](../deprecated/gym_continuousDoubleAuction/CDA_train.ipynb) sits *inside* the package directory,
 so the path Jupyter puts on `sys.path` is the package directory itself, never the repository root.
 `import gym_continuousDoubleAuction` cannot resolve from there by accident — the package has to be
 genuinely installed.

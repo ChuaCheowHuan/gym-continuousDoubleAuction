@@ -5,7 +5,7 @@ This is the quickest way to check the environment and matching engine still
 work end to end:
 
     python -m gym_continuousDoubleAuction.CDA_rand
-    python gym_continuousDoubleAuction/CDA_rand.py --steps 500 --agents 4
+    python deprecated/gym_continuousDoubleAuction/CDA_rand.py --steps 500 --agents 4
 
 Previously this script was broken in three separate ways and had been for a
 while (it failed identically on the older Ray/gymnasium pin):
