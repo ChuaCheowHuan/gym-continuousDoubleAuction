@@ -18,7 +18,7 @@ import sys
 import gym_continuousDoubleAuction
 
 PACKAGE_DIR = pathlib.Path(gym_continuousDoubleAuction.__file__).resolve().parent
-REPO_ROOT = PACKAGE_DIR.parent
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 def _lint(targets):

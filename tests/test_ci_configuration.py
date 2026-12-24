@@ -36,18 +36,18 @@ class TestCiSmokeRunIsDescribedAsCiRunsIt:
         return next(l.split("run:", 1)[1].strip() for l in lines[at:] if "run:" in l)
 
     def test_the_workflow_runs_the_defaults(self):
-        assert self._ci_command() == "python gym_continuousDoubleAuction/CDA_rand.py"
+        assert self._ci_command() == "python deprecated/gym_continuousDoubleAuction/CDA_rand.py"
 
     def test_agents_md_quotes_the_command_ci_runs(self):
         assert self._ci_command() in Path("AGENTS.md").read_text(encoding="utf-8")
 
 
 class TestCiRunsTheIntegrationSuiteOnce:
-    """CI's first step runs `pytest gym_continuousDoubleAuction/test` and its third runs
-    `pytest gym_continuousDoubleAuction/test/integration`. Without a default ignore the first
+    """CI's first step runs `pytest deprecated/gym_continuousDoubleAuction/test` and its third runs
+    `pytest deprecated/gym_continuousDoubleAuction/test/integration`. Without a default ignore the first
     step collected the integration suite as well, so CI built every real Algorithm twice."""
 
-    INTEGRATION = "gym_continuousDoubleAuction/test/integration"
+    INTEGRATION = "deprecated/gym_continuousDoubleAuction/test/integration"
 
     @staticmethod
     def _collected(*args):
@@ -63,7 +63,7 @@ class TestCiRunsTheIntegrationSuiteOnce:
         return [line for line in out.splitlines() if "::" in line]
 
     def test_the_default_run_leaves_the_integration_suite_out(self):
-        collected = self._collected("gym_continuousDoubleAuction/test")
+        collected = self._collected("deprecated/gym_continuousDoubleAuction/test")
         assert collected, "nothing collected"
         assert not [t for t in collected if t.startswith(self.INTEGRATION)]
 
@@ -159,10 +159,10 @@ class TestThe20261108ReviewHardening:
 
     def test_every_checkpoint_loader_warns_that_it_unpickles_code(self):
         for relative in (
-            "gym_continuousDoubleAuction/train/cli.py",
-            "gym_continuousDoubleAuction/train/evaluate.py",
-            "gym_continuousDoubleAuction/train/export.py",
-            "gym_continuousDoubleAuction/train/probe/__main__.py",
+            "deprecated/gym_continuousDoubleAuction/train/cli.py",
+            "deprecated/gym_continuousDoubleAuction/train/evaluate.py",
+            "deprecated/gym_continuousDoubleAuction/train/export.py",
+            "deprecated/gym_continuousDoubleAuction/train/probe/__main__.py",
         ):
             source = Path(relative).read_text(encoding="utf-8")
             assert "produced or trust" in source, relative
