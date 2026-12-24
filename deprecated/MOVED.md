@@ -1,0 +1,86 @@
+# What moved into `deprecated/`, and why
+
+The RLlib implementation of gym-CDA is deprecated. The JAX port,
+[`gym_continuousDoubleAuction_jax/`](../gym_continuousDoubleAuction_jax/README.md), is gym-CDA
+now. This file records every move made by the deprecation, so an old path can be found.
+
+The deprecation lands in three pull requests:
+
+| Step | What it moves or changes | Status |
+|---|---|---|
+| 1 | The RLlib package, and the repository-wide tests that lived in its test folder | this change |
+| 2 | The documents and diagrams that describe only the RLlib implementation, into `deprecated/docs/` | to follow |
+| 3 | The current documents, rewritten for the JAX implementation | to follow |
+
+## Why the package is kept, and still importable
+
+The JAX port's tests check it against the RLlib env, step by step. That makes the RLlib package
+the reference implementation for about twenty JAX test files, plus `packages/cda_selfplay`'s
+accounting tests. The package therefore keeps its import name, `gym_continuousDoubleAuction`:
+
+- `setup.py` maps it from `deprecated/` (`package_dir={"": "deprecated"}`), so `pip install -e .`
+  and the wheel still provide `import gym_continuousDoubleAuction`.
+- The root `conftest.py` puts this checkout's `deprecated/` first on `sys.path`, so a test always
+  imports the copy beside it, not one an editable install of another checkout points at.
+- `config_loader.config_dir()` looks for `config/` two levels up as well (the repository root,
+  now that the package sits in `deprecated/`), then beside the package, then inside it.
+- `visualize/paths.py` resolves the configured `../runs/...` paths against `deprecated/`, so
+  they still reach the repository's `runs/`.
+
+The JAX package still imports two things from it at run time: the config loader
+(`gym_continuousDoubleAuction_jax/config_loader.py`) and the shared visualizers
+(`gym_continuousDoubleAuction_jax/visualize/_shared.py`). Giving the JAX package its own copies
+is separate work.
+
+The package's unit suite still runs on every push, because it guards the reference the parity
+tests compare against.
+
+## Step 1: code
+
+| From | To |
+|---|---|
+| `gym_continuousDoubleAuction/` (the whole package: `envs/`, `train/`, `visualize/`, `test/`, `CDA_rand.py`, `CDA_train.ipynb`, `config_loader.py`, `logging_setup.py`) | `deprecated/gym_continuousDoubleAuction/` |
+| `gym_continuousDoubleAuction/test/test_ci_configuration.py` | `tests/test_ci_configuration.py` |
+| `gym_continuousDoubleAuction/test/test_dev_env.py` | `tests/test_dev_env.py` |
+| `gym_continuousDoubleAuction/test/test_doc_sync_claims.py` | `tests/test_doc_sync_claims.py` |
+| `gym_continuousDoubleAuction/test/test_docs_coverage.py` | `tests/test_docs_coverage.py` |
+| `gym_continuousDoubleAuction/test/test_docs_pointers.py` | `tests/test_docs_pointers.py` |
+| `gym_continuousDoubleAuction/test/test_jax_shards.py` | `tests/test_jax_shards.py` |
+| `gym_continuousDoubleAuction/test/test_links.py` | `tests/test_links.py` |
+| `gym_continuousDoubleAuction/test/test_lint.py` | `tests/test_lint.py` |
+| `gym_continuousDoubleAuction/test/test_local_ci.py` | `tests/test_local_ci.py` |
+| `gym_continuousDoubleAuction/test/test_pins.py` | `tests/test_pins.py` |
+| `gym_continuousDoubleAuction/test/test_sync_skills.py` | `tests/test_sync_skills.py` |
+| `gym_continuousDoubleAuction/test/test_types.py` | `tests/test_types.py` |
+
+The twelve files in `tests/` check the repository rather than the RLlib env: links, lint,
+formatting, the skills copy, the CI shards, the pins, the local CI script and the docs. They
+moved out so they stay when the RLlib package is gone.
+
+The commands that changed:
+
+| Before | After |
+|---|---|
+| `python -m pytest gym_continuousDoubleAuction/test -q` | `python -m pytest -q` (`tests` and `deprecated/gym_continuousDoubleAuction/test`, from `pyproject.toml`) |
+| `python gym_continuousDoubleAuction/CDA_rand.py` | `python deprecated/gym_continuousDoubleAuction/CDA_rand.py` |
+| `python -m pytest gym_continuousDoubleAuction/test/integration -q` | `python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q` |
+| `python -m gym_continuousDoubleAuction.<module>` | unchanged, once the checkout is installed (`pip install -e .`) |
+
+After pulling this change, run `pip install -e .` again in an existing virtualenv. The old
+editable install points at `gym_continuousDoubleAuction/`, which no longer exists.
+
+The paths were updated wherever the current text names them: the config files' `_source` notes,
+`AGENTS.md`, `README.md`, the skills, `tools/`, `setup.py`, `MANIFEST.in`, `.gitignore`,
+`pyproject.toml` and the current documents. Under AGENTS.md rule 2, the history files
+(`docs/16_verification_log.md`, `docs/17_changelog.md`, `docs/history/`, `docs/research/`)
+keep the old paths. `tools/check_links.py` does not count a link from them into the old
+`gym_continuousDoubleAuction/` as broken.
+
+## Not moved
+
+| Path | Why it stays |
+|---|---|
+| `config/` | Both implementations read it. |
+| `requirements.txt`, `requirements-lock.txt` | Ray and torch are still installed for the reference package and its tests. |
+| `runs/` | Research evidence and run output, which must not be moved (AGENTS.md). |
+| `packages/cda_selfplay/` | The JAX simulator. Its tests use the RLlib package as a reference, through the import name. |

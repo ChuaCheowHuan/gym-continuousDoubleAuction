@@ -16,10 +16,10 @@ the subtle microstructure rules right, which is unusual for an academic LOB simu
 
 | Structure | File | Role |
 |---|---|---|
-| `Order` | [`order.py`](../gym_continuousDoubleAuction/envs/orderbook/order.py) | One order; node in a doubly linked list. `Decimal` price and quantity. |
-| `OrderList` | [`orderlist.py`](../gym_continuousDoubleAuction/envs/orderbook/orderlist.py) | FIFO queue of all orders at one price. Head = highest time priority. Caches its own `volume`. |
-| `OrderTree` | [`ordertree.py`](../gym_continuousDoubleAuction/envs/orderbook/ordertree.py) | `SortedDict` of price → `OrderList`, plus an `order_id → Order` map and a cached total `volume`. One tree per side. |
-| `OrderBook` | [`orderbook.py`](../gym_continuousDoubleAuction/envs/orderbook/orderbook.py) | Owns both trees and the tape. Entry point for all order processing. |
+| `Order` | [`order.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/order.py) | One order; node in a doubly linked list. `Decimal` price and quantity. |
+| `OrderList` | [`orderlist.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderlist.py) | FIFO queue of all orders at one price. Head = highest time priority. Caches its own `volume`. |
+| `OrderTree` | [`ordertree.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/ordertree.py) | `SortedDict` of price → `OrderList`, plus an `order_id → Order` map and a cached total `volume`. One tree per side. |
+| `OrderBook` | [`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py) | Owns both trees and the tape. Entry point for all order processing. |
 
 The `volume` caches on `OrderList` and `OrderTree` are an optimisation, and keeping them in sync
 with the actual sum of order quantities is a real invariant with a dedicated regression test
@@ -27,7 +27,7 @@ with the actual sum of order quantities is a real invariant with a dedicated reg
 
 **Exact money arithmetic.** Prices, quantities and cash are `Decimal` throughout, with
 `Decimal(str(x))` conversion at the float boundary
-([`orderbook.py`](../gym_continuousDoubleAuction/envs/orderbook/orderbook.py)). There is
+([`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py)). There is
 no float drift in the ledger, which is why NAV conservation holds to the cent.
 
 ---
@@ -37,7 +37,7 @@ no float drift in the ledger, which is why NAV conservation holds to the cent.
 ### 2.1 Limit orders
 
 `process_limit_order`
-([`orderbook.py`](../gym_continuousDoubleAuction/envs/orderbook/orderbook.py))
+([`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py))
 walks the opposite tree while the incoming order crosses it, filling against each price level in
 time-priority order, then rests any residual quantity in the book.
 
@@ -50,7 +50,7 @@ filled on arrival, so a two-sided resting book always has `best_ask - best_bid >
 ### 2.2 Market orders
 
 `process_market_order`
-([`orderbook.py`](../gym_continuousDoubleAuction/envs/orderbook/orderbook.py))
+([`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py))
 sweeps across price levels until the quantity is exhausted or the opposite side is empty. An
 empty book returns zero trades rather than raising.
 
@@ -104,9 +104,9 @@ simply not entered. Only `limit` and `modify` can leave a residue for the escrow
 ### 2.3 Queue-position economics
 
 `process_order_list`
-([`orderbook.py`](../gym_continuousDoubleAuction/envs/orderbook/orderbook.py))
+([`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py))
 consumes strictly from the head of each `OrderList`, and
-[`order.py`](../gym_continuousDoubleAuction/envs/orderbook/order.py) implements the
+[`order.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/order.py) implements the
 real exchange rule for resting-order amendments:
 
 | Amendment | Queue priority |
@@ -192,7 +192,7 @@ queue — which is what real exchanges do for price changes and size increases.
 ### 3.3 Trader-level "undo-then-process" accounting
 
 `Trader.__modify_limit_order`
-([`trader.py`](../gym_continuousDoubleAuction/envs/agent/trader.py))
+([`trader.py`](../deprecated/gym_continuousDoubleAuction/envs/agent/trader.py))
 runs a three-step flow so balances stay exact regardless of whether the modification fills:
 
 1. **Undo** — `acc.cancel_cash_transfer(order)` releases 100% of the value held against the *old*
@@ -220,7 +220,7 @@ resting **ask at 100**.
 ### 3.5 Order identification
 
 The external API addresses orders by `trade_id`, not by a unique `order_id`. `_get_order_ID`
-([`trader.py`](../gym_continuousDoubleAuction/envs/agent/trader.py))
+([`trader.py`](../deprecated/gym_continuousDoubleAuction/envs/agent/trader.py))
 collects every resting order whose `trade_id` matches the caller, then:
 
 - **`modify`** — deliberately **price-agnostic**: returns the trader's **oldest** matching order
@@ -265,7 +265,7 @@ documentation said otherwise ([29](29_fixed_issues.md#03-4--invariant-1-was-docu
 
 ## 5. Malformed input raises `ValueError`
 
-[`orderbook.py`](../gym_continuousDoubleAuction/envs/orderbook/orderbook.py) refuses six kinds of
+[`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py) refuses six kinds of
 bad input — a non-positive quantity, an order type that is neither market nor limit, and a `side`
 that is neither `bid` nor `ask` in each of `process_market_order`, `process_limit_order`,
 `cancel_order` and `modify_order` — and each refusal is a `ValueError` naming the method and the

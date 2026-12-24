@@ -6101,3 +6101,21 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Unchanged with `{}`.** Nothing is drawn and the state carries no market.
 - 23 JAX tests (suite 931 to 954), all failing on the previous source. An episode under a one-value variety equals one configured with
   that market, step for step, under both clearing modes. Register entry 43, `docs/18` section 3.5.
+
+## 217. The RLlib implementation moves to `deprecated/` (2026-12-24)
+
+- **Why.** The JAX port (`gym_continuousDoubleAuction_jax/`) is gym-CDA now. The RLlib package is kept, because the JAX parity tests
+  run it as their reference, but it is no longer the implementation. This is step 1 of 3. Step 2 moves the RLlib-only documents and
+  diagrams into `deprecated/docs/`, and step 3 rewrites the current documents for the JAX implementation.
+- **What moved.** `gym_continuousDoubleAuction/` is now `deprecated/gym_continuousDoubleAuction/`, under the same import name:
+  `setup.py` maps it with `package_dir`, and the new root `conftest.py` puts this checkout's `deprecated/` first on `sys.path`. Twelve
+  repository-wide test files moved from its test folder to a new `tests/`. [deprecated/MOVED.md](../deprecated/MOVED.md) lists every
+  move and every command that changed.
+- **What changed with it.** `config_dir()` also looks two levels up for `config/`. The visualizers resolve their `../runs/` paths
+  against `deprecated/`. `pyproject.toml`'s `testpaths` are `tests` and the deprecated test folder, and its mypy, coverage and ignore
+  paths follow the package. `facts.py` counts both folders as the unit suite. `tools/check_links.py` does not report a link from a
+  history file into the old path. The current documents, skills, config notes and tools name the new paths.
+- **Counts.** Unchanged: 2,229 unit tests (77 in `tests/`, 2,152 in the deprecated package) and 140 integration tests. The JAX suite
+  stays at 954.
+- **Not in this change.** The workflow (`.github/workflows/tests.yml`) runs the old paths. Its edit is in the PR description, for a
+  token with the workflow scope. After pulling, run `pip install -e .` again: an existing editable install points at the old folder.

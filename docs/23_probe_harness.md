@@ -279,9 +279,9 @@ win on random-agent books.
 | `report.py` | The (feature set × target) matrix and its rendering |
 | `__main__.py` | The CLI |
 
-Tests: [`test/test_probe.py`](../gym_continuousDoubleAuction/test/test_probe.py) (41, the
+Tests: [`test/test_probe.py`](../deprecated/gym_continuousDoubleAuction/test/test_probe.py) (41, the
 arithmetic, on synthetic observations) and
-[`test/integration/test_probe_harness.py`](../gym_continuousDoubleAuction/test/integration/test_probe_harness.py)
+[`test/integration/test_probe_harness.py`](../deprecated/gym_continuousDoubleAuction/test/integration/test_probe_harness.py)
 (25, against the real env, every registered encoder, and a real checkpoint).
 
 ---

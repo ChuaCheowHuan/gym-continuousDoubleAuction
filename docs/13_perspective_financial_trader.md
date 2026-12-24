@@ -219,15 +219,15 @@ order imbalance was studied at some point; it just never became a model input.
 
 | Metric | Where |
 |---|---|
-| NAV per agent, per step | `info["NAV"]` ([`info_helper.py`](../gym_continuousDoubleAuction/envs/exchg/info_helper.py)), and the `nav` / `nav_str` columns of the Parquet record |
+| NAV per agent, per step | `info["NAV"]` ([`info_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/info_helper.py)), and the `nav` / `nav_str` columns of the Parquet record |
 | Inventory, VWAP, cash, cash-on-hold, position value | `info`, per agent per step, and their own columns |
 | Drawdown level and the running peak | `info["drawdown"]`, `info["max_nav"]` |
 | Top of book and the raw spread | `info["best_bid"]` / `["best_ask"]` / `["spread"]` — recorded rather than derived and discarded |
 | Per-step activity | `num_trades_step`, `num_passive_fills_step`, `order_step_placed`, `num_rejected_step`, `is_pass_action` |
 | Reward, decomposed | `info["reward"]` and `info["reward_terms"]` — five signed contributions summing to it |
 | Cumulative trade count | `info["num_trades"]` |
-| `total_profit` = NAV − initial NAV | [`calculate.py`](../gym_continuousDoubleAuction/envs/account/calculate.py) |
-| System NAV / system profit | [`exchg_helper.py`](../gym_continuousDoubleAuction/envs/exchg/exchg_helper.py) |
+| `total_profit` = NAV − initial NAV | [`calculate.py`](../deprecated/gym_continuousDoubleAuction/envs/account/calculate.py) |
+| System NAV / system profit | [`exchg_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/exchg_helper.py) |
 | NAV conservation check | end of every episode, callback |
 | Per-episode desk metrics | `episode_nav_mean/_min/_max`, `mean_agent_drawdown`, `mean_abs_net_position`, `mean_num_trades`, `maker_fill_ratio_max` |
 | Risk-adjusted performance, per module | `module_sharpe`, `module_sortino`, `module_max_drawdown`, `module_hit_rate`, `module_position_turnover`, `module_mean_abs_position`, `module_max_abs_position` ([11](11_logging_and_observability.md) §1.2) |

@@ -13,7 +13,7 @@ Related: [05_observation_space.md](05_observation_space.md) §5 (prices resolve 
 ## 1. Current structure
 
 Each agent's action is a `gymnasium.spaces.Dict`
-([`action_helper.py`](../gym_continuousDoubleAuction/envs/exchg/action_helper.py)):
+([`action_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/action_helper.py)):
 
 | Key | Space | Config key | Description |
 |---|---|---|---|
@@ -80,7 +80,7 @@ or matching — so "do nothing" costs nothing.
 ### 1.2 Size
 
 Constants, from
-[`action_helper.py`](../gym_continuousDoubleAuction/envs/exchg/action_helper.py):
+[`action_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/action_helper.py):
 
 ```python
 min_size = 1
@@ -263,7 +263,7 @@ The price code mapped as:
 | 0 | Behind the worst visible price | Worst bid − 1 tick | Worst ask + 1 tick |
 
 The commented-out `act_space` at
-[`action_helper.py`](../gym_continuousDoubleAuction/envs/exchg/action_helper.py)
+[`action_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/action_helper.py)
 still preserves it inline.
 
 ### 5.2 The flaws that motivated the redesign
@@ -309,7 +309,7 @@ for RLlib to handle than a nested `Tuple`.
 
 All agents act on the same observation, and arrival order is randomised per step by
 `rand_exec_seq`
-([`action_helper.py`](../gym_continuousDoubleAuction/envs/exchg/action_helper.py)).
+([`action_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/action_helper.py)).
 This makes the step a simultaneous-move stage game with a random tie-break — clean and
 defensible, and it means no agent can be systematically faster.
 

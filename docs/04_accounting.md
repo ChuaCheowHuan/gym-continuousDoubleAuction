@@ -11,7 +11,7 @@ Related: [03_matching_engine.md](03_matching_engine.md) (what produces the fills
 
 ## 1. Quantities tracked per trader
 
-[`account.py`](../gym_continuousDoubleAuction/envs/account/account.py):
+[`account.py`](../deprecated/gym_continuousDoubleAuction/envs/account/account.py):
 
 | Field | Meaning |
 |---|---|
@@ -54,7 +54,7 @@ final total NAV **4,000,000.00**, expected 4,000,000.00.
 
 ## 2. The escrow model
 
-[`cash_processor.py`](../gym_continuousDoubleAuction/envs/account/cash_processor.py) implements a
+[`cash_processor.py`](../deprecated/gym_continuousDoubleAuction/envs/account/cash_processor.py) implements a
 simple margin/escrow scheme:
 
 - **Resting an order** (`order_in_book_passive_party`) moves `size × price` from `cash` to
@@ -101,7 +101,7 @@ fill during the modification ([29](29_fixed_issues.md#s3-20--the-escrow-delta-pa
 ## 3. Order approval
 
 `Trader._order_approved`
-([`trader.py`](../gym_continuousDoubleAuction/envs/agent/trader.py))
+([`trader.py`](../deprecated/gym_continuousDoubleAuction/envs/agent/trader.py))
 gates every order on two conditions:
 
 1. **NAV must be positive.** A bankrupt trader can place nothing.
@@ -185,7 +185,7 @@ block, and the miss itself arrives in the next observation as `unmatched_last_st
 ## 4. Position transitions
 
 `Account.process_acc`
-([`account.py`](../gym_continuousDoubleAuction/envs/account/account.py))
+([`account.py`](../deprecated/gym_continuousDoubleAuction/envs/account/account.py))
 increments the trade counters — including `num_passive_fills_step` when the party is
 `counter_party` — then branches on the current position sign:
 
@@ -225,7 +225,7 @@ Four dedicated tests cover it — aggressor and passive, in both directions.
 ## 5. Mark to market
 
 `Calculate.mark_to_mkt`
-([`calculate.py`](../gym_continuousDoubleAuction/envs/account/calculate.py))
+([`calculate.py`](../deprecated/gym_continuousDoubleAuction/envs/account/calculate.py))
 revalues every account at the **last tape price** each step:
 
 ```python

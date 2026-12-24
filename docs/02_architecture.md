@@ -129,12 +129,12 @@ packages build on the training layer from outside this repository ([30](30_exten
 
 | Layer | Package | Responsibility |
 |---|---|---|
-| Matching engine | [`envs/orderbook/`](../gym_continuousDoubleAuction/envs/orderbook/) | Price–time priority limit order book |
-| Trader + accounting | [`envs/agent/`](../gym_continuousDoubleAuction/envs/agent/), [`envs/account/`](../gym_continuousDoubleAuction/envs/account/) | Order gating, cash escrow, position and NAV tracking |
-| Environment | [`continuousDoubleAuction_env.py`](../gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py), [`envs/exchg/`](../gym_continuousDoubleAuction/envs/exchg/) | Gym API, observation / action / reward / termination |
-| Training | [`train/`](../gym_continuousDoubleAuction/train/) | Modules, league self-play callback, checkpointing, the per-step episode record |
-| Cross-cutting | [`config_loader.py`](../gym_continuousDoubleAuction/config_loader.py), [`logging_setup.py`](../gym_continuousDoubleAuction/logging_setup.py) | Every configured value; every log record. Imported by all four layers above |
-| Offline analysis | [`visualize/`](../gym_continuousDoubleAuction/visualize/) | Charts built from the episode Parquet record and `progress.jsonl` |
+| Matching engine | [`envs/orderbook/`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/) | Price–time priority limit order book |
+| Trader + accounting | [`envs/agent/`](../deprecated/gym_continuousDoubleAuction/envs/agent/), [`envs/account/`](../deprecated/gym_continuousDoubleAuction/envs/account/) | Order gating, cash escrow, position and NAV tracking |
+| Environment | [`continuousDoubleAuction_env.py`](../deprecated/gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py), [`envs/exchg/`](../deprecated/gym_continuousDoubleAuction/envs/exchg/) | Gym API, observation / action / reward / termination |
+| Training | [`train/`](../deprecated/gym_continuousDoubleAuction/train/) | Modules, league self-play callback, checkpointing, the per-step episode record |
+| Cross-cutting | [`config_loader.py`](../deprecated/gym_continuousDoubleAuction/config_loader.py), [`logging_setup.py`](../deprecated/gym_continuousDoubleAuction/logging_setup.py) | Every configured value; every log record. Imported by all four layers above |
+| Offline analysis | [`visualize/`](../deprecated/gym_continuousDoubleAuction/visualize/) | Charts built from the episode Parquet record and `progress.jsonl` |
 | Extensions | [`packages/`](../packages/), each installed on its own ([30](30_extensions.md)) | Continual Backprop (cda-cbp), DiscoRL (cda-discorl), the `jepa` encoder (cda-jepa) |
 
 ---
@@ -149,7 +149,7 @@ config/                                 the only place values live - see 18_conf
 ├── cli_defaults.json                     flag defaults with no other config home
 └── runtime_profiles.json                 where a run executes: hardware sets, platform paths
 
-gym_continuousDoubleAuction/
+deprecated/gym_continuousDoubleAuction/
 ├── __init__.py                       gymnasium register("continuousDoubleAuction-v0")
 ├── config_loader.py                  reads config/; a missing key raises, no Python defaults
 ├── logging_setup.py                  one logging config per process, exported to Ray's workers
@@ -300,17 +300,17 @@ Read inheritance arrows as "is a base of", and the diamonds as "owns". The MRO i
 `continuousDoubleAuctionEnv` → `Exchg_Helper` → `State_Helper` → `Action_Helper` →
 `SharedState` → `object`, and each `__init__` consumes its own keyword arguments before calling
 `super().__init__(**kwargs)`. Declared at
-[`continuousDoubleAuction_env.py`](../gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py)
-and [`exchg_helper.py`](../gym_continuousDoubleAuction/envs/exchg/exchg_helper.py).
+[`continuousDoubleAuction_env.py`](../deprecated/gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py)
+and [`exchg_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/exchg_helper.py).
 
-**The components.** `RewardModel` ([`reward_helper.py`](../gym_continuousDoubleAuction/envs/exchg/reward_helper.py))
+**The components.** `RewardModel` ([`reward_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/reward_helper.py))
 reads a trader's account and its own coefficients and nothing else. `InfoBuilder`
-([`info_helper.py`](../gym_continuousDoubleAuction/envs/exchg/info_helper.py)) is given the mark,
+([`info_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/info_helper.py)) is given the mark,
 the market snapshot, the pass set and the model actions per call. `EpisodeStatus`
-([`done_helper.py`](../gym_continuousDoubleAuction/envs/exchg/done_helper.py)) owns `done_set`, and
-`LiquidationEngine` ([`liquidation_helper.py`](../gym_continuousDoubleAuction/envs/exchg/liquidation_helper.py))
+([`done_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/done_helper.py)) owns `done_set`, and
+`LiquidationEngine` ([`liquidation_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/liquidation_helper.py))
 owns the liquidation settings; those two are given a
-[`Venue`](../gym_continuousDoubleAuction/envs/exchg/venue.py) — the whole of what they may use of
+[`Venue`](../deprecated/gym_continuousDoubleAuction/envs/exchg/venue.py) — the whole of what they may use of
 the exchange. `Exchg_Helper` keeps the entry points callers use (`set_reward`, `set_done`,
 `set_all_done`, `is_live`, `set_info`, `liquidate`) and forwards the long-standing attributes
 (`env.order_penalty`, `env.done_set`, `env.maintenance_margin`, ...) to the component that owns them.
@@ -331,8 +331,8 @@ Trader                       →  owns  Account(Calculate, Cash_Processor)   # b
 
 **What is left of the pattern.** `State_Helper` and `Action_Helper` are still one class split in
 two: each reads the other's state (`self.LOB`, `self.traders`, `self.last_price`, `self.min_tick`,
-the layout sizes). That contract is no longer implicit: [`SharedState`](../gym_continuousDoubleAuction/envs/exchg/shared_state.py)
-(and [`AccountState`](../gym_continuousDoubleAuction/envs/account/account_state.py) for the account
+the layout sizes). That contract is no longer implicit: [`SharedState`](../deprecated/gym_continuousDoubleAuction/envs/exchg/shared_state.py)
+(and [`AccountState`](../deprecated/gym_continuousDoubleAuction/envs/account/account_state.py) for the account
 mixins) declares it for the type checker, `mypy` holds `envs/` at zero errors
 (`test_types.py`), and `test_composition.py` checks that every declared attribute exists on a
 built env. Unwinding the pair itself into composed objects was judged not worth its cost: they
@@ -344,7 +344,7 @@ share the observation layout and the book snapshot on every call. See
 ## 2.5 The step lifecycle
 
 `step(actions)` at
-[`continuousDoubleAuction_env.py`](../gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py):
+[`continuousDoubleAuction_env.py`](../deprecated/gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py):
 
 ```
  1. self.agg_LOB = set_agg_LOB()                 # pre-action book snapshot (display only)
@@ -401,7 +401,7 @@ sequenceDiagram
 ### Step 2 — action decoding
 
 `_set_action_mkt_depth`
-([`action_helper.py`](../gym_continuousDoubleAuction/envs/exchg/action_helper.py))
+([`action_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/action_helper.py))
 turns the neural-network `Dict` output into an order dict:
 
 | Field | Meaning |
@@ -425,7 +425,7 @@ Actions with `side is None` (category 0) are dropped before reaching the book. F
 ### Step 4 — order handling and settlement
 
 `Trader.place_order`
-([`trader.py`](../gym_continuousDoubleAuction/envs/agent/trader.py)):
+([`trader.py`](../deprecated/gym_continuousDoubleAuction/envs/agent/trader.py)):
 
 ```
 _order_approved()  ── reject if NAV ≤ 0, or if the *opening* portion of the
@@ -446,7 +446,7 @@ _prevent_self_match() ── cancel this trader's own orders the new one would c
 ```
 
 `_process_trades`
-([`trader.py`](../gym_continuousDoubleAuction/envs/agent/trader.py))
+([`trader.py`](../deprecated/gym_continuousDoubleAuction/envs/agent/trader.py))
 walks each fill and updates **both** parties: the aggressor via `process_acc(trade,
 'init_party')` and the resting side via `process_acc(trade, 'counter_party')`, found by ID scan
 across all agents. When both IDs are the same — an agent crossing its own resting order — it
@@ -456,7 +456,7 @@ routes to `init_is_counter_cash_transfer` instead. See
 ### Step 4b — position state machine
 
 `Account.process_acc`
-([`account.py`](../gym_continuousDoubleAuction/envs/account/account.py))
+([`account.py`](../deprecated/gym_continuousDoubleAuction/envs/account/account.py))
 dispatches on current inventory sign:
 
 | Current | Fill direction | Handler | Effect |
@@ -475,13 +475,13 @@ order moves cash into `cash_on_hold` rather than out of the account, so
 ### Step 5 — mark to market
 
 `Exchg_Helper.mark_to_mkt`
-([`exchg_helper.py`](../gym_continuousDoubleAuction/envs/exchg/exchg_helper.py))
+([`exchg_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/exchg_helper.py))
 marks every account at `mark_price()`: by default (`mark_price_source: "mid"`) the midpoint of a
 two-sided book, else the last trade on the tape, else a one-sided quote before anything has
 traded. A mark that needs a two-sided book cannot be moved by printing one trade at a chosen price
 ([S2-5](29_fixed_issues.md#s2-5--self-matching-enables-mark-manipulation-verified-fixed)); `"last"` restores the old last-trade mark.
 `self.last_price` keeps tracking the last traded price, because it is the ghost-level anchor. Per account
-([`calculate.py`](../gym_continuousDoubleAuction/envs/account/calculate.py)):
+([`calculate.py`](../deprecated/gym_continuousDoubleAuction/envs/account/calculate.py)):
 
 ```
 profit       = |net_position| · (mkt − VWAP)   signed by position side
@@ -498,7 +498,7 @@ nothing is re-marked, and since nobody can hold a position yet, NAV cannot have 
 ### Step 6 — observation construction
 
 `set_agg_LOB`
-([`state_helper.py`](../gym_continuousDoubleAuction/envs/exchg/state_helper.py))
+([`state_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/state_helper.py))
 builds one **raw** six-row frame (the ten best occupied prices and sizes per side, with
 occupancy); `prep_next_state` lays the whole stack out at emission in the configured `book_mode`.
 The default is the fixed tick-offset **grid** ([05](05_observation_space.md) §1.4), a 48-float
@@ -534,7 +534,7 @@ identical for every agent; only the 41-float private block differs. Full spec an
 ### Step 7 — outputs
 
 `set_step_outputs`
-([`exchg_helper.py`](../gym_continuousDoubleAuction/envs/exchg/exchg_helper.py))
+([`exchg_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/exchg_helper.py))
 first calls `set_market_snapshot` once — best bid, best ask and the raw spread, which the info
 dict reports and which the observation's `log1p_spread_ticks` otherwise discarded — then loops
 over traders building obs / reward / done / info, and only then **resets the per-step counters**
@@ -607,7 +607,7 @@ quotes in, which makes observation units match action units — see
 ### Module layout
 
 For `n` agents with `k` trainable
-([`policy_handler.py`](../gym_continuousDoubleAuction/train/policy/policy_handler.py)):
+([`policy_handler.py`](../deprecated/gym_continuousDoubleAuction/train/policy/policy_handler.py)):
 
 ```
 policy_0 … policy_{k-1}     trainable PPO modules      ← fixed 1:1 to agent_0…agent_{k-1}
@@ -660,7 +660,7 @@ network at all.
 ### Matchmaking
 
 `SelfPlayCallback.get_mapping_fn`
-([`league_based_self_play_callback.py`](../gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py))
+([`league_based_self_play_callback.py`](../deprecated/gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py))
 returns a closure that:
 
 - maps `agent_i → policy_i` for `i < k` (always the learners);
@@ -688,7 +688,7 @@ printed notice instead of failing. The integration suite covers all three topolo
 [09_distributed_training.md](09_distributed_training.md).
 
 Which values those knobs actually take on a given machine is a separate decision, made by
-[`train/runtime.py`](../gym_continuousDoubleAuction/train/runtime.py) from the two hardware sets in
+[`train/runtime.py`](../deprecated/gym_continuousDoubleAuction/train/runtime.py) from the two hardware sets in
 `config/runtime_profiles.json` — 2 CPUs + 1 GPU, or 1 CPU and none. That is what lets
 `CDA_train.ipynb` run unchanged on Colab and in the docker image without a resource literal in the
 notebook. See [18_configuration.md](18_configuration.md) §8.

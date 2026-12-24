@@ -675,7 +675,7 @@ marked down by the same amount, so the ledger was right and the reward was payin
 
 **Fixed, behind a key.** `terminal_valuation: "liquidation"` values the open position on the
 episode's last step at what the final book would pay
-([`terminal_value.py`](../gym_continuousDoubleAuction/envs/exchg/terminal_value.py)): a long sells
+([`terminal_value.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/terminal_value.py)): a long sells
 into the bids and a short buys from the asks, best first, its own orders skipped, the taker fee
 paid, and what the book cannot take at the deepest price reached moved `terminal_haircut` (0.5)
 against the holder. Only that step's `nav_term` changes; no trade is made, so conservation is
@@ -692,7 +692,7 @@ _Found by the cda_rsi Phase 1 noise-floor run (cda_rsi docs/phase1.md)._
 With `exogenous.enabled` the agents trade with background accounts ([31](31_exogenous_market.md)
 §2), so cash moves between the league and those accounts and only the sum over every account is
 conserved. The env kept that sum (its own tests check it on every step), but the training
-callback's audit ([`nav_audit.py`](../gym_continuousDoubleAuction/train/callbk/nav_audit.py))
+callback's audit ([`nav_audit.py`](../deprecated/gym_continuousDoubleAuction/train/callbk/nav_audit.py))
 summed the agents' NAVs against `init_cash × agents`, and refused to read the env's accounts at
 all when the trader count was not the agent count. Every episode read as a violation: a 4-agent
 training run with the market on stopped on iteration 1 with `NavConservationError`, and with fees
@@ -1109,7 +1109,7 @@ evaluated at class-definition time in `Exchg_Helper`, `Reward_Helper`, `Action_H
 is why the "Resolved since" entry claiming `setup.py` was fixed for non-editable installs has
 been corrected below — it fixed `find_packages()` and left this.
 
-**Fixed:** a `build_py` subclass stages `config/*.json` into `gym_continuousDoubleAuction/config/`
+**Fixed:** a `build_py` subclass stages `config/*.json` into `deprecated/gym_continuousDoubleAuction/config/`
 at build time and `package_data` ships it — which is exactly the second location `config_dir()`
 already searched and never found. Nothing moves, no documented path changes, and the staged copy
 is git-ignored and never preferred in-tree (the repo root is checked first). `MANIFEST.in` carries
@@ -1956,7 +1956,7 @@ all, since that actor's callback copy is never updated after construction. Fixed
 `env_runner.config.policy_mapping_fn` instead, which `add_module` *does* keep current.
 
 Regression coverage: `TestLeagueWiringRemoteEnvRunners` in
-[`test_league_wiring.py`](../gym_continuousDoubleAuction/test/integration/test_league_wiring.py),
+[`test_league_wiring.py`](../deprecated/gym_continuousDoubleAuction/test/integration/test_league_wiring.py),
 added in `d53c9fd`. It probes the remote actor directly (module presence, weight equality, and
 `config.policy_mapping_fn` draw distribution), with a premise-guard test
 (`test_sampling_actually_happens_remotely`) asserting the actor really is remote — without it, a

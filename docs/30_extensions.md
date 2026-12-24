@@ -70,7 +70,7 @@ own loops (§10).
 Continual Backprop and the `jepa` encoder were built into this repository and moved out; §8 and §9
 list what stayed here so old configs and checkpoints keep working.
 
-The code is [`train/extensions.py`](../gym_continuousDoubleAuction/train/extensions.py). Related:
+The code is [`train/extensions.py`](../deprecated/gym_continuousDoubleAuction/train/extensions.py). Related:
 [18_configuration.md](18_configuration.md) §5.7 (the config group),
 [10_testing.md](10_testing.md) (the two test files).
 
@@ -181,7 +181,7 @@ An encoder whose config has a `pretrained_path` field can start from pretrained 
 checkpoint format (`encoder.pt`, `encoder_fingerprint.json`, `rl_module/`) is
 `train/model/encoders/pretrained.py`, which `pretrained_encoder_path` and the probe's
 `--pretrained` use; a package that trains such weights writes them with its `save`.
-[`test_encoder_plugins.py`](../gym_continuousDoubleAuction/test/test_encoder_plugins.py) pins both.
+[`test_encoder_plugins.py`](../deprecated/gym_continuousDoubleAuction/test/test_encoder_plugins.py) pins both.
 
 ## 4. Adding a loss term, or replacing PPO's
 
@@ -194,7 +194,7 @@ sits behind one method, `_policy_value_loss`:
   encoder terms are still added around it. Overriding `compute_loss_for_module` instead would drop
   them.
 
-[`test_loss_seam.py`](../gym_continuousDoubleAuction/test/test_loss_seam.py) pins both halves for
+[`test_loss_seam.py`](../deprecated/gym_continuousDoubleAuction/test/test_loss_seam.py) pins both halves for
 the PPO Learner and for an encoder Learner that reaches it through `super()`.
 
 **A Learner that runs a forward pass of its own** (a target network, a second policy evaluation)
@@ -227,11 +227,11 @@ same test file pins it.
 
 ## 6. Tests
 
-[`test_extensions.py`](../gym_continuousDoubleAuction/test/test_extensions.py) installs a dummy
+[`test_extensions.py`](../deprecated/gym_continuousDoubleAuction/test/test_extensions.py) installs a dummy
 package as a `*.dist-info` directory on `sys.path`, exactly as pip leaves one, so discovery goes
 through real entry points. It covers discovery errors, the nothing-enabled identity, validation,
 composition order and the resume guards.
-[`integration/test_extensions_wiring.py`](../gym_continuousDoubleAuction/test/integration/test_extensions_wiring.py)
+[`integration/test_extensions_wiring.py`](../deprecated/gym_continuousDoubleAuction/test/integration/test_extensions_wiring.py)
 builds a real `Algorithm` with a dummy extension enabled, trains one iteration through the
 replaced loss, and round-trips a checkpoint.
 
@@ -302,9 +302,9 @@ example does not use:
 - **`learner_order=100`.** CBP replaces units after the optimiser step, so it has to see the step
   every other mixin's loss produced. A higher order wraps further out, whatever the names.
 - **The module layout contract.** CBP needs to know where each trunk ends and which heads read
-  it. It asks [`train/model/layout.py`](../gym_continuousDoubleAuction/train/model/layout.py)
+  it. It asks [`train/model/layout.py`](../deprecated/gym_continuousDoubleAuction/train/model/layout.py)
   rather than this repository's attribute paths, and
-  [`test_model_layout.py`](../gym_continuousDoubleAuction/test/test_model_layout.py) fails here if
+  [`test_model_layout.py`](../deprecated/gym_continuousDoubleAuction/test/test_model_layout.py) fails here if
   a rename would break it.
 - **Heads an extension adds.** A module mixin whose head reads a trunk's output declares it, so
   CBP resets that head's input weights with the trunk unit it replaces:

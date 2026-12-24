@@ -5,7 +5,7 @@ Every value in the project lives in `config/`. No module holds a literal copy of
 The `config/` folder at the repository root holds five JSON files, **all five of which are real
 inputs**. Python code declares the *schema* — what each knob is called, what type it has, what it
 does — and reads the *value* from these files through
-[`config_loader.py`](../gym_continuousDoubleAuction/config_loader.py). No configured value is
+[`config_loader.py`](../deprecated/gym_continuousDoubleAuction/config_loader.py). No configured value is
 read with `.get(key, some_default)`, and no function takes one as a literal keyword default (an
 argument left as `None` is read from the file), because a default written in Python is exactly the
 second copy this arrangement exists to remove. `.get` with a default does appear on runtime dicts,
@@ -95,7 +95,7 @@ Three rules it enforces:
 - **Files are read once** and cached per directory. `reload()` clears the cache.
 
 `$CDA_CONFIG_DIR` points the loader at a different config tree. That is how the tests in
-[`test_config_sources.py`](../gym_continuousDoubleAuction/test/test_config_sources.py) prove there
+[`test_config_sources.py`](../deprecated/gym_continuousDoubleAuction/test/test_config_sources.py) prove there
 are no literals left: they copy `config/`, change a value, and assert the change comes out the far
 end of the env or of `TrainConfig`. A literal left behind in Python would keep the old value and
 fail.
@@ -544,7 +544,7 @@ does nothing in a training run; see [17](17_changelog.md) §77.)
 `worker_console_level`, `capture_ray_logs`). The default level, the format string, `datefmt` (the date
 format), `env_var` (the environment variable the level travels in, `CDA_LOG_LEVEL`) and `dir_env_var`
 (the one the log directory travels in, `CDA_LOG_DIR`). Read by
-[`logging_setup.py`](../gym_continuousDoubleAuction/logging_setup.py), which applies them once per
+[`logging_setup.py`](../deprecated/gym_continuousDoubleAuction/logging_setup.py), which applies them once per
 process on the first `get_logger` call — including inside Ray's worker processes, which never run
 `main()` and would otherwise come up unconfigured. The pid is in the format on purpose: with
 `num_env_runners > 0` several processes log into one stream. See
@@ -646,7 +646,7 @@ values. See `gym_continuousDoubleAuction_jax/docs/phase7.md`.
 
 ## 5. Training config
 
-`TrainConfig` ([`config.py`](../gym_continuousDoubleAuction/train/config.py)) is the schema: it names
+`TrainConfig` ([`config.py`](../deprecated/gym_continuousDoubleAuction/train/config.py)) is the schema: it names
 every knob, gives it a type, and documents what it does. It holds no values — each field's default
 is `_default("key")`, which reads `config/train_config.json` when a `TrainConfig` is instantiated.
 
@@ -901,7 +901,7 @@ Selects the network the **trainable** modules encode observations with. The froz
 
 | Key | Meaning |
 |---|---|
-| `encoder_type` | Which encoder. `mlp` (default) plus whatever is registered in [`train/model/encoders/`](../gym_continuousDoubleAuction/train/model/encoders/), and any an installed package provides (`jepa`, from cda-jepa, with its extension enabled). |
+| `encoder_type` | Which encoder. `mlp` (default) plus whatever is registered in [`train/model/encoders/`](../deprecated/gym_continuousDoubleAuction/train/model/encoders/), and any an installed package provides (`jepa`, from cda-jepa, with its extension enabled). |
 | `encoder_specs` | Per-encoder hyperparameter blocks, keyed by encoder type. A block existing is the signal that its encoder is implemented. `num_heads` is the attention-head count (4 in `transformer` and `moe_transformer`); in `lstm` it configures the per-step tokenizer, and `hidden_dim` (256) is the width of the LSTM that recurs over the rollout axis on top of it. |
 
 Available encoders:
@@ -1271,7 +1271,7 @@ files deliberately do not: *what machine is this?* It exists because `CDA_train.
 unchanged on a [Colab VM](20_colab.md) and inside the
 [docker/ml image](19_docker.md), which differ in core count, GPU presence and filesystem layout —
 and in nothing else. Resolved by
-[`train/runtime.py`](../gym_continuousDoubleAuction/train/runtime.py).
+[`train/runtime.py`](../deprecated/gym_continuousDoubleAuction/train/runtime.py).
 
 This document is the mechanism. For the step-by-step of actually running either target, see
 [20_colab.md](20_colab.md) and [19_docker.md](19_docker.md).
@@ -1280,7 +1280,7 @@ This document is the mechanism. For the step-by-step of actually running either 
 
 Exactly two, chosen by `torch.cuda.is_available()` and the notebook's `USE_GPU` toggle. The stated
 bounds are a ceiling of **2 CPUs + 1 GPU** and a floor of **1 CPU + 0 GPUs**;
-[`test_runtime_profiles.py`](../gym_continuousDoubleAuction/test/test_runtime_profiles.py) asserts
+[`test_runtime_profiles.py`](../deprecated/gym_continuousDoubleAuction/test/test_runtime_profiles.py) asserts
 both sets stay inside them.
 
 | | `gpu` | `cpu` |
@@ -1339,7 +1339,7 @@ machine without CUDA. It falls back to the cpu set and says so, because the alte
 placing a learner on a device that is not there.
 
 The two choices are resolved independently by `resolve()` in
-[`train/runtime.py`](../gym_continuousDoubleAuction/train/runtime.py) and then overlaid onto the
+[`train/runtime.py`](../deprecated/gym_continuousDoubleAuction/train/runtime.py) and then overlaid onto the
 `TrainConfig`:
 
 ```mermaid

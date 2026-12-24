@@ -72,7 +72,7 @@ is needed ([requirements](docs/00_getting_started.md)). After
 
 ```bash
 python -m gym_continuousDoubleAuction.CDA_rand --steps 200 --agents 4   # the exchange, random agents
-python -m pytest gym_continuousDoubleAuction/test -q                     # the unit tests
+python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q                     # the unit tests
 python -m gym_continuousDoubleAuction.train.train                        # league self-play (PPO)
 ```
 

@@ -13,25 +13,25 @@ how it was fixed, [29_fixed_issues.md](29_fixed_issues.md). For how it got here,
 reinforcement learning environment**. It is not a backtester, not a trading bot, and not
 connected to any real market data feed. It is a synthetic market in which *all* liquidity, all
 price formation, and all P&L come from the learning agents themselves. Registered as
-`continuousDoubleAuction-v0` in [`__init__.py`](../gym_continuousDoubleAuction/__init__.py).
+`continuousDoubleAuction-v0` in [`__init__.py`](../deprecated/gym_continuousDoubleAuction/__init__.py).
 
 The concrete artefact is four layers:
 
 1. A **continuous double auction (CDA) matching engine** — a price/time-priority limit order
    book (LOB) with market, limit, modify and cancel order types
-   ([`envs/orderbook/`](../gym_continuousDoubleAuction/envs/orderbook/)).
+   ([`envs/orderbook/`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/)).
 2. A **broker/clearing layer** tracking per-trader cash, cash-on-hold, inventory, VWAP,
    mark-to-market P&L and NAV
-   ([`envs/account/`](../gym_continuousDoubleAuction/envs/account/),
-   [`envs/agent/`](../gym_continuousDoubleAuction/envs/agent/)).
+   ([`envs/account/`](../deprecated/gym_continuousDoubleAuction/envs/account/),
+   [`envs/agent/`](../deprecated/gym_continuousDoubleAuction/envs/agent/)).
 3. A **Gymnasium / RLlib `MultiAgentEnv` wrapper** turning "N traders acting simultaneously into
    one order book" into a standard RL step function
-   ([`continuousDoubleAuction_env.py`](../gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py),
-   [`envs/exchg/`](../gym_continuousDoubleAuction/envs/exchg/)).
+   ([`continuousDoubleAuction_env.py`](../deprecated/gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py),
+   [`envs/exchg/`](../deprecated/gym_continuousDoubleAuction/envs/exchg/)).
 4. A **league-based self-play training stack** on Ray RLlib's new API stack, with champion
    snapshotting and weighted opponent matchmaking. PPO by default; APPO, IMPALA and a
    hybrid-action SAC are on the algorithm menu ([32](32_algorithms.md))
-   ([`train/`](../gym_continuousDoubleAuction/train/)).
+   ([`train/`](../deprecated/gym_continuousDoubleAuction/train/)).
 
 This is version 2 of a 2020 project, modernized for Gymnasium and Ray 2.56 (now 2.57.2).
 
@@ -47,15 +47,15 @@ executes immediately against the resting orders in priority sequence.
 This repository implements exactly that:
 
 - **Price priority** — `OrderTree` is a `SortedDict` keyed by price
-  ([`ordertree.py`](../gym_continuousDoubleAuction/envs/orderbook/ordertree.py)), so
+  ([`ordertree.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/ordertree.py)), so
   `max_price()` / `min_price()` give the best bid / best ask off the sorted key view.
 - **Time priority** — each price level is an `OrderList`, a doubly-linked FIFO queue; new orders
   are appended at the tail and matching consumes from the head
-  ([`orderlist.py`](../gym_continuousDoubleAuction/envs/orderbook/orderlist.py),
-  [`orderbook.py`](../gym_continuousDoubleAuction/envs/orderbook/orderbook.py)).
+  ([`orderlist.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderlist.py),
+  [`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py)).
 - **Priority loss on size increase** — increasing a resting order's quantity moves it to the tail
   of its level; decreasing it keeps priority
-  ([`order.py`](../gym_continuousDoubleAuction/envs/orderbook/order.py)). This is the real
+  ([`order.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/order.py)). This is the real
   exchange rule and it is implemented correctly.
 - **A tape** — every fill appends a transaction record carrying explicit `counter_party` and
   `init_party` dicts, price, size and timestamp. That party attribution is the hook the
@@ -75,14 +75,14 @@ Evidence for that framing in the code:
 
 - There is **no exogenous price process**. The initial price is a single random integer anchor
   drawn per episode
-  ([`continuousDoubleAuction_env.py`](../gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py));
+  ([`continuousDoubleAuction_env.py`](../deprecated/gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py));
   everything after that is endogenous.
 - There are **no non-learning market participants** beyond the frozen `RandomRLModule`
   baselines, which are themselves league members
-  ([`model_handler.py`](../gym_continuousDoubleAuction/train/model/model_handler.py)).
+  ([`model_handler.py`](../deprecated/gym_continuousDoubleAuction/train/model/model_handler.py)).
 - The training callback explicitly **asserts NAV conservation** at the end of every episode —
   total NAV across all agents must equal total initial cash
-  ([`league_based_self_play_callback.py`](../gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py)).
+  ([`league_based_self_play_callback.py`](../deprecated/gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py)).
   That check only makes sense for a closed zero-sum system, and it holds: **[verified]** 4 agents
   × 1,000,000 initial cash → final total NAV exactly 4,000,000.00.
 - Training is **league-based self-play** with champion snapshots, the standard tool for
@@ -116,13 +116,13 @@ from the outside flow rather than only from each other.
 | Agents | 8 by default (2 trainable + 6 league opponents) | `environment.num_agents` / `num_trained_agents`, [`train_config.json`](../config/train_config.json) |
 | Episode length | 4,096 env steps | `environment.max_step`, [`train_config.json`](../config/train_config.json) |
 | Initial cash | 1,000,000 per agent | `environment.init_cash`, [`train_config.json`](../config/train_config.json) |
-| Initial price anchor | `randint(10, 100)` inclusive, per episode, from the seeded `self.np_random` | `reset` in [`continuousDoubleAuction_env.py`](../gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py) |
+| Initial price anchor | `randint(10, 100)` inclusive, per episode, from the seeded `self.np_random` | `reset` in [`continuousDoubleAuction_env.py`](../deprecated/gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py) |
 | Tick | 1.0 (`Action_Helper.min_tick`, from the `tick_size` config key) | `environment.tick_size`, [`train_config.json`](../config/train_config.json) |
-| Instrument | a single unnamed contract, no expiry, no carry | [`account.py`](../gym_continuousDoubleAuction/envs/account/account.py) |
+| Instrument | a single unnamed contract, no expiry, no carry | [`account.py`](../deprecated/gym_continuousDoubleAuction/envs/account/account.py) |
 | Observation | 233 floats — 4 stacked 48-float grid snapshots of the shared book (including its 6 market scalars), plus a 41-float per-agent private block (9 account fields, the agent's own resting size at each of the 10 levels per side, its 2 order counts, the dead-action flag, and the 9 `can_*` action-mask entries) | `observation_layout`, [`tunable_constants.json`](../config/tunable_constants.json) |
 | Action | `Dict{category:9, order_slot:5, price:10, price_offset:3, size:Box}` | `action_space`, [`tunable_constants.json`](../config/tunable_constants.json) |
-| Termination | when *every* agent is bankrupt, or at the horizon (every agent still in the episode; #506) | `set_all_done` in [`done_helper.py`](../gym_continuousDoubleAuction/envs/exchg/done_helper.py) |
-| Truncation | never set by the env (RLlib truncates only where its own sampling stops) | `set_all_done` in [`done_helper.py`](../gym_continuousDoubleAuction/envs/exchg/done_helper.py) |
+| Termination | when *every* agent is bankrupt, or at the horizon (every agent still in the episode; #506) | `set_all_done` in [`done_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/done_helper.py) |
+| Truncation | never set by the env (RLlib truncates only where its own sampling stops) | `set_all_done` in [`done_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/done_helper.py) |
 
 Note the env's **own** defaults differ from what `TrainConfig` passes — a bare
 `continuousDoubleAuctionEnv({})` gets 5 agents, `init_cash=1,000,000` and `max_step=64`. (`init_cash` was `0` until it was found to make the bare env inert — every
@@ -131,7 +131,7 @@ The full table is in [18_configuration.md](18_configuration.md) §3.
 
 Within one env step, all N agents' orders are collected, **randomly shuffled**, and then applied
 to the book one at a time
-([`action_helper.py`](../gym_continuousDoubleAuction/envs/exchg/action_helper.py)).
+([`action_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/action_helper.py)).
 The shuffle is the simulator's answer to "who gets there first": it randomises latency and
 queue-race outcomes rather than modelling them. The corresponding modelling assumption is that
 **all traders share the same lag** — nobody sees a new book snapshot until every order in the
@@ -197,7 +197,7 @@ Reading `git log`, the project has four eras:
 
 The recent commits are unusually high quality: narrow, each with a regression test, and with code
 comments that explain *why* the previous behaviour was wrong at the RLlib-internals level (see
-[`league_based_self_play_callback.py`](../gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py)
+[`league_based_self_play_callback.py`](../deprecated/gym_continuousDoubleAuction/train/callbk/league_based_self_play_callback.py)
 on the `WEIGHTS_SEQ_NO` force-push). The maintainer clearly debugged real silent-degradation bugs
 and encoded the lessons.
 
@@ -214,9 +214,9 @@ observation content, reward scaling, PPO hyper-parameters — is where the high-
 |---|---|
 | `python -m gym_continuousDoubleAuction.train.train --iters 4 --agents 4` | League self-play training (PPO by default) |
 | `python -m gym_continuousDoubleAuction.train.train --help` | Full CLI |
-| `python gym_continuousDoubleAuction/CDA_rand.py` | Random-agent smoke run, no learning (CI stage 2) |
-| `python -m pytest gym_continuousDoubleAuction/test -q` | The unit tests ([10](10_testing.md)); the integration suite is left out by default |
-| `python -m pytest gym_continuousDoubleAuction/test/integration -q` | 140 integration tests that build real `Algorithm`s |
+| `python deprecated/gym_continuousDoubleAuction/CDA_rand.py` | Random-agent smoke run, no learning (CI stage 2) |
+| `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q` | The unit tests ([10](10_testing.md)); the integration suite is left out by default |
+| `python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q` | 140 integration tests that build real `Algorithm`s |
 | `python -m gym_continuousDoubleAuction.CDA_rand --help` | Flags for the smoke run; defaults in `config/cli_defaults.json` |
 | `CDA_train.ipynb` | Notebook driver; imports `TrainConfig` / `train` from `train.py`. Runs unchanged on [Colab](20_colab.md) and in the [docker image](19_docker.md) — set `PLATFORM` / `USE_GPU` in its first cell, everything else comes from `config/runtime_profiles.json` |
 | `python -m gym_continuousDoubleAuction.visualize.run_all` | Regenerates every chart in `visualize/` from the latest episode Parquet record and `progress.jsonl` |
