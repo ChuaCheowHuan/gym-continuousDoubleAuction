@@ -6084,3 +6084,20 @@ trading, and the observation carried order flow only as per-frame sums.
 - **What changed.** `RunConfig.train_batch_size` is `expected_episode_length x num_episodes_per_iter`, the length read from the run's own
   env config, so `env_overrides` and a market preset count.
 - Two tests in `test_run_driver.py` (JAX suite 929 to 931), the random case failing on the previous source.
+
+## 216. The JAX exchange redraws the matching rule and the fees at every reset (2026-12-24)
+
+- **What was wrong (#536).** The JAX `from_config` refused any `market_variety`, so a run could not train across markets as gym-CDA
+  can.
+- **Decided (#537, option A).** `step_clearing` stays fixed per run: it is a static branch of the compiled step, and varying it would cost
+  every step both clearings or a second compiled step. A variety that lists it is refused with a message naming #537.
+- **What changed (#538).**
+  - **The draw:** `matching_rule`, `maker_fee_bps` and `taker_fee_bps`, each listed key uniformly over its list at every reset, from a key
+    folded out of the reset key. The opening price and the horizon do not move when a variety is switched on.
+  - **Where it goes:** the drawn market is in `EnvState.market` and the reset info's `market`. Its fees are on every account, the
+    background traders' too, as gym-CDA sets them. Its rule and taker fee reach matching, batch clearing and the terminal valuation.
+  - **Checks:** the config is checked as gym-CDA checks it. A variety with the research overlay is refused, since that layer draws its own
+    market.
+- **Unchanged with `{}`.** Nothing is drawn and the state carries no market.
+- 23 JAX tests (suite 931 to 954), all failing on the previous source. An episode under a one-value variety equals one configured with
+  that market, step for step, under both clearing modes. Register entry 43, `docs/18` section 3.5.
