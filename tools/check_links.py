@@ -1,5 +1,6 @@
 """Check relative links and heading anchors in README.md, docs/*.md (CONTRIBUTING.md included),
-AGENTS.md, CLAUDE.md and .agents/skills/*/SKILL.md (.claude/skills is a copy of those).
+deprecated/*.md and deprecated/docs/*.md, AGENTS.md, CLAUDE.md and .agents/skills/*/SKILL.md
+(.claude/skills is a copy of those).
 
 Usage: python tools/check_links.py [repo_root]   (default: the repository root)
 Prints one `file:line problem target` per broken link; exits 1 if any.
@@ -22,6 +23,17 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 # `gym_continuousDoubleAuction/`: the RLlib package moved to `deprecated/` (deprecated/MOVED.md).
 HISTORY = ("docs/16_verification_log.md", "docs/17_changelog.md")
 REMOVED_DOCS = ("docs/22_jepa_integration.md", "docs/25_continual_backprop.md", "docs/packages.md")
+# The RLlib-only documents moved to deprecated/docs/ (deprecated/MOVED.md, step 2).
+MOVED_DOCS = tuple(
+    f"docs/{name}.md"
+    for name in (
+        "09_distributed_training",
+        "19_docker",
+        "20_colab",
+        "30_extensions",
+        "32_algorithms",
+    )
+)
 
 
 def slug(heading):
@@ -50,6 +62,13 @@ def main():
     files = [os.path.join(ROOT, "README.md")] + [
         os.path.join(docs, f) for f in sorted(os.listdir(docs)) if f.endswith(".md")
     ]
+    # The deprecated RLlib implementation's own documents (deprecated/MOVED.md).
+    for sub in ("deprecated", os.path.join("deprecated", "docs")):
+        folder = os.path.join(ROOT, sub)
+        if os.path.isdir(folder):
+            files += [
+                os.path.join(folder, f) for f in sorted(os.listdir(folder)) if f.endswith(".md")
+            ]
     # The project's instruction files and the skills link into docs/ too (issue #268);
     # each is optional, so a tree without them (a test fixture) is not an error.
     for name in ("AGENTS.md", "CLAUDE.md"):
@@ -84,7 +103,7 @@ def main():
                         gone = Path(os.path.relpath(dest, ROOT)).as_posix()
                         if rel in HISTORY and (
                             gone.startswith(("packages/", "gym_continuousDoubleAuction/"))
-                            or gone in REMOVED_DOCS
+                            or gone in REMOVED_DOCS + MOVED_DOCS
                         ):
                             continue
                         broken.append(f"{rel}:{i} missing {target}")

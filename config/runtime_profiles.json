@@ -62,7 +62,7 @@
     },
 
     "docker": {
-      "_description": "The docker/ml/dockerfile_ray_torch image. The package is installed editable at /workspace/code, so outputs land in the repo - which is the host working tree when it is bind-mounted there, and otherwise the baked copy inside the container.",
+      "_description": "The deprecated/docker/ml/dockerfile_ray_torch image. The package is installed editable at /workspace/code, so outputs land in the repo - which is the host working tree when it is bind-mounted there, and otherwise the baked copy inside the container.",
       "repo_path": "/workspace/code",
       "results_root": null,
       "episode_data_root": null,
