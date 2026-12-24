@@ -1,5 +1,10 @@
 # 7. Reward Function
 
+> This page describes the JAX implementation, which computes the same six terms as the RLlib one
+> ([`reward_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/reward_helper.py); register
+> entry 37). The RLlib version of this page is
+> [deprecated/docs/07_reward_function.md](../deprecated/docs/07_reward_function.md).
+
 The six-term formula (five that shape trading and a sixth, shipped at zero, that can charge dead order-management actions), the account plumbing that feeds it, its measured decomposition, and how to
 tune it.
 
@@ -12,7 +17,7 @@ Related: [04_accounting.md](04_accounting.md) (where the inputs come from),
 ## 1. Stated objectives
 
 From the function's own docstring
-([`reward_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/reward_helper.py)),
+([`reward_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/reward_helper.py)),
 the reward is shaped to encourage five behaviours:
 
 1. **Maximize NAV** — the primary growth objective.
@@ -35,10 +40,10 @@ actually binds.
 ## 2. The formula
 
 From
-[`reward_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/reward_helper.py).
-The six coefficients are `env_config` keys, set on the helper in
-[`reward_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/reward_helper.py) —
-see [18_configuration.md](18_configuration.md) §2.2:
+[`reward_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/reward_helper.py).
+The six coefficients are env-config keys, read into `RewardConfig` when the exchange is built
+(see [18_configuration.md](18_configuration.md) §2.2). `set_reward` computes the formula below for
+every agent at once, over arrays; the snippet is written per trader for reading:
 
 ```python
 # Everything NAV-derived is a FRACTION OF STARTING CAPITAL, not dollars.
@@ -103,14 +108,13 @@ across agents — and measured over 1,000 random-agent steps, `nav_term` now sum
 0.000000**. Any `loss_multiplier > 1` breaks that, which is what made passing dominant for every
 agent ([S1-3](29_fixed_issues.md#s1-3--doing-nothing-is-a-dominant-strategy-verified-fixed)).
 
-The five coefficients **are** configuration now. They were function-local literals with a code
-comment acknowledging they "can be moved to config"; they are `env_config` keys, set on
-`RewardModel.__init__`, defaulting from `config/env_defaults.json` and supplied by
-`TrainConfig.env_config` from the `environment` group of `config/train_config.json`. They are
-therefore captured in the checkpoint's config and sweepable — which matters, because for a
-research repository reward shaping is the primary experimental axis.
+The coefficients **are** configuration: env-config keys defaulting from
+`config/env_defaults.json` and supplied for training from the `environment` group of
+`config/train_config.json`. They are therefore captured in the checkpoint's config and sweepable,
+which matters, because for a research repository reward shaping is the primary experimental axis.
 
-The formula is also accumulated **as a dict of signed terms**, not as one expression:
+The formula is accumulated **as signed terms** (`reward_helper.TERMS`), not as one expression. The
+RLlib reference's version:
 
 ```python
 terms = {
@@ -125,11 +129,11 @@ for value in terms.values():
     reward += value
 ```
 
-Two deliberate consequences. Iterating the dict means a term added later cannot be logged but left
-out of the reward. And the left-to-right accumulation is *not* `sum()`: on Python 3.12+ the
-builtin applies Neumaier compensated summation to floats, which is more accurate and disagrees
-with the original expression on ~44% of random inputs — instrumenting the reward must not change
-what the agent is trained on.
+Two deliberate consequences. A term cannot be logged but left out of the reward. And the
+accumulation is left to right, in that order, *not* `sum()` (which on Python 3.12+ applies
+Neumaier compensated summation and disagrees with the original expression on ~44% of random
+inputs). The JAX `set_reward` adds the six terms left to right in the same order, so its reward
+and its logged split are the same arithmetic as the reference's.
 
 > **`nav_term` is zero-sum; the whole reward is not quite.** §2.1 measured `nav_term` summing to
 > exactly `0.000000` across agents, which is the property that matters and the one that was
@@ -178,7 +182,7 @@ that values them at the mark. Under `terminal_valuation: "liquidation"` that one
 change to `terminal_value.terminal_nav` instead: the position valued at what the final book would
 pay for it, best price first, the trader's own orders skipped, the taker fee paid, and the
 contracts the book cannot take at the deepest price reached moved `terminal_haircut` against the
-holder ([`terminal_value.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/terminal_value.py),
+holder ([`terminal_value.py`](../gym_continuousDoubleAuction_jax/envs/exchg/terminal_value.py),
 [18](18_configuration.md) §3.0.5). Nothing is traded and no account changes; the other five terms
 and every earlier step are as before. Holders on one side share the book (`liquidation_sharing`,
 default `"pro_rata"`): the longs close into the bids together and the shorts into the asks
@@ -220,34 +224,33 @@ switch changes the game; training defaults to `"liquidation"` (`train_config.jso
 
 The formula needs per-step and high-water-mark state that the account did not originally track.
 
-**[`account.py`](../deprecated/gym_continuousDoubleAuction/envs/account/account.py)** — added:
+**[`account.py`](../gym_continuousDoubleAuction_jax/envs/account/account.py)** — added:
 
 - `max_nav` — historical peak NAV, for the drawdown term.
 - `num_trades_step` — fill events within one environment step.
 - `num_passive_fills_step` — fills where the agent was the passive `counter_party`.
 - `order_step_placed` — flag (0/1), set when a new market or limit order is approved.
-- `num_rejected_step` — orders `_order_approved` refused this step. Not a reward input; it exists
+- `num_rejected_step` — orders `order_approved` refused this step. Not a reward input; it exists
   because `order_step_placed` is 0 both for an agent that never tried and for one whose every
   order was refused, and those are opposite behaviours.
-- `reward`, `reward_terms`, `drawdown` — what the reward *was*, kept so it can be reported.
 
-**[`calculate.py`](../deprecated/gym_continuousDoubleAuction/envs/account/calculate.py)** — `cal_nav`
+**[`calculate.py`](../gym_continuousDoubleAuction_jax/envs/account/calculate.py)** — `cal_nav`
 recomputes NAV and `update_peak` raises `max_nav` to it; the env calls `update_peak` once per step,
 after the liquidation cascade, so a NAV that existed only between two re-marks is never a peak
 (R-4 in [29](29_fixed_issues.md#from-the-2026-10-07-review)).
 
-**[`trader.py`](../deprecated/gym_continuousDoubleAuction/envs/agent/trader.py)** — in `place_order`,
+**[`trader.py`](../gym_continuousDoubleAuction_jax/envs/agent/trader.py)** — in `place_order`,
 `order_step_placed` is set **only** for `market` and `limit` types. `modify` and `cancel` are
 cost-free, so an agent can manage risk without being penalised for it.
 
-**[`exchg_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/exchg_helper.py)** — the per-step
-counters (now six, with `num_rejected_step`, `num_unmatched_step` and `num_obs_clipped_step`) are reset to 0 at the end of each step, *after*
-`set_reward` **and** `set_info` have read them. That ordering is correct and easy to break.
+**[`exchg_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/exchg_helper.py)** — the per-step
+counters (with `num_rejected_step` and `num_unmatched_step`) are cleared at the end of each step
+(`clear_step_counters`), *after* `set_reward` **and** `set_info` have read them. That ordering is
+correct and easy to break.
 
-Two fields exist purely so the reward is observable rather than only computed: `acc.reward_terms`
-holds the five signed contributions, and `acc.drawdown` holds the level the penalty charged. Both
-were previously derived inside `set_reward` and thrown away, which is what made §6.4 impossible to
-measure.
+The reward is observable rather than only computed: `set_reward` returns the six signed terms and
+the drawdown level the penalty charged, and the info record carries them (`reward_terms`,
+`drawdown`), so the decomposition of §4 can be measured from any run.
 
 ---
 

@@ -14,10 +14,12 @@ as ABIDES use:
   moves the price;
 - a **replay** trader that reposts a recorded order book every step.
 
-It is off by default (`enabled: false`), and then nothing is built and nothing is drawn from
-the generator, so a run that does not enable it is the run it was before. The code is
-[`envs/exchg/exogenous.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/exogenous.py), the tests
-[`test_exogenous.py`](../deprecated/gym_continuousDoubleAuction/test/test_exogenous.py).
+It is off by default (`enabled: false`), and then nothing is built and nothing is drawn, so a run
+that does not enable it is the run it was before. The code is
+[`envs/exchg/exogenous.py`](../gym_continuousDoubleAuction_jax/envs/exchg/exogenous.py), the tests
+[`test_exogenous.py`](../gym_continuousDoubleAuction_jax/test/test_exogenous.py), which check the
+JAX background market against the RLlib reference's given the same draws. The RLlib version of
+this page is [deprecated/docs/31_exogenous_market.md](../deprecated/docs/31_exogenous_market.md).
 
 ```mermaid
 flowchart LR
@@ -97,21 +99,24 @@ orders in the step's shuffle. The agents decode their actions against the book t
 before the makers requote.
 
 Every draw (the fundamental, the noise traders, the informed traders' noise, the replay start)
-comes from one generator seeded from the env's own at reset. The sequence of draws does not
-depend on what the agents do, so a seed fixes the fundamental's path whatever the policy
-(`test_the_fundamental_does_not_depend_on_the_agents`).
+comes from the key: each step draws one `Draws` record from the step's key, and the replay start is
+drawn at reset. The draws do not depend on what the agents do, so a key fixes the fundamental's
+path whatever the policy. The distributions are the RLlib reference's; the random stream is JAX's,
+so a JAX run and an RLlib run with the same seed see different paths, and are equal given the same
+draws (register entry 41). Prices on the tick grid are rounded from float64, which agrees with the
+reference at a tick of 1 (entry 42).
 
 ### 2.1 What the defaults produce
 
-Measured with the agents passing, so the market is the background alone (2 agents, 512 steps,
-24 seeds, default settings): the mid's correlation with the fundamental averaged 0.83; the
+Measured on the RLlib reference, whose background market the JAX one reproduces, with the agents
+passing, so the market is the background alone (2 agents, 512 steps, 24 seeds, default settings): the mid's correlation with the fundamental averaged 0.83; the
 informed trader made +919 ± 323 per episode at settlement, the makers +3,450 ± 221, and the
 noise traders, who pay the spread, lost about 2,000 each.
 
 The informed trader's `max_size` (50) is what keeps the price informative once agents trade.
 With two agents sending random orders, an informed trader limited to 10 contracts a step was
 drowned out (the correlation fell to 0.2); at 50 it was 0.74, and with three informed traders
-0.80 (cda_rsi `phase1` probe, 16 seeds). `test_exogenous.py` checks the sign of
+0.80 (cda_rsi `phase1` probe, 16 seeds). The reference's `test_exogenous.py` checks the sign of
 the informed P&L and a correlation above 0.5 on a shorter run.
 
 ## 3. Configuration

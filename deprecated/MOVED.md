@@ -10,8 +10,8 @@ The deprecation lands in three pull requests:
 |---|---|---|
 | 1 | The RLlib package, and the repository-wide tests that lived in its test folder | done (#540) |
 | 2 | The documents and diagrams that describe only the RLlib implementation, into `deprecated/docs/`, with the RLlib Docker image | done (#541) |
-| 3a | RLlib copies of every document to be rewritten; the README, 00, 01, the map, AGENTS.md and CONTRIBUTING rewritten for JAX | this change |
-| 3b | 02 to 08 and 31 (the architecture, the market, the learning problem, the league), with their diagrams | to follow |
+| 3a | RLlib copies of every document to be rewritten; the README, 00, 01, the map, AGENTS.md and CONTRIBUTING rewritten for JAX | done (#542) |
+| 3b | 02 to 08 and 31 (the architecture, the market, the learning problem, the league), with their diagrams | this change |
 | 3c | 10 to 14, 18, 23, 26 and 28 (testing, logging, perspectives, configuration, probe, runbook, glossary) | to follow |
 
 ## Why the package is kept, and still importable
@@ -130,6 +130,26 @@ Rewritten for the JAX implementation in this step: `README.md`, `docs/00_getting
 flow), `docs/map.md` (its mind map now has the JAX package and the deprecated documents),
 `AGENTS.md` (the description, the commands and the facts) and `docs/CONTRIBUTING.md`. The JAX
 package's own `00_getting_started.md` and `map.md` point to the root documents now.
+
+## Step 3b: the architecture, the market, the learning problem and the league
+
+Nothing moved in this step: the RLlib versions were copied in step 3a. The documents rewritten for
+the JAX implementation, and what happened to their diagrams:
+
+| Document | What changed | Diagrams |
+|---|---|---|
+| `docs/02_architecture.md` | Rewritten: state as arrays, the package tree, `EnvState`, the six phases of `step_core`, episode end, batching with `vmap`, the training iteration, config, tech stack | 5 new: the system, the state class diagram, the step, the batch, the iteration sequence. The RLlib mixin chain and RLlib diagrams (7) are in the RLlib copy |
+| `docs/03_matching_engine.md` | Rewritten: the book as arrays, priority from price and time stamp, the capacity, fills, modification, the invariants, batch clearing in half-ticks | 2 redrawn: how an order reaches the book, modification |
+| `docs/04_accounting.md` | Implementation parts rewritten: `Accounts` as arrays, integer money, `nav_residual`, the JAX function names, fees as one integer product; stale claims (no per-agent termination, no self-match prevention) removed | 3 kept, labels changed to the JAX functions |
+| `docs/05_observation_space.md` | Implementation parts rewritten: `ObsState`, the raw book, the layout; the `levels` mode marked as the reference's only | 1 kept, nodes changed to the JAX state |
+| `docs/06_action_space.md` | Implementation parts rewritten: decoding, key-driven randomness, the mask in the JAX policy; `levels` marked as the reference's | 1 kept, labels changed |
+| `docs/07_reward_function.md` | `RewardConfig`, `set_reward`, the terms in the info | 1 kept |
+| `docs/08_self_play_league.md` | Rewritten: seats and the parameter stack, the promotion path with the head-to-head gate, matchmaking inside the rollout, the payoff matrix and Elo, the checkpoint and its sidecar, monitoring | 1 new: one iteration of the league |
+| `docs/31_exogenous_market.md` | The code links, and the draws from the key | 1 kept |
+
+Each now names its RLlib copy at the top and links the
+[divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) where the two
+implementations differ.
 
 ## Not moved
 

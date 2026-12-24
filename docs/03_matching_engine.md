@@ -1,290 +1,208 @@
 # 3. Matching Engine
 
-Order book mechanics: data structures, order processing, and the modify-order semantics that were
-the subject of a significant bug fix.
+Order book mechanics: the book as arrays, how an order reaches it, priority, modification,
+batch clearing, and what the engine guarantees.
 
-Related: [02_architecture.md](02_architecture.md) §2.2 (where this sits),
+Related: [02_architecture.md](02_architecture.md) §2.3 (where the book sits in the state),
 [04_accounting.md](04_accounting.md) (what happens to cash when a fill occurs),
-[10_testing.md](10_testing.md) §1 (the tests that pin this behaviour down).
+[10_testing.md](10_testing.md) (the tests that pin this behaviour down). The RLlib implementation's
+version, built from `dyn4mik3/OrderBook`'s sorted trees and linked lists, is
+[deprecated/docs/03_matching_engine.md](../deprecated/docs/03_matching_engine.md).
 
-Adapted from `dyn4mik3/OrderBook`. **This is the most correct layer in the repository** — it gets
-the subtle microstructure rules right, which is unusual for an academic LOB simulator.
+The code is [`envs/orderbook/orderbook.py`](../gym_continuousDoubleAuction_jax/envs/orderbook/orderbook.py)
+(the book) and [`envs/agent/trader.py`](../gym_continuousDoubleAuction_jax/envs/agent/trader.py)
+(what a trader may send, and settling its fills). The JAX book reproduces the RLlib book operation
+by operation; `test_orderbook.py` plays random streams of all four operations through both and
+compares them. Every difference is an entry of the
+[divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) (entries 8 to 28).
 
 ---
 
-## 1. Data structures
+## 1. The book as arrays
 
-| Structure | File | Role |
+| Field | Shape | Meaning |
 |---|---|---|
-| `Order` | [`order.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/order.py) | One order; node in a doubly linked list. `Decimal` price and quantity. |
-| `OrderList` | [`orderlist.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderlist.py) | FIFO queue of all orders at one price. Head = highest time priority. Caches its own `volume`. |
-| `OrderTree` | [`ordertree.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/ordertree.py) | `SortedDict` of price → `OrderList`, plus an `order_id → Order` map and a cached total `volume`. One tree per side. |
-| `OrderBook` | [`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py) | Owns both trees and the tape. Entry point for all order processing. |
+| `price` | `int32 [2, C]` | the order's price in integer ticks; row 0 is the bids, row 1 the asks |
+| `qty` | `int32 [2, C]` | contracts still resting; 0 is an empty slot |
+| `time` | `int32 [2, C]` | the time stamp that decides priority within a price |
+| `owner`, `oid` | `int32 [2, C]` | the trader, and the order id |
+| `clock`, `next_oid` | scalars | the book's time, and the last order id taken |
+| `overflow` | scalar | limit remainders dropped because their side was full |
+| `batch_sign` | scalar | the direction of the last batch price move, for the tick rule |
 
-The `volume` caches on `OrderList` and `OrderTree` are an optimisation, and keeping them in sync
-with the actual sum of order quantities is a real invariant with a dedicated regression test
-(see [10_testing.md](10_testing.md) §1.4).
+`C` is `jax_exchange.book_capacity` (64 by default). Measured under random play over 1,024 markets
+and 256 steps, the most orders resting on one side were 13 with 4 agents, 19 with 8 and 27 with 16,
+and none was dropped at 64. The exchange refuses a capacity below 4 per agent plus the quotes the
+background traders hold. A bigger capacity makes every step dearer, because every operation reads
+the whole side.
 
-**Exact money arithmetic.** Prices, quantities and cash are `Decimal` throughout, with
-`Decimal(str(x))` conversion at the float boundary
-([`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py)). There is
-no float drift in the ledger, which is why NAV conservation holds to the cent.
+Priority is not a pointer chain: it is computed from `price` and `time` when the book is read.
+Every function returns a new book, so the engine runs under `jit` and `vmap`.
 
----
+**Exact arithmetic.** Prices are integer ticks and quantities integer contracts, and money is
+integer units of 10^-8 ([04](04_accounting.md)). Nothing drifts, so NAV conservation holds to the
+unit.
 
 ## 2. Order processing
 
-### 2.1 Limit orders
+### 2.1 Limit and market orders
 
-`process_limit_order`
-([`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py))
-walks the opposite tree while the incoming order crosses it, filling against each price level in
-time-priority order, then rests any residual quantity in the book.
+`process_order` advances the clock by one and takes a new order id. A **limit** order fills every
+resting opposite order it crosses, best price first and oldest first within a price; what is left
+rests behind the others at its price. A **market** order fills the same way with no limit, and what
+is left lapses. A resting order keeps its place and its time stamp when it is partly filled.
 
-A consequence worth stating explicitly, because other parts of the system depend on it: **a
-resting book can never be locked or crossed.** Any bid arriving at or above the best ask is
-filled on arrival, so a two-sided resting book always has `best_ask - best_bid >= 1` tick. The
-`log1p_spread_ticks` observation feature relies on this to keep its zero sentinel unambiguous
-(see [05_observation_space.md](05_observation_space.md) §3.2).
+A consequence other parts of the system rely on: **a resting book is never locked or crossed.** A
+bid at or above the best ask fills on arrival, so a two-sided book always has
+`best_ask - best_bid >= 1` tick. The `log1p_spread_ticks` observation feature relies on this
+([05](05_observation_space.md)).
 
-### 2.2 Market orders
+Under `matching_rule: "pro_rata"`, a price level that an order only partly takes is shared in
+proportion to size: `floor(remaining x size / level size)` each, with the leftover contracts one
+each to the oldest orders at that level. The rule can be fixed, or drawn per episode under
+`market_variety` ([18](18_configuration.md) §3.5).
 
-`process_market_order`
-([`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py))
-sweeps across price levels until the quantity is exhausted or the opposite side is empty. An
-empty book returns zero trades rather than raising.
-
-### 2.2.1 How an order reaches the book
+### 2.2 How an order reaches the book
 
 ```mermaid
 flowchart TD
-    A["Trader.place_order(type, side, size, price, slot)"] --> B{"side is None?"}
-    B -->|"yes (pass)"| Z["no-op, empty trades"]
-    B -->|"no"| MM{"modify with no own<br/>order on that side?"}
-    MM -->|"yes"| UM["num_unmatched_step += 1<br/>return ([], [])"]
-    MM -->|"no"| C{"_order_approved?<br/>(a cancel is never cash-checked)"}
-    C -->|"NAV <= 0, frozen by a liquidation,<br/>or the opening portion exceeds free cash"| REJ["num_rejected_step += 1<br/>return ([], [])"]
-    C -->|"yes"| SMP["_prevent_self_match:<br/>cancel own orders the new one would cross"]
-    SMP --> D["order_step_placed = 1<br/>(market and limit only)"]
-    D --> E{"type"}
+    A["place_order(me, type, side, size, price, slot)"] --> MM{"modify or cancel with no own<br/>order on that side?"}
+    MM -->|"yes"| UM["unmatched += 1, nothing else"]
+    MM -->|"no"| C{"order_approved?<br/>(a cancel is never cash-checked)"}
+    C -->|"NAV <= 0, frozen by a liquidation,<br/>or the opening part exceeds free cash"| REJ["rejected += 1, nothing else"]
+    C -->|"yes"| SMP["prevent_self_match:<br/>cancel own orders the new one would cross"]
+    SMP --> E{"type"}
 
-    E -->|"market"| M["OrderBook.process_order<br/>sweep the opposite side"]
-    E -->|"limit"| L{"already resting<br/>at this exact price?"}
+    E -->|"market"| M["process_order:<br/>sweep the opposite side"]
+    E -->|"limit"| L{"already resting<br/>at this price?<br/>(allow_multiple_orders_per_level false)"}
     E -->|"modify"| MO["the own order order_slot names<br/>(0 = oldest, k = k-th from the touch)"]
     E -->|"cancel"| CA{"order_slot"}
 
-    L -->|"no"| LP["process_limit_order<br/>cross, then rest the residue"]
-    L -->|"yes"| UPS["upsert: treat as a modify<br/>of that order"]
-    MO --> UPS
-    CA -->|"0"| CXA["cancel every own order on that side<br/>+ release their escrow"]
-    CA -->|"k"| CX["cancel the k-th own order from the touch<br/>+ release its escrow"]
-    CXA -.->|"none resting"| UM
-    CX -.->|"none resting"| UM
+    L -->|"no"| LP["process_order (limit):<br/>cross, then rest the remainder"]
+    L -->|"yes"| MOD
+    MO --> MOD["release the old order's escrow,<br/>modify_order"]
+    CA -->|"0"| CXA["cancel every own order on that side,<br/>release their escrow"]
+    CA -->|"k"| CX["cancel the k-th own order from the touch,<br/>release its escrow"]
 
-    UPS --> UNDO["cancel_cash_transfer:<br/>release 100% of the old order"]
-    UNDO --> MOD["OrderBook.modify_order"]
-
-    M --> S["trades"]
-    LP --> S
-    MOD --> S
-    S --> N["_normalise_trade_sizes<br/>sizes back to int"]
-    N --> P["_process_trades:<br/>settle init_party and counter_party"]
-    P --> R["order_in_book_passive_party:<br/>escrow whatever still rests"]
-    LP --> R
-    MOD --> R
+    M --> F["fills"]
+    LP --> F
+    MOD --> F
+    F --> P["book both parties of every fill"]
+    P --> R["escrow whatever still rests"]
 ```
 
-This is the sequential path, the default. Under `step_clearing: "batch"` the new market and limit
-orders are queued instead and clear together at one uniform price once every agent has acted;
-cancels and the cash check run as above ([06](06_action_space.md) §8).
+Each box is a pure function, and each branch is chosen with `jnp.where` or `jax.lax.cond`, so a
+trader that is rejected or unmatched still runs through the same compiled program. Under
+`step_clearing: "batch"` the market and limit orders are queued instead (`place_order_batched`, the
+same checks), and clear together at one price after every trader has acted (§5). Cancels and the
+cash check run as above.
 
-`market` never rests: `process_order` is called with the market path, so an unfilled remainder is
-simply not entered. Only `limit` and `modify` can leave a residue for the escrow step.
-
-### 2.3 Queue-position economics
-
-`process_order_list`
-([`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py))
-consumes strictly from the head of each `OrderList`, and
-[`order.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/order.py) implements the
-real exchange rule for resting-order amendments:
+### 2.3 Queue position
 
 | Amendment | Queue priority |
 |---|---|
-| Quantity **decreases** at the same price | **Kept** — updated in place |
-| Quantity **increases**, or price moves | **Lost** — moved to the tail |
+| Quantity **decreases** at the same price | **Kept**: changed in place, the time stamp unchanged |
+| Quantity **increases**, or the price moves | **Lost**: the order is removed and processed again as a limit order under the same id, so it may trade, and what is left rests at the back of its level |
 
-This is the single most important microstructure detail for a market-making strategy, and
-getting it right is a meaningful signal of care.
+This is the real exchange rule, and the most important microstructure detail for a market-making
+strategy. `test_orderbook.py` pins both halves.
 
-### 2.4 The tape
+### 2.4 Fills
 
-Every fill appends a `transaction_record` carrying explicit `counter_party` and `init_party`
-dictionaries:
+Every operation returns its fills against the opposite side, slot by slot: the quantity, the
+resting order's price, the counter party, its order id, and what it still holds. With the trader
+who sent the order, that is both parties of every trade, which is what lets the accounting debit
+both sides and tell aggressive from passive execution ([04](04_accounting.md),
+[07](07_reward_function.md)). The step's fills go onto the tape
+([`tape.py`](../gym_continuousDoubleAuction_jax/envs/exchg/tape.py)), a fixed buffer read by the
+mark, the last price and the trade-flow features.
 
-```python
-transaction_record['counter_party'] = {
-    'ID': ...,
-    'side': ...,
-    'order_id': ...,
-    'new_book_quantity': ...,
-}
-transaction_record['init_party'] = {
-    'ID': ...,
-    'side': ...,
-    'order_id': None,
-    'new_book_quantity': None,
-}
-```
+### 2.5 Order ids and the clock
 
-That party attribution is what lets the accounting layer debit both sides of a fill and
-distinguish aggressive from passive execution — which the reward function needs for its
-passive-fill bonus, and which `mark_to_mkt` needs for the price.
+Every `process_order` takes a new order id. A modify keeps its id. The clock advances by one on
+every operation, a cancel of a missing order included, as in the RLlib book, so time stamps agree
+between the two.
 
-### 2.5 Order IDs
-
-Every order processed receives a unique, monotonically incrementing ID (`next_order_id`).
-
-### 2.6 What is *not* enforced
+### 2.6 What is not modelled
 
 | Missing | Consequence |
 |---|---|
-| **Self-match prevention** | An agent can cross its own resting order and print a trade. **[verified]** — this is a mark-manipulation channel; see [13_perspective_financial_trader.md](13_perspective_financial_trader.md) §3.1. |
-| **Multiple orders per price level per trader** | A trader holds at most one resting order per (side, price). A second limit at the same price *replaces* the first. **[verified]** — see §3.5. |
-| **Time-in-force / order types** | No IOC, FOK, post-only, stop or hidden orders. |
-| **Latency model** | Arrival order is a uniform shuffle each env step. |
-| **Circuit breakers, halts, auctions** | None. Price can jump arbitrarily far on a single sweep of a thin book. |
+| **Time in force, other order types** | No IOC, FOK, post-only, stop or hidden orders |
+| **A latency model** | The arrival order is a uniform random permutation each step ([02](02_architecture.md) §2.4) |
+| **Circuit breakers, halts** | None. A sweep of a thin book can move the price arbitrarily far |
+| **Several orders at one price** | By default a trader holds one resting order per (side, price), and a second limit there replaces the first. `allow_multiple_orders_per_level: true` lets it rest beside the first |
 
----
+Self-match prevention is in: an order first cancels its sender's own resting orders that it would
+cross ([`trader.py`](../gym_continuousDoubleAuction_jax/envs/agent/trader.py) `prevent_self_match`).
 
 ## 3. Order modification
 
-### 3.1 Why a modification is re-processed
-
-A modification goes back through the matching engine, and the trader's balances are re-derived
-from the result, so that a modified order can never leave the book crossed and a fill during a
-modification is settled like any other fill. The defect this replaced is in
-[29](29_fixed_issues.md#03-31--modify_order-updated-the-book-in-place).
-
-### 3.2 Current book-level logic
-
-| Case | Handling | Queue priority |
-|---|---|---|
-| Quantity **decreases** at the **same price** | Updated in place | **Kept** |
-| Everything else (price move, price cross, quantity increase) | Removed and re-entered via `process_limit_order` | Lost |
+A modification goes back through the matching engine, and the trader's balances follow from the
+result, so a modified order can never leave the book crossed and a fill during a modification is
+settled like any other.
 
 ```mermaid
 flowchart TD
-    A["modify_order(order_id, update)"] --> B{"price unchanged?"}
-    B -->|"no"| RE["remove from the old level<br/>re-enter via process_limit_order"]
-    B -->|"yes"| C{"quantity decreased?"}
-    C -->|"yes"| IP["update in place<br/>priority KEPT"]
-    C -->|"no (increase)"| RE
+    A["modify_order(side, oid, price, qty)"] --> B{"same price and<br/>size not raised?"}
+    B -->|"yes"| IP["change in place<br/>priority KEPT"]
+    B -->|"no"| RE["remove, process again as a limit<br/>under the same id"]
     RE --> D{"does the new price cross<br/>the opposite side?"}
-    D -->|"yes"| F["fills immediately, residue rests<br/>priority LOST"]
-    D -->|"no"| G["rests at the tail of the new level<br/>priority LOST"]
+    D -->|"yes"| F["fills at once, the remainder rests<br/>priority LOST"]
+    D -->|"no"| G["rests at the back of the new level<br/>priority LOST"]
 ```
 
-Re-processing is what makes the engine correct: it triggers matches if the new price crosses the
-book, produces proper `trades` and `residue` records, and moves the order to the back of the
-queue — which is what real exchanges do for price changes and size increases.
-
-### 3.3 Trader-level "undo-then-process" accounting
-
-`Trader.__modify_limit_order`
-([`trader.py`](../deprecated/gym_continuousDoubleAuction/envs/agent/trader.py))
-runs a three-step flow so balances stay exact regardless of whether the modification fills:
-
-1. **Undo** — `acc.cancel_cash_transfer(order)` releases 100% of the value held against the *old*
-   order, back to `cash`.
-2. **Process** — `orderBook.modify_order` executes, returning any immediate `trades` and the
-   `residue` left resting.
-3. **Resolve** — the trader's standard path processes the `trades` (updating position and cash)
-   and `order_in_book_passive_party` puts the residue value back on hold.
-
-### 3.4 The six scenarios
-
-All six are covered by `test_modify_order.py`. Starting state for every walkthrough:
-**$10,000 cash, 0 position**, an existing **bid 10 @ 90** (so $9,100 cash, $900 hold), and a
-resting **ask at 100**.
+The trader's side is undo, process, resolve: release the escrow of the old order, run
+`modify_order`, then book the fills and escrow what rests. Starting from $10,000 cash, no position,
+a bid of 10 @ 90 ($9,100 cash, $900 on hold) and a resting ask at 100:
 
 | # | Modification | Handling | Result |
 |---|---|---|---|
-| 1 | 10 @ 110 — price crosses | Re-process | Release $900 → buy 10 @ 100 for $1,000. **$9,000 cash, $0 hold, +10 position.** |
-| 2 | 10 @ 95 — price moves, no cross | Re-process | Release $900 → post 10 @ 95, $950 to hold. **$9,050 cash, $950 hold, 0 position.** |
-| 3 | 15 @ 90 — quantity increase | Re-process | Release $900 → post 15 @ 90, $1,350 to hold. **$8,650 cash, $1,350 hold, 0 position.** |
-| 4 | 5 @ 90 — quantity decrease, same price | **In place** | Move (10−5) × 90 = $450 from hold to cash. **$9,550 cash, $450 hold, 0 position.** Priority kept. |
-| 5 | 15 @ 110 — cross + quantity increase | Re-process | Release $900 → buy 10 @ 100 for $1,000 → rest 5 @ 110, $550 to hold. **$8,450 cash, $550 hold, +10 position.** |
-| 6 | 5 @ 110 — cross + quantity decrease | Re-process | Release $900 → buy 5 @ 100 for $500, no residue. **$9,500 cash, $0 hold, +5 position.** |
+| 1 | 10 @ 110: the price crosses | Again as a limit | Release $900, buy 10 @ 100 for $1,000. **$9,000 cash, $0 hold, +10 position** |
+| 2 | 10 @ 95: the price moves, no cross | Again as a limit | Release $900, post 10 @ 95, $950 on hold. **$9,050 cash, $950 hold, 0 position** |
+| 3 | 15 @ 90: the size rises | Again as a limit | Release $900, post 15 @ 90, $1,350 on hold. **$8,650 cash, $1,350 hold, 0 position** |
+| 4 | 5 @ 90: the size falls, same price | **In place** | Move $450 from hold to cash. **$9,550 cash, $450 hold, 0 position**, priority kept |
+| 5 | 15 @ 110: cross and a larger size | Again as a limit | Release $900, buy 10 @ 100 for $1,000, rest 5 @ 110, $550 on hold. **$8,450 cash, $550 hold, +10 position** |
+| 6 | 5 @ 110: cross and a smaller size | Again as a limit | Release $900, buy 5 @ 100 for $500, nothing rests. **$9,500 cash, $0 hold, +5 position** |
 
-### 3.5 Order identification
+(Fees are left out to keep the numbers round. The walkthrough is the RLlib implementation's
+`test_modify_order.py`; `test_place_order.py` plays random streams that reach every one of these
+paths, refusals, missed modifies, cancels and modifies that rest, through the JAX trader and the
+RLlib one, and compares them.)
 
-The external API addresses orders by `trade_id`, not by a unique `order_id`. `_get_order_ID`
-([`trader.py`](../deprecated/gym_continuousDoubleAuction/envs/agent/trader.py))
-collects every resting order whose `trade_id` matches the caller, then:
-
-- **`modify`** — deliberately **price-agnostic**: returns the trader's **oldest** matching order
-  on that side (`min` by timestamp, FIFO).
-- **`limit` and `cancel`** — **price-sensitive**: returns only the order at exactly the requested
-  price, so agents can maintain several orders at *different* price levels without overwriting
-  one another.
-
-The consequence of the `limit` branch is the upsert behaviour in `_place_limit_order`: if an
-order already rests at that exact price for that trader, a new limit *modifies* it rather than
-adding a second. **[verified]** — two bids of 5 and 7 lots at price 90 from the same trader leave
-one order and a level volume of 7, not 12. Placing at a *different* price does create a second
-level, as expected.
-
-This makes layering, iceberg and multi-clip quoting inexpressible. See
-[13_perspective_financial_trader.md](13_perspective_financial_trader.md) §8.
-
-### 3.6 Cancellation
-
-`_cancel_limit_order` locates the order at the named price, calls `orderBook.cancel_order`, and
-then `acc.cancel_cash_transfer(order)` to release the escrow. If nothing matches, it silently
-returns empty lists — no penalty, no signal, nothing in `infos`.
-
----
+**Which order an action addresses.** `modify` and `cancel` name an own order by `order_slot`: 0 is
+the oldest on that side (for a cancel, every order on it), and `k` the k-th from the touch. A
+`limit` at a price where the trader already rests replaces that order, unless
+`allow_multiple_orders_per_level` is true ([06](06_action_space.md)).
 
 ## 4. Known invariants
 
-These are asserted by the test suite and should be preserved by any change to this layer:
+Asserted by the test suite; a change to this layer keeps them:
 
-1. `best_bid < best_ask` for any two-sided resting book, **including after a modification**.
-2. `OrderTree.volume` equals the sum of the volumes of every `OrderList` beneath it, including
-   after partial fills.
-3. Modifying an order's price does not double-delete it from its `OrderList` (a regression that
-   previously surfaced as a `ValueError` or a negative internal counter).
-4. Order IDs are unique and monotonically increasing.
-5. A market order against an empty book is a no-op, not an exception.
+1. `best_bid < best_ask` for any two-sided resting book, after a modification too.
+2. A side never holds more than `C` orders; a remainder with no free slot is counted in
+   `overflow`, and the exchange's capacity counters report it ([11](11_logging_and_observability.md)).
+3. Order ids are unique and increasing; the clock advances on every operation.
+4. A market order against an empty book fills nothing.
+5. A quantity of 0 or less changes nothing (a modify still advances the clock). The RLlib book
+   raises a `ValueError` here; a jitted function cannot raise, so the exchange masks a zero-size
+   order before it reaches the book (register entry 8).
 
-Invariant 1 holds on every modification path; `test_modify_order_price_change` pins it. The older
-documentation said otherwise ([29](29_fixed_issues.md#03-4--invariant-1-was-documented-as-partial)).
+## 5. Batch clearing
 
----
+Under `step_clearing: "batch"`, the step's market and limit orders are queued
+(`queue_order`, `queue_modify` into a `Batch` of fixed capacity), then `clear_batch` clears them
+against the book at **one uniform price**:
 
-## 5. Malformed input raises `ValueError`
+1. The price maximises the executable volume, then minimises the leftover imbalance, then lies
+   nearest the reference price, then is the lowest.
+2. Every order strictly better than that price fills in full. The marginal level is rationed,
+   resting orders first, under the matching rule.
+3. An order whose owner cannot pay at the clearing price sits out, and the auction runs again
+   without it.
+4. A leftover limit order rests at its own limit; a leftover market order lapses.
 
-[`orderbook.py`](../deprecated/gym_continuousDoubleAuction/envs/orderbook/orderbook.py) refuses six kinds of
-bad input — a non-positive quantity, an order type that is neither market nor limit, and a `side`
-that is neither `bid` nor `ask` in each of `process_market_order`, `process_limit_order`,
-`cancel_order` and `modify_order` — and each refusal is a `ValueError` naming the method and the
-value:
-
-```python
-if quote['quantity'] <= 0:
-    raise ValueError(
-        f"process_order(): order quantity must be > 0, got "
-        f"{quote['quantity']!r} (trade_id {quote.get('trade_id')!r})"
-    )
-```
-
-A `ValueError` is an ordinary `Exception`, so inside a Ray EnvRunner it fails with a usable
-traceback. None of the six is reachable from the action layer — decoded size is
-`rint(abs(N(...))) + min_size ≥ 1` — and `test_orderbook_new.py::TestMalformedInputRaisesInsteadOfExiting`
-pins each of them. These used to be `sys.exit` calls
-([29](29_fixed_issues.md#s3-7--sysexit-used-for-error-handling-in-the-matching-engine-fixed) S3-7).
-
-The book also no longer accepts a `tick_size`. It never read the one it stored, and the parameter
-suggested a grid the matching path does not enforce — every price is keyed as the `Decimal` it
-arrives as. The grid is the action layer's (`Action_Helper._set_price`; S3-4).
+A midpoint can be half a tick, so a batch prices its auction and trades in half-ticks (`price2`,
+twice the tick count), and money multiplies by half the unit, exactly (register entry 14). An order
+that finds the queue full is dropped and counted in `Batch.dropped` (entry 16).
+`test_orderbook_batch.py` compares 240 scenarios against the RLlib book, 10 of which clear at a half
+tick.
