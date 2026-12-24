@@ -16,26 +16,13 @@ import argparse
 import json
 import sys
 import time
-import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 
-def _stub_gymnasium_if_missing():
-    """The package imports gym-CDA's config loader, whose `__init__` registers a gymnasium env.
-    Where gymnasium is not installed (the CUDA venv), a no-op `register` stands in: only the
-    config loader is used from there."""
-    try:
-        import gymnasium  # noqa: F401
-    except ImportError:
-        for name in ("gymnasium", "gymnasium.envs", "gymnasium.envs.registration"):
-            sys.modules[name] = types.ModuleType(name)
-        sys.modules["gymnasium.envs.registration"].register = lambda *a, **k: None
-
 
 def bench_jax(args):
-    _stub_gymnasium_if_missing()
     import jax
 
     from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (

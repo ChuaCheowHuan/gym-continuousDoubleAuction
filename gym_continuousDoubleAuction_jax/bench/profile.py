@@ -11,19 +11,10 @@ what is timed is what the batched step pays.
 import argparse
 import sys
 import time
-import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-
-def _stub_gymnasium_if_missing():
-    try:
-        import gymnasium  # noqa: F401
-    except ImportError:
-        for name in ("gymnasium", "gymnasium.envs", "gymnasium.envs.registration"):
-            sys.modules[name] = types.ModuleType(name)
-        sys.modules["gymnasium.envs.registration"].register = lambda *a, **k: None
 
 
 def timed(fn, *args, repeats=5):
@@ -46,7 +37,6 @@ def main():
     ap.add_argument("--warm", type=int, default=20)
     ap.add_argument("--capacity", type=int, default=None)
     args = ap.parse_args()
-    _stub_gymnasium_if_missing()
     import jax
     import jax.numpy as jnp
 
