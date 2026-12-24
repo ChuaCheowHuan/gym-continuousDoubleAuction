@@ -6132,3 +6132,18 @@ trading, and the observation carried order flow only as per-frame sums.
   coverage test reads `deprecated/docs/`. `test_pins.py` and `test_ci_configuration.py` read the Dockerfile at its new path.
 - **Counts.** Unchanged. Step 3 rewrites the current documents for the JAX implementation.
 
+## 219. The entry documents describe the JAX implementation; the RLlib versions are kept (2026-12-24)
+
+- **Why.** This is step 3a of the deprecation (sections 217 and 218). The documents a reader starts from now describe gym-CDA as it is,
+  the JAX package. Before any shared document is rewritten, the RLlib implementation's version is kept.
+- **What was copied.** 21 RLlib copies, made at once: `README.md` to `deprecated/README.md`, and `docs/` 00 to 08, 10 to 14, 18, 23, 26,
+  28, 31 and `map.md` to `deprecated/docs/` under the same names. Each has a note under its title. Its links were recomputed, so it
+  leads to the other RLlib copies, the deprecated code or the shared registers. [deprecated/MOVED.md](../deprecated/MOVED.md) has the table.
+- **What was rewritten.** The README, 00 and 01 describe the JAX package: install with `jax` and `optax`, `CDA_rand.py --envs`,
+  `train.cli`, integer money, the fixed-slot book, the measured times, and the divergence register. The README's layer diagram and 01's
+  episode flow were redrawn. `docs/map.md` leads with the JAX package, lists the deprecated documents in a section of their own, says
+  which documents are still to be rewritten (02 to 08, 10 to 14, 18, 23, 26, 28: steps 3b and 3c), and drops the reading paths
+  for the extensions, Colab and Docker. `AGENTS.md` describes the JAX package, gives its test and smoke commands, and lists its facts
+  before the reference package's. `CONTRIBUTING` installs JAX, runs its suite and adds the divergence-register rule.
+- **Counts.** Unchanged.
+

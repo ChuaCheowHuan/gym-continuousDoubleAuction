@@ -73,8 +73,8 @@ Continual Backprop and the `jepa` encoder were built into this repository and mo
 list what stayed here so old configs and checkpoints keep working.
 
 The code is [`train/extensions.py`](../gym_continuousDoubleAuction/train/extensions.py). Related:
-[18_configuration.md](../../docs/18_configuration.md) §5.7 (the config group),
-[10_testing.md](../../docs/10_testing.md) (the two test files).
+[18_configuration.md](18_configuration.md) §5.7 (the config group),
+[10_testing.md](10_testing.md) (the two test files).
 
 ---
 
@@ -346,11 +346,11 @@ to move a config or resume a checkpoint from the built-in version
 
 What stayed here:
 
-- **Tuned Adam** (`adam_betas`, `adam_weight_decay`, [18](../../docs/18_configuration.md) §5.6), which the CBP
+- **Tuned Adam** (`adam_betas`, `adam_weight_decay`, [18](18_configuration.md) §5.6), which the CBP
   papers pair with it but which is a separate intervention. Its mixin is
   `train/model/optim_learner.py`.
 - **The module layout contract** (`train/model/layout.py`, above).
-- **The probe's effective rank** (`train/probe/rank.py`, [23](../../docs/23_probe_harness.md) §10), the
+- **The probe's effective rank** (`train/probe/rank.py`, [23](23_probe_harness.md) §10), the
   reward-free instrument for plasticity. cda-cbp's `cbp_batch_effective_rank` calls it.
 - **Old configs and checkpoints.** A config or `--set` that still carries a `cbp_*` key fails at
   load, naming cda-cbp. `train/model/cbp_learner.py` forwards the old mixin names to the package
@@ -391,7 +391,7 @@ What stayed here, so nothing written before the move breaks:
 - `encoder_type: "jepa"` without the package fails naming it (`MOVED_ENCODERS`), and the restore
   guard treats an old `jepa` checkpoint as having had the extension on (§5).
 - The pretrained-weights format (§3.1), so weights pretrained before the move load, and the probe
-  that reads them ([23](../../docs/23_probe_harness.md) §2).
+  that reads them ([23](23_probe_harness.md) §2).
 
 ## 10. cda_rsi
 
@@ -416,7 +416,7 @@ for the runs they start:
 | `rsi_poslimit` | `env_wrapper`: a hard position limit on the trained seats in training, the same as the evaluator's overlay | the L2 search |
 | `rsi_privileged` | `env_wrapper`, `learner_mixin`, `module_mixin`: a critic that also sees the hidden fundamental in training; the playing policy does not | the L2 search |
 
-It also relies on keys of this repository: `exogenous` ([31](../../docs/31_exogenous_market.md)) for a
+It also relies on keys of this repository: `exogenous` ([31](31_exogenous_market.md)) for a
 market with a hidden fundamental and background traders (its `informed_traders.size_mode`
 `uniform` gives cda_rsi's panel version 6 its equal-size informed twins), `algorithm`
 ([32](32_algorithms.md)) for its comparison of learning methods, `trade_history` for the trade

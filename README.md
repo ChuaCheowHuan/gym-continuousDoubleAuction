@@ -7,9 +7,14 @@ price and every profit come from the agents themselves. The `exogenous` key adds
 fundamental value, traders who do not learn and a replayed order book
 ([docs/31](docs/31_exogenous_market.md)).
 
-The environment is a Gymnasium / Ray RLlib `MultiAgentEnv`. It comes with a league-based
-self-play training pipeline on RLlib 2.57's new API stack: PPO by default, with APPO, IMPALA and a
-hybrid-action SAC on the algorithm menu ([docs/32](deprecated/docs/32_algorithms.md)).
+gym-CDA is written in JAX ([`gym_continuousDoubleAuction_jax/`](gym_continuousDoubleAuction_jax/README.md)).
+The exchange, the ledger and the league are pure functions over array state, so `jit` compiles a
+step and `vmap` runs thousands of markets side by side on one device. Training is league self-play
+with PPO, written in JAX as well.
+
+> **The RLlib implementation is deprecated.** The original Gymnasium / Ray RLlib version is in
+> [`deprecated/`](deprecated/MOVED.md), kept because the JAX tests compare against it step by
+> step. [MOVED.md](deprecated/MOVED.md) lists what moved.
 
 > **Research only.** This repository is not meant for real trading in any form. See the
 > [disclaimer](#disclaimer).
@@ -19,36 +24,40 @@ hybrid-action SAC on the algorithm menu ([docs/32](deprecated/docs/32_algorithms
 ## Highlights
 
 - **A working exchange.** A matching engine with price-time or pro-rata allocation, sequential or
-  batch clearing, self-match prevention and an exact `Decimal` ledger. Total NAV plus fees always
-  equals the starting cash, and every episode checks it.
-- **Risk controls.** Every order is checked against free cash. Maintenance margin, liquidation
-  and auto-deleveraging are built in, and maker and taker fees are configurable.
+  batch clearing, and self-match prevention. Money is integer units (10^-8), so the ledger is
+  exact: total NAV plus fees equals the starting cash, to the unit.
+- **Risk controls.** Every order is checked against free cash. Initial and maintenance margin,
+  liquidation and auto-deleveraging are built in, and maker and taker fees are configurable,
+  or redrawn every episode (`market_variety`).
 - **A learning problem designed to be learnable.** Each agent observes the book and its own
-  account. The action space is masked to the actions that are possible. The reward has six signed
-  terms in units of starting capital.
+  account (233 floats). The action has five heads and is masked to the actions that are
+  possible. The reward has six signed terms in units of starting capital.
 - **League self-play.** Trainable policies play against random baselines and frozen champion
-  snapshots, drawn by weighted matchmaking.
-- **Research tooling.** Four selectable observation encoders, a reward-free probe harness,
-  evaluation and weight export. Continual Backprop, DiscoRL and the JEPA encoder (with its
-  pretrainer) are separately installed extensions ([docs/30](deprecated/docs/30_extensions.md)).
-- **Reproducible and tested.** Every value lives in `config/*.json`. Runs can be seeded and
-  resumed from checkpoints. Over 2,000 tests run in CI.
+  snapshots, drawn by weighted matchmaking. A promotion must win a head-to-head gate first, and
+  a payoff matrix with Elo ratings tracks the league.
+- **Fast.** About 135,000 environment steps per second at 4,096 environments on one RTX 4060,
+  against 1,815 for the RLlib implementation
+  ([phase4](gym_continuousDoubleAuction_jax/docs/phase4.md)).
+- **Reproducible and tested.** Every value lives in `config/*.json`, and every random draw is an
+  explicit key. Runs resume from checkpoints. Every difference from the RLlib implementation is a
+  numbered entry, with its reason, in the
+  [divergence register](gym_continuousDoubleAuction_jax/docs/parity_divergences.md).
 
 ## How it fits together
 
 ```mermaid
 flowchart BT
-    L1["<b>Matching engine</b><br/>envs/orderbook/<br/>limit order book, tape"]
-    L2["<b>Trader + accounting</b><br/>envs/agent/ · envs/account/<br/>cash check, escrow, NAV, liquidation"]
-    L3["<b>Environment</b><br/>envs/exchg/<br/>observation, action, reward, episode end"]
-    L4["<b>Training</b><br/>train/<br/>RLlib PPO, league self-play, encoders"]
+    L1["<b>Matching engine</b><br/>envs/orderbook/<br/>fixed-slot limit order book, batch clearing"]
+    L2["<b>Trader + accounting</b><br/>envs/agent/ · envs/account/<br/>cash check, escrow, int64 ledger, liquidation"]
+    L3["<b>Environment</b><br/>envs/exchg/ · continuousDoubleAuction_env.py<br/>observation, action, reward, reset and step"]
+    L4["<b>Training</b><br/>train/<br/>PPO, rollouts, league self-play"]
     X["<b>config/</b> · logging<br/>every value, every log record"]
-    E["<b>Extensions</b>, installed separately<br/>cda-cbp · cda-discorl · cda-jepa · cda-rsi"]
+    V["<b>visualize/</b> · train/probe/<br/>charts, reward-free probe"]
 
     L1 --> L2 --> L3 --> L4
     X -.-> L3
     X -.-> L4
-    E -.-> L4
+    L4 -.-> V
 
     classDef learn fill:#2E4986,stroke:#1F3366,color:#fff
     classDef book fill:#0E6F58,stroke:#0A5242,color:#fff
@@ -57,38 +66,43 @@ flowchart BT
     class L1 book
     class L2 ledger
     class L3,L4 learn
-    class X,E neutral
+    class X,V neutral
 ```
 
-Each layer builds on the one below it. One environment step, end to end, is drawn in
-[docs/02_architecture.md](docs/02_architecture.md); the extension packages and the forks they
-build on, in [deprecated/docs/30_extensions.md](deprecated/docs/30_extensions.md).
+Each layer builds on the one below it. The paths are inside `gym_continuousDoubleAuction_jax/`.
+[docs/02_architecture.md](docs/02_architecture.md) draws one step end to end.
 
 ## Quick start
 
-Python 3.12 on 64-bit Linux. Two CPU cores, 8 GB of RAM and 10 GB of disk are plenty, and no GPU
-is needed ([requirements](docs/00_getting_started.md)). After
-`pip install -r requirements.txt && pip install -e ".[dev]"` in a virtual environment:
+Python 3.12. JAX on CPU is enough for everything here. A GPU run needs Linux or WSL2, because JAX
+has no CUDA build for native Windows ([requirements](docs/00_getting_started.md)). In a virtual
+environment:
 
 ```bash
-python -m gym_continuousDoubleAuction.CDA_rand --steps 200 --agents 4   # the exchange, random agents
-python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q                     # the unit tests
-python -m gym_continuousDoubleAuction.train.train                        # league self-play (PPO)
+pip install -r requirements.txt && pip install -e ".[dev,plot]"   # config loader + the reference implementation
+pip install "jax==0.12.1" "optax==0.2.9"                          # CPU JAX; the CUDA wheel on a GPU box
+
+python gym_continuousDoubleAuction_jax/CDA_rand.py --agents 4 --steps 200 --envs 64   # the exchange, random agents
+python -m gym_continuousDoubleAuction_jax.train.cli --iters 16 --num-envs 256         # league self-play (PPO)
+python -m pytest gym_continuousDoubleAuction_jax/test -q                              # the JAX suite (about an hour on CPU)
 ```
 
-[Getting started](docs/00_getting_started.md) has the full install (CPU, GPU via Docker, Colab)
-and what to do after the first run.
+The first line installs the deprecated RLlib package too. The JAX package still reads its config
+loader, and the JAX tests compare against it.
+[Getting started](docs/00_getting_started.md) has the details and what to do after the first run.
 
 ## Documentation
 
 All documentation is in [`docs/`](docs/map.md). Its index maps every document and gives
-reading paths for common goals.
+reading paths for common goals. The RLlib implementation's documents are in
+[`deprecated/docs/`](deprecated/docs/README.md).
 
 | Start with | For |
 |---|---|
 | [00 Getting started](docs/00_getting_started.md) | Install, check, first training run |
 | [01 Overview](docs/01_overview.md) | What the project is and the question it is built to ask |
-| [02 Architecture](docs/02_architecture.md) | Layers, classes, the step lifecycle, data flow |
+| [02 Architecture](docs/02_architecture.md) | Layers, modules, the step lifecycle, data flow |
+| [Divergence register](gym_continuousDoubleAuction_jax/docs/parity_divergences.md) | Every way the JAX implementation differs from the RLlib one, and why |
 | [26 Runbook](docs/26_runbook.md) | Every command: configure, train, resume, inspect, troubleshoot |
 | [15 Findings](docs/15_findings_and_recommendations.md) | Where the project stands, and what is still open |
 | [29 Fixed issues](docs/29_fixed_issues.md) | Every problem found and fixed, with how it was found and what fixed it |

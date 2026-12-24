@@ -1,5 +1,8 @@
 # JAX port documentation map
 
+> This package is gym-CDA now. The repository's [documentation map](../../docs/map.md) is the index, and its numbered documents
+> are being rewritten for this package. This page maps them to the port while that is done, and it is the port's record after.
+
 The numbered documents of [gym-CDA's `docs/`](../../docs/map.md) describe behavior, and the JAX package has the same behavior, so
 they are not copied. This map says, for each one, where it applies unchanged and where the JAX package's own text is. A
 difference is never only prose: each is a numbered entry of the [divergence register](parity_divergences.md), with the reason.

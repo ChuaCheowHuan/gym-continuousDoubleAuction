@@ -1,5 +1,8 @@
 # Getting started
 
+> This package is gym-CDA now, and the repository's [getting started](../../docs/00_getting_started.md) is its getting-started page.
+> This page is kept as the port's record.
+
 The package is `gym_continuousDoubleAuction_jax`: gym-CDA's environment and league self-play as pure JAX functions. Everything is
 run from the repository root. [map.md](map.md) says where the other documents are.
 
