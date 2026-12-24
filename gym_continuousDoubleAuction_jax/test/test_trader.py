@@ -365,3 +365,17 @@ def test_the_fee_reserve_never_under_reserves_and_is_less_than_a_unit_over():
         got = int(jt._plus_fee(jnp.asarray(x, jnp.int64), jnp.asarray(rate, jnp.int64)))
         exact = Fraction(x) + Fraction(x * rate, money.UNIT)
         assert exact <= got < exact + 1, (x, rate)
+
+
+@pytest.mark.parametrize("m, nine, eleven", [("1", False, False), ("0.1", True, False)])
+def test_the_cash_check_approves_against_the_margin_not_the_notional(m, nine, eleven):
+    """Issue #512: with 1,000 of cash and nothing resting, a limit bid at 100 for 9 or 11 times the
+    cash: fully funded both are refused (and 9 contracts pass), on 10% margin the first passes."""
+    book = ob.empty(CAP)
+    accs = ja.reset([_u(1000)], [0], [0], margin_units=[money.margin_to_units(m)])
+
+    def ok(size):
+        return bool(_approved(book, accs, 0, jt.LIMIT, ob.BID, size, 200, False, 0, False, 200))
+
+    assert ok(90) is nine and ok(110) is eleven
+    assert ok(9)

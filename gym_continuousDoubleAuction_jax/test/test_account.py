@@ -187,3 +187,85 @@ def test_the_peak_only_rises():
     up = ja.update_peak(accs._replace(nav=accs.nav + 5))
     down = ja.update_peak(up._replace(nav=up.nav - 9))
     assert int(up.max_nav[0]) == _units(START) + 5 == int(down.max_nav[0])
+
+
+# --- initial margin (issue #512, JAX only) ---------------------------------------------------------
+
+
+def _margined(m="0.1", cash=1000):
+    return ja.reset([_units(cash)], [0], [0], margin_units=[money.margin_to_units(m)])
+
+
+def _nav_at(accs, price):
+    return int(ja.mark_to_mkt(accs, 2 * price).nav[0])
+
+
+def test_a_margined_long_posts_a_tenth_and_takes_the_whole_move():
+    accs = ja.book_trade(
+        _margined(), 0, ja.BID, 10, 200, False, ja.NONE
+    )  # buy 10 @ 100 on 10% margin
+    assert int(accs.cash[0]) == _units(900) and int(accs.cost_basis[0]) == _units(1000)
+    assert _nav_at(accs, 100) == _units(1000) and int(
+        ja.mark_to_mkt(accs, 200).position_val[0]
+    ) == _units(100)
+    assert _nav_at(accs, 90) == _units(900)  # a 10% fall on ten times the equity takes 100
+    closed = ja.book_trade(accs, 0, ja.ASK, 10, 180, False, ja.NONE)
+    assert int(closed.cash[0]) == _units(900) and int(closed.cost_basis[0]) == 0
+    assert _nav_at(closed, 90) == _units(900)
+
+
+def test_a_margined_short_posts_a_tenth_and_takes_the_whole_move():
+    accs = ja.book_trade(_margined(), 0, ja.ASK, 10, 200, False, ja.NONE)  # sell 10 @ 100
+    assert int(accs.cash[0]) == _units(900)
+    assert _nav_at(accs, 100) == _units(1000) and _nav_at(accs, 110) == _units(900)
+    covered = ja.book_trade(accs, 0, ja.BID, 10, 220, False, ja.NONE)
+    assert int(covered.cash[0]) == _units(900) and _nav_at(covered, 110) == _units(900)
+
+
+def test_a_partial_close_a_flip_and_a_resting_fill_keep_nav_at_the_fill_price():
+    accs = ja.book_trade(_margined(), 0, ja.BID, 10, 200, False, ja.NONE)
+    partial = ja.book_trade(accs, 0, ja.ASK, 4, 200, False, ja.NONE)
+    assert _nav_at(partial, 100) == _units(1000) and int(partial.cash[0]) == _units(940)
+    flipped = ja.book_trade(partial, 0, ja.ASK, 10, 200, False, ja.NONE)  # 6 closed, 4 short opened
+    assert int(flipped.net_position[0]) == -4 and _nav_at(flipped, 100) == _units(1000)
+    assert int(flipped.cash[0]) == _units(960)  # 10% of the 400 the short is worth is posted
+    # a resting margined bid: its escrow is a tenth of its notional, and the fill spends it exactly
+    rest = ja.escrow(_margined(), 0, 100, 10)
+    assert int(rest.cash[0]) == _units(900) and int(rest.cash_on_hold[0]) == _units(100)
+    filled = ja.book_trade(rest, 0, ja.BID, 10, 200, True, ja.MAKER)
+    assert int(filled.cash_on_hold[0]) == 0 and _nav_at(filled, 100) == _units(1000)
+    back = ja.release(rest, 0, 100, 10)
+    assert int(back.cash[0]) == _units(1000) and int(back.cash_on_hold[0]) == 0
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_full_margin_is_the_ledger_it_always_was(seed):
+    rng = np.random.default_rng(seed)
+    plain = ja.reset([_units(10_000)] * 2, [0, 0], [money.rate_to_units("5")] * 2)
+    full = ja.reset(
+        [_units(10_000)] * 2, [0, 0], [money.rate_to_units("5")] * 2, margin_units=[money.UNIT] * 2
+    )
+    for _ in range(40):
+        i, side, q, p2 = (
+            int(rng.integers(2)),
+            int(rng.integers(2)),
+            int(rng.integers(1, 6)),
+            int(rng.integers(150, 250)),
+        )
+        c = bool(rng.integers(2))
+        plain = ja.book_trade(plain, i, side, q, p2, c, ja.TAKER)
+        full = ja.book_trade(full, i, side, q, p2, c, ja.TAKER)
+        mark = int(rng.integers(150, 250))
+        plain, full = ja.mark_to_mkt(plain, mark), ja.mark_to_mkt(full, mark)
+    for f in plain._fields:
+        assert np.array_equal(np.asarray(getattr(plain, f)), np.asarray(getattr(full, f))), f
+
+
+@pytest.mark.parametrize("bad", ["0", "-0.1", "1.5", "0.123456789"])
+def test_a_margin_outside_zero_to_one_or_finer_than_the_scale_is_refused(bad):
+    with pytest.raises(ValueError, match="initial_margin"):
+        money.margin_to_units(bad)
+    assert (
+        money.margin_to_units("1") == money.UNIT
+        and money.margin_to_units("0.1") == money.UNIT // 10
+    )

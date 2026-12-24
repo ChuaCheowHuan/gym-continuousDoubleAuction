@@ -29,10 +29,10 @@ UNIT = money.UNIT
 
 def _marked(accs):
     """The value the account marked each position at, from its own fields: a long's `position_val`
-    is |q| x mark, a short's is 2 x `cost_basis` - |q| x mark."""
-    return jnp.where(
-        accs.net_position > 0, accs.position_val, 2 * accs.cost_basis - accs.position_val
-    )
+    is |q| x mark, a short's is 2 x `cost_basis` - |q| x mark, each less the borrowed part of the
+    basis on margin (issue #512), which is added back here."""
+    pv = accs.position_val + money.borrowed(accs.cost_basis, accs.margin_units)
+    return jnp.where(accs.net_position > 0, pv, 2 * accs.cost_basis - pv)
 
 
 def _close(book, sizes, long):

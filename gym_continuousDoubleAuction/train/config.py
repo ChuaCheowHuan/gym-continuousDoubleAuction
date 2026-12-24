@@ -185,6 +185,9 @@ class TrainConfig:
     # liquidation_horizon steps - and "off" leaves a bankrupt trader holding its position.
     liquidation: str = _default("liquidation")
     maintenance_margin: float = _default("maintenance_margin")
+    # The share of a position's notional its holder posts (issue #512): 1.0, fully funded, is all
+    # gym-CDA accepts; a lower value is the JAX exchange's leverage.
+    initial_margin: float = _default("initial_margin")
     # "gradual_adl" only: the most steps a close-out may take before ADL
     # takes the remainder.
     liquidation_horizon: int = _default("liquidation_horizon")

@@ -4,7 +4,7 @@ How the JAX package is shown to behave like gym-CDA, and what is in the suite. T
 ([parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) section 4); each phase's document says what it checked and how.
 
 ```bash
-python -m pytest gym_continuousDoubleAuction_jax/test -q      # 915 tests, about 30 minutes on CPU
+python -m pytest gym_continuousDoubleAuction_jax/test -q      # 929 tests, about 30 minutes on CPU
 python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 ```
 
@@ -25,20 +25,20 @@ python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 A test that needs a second implementation says so by importing gym-CDA's module, so the package's CI job installs gym-CDA. Tests
 that need pyarrow or matplotlib use `importorskip` or the job installs the extra (`.[plot]`).
 
-## The inventory (915 tests)
+## The inventory (929 tests)
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
 | `test_golden_fixtures.py` | 450 | stored gym-CDA outputs: order book streams, batch scenarios, fees |
 | `test_money.py` | 35 | the integer money scale, fee rates, limits |
-| `test_account.py` | 25 | the ledger against gym-CDA's `Account` |
+| `test_account.py` | 35 | the ledger against gym-CDA's `Account`; on initial margin, exact and field for field the old ledger at 1.0 |
 | `test_place_order.py` | 24 | placing and settling orders |
 | `test_orderbook.py`, `test_orderbook_batch.py` | 21, 4 | the book and batch clearing |
-| `test_trader.py` | 14 | trader decisions |
+| `test_trader.py` | 16 | trader decisions; the cash check on margin |
 | `test_action_helper.py` | 9 | action decoding |
 | `test_state_helper.py` | 14 | the observation: public, private, tape, bounds |
 | `test_reward_and_done.py`, `test_terminal_value.py` | 9, 18 | reward, bankruptcy, terminal valuation |
-| `test_liquidation_helper.py` | 15 | margin, book close-out, ADL, gradual mode |
+| `test_liquidation_helper.py` | 17 | margin, book close-out, ADL, gradual mode; liquidations on initial margin with money conserved exactly |
 | `test_info_helper.py`, `test_exogenous.py` | 4, 14 | the info record (a full book side's visible rejection), the background market |
 | `test_exchg_helper.py`, `test_batch_flow.py` | 7, 14 | the step, whole episodes against gym-CDA |
 | `test_env.py` | 11 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp |

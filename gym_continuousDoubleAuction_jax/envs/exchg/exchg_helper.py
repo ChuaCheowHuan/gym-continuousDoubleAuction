@@ -60,6 +60,9 @@ class ExchgConfig(NamedTuple):
     maker_rate: int
     taker_rate: int
     taker_fee_bps: float
+    margin_units: (
+        int  # `initial_margin` x UNIT: what a trader seat posts per unit of notional (#512)
+    )
     terminal_valuation: str
     terminal_haircut: float
     step_valuation: str
@@ -154,6 +157,7 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
         maker_rate=money.rate_to_units(maker_bps),
         taker_rate=money.rate_to_units(taker_bps),
         taker_fee_bps=float(taker_bps),
+        margin_units=money.margin_to_units(str(get("initial_margin"))),
         terminal_valuation=get("terminal_valuation"),
         terminal_haircut=float(get("terminal_haircut")),
         step_valuation=get("step_valuation"),
@@ -234,12 +238,15 @@ def obs_dim(cfg: ExchgConfig) -> int:
 
 
 def _accounts(cfg: ExchgConfig) -> ja.Accounts:
+    """The seats' accounts, on `initial_margin` (issue #512), then the background traders', which
+    stay fully funded."""
     cash = [cfg.init_cash] * (cfg.n_agents + cfg.n_random)
     if cfg.exogenous.enabled:
         agents = ja.reset(
             jnp.asarray(cash, _L),
             jnp.full(cfg.n_agents, cfg.maker_rate, _L),
             jnp.full(cfg.n_agents, cfg.taker_rate, _L),
+            jnp.full(cfg.n_agents, cfg.margin_units, _L),
         )
         bg = ex.seat_accounts(cfg.exogenous, cfg.maker_rate, cfg.taker_rate)
         return jax.tree_util.tree_map(lambda a, b: jnp.concatenate([a, b]), agents, bg)
@@ -247,6 +254,7 @@ def _accounts(cfg: ExchgConfig) -> ja.Accounts:
         jnp.asarray(cash, _L),
         jnp.full(len(cash), cfg.maker_rate, _L),
         jnp.full(len(cash), cfg.taker_rate, _L),
+        jnp.full(len(cash), cfg.margin_units, _L),
     )
 
 

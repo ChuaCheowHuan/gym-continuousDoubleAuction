@@ -331,6 +331,14 @@ falls below its value and **only shorts can breach**. An all-in short at entry p
 `(1 - m) / (1 + m)`: 54% at the default `m = 0.3`, where the solvency gate alone needed 100%. 0.3 is the maintenance US brokers
 apply to short stock (FINRA Rule 4210). `maintenance_margin = 0` liquidates at bankruptcy.
 
+**Leverage, in the JAX exchange only** (`initial_margin`, issue #512). With `initial_margin` `k` below 1.0 a trader posts `k` of
+a position's notional (and of a resting order's) and the exchange lends the rest: the borrowed part is `(1 - k) x cost_basis`,
+and a position's value to its holder is its fully funded value less that part. A long can then breach too: at full leverage it
+breaches after an adverse move of about `k - m`, 5% at `k = 0.1` and `m = 0.05`. Fees stay on the whole notional. Every amount is
+exact (the margin is held in even money units, and every notional is a multiple of half a unit), so NAV is conserved to the unit
+through every close-out. gym-CDA accepts the key only at 1.0, its fully funded ledger
+([parity register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md), entry 68).
+
 ### 8.2 The close-out, in the order a venue runs it
 
 1. **Margin call.** Every resting order of the trader is cancelled; their escrow returns to cash.

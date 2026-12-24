@@ -49,6 +49,29 @@ def to_units(value: Number) -> int:
     return units
 
 
+def margin_to_units(initial_margin: Number) -> int:
+    """`initial_margin` (issue #512), the share of a position's notional its holder posts, as the
+    integer `borrowed` reads: `initial_margin x UNIT`, refused outside (0, 1] or finer than the
+    scale can hold exactly (the unit count must be even, so that a posted amount is an exact integer
+    on any notional, which is always a multiple of half a unit)."""
+    m = _decimal(initial_margin)
+    if not (0 < m <= 1):
+        raise ValueError(f"initial_margin must be in (0, 1]; got {initial_margin!r}")
+    units = _scaled(m, DECIMALS, "initial_margin")
+    if units % 2:
+        raise ValueError(
+            f"initial_margin {initial_margin!r} needs at most {DECIMALS - 1} decimals "
+            "(the money scale holds the margin on a half-unit notional exactly only then)"
+        )
+    return units
+
+
+def borrowed(value, margin_units):
+    """The part of a notional `value` (money units, a multiple of half a unit) that is not posted:
+    `value x (1 - initial_margin)`, exact. 0 when the account is fully funded."""
+    return (value // (UNIT // 2)) * ((UNIT - margin_units) // 2)
+
+
 def from_units(units: int) -> Decimal:
     """Money units back to the `Decimal` gym-CDA holds."""
     return Decimal(int(units)).scaleb(-DECIMALS)
