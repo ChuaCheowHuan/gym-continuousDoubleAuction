@@ -15,6 +15,10 @@
 #
 # Jupyter is intentionally absent - it is a dev tool, not a runtime dependency.
 # See requirements.txt for the human-editable list of direct dependencies.
+#
+# jax, jaxlib, ml_dtypes, opt_einsum and optax were added on 2026-12-25 (#550), at the
+# versions `pip install jax==0.12.1 optax==0.2.9` resolves on Python 3.12, so the lockfile
+# audit (`pip-audit` in CI) covers gym-CDA's own dependencies too.
 
 absl-py==2.5.0
 annotated-types==0.8.0
@@ -33,6 +37,8 @@ fsspec==2026.7.0
 GPUtil==1.4.0
 gymnasium==1.2.2
 idna==3.18
+jax==0.12.1
+jaxlib==0.12.1
 Jinja2==3.1.6
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
@@ -40,11 +46,14 @@ kiwisolver==1.5.0
 lz4==4.4.5
 MarkupSafe==3.0.3
 matplotlib==3.11.1
+ml_dtypes==0.7.0
 mpmath==1.3.0
 msgpack==1.2.3
 narwhals==2.24.0
 networkx==3.6.1
 numpy==2.5.2
+opt_einsum==3.4.0
+optax==0.2.9
 ormsgpack==1.12.2
 packaging==26.3
 pandas==3.0.5
