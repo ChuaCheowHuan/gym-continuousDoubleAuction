@@ -49,7 +49,7 @@ python -m gym_continuousDoubleAuction_jax.train.cli --iters 16 --market-preset r
 ```
 
 Every flag defaults to `config/train_config.json`; a flag overrides it. A run writes `<log-base-dir>/<run-id>/progress.jsonl` and
-`checkpoints/iter_<n>/`. See [11_logging_and_observability.md](11_logging_and_observability.md). From Python, `train.train.train(RunConfig(...))`. `--market-preset` picks a named market from `jax_market_presets` in
+`checkpoints/iter_<n>/`. See [docs/11](../../docs/11_logging_and_observability.md). From Python, `train.train.train(RunConfig(...))`. `--market-preset` picks a named market from `jax_market_presets` in
 `config/tunable_constants.json`: `closed` (the default, today's market) or `realistic` (a fine tick and the background
 market; [docs/18](../../docs/18_configuration.md)).
 

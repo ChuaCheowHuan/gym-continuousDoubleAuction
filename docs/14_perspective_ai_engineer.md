@@ -3,13 +3,14 @@
 Scope: code quality, scalability, deployment readiness, dependency management, modularity,
 observability, production-level considerations.
 
-**Headline:** the `train/` package is modern, well-reasoned and genuinely well tested — the Ray
-2.56 migration was done properly, with regression tests for the distributed failure modes. The
-`envs/` package is older code, but the debt this audit first found there (no logging, `sys.exit`
-as error handling, dead modules, a packaging manifest that did not match the imports) is paid
-down; what that audit measured is in [29](29_fixed_issues.md#14-51--the-original-code-quality-snapshot).
-Nothing here is production-deployable as a service, but as a research codebase it is above
-average.
+**Headline:** gym-CDA is a JAX program: the market is pure functions over arrays, compiled once and
+batched over thousands of markets, and the training loop around it is small host-side Python. It is
+checked against the RLlib implementation it replaced, step by step and gradient by gradient, which is
+a stronger test than most research code has. What it lacks for production is the same as before (no
+serving path, no experiment tracking), plus one structural debt of the port: it still imports the
+deprecated package's config loader and charts. This page was first written against the RLlib
+implementation; that version, with the mixin and Ray analysis, is
+[deprecated/docs/14_perspective_ai_engineer.md](../deprecated/docs/14_perspective_ai_engineer.md).
 
 ---
 
@@ -17,200 +18,148 @@ average.
 
 | Signal | Measurement |
 |---|---|
-| Python code | 129,596 lines across 583 Python files, the five packages under `packages/` and the `.claude/skills` copies of the skill scripts included |
-| Tests | Unit and integration suites, all passing; the per-file inventory and totals are in [10](10_testing.md) |
-| CI | GitHub Actions on Python 3.12: a `lint` job (ruff), a `test` job (unit → random smoke run → RLlib integration), a `selfplay` job (cda_selfplay on CPU JAX) and a `packaging` job that installs the built wheel into a clean venv |
-| Logging | `logging_setup`: levelled, worker-attributed, a rotating run log; a test fails the build on a bare `print` in `envs/` or `train/` |
-| `sys.exit()` in library code | **0** — the matching engine raises `ValueError` |
-| Lint, format, types | pyflakes (`test_lint.py`, zero findings), `ruff format --check` and `mypy` over `envs/` at zero errors (`test_types.py`) |
-| Coverage | `pytest --cov` fails below the floor in `pyproject.toml`; a local gate, not a CI one |
-| Pre-commit hooks | none |
+| Python code | 91,570 lines across 534 Python files, the deprecated reference package, `packages/cda_selfplay` and the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 139 files and 28,178 lines, 13,284 of them tests |
+| Tests | 954 in the JAX suite, 2,235 unit tests of the repository and the reference package, 140 reference integration tests; the inventories are in [10](10_testing.md) |
+| CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in four shards, `test` (repository checks, the reference suites), `lint`, `packaging`, `selfplay` ([10](10_testing.md) §5) |
+| Equality with the reference | differential tests and 450 golden fixtures; every intended difference is an entry in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
+| Lint, format, types | pyflakes (`test_lint.py`), `ruff format --check` (`test_types.py`); `mypy` runs over the reference package's `envs/` |
+| Coverage | the JAX suite has no coverage figure; each port phase ran mutation checks instead ([10](10_testing.md) §1) |
+| Pre-commit hooks | none; `tools/local_ci.py` runs on `git push` |
 
-The snapshot this section first recorded (7,478 lines, 90 unit tests, ~86 `print()` calls, no
-logging module) is in [29](29_fixed_issues.md#14-51--the-original-code-quality-snapshot).
-
-The quality gradient across the repository is steep. `train/train.py`, `policy_handler.py` and
-`model_handler.py` are written to a high standard — module docstrings that explain *why*,
-dataclass configuration, explicit migration notes naming the trap each rewrite avoids.
-`envs/orderbook/` and `envs/account/` read like 2019-era code with patches applied on top.
+The snapshot this section first recorded for the RLlib code (7,478 lines, 90 tests in the unit
+suite, ~86 `print()` calls, no logging module) is in
+[29](29_fixed_issues.md#14-51--the-original-code-quality-snapshot).
 
 ---
 
-## 5.2 Architecture: mixins vs composition
+## 5.2 Architecture: functions over arrays
 
-The environment is built by inheriting five helper classes plus RLlib's `MultiAgentEnv` — see
-[02_architecture.md](02_architecture.md) §2.4 for the chain.
+The environment is `reset(key, ...)` and `step(state, actions, key)` over an `EnvState` of arrays
+([02](02_architecture.md)). There is no class hierarchy: the work is in modules of functions under
+`envs/exchg/` (the step's phases, the observation, the reward, liquidation, the exogenous market),
+`envs/orderbook/` (the book as fixed slots) and `envs/account/` (the integer ledger). The reference
+package's six-mixin environment, and the composition refactor it never finished
+([29](29_fixed_issues.md#14-52--the-costs-of-the-six-mixin-environment)), have no counterpart.
 
-**Works:** the cooperative `super().__init__(**kwargs)` chain is correct, and splitting obs /
-action / reward / done / info into files makes each concern easy to find.
+**What this buys.** A step is one compiled program; `vmap` turns it into a batch of markets and
+`lax.scan` into a rollout, with no Python in the inner loop. Every random draw is an explicit key, so
+a test can feed the reference code and the JAX code the same draws. Observation variants are a
+function swap rather than a mixin override.
 
-**Composition, where it was cheap.** Reward, done, info and liquidation are composed objects
-(`RewardModel`, `EpisodeStatus`, `InfoBuilder`, `LiquidationEngine`), each taking its inputs
-explicitly, so each can be unit-tested without a full env. The state/action pair still shares
-one `self`: it shares the observation layout and the book snapshot on every call, and what it
-shares is declared in `SharedState` and checked by `mypy` ([02_architecture.md](02_architecture.md)
-§2.4). The costs of the six-mixin design (no enforced interface, silent namespace collisions,
-fragile initialisation) are in [29](29_fixed_issues.md#14-52--the-costs-of-the-six-mixin-environment).
-
-Finishing it for the state/action pair (`self.state = StateBuilder(book, cfg)`) would make
-observation variants swappable the way reward variants now are — which is what a research
-codebase most needs. Recorded as open in [15](15_findings_and_recommendations.md).
+**What it costs.** Every shape is fixed when the step compiles: the book has
+`jax_exchange.book_capacity` slots a side, the tape and the batch queue are bounded, and the
+observation and action layout cannot change per run ([18](18_configuration.md) §1.3). Where the
+reference package grew a list, the JAX code counts what did not fit and the run stops on it
+([11](11_logging_and_observability.md) §1.5). Control flow is `where` and `select`, so code that the
+reference package wrote as an early return computes both branches.
 
 ---
 
 ## 5.3 Dependency management
 
-`install_requires` matches what the package imports: `ray[rllib]` (the env's base class is
-RLlib's `MultiAgentEnv`) and `six` (imported by `envs/orderbook/`) are declared, `scikit-learn` is
-gone because nothing imports it, and the `packaging` CI job installs the built wheel into a clean
-venv and imports it, so a mismatch fails CI. The manifest used to declare five packages while the
-env imported three more: [S3-6](29_fixed_issues.md#s3-6--install_requires-does-not-match-the-imports-verified-fixed), with the config tree missing from the wheel in
-[S3-18](29_fixed_issues.md#s3-18--the-config-tree-was-not-in-the-built-distribution-verified-fixed).
+The install is the reference package's (`pip install -e ".[dev,plot]"` with `requirements.txt` and
+the lock file) plus `jax==0.12.1` and `optax==0.2.9`, pinned in the CI workflow. That is heavier than
+gym-CDA needs: Ray and torch are installed because the JAX package imports the deprecated package's
+`config_loader` and some of its charts at run time, and its tests import the reference
+implementation ([MOVED.md](../deprecated/MOVED.md)).
 
 ### What is done well
 
-- **A lock file exists.** `requirements-lock.txt` is a full `pip freeze` with a header recording
-  the date and verification method, plus an explicit note on how to pick the CPU vs CUDA torch
-  wheel.
-- **Pins are explained.** `requirements.txt:13-15` documents *why* `gymnasium` must not be bumped
-  independently of Ray. That kind of comment prevents a whole class of "helpful upgrade"
-  incidents.
-- **torch is deliberately unpinned to a local build**, so the same file works on a CPU dev box
-  and a GPU trainer — and CI installs the CPU wheel explicitly first to stop the CUDA wheel being
-  pulled transitively.
-- **Extras are sensibly partitioned** (`[rllib]`, `[plot]`, `[dev]`), and packaging itself works:
-  `find_packages()`, real `install_requires`, no bogus entry point, and the `__init__.py` files
-  that once forced tests to run under `PYTHONPATH`.
+- **A lock file exists.** `requirements-lock.txt` is a full `pip freeze` with a header recording the
+  date and verification method, and the note on picking the CPU or CUDA torch wheel.
+- **Each pin has one value** (`test_pins.py`): torch is read from the lock file by the workflows and
+  `tools/`, and ruff is pinned once.
+- **The wheel is tested as a user gets it**: the `packaging` job installs it into a clean venv and
+  steps an env from a directory with no checkout.
+
+### What is open
+
+- **gym-CDA is not in the wheel.** `setup.py` packages `deprecated/gym_continuousDoubleAuction`;
+  `gym_continuousDoubleAuction_jax` is run from the checkout.
+- **jax and optax are not in `install_requires` or an extra**; the version is the CI workflow's.
 
 ---
 
 ## 5.4 Observability
 
-Full audit in [11_logging_and_observability.md](11_logging_and_observability.md); the summary:
+Full description in [11_logging_and_observability.md](11_logging_and_observability.md); the summary:
 
-- **A logging framework** (`logging_setup`): levelled output, worker attribution, a rotating run
-  log per process, and no `print()` left in `envs/` or `train/`.
-- **The NAV conservation check raises** at the driver and emits `nav_conservation_error`.
-- **Training metrics reach TensorBoard and `progress.jsonl`:** league state, desk metrics,
-  `vf_explained_var`, per-module performance.
-- `env.render()` is off by default (`is_render: false`).
+- **Python `logging`**, at the level the caller sets: iterations, promotions, checkpoints, restores.
+- **`progress.jsonl`**, one line per iteration: losses, per-module returns and activity,
+  `vf_explained_var`, league state, payoff matrix and Elo, and the conservation and capacity counts.
+- **The NAV audit is exact**: `nav_residual` is an integer and any non-zero value at an episode end
+  stops the run before its checkpoint.
+- **The episode record** is the reference package's Parquet schema, written from evaluation
+  episodes.
 
-This was the weakest engineering area when first audited: no `import logging` anywhere, ~86
-`print()` calls, and three custom values reaching TensorBoard
-([29](29_fixed_issues.md#14-54--observability-as-first-audited), [S2-8](29_fixed_issues.md#s2-8--no-logging-framework-the-callback-prints-42-diagnostics-per-episode--fixed)).
+The reference package reduced more (desk metrics, reward-term shares) inside its training loop;
+gym-CDA records what they need without reducing it ([11](11_logging_and_observability.md) §2).
 
 ---
 
 ## 5.5 Error handling
 
-**Malformed input to the matching engine raises `ValueError`** naming the method and the refused
-value; `test_orderbook_new.py::TestMalformedInputRaisesInsteadOfExiting` asserts that nothing in
-the engine raises `SystemExit`, which would kill a Ray worker instead of surfacing a traceback. It
-used to `sys.exit`: [S3-7](29_fixed_issues.md#s3-7--sysexit-used-for-error-handling-in-the-matching-engine-fixed).
+**Configuration errors are refused before anything compiles**: a missing key raises naming the file
+and group, a layout key set per run or in a market preset is refused, an unknown market preset or
+PPO setting is a `ValueError`, and a starting cash or fee rate the integer money scale cannot hold
+is refused (`check_money_config`).
 
-**The broad `except Exception` in champion creation** is *deliberate and defensible*: it rolls
-back the pool entry so matchmaking can never select a half-created module, and prints a
-traceback. The commit history shows this exact handler once masked the
-`learner_group._learner is None` bug for an entire training run — swallowing the error and
-leaving the league permanently empty while printing one line per iteration. The rollback is
-right; the response to a *repeated* failure should escalate (raise after N consecutive failures,
-or emit a metric) rather than continuing silently for hours.
+**Inside the compiled step there are no exceptions.** A JAX program cannot raise on a value, so the
+step counts what it refused instead: rejected orders, unmatched modify and cancel actions, clipped
+observation elements, and dropped orders or trades for lack of room. The run loop turns the two
+that mean corruption into exceptions on the host: `NavConservationError` and `CapacityError`, both
+`AssertionError`s, raised after the iteration and before its checkpoint under `strict_nav_check`.
 
-**No-ops in the env** are a third category: rejected orders and unmatched modify/cancel requests
-change nothing in the book, but are counted (`num_rejected_step`, `num_unmatched_step`) and
-reported as metrics. See [12](12_perspective_rl_researcher.md) §5.6.
+**A restore that cannot be honoured is refused by name**: another layout, agent count or network
+shape. An unreadable newest checkpoint falls back to an older one.
 
 ---
 
 ## 5.6 Scalability
 
-### Rollout and learner parallelism
+### One process, many markets
 
-Both axes are exposed and, importantly, **tested**:
+A JAX run is one process. Parallelism is the batch: `jax_train.num_envs` markets stepped together
+as one device program, and PPO's update as one compiled function per module. There are no env
+runners, learners, object store or fault-tolerance restarts, so the distributed-state defects the
+reference package had to test for (callbacks pickled into workers, per-process recorders, a stop
+decided on the driver) cannot occur.
 
-| Axis | Config | Test coverage |
-|---|---|---|
-| Rollout | `num_env_runners`, `num_envs_per_env_runner`, `num_cpus_per_env_runner` | `TestLeagueWiringRemoteEnvRunners` |
-| Learner | `num_learners`, `num_gpus_per_learner` | `TestLeagueWiringRemoteLearner` |
+### Throughput
 
-Both remote test classes **guard their own premise** — `test_sampling_actually_happens_remotely`
-asserts `num_healthy_remote_workers() == 1`, and `test_learner_group_is_actually_remote` asserts
-`not learner_group.is_local`. Without those, a silently-degraded remote setup would make every
-other assertion pass vacuously over an empty list. That is a level of test discipline you rarely
-see.
+On an RTX 4060 the environment reaches about 135,000 steps per second at 4,096 markets, against
+1,815 for the RLlib implementation on the same machine
+([phase4](../gym_continuousDoubleAuction_jax/docs/phase4.md)); on the CPU the batched step is 2.4
+times the RLlib env. What is left of a step at that size is mostly the arrival-order loop (every
+order type computed for every order) and the private observation; `bench/profile.py` reproduces the
+split ([26](26_runbook.md) §26.9.2).
 
-`resolved_gpus_per_learner()` forces the GPU fraction to 0 when CUDA is unavailable, with a
-printed warning — so a GPU config does not hard-fail on a laptop. Good defensive default, and
-`runtime.detect_hardware()` now applies the same rule one layer up: `USE_GPU=True` on a machine
-without CUDA selects the cpu parameter set and says so, rather than handing RLlib a device that is
-not there.
+### Limits
 
-Full mechanics in [09_distributed_training.md](../deprecated/docs/09_distributed_training.md).
-
-### Distributed-state correctness
-
-The concurrency reasoning in the callback is the strongest code in the repo:
-
-- **Per-episode step storage** is a `defaultdict(list)` keyed by `episode.id_`. The comment
-  documents the previous bug precisely: a single shared list plus a single `self.ID` interleaved
-  concurrent episodes under `num_envs_per_env_runner > 1`, and `on_episode_end` setting it to
-  `None` produced an `AttributeError` on the next `on_episode_step`.
-- **Remote callback copies are stale by design.** `on_episode_start` reads the mapping from
-  `env_runner.config.policy_mapping_fn` rather than from `self`, because each remote worker holds
-  a pickled copy of the callback frozen at construction.
-- **Pool-before-`add_module` ordering** is load-bearing and documented.
-- **`crc32` instead of `hash()`** for cross-process determinism.
-- **The `WEIGHTS_SEQ_NO` force-push** with a five-line explanation of why `sync_weights()`
-  silently drops the update.
-
-### Throughput bottlenecks
-
-| Bottleneck | Detail |
-|---|---|
-| **Episode record** | Parquet written by a background thread per process, bounded by `episode_sample_every` (one episode in 10) and `episode_max_bytes` (2 GiB per writer); `--no-episode-data` switches it off, buffering included. A writer failure is a warning, so a full disk cannot kill an env runner ([11](11_logging_and_observability.md) §1.1). It used to be a synchronous per-step pickle ([S4-9](29_fixed_issues.md#s4--minor)). |
-| **Counter-party lookup** | O(1) in the env (trader IDs index the roster), after measuring ([S4-11](29_fixed_issues.md#s4--minor)). |
-| **`set_agg_LOB` called twice per step** | Once pre-action (display only) and once post-action. The pre-action call is pure overhead when `is_render=False`. |
-| **`Decimal` arithmetic** | Correct but roughly an order of magnitude slower than float. Acceptable for a ledger; it is in the hot matching path. |
-| **`env.render()` string building** | Builds pandas DataFrames per step when enabled. Must stay off in training. |
-
-None of these are structural — the design scales horizontally through Ray, which is what matters.
+- **One device.** Nothing shards a batch across GPUs; a larger run needs `pmap` or `shard_map`.
+- **Compile time.** The first iteration compiles the step, the rollout and the update; any change of
+  shape (agents, `num_envs`, `max_step`) compiles again.
+- **Memory grows with the batch**, the book capacity and the episode length held for GAE.
 
 ---
 
 ## 5.7 Testing
 
-Full inventory in [10_testing.md](10_testing.md). Engineering-relevant summary:
-
-**Strengths**
-
-- **The integration suite targets silent misconfiguration**, not crashes. Its module docstring
-  names the three real bugs it exists to prevent, and each has a dedicated test.
-- **The remote probe is written with real care.** The nested closure in
-  `TestLeagueWiringRemoteEnvRunners.setUpClass` carries a comment explaining both pickling traps
-  — closing over `cls`, and module-level helpers being pickled by reference into a worker that
-  cannot import `test_league_wiring`.
-- **Premise guards** on both remote test classes.
-- **CI runs three distinct stages** — unit tests, a random-agent smoke run, then the RLlib
-  integration tests — so an env-level break and an RLlib-level break are distinguishable from the
-  job name alone.
-
-**Gaps.** The gaps this section first listed are closed: a live `vf_explained_var` assertion
-(S1-1), a coverage floor (S4-6), a real `test_insufficient_funds` (S4-5), Hypothesis invariant
-tests for the book (S4-13), and `test_speed_regression.py` against a matching-engine slowdown.
-The original table is in [29](29_fixed_issues.md#14-57--the-testing-gaps-as-first-audited). What
-remains is that the coverage floor is a local gate rather than a CI one
-([10](10_testing.md) §7).
+See [10](10_testing.md). What distinguishes it: most of the JAX suite compares against a second
+implementation rather than against expected values written by hand, so a test checks behaviour the
+reference package already had tests for. Golden fixtures keep those comparisons fast, and mutation
+checks show the comparisons fail when the code is wrong. CI is CPU only, so GPU-only behaviour is not
+tested, and nothing yet shows that a policy learns ([10](10_testing.md) §6).
 
 ---
 
 ## 5.8 Dead and vestigial code
 
-All the dead and vestigial code this section listed is deleted: the ~270 LOC `g_store`
-telemetry trio, `train/helper/helper.py`, `envs/agent/random_agent.py`, the unused
-`State_Helper` / `Action_Helper` methods, the dead order-book methods, the 353-LOC scratch
-scripts in `envs/orderbook/test/`, ~200 LOC of commented-out code, and the duplicate `CODEOWNER`
-file ([S4-1 to S4-4 and S4-18](29_fixed_issues.md#s4--minor)). The order-imbalance idea in the old `helper.py` reached
-the observation as `signed_volume` ([13](13_perspective_financial_trader.md) §6).
+The RLlib implementation is the largest vestige, by design: it is kept, in `deprecated/`, because it
+is the reference the JAX tests compare against, and CI still runs its suites. What depends on it at
+run time (the config loader and some charts) is the debt to pay before it can go
+([MOVED.md](../deprecated/MOVED.md)). The dead code the original audit listed in the RLlib package is
+deleted ([S4-1 to S4-4 and S4-18](29_fixed_issues.md#s4--minor)).
 
 ---
 
@@ -218,84 +167,56 @@ the observation as `signed_volume` ([13](13_perspective_financial_trader.md) §6
 
 ### What exists
 
-- **A GPU training image** — `deprecated/docker/ml/dockerfile_ray_torch`, CUDA 12.9 runtime matched to cu129
-  torch wheels, with a comment explaining the CUDA/wheel-index coupling and a `--shm-size=2g`
-  note about Ray's object store using `/dev/shm`. Both are real operational lessons.
-- **Checkpointing** — `algo.save()` every `chkpt_freq` iterations plus a final save, with
-  `--restore` and an Adam-`betas` deserialisation workaround
-  ([`train.py`](../deprecated/gym_continuousDoubleAuction/train/train.py)).
-- **A clean CLI** — `python -m gym_continuousDoubleAuction.train.train --help`.
-- **`.gitignore` covers the artefact paths**, including a comment explaining that `episode_data`
-  is written relative to the *working directory* so it can land at the repo root. No build
-  artefacts are tracked in git.
+- **A command line**: `python -m gym_continuousDoubleAuction_jax.train.cli --help`, every flag
+  defaulting to the config file.
+- **Checkpoints that load no code**: arrays in `state.npz` and JSON, staged and renamed, the newest
+  `chkpt_keep` kept, with the layout stamp checked on restore ([11](11_logging_and_observability.md)
+  §1.6).
+- **Measured GPU runs** on Huan's PC under WSL2, with the numbers in
+  [phase4](../gym_continuousDoubleAuction_jax/docs/phase4.md).
 
 ### What is missing for production
 
 | Gap | Impact |
 |---|---|
-| **No serving path** | `train/evaluate.py` rolls episodes with a checkpoint's policies and `train/export.py` writes one module's weights to a torch file (docs/26 §26.9.2). There is no Ray Serve deployment and no TorchScript/ONNX: the exported file still needs `ray[rllib]` and this package to rebuild the architecture. |
-| **Partial config validation** | `TrainConfig` refuses invalid values at construction (γ, λ, entropy, the batch split across learners and others), but `num_trained_agents > num_agents` is still caught later, in `build_multi_rl_module_spec`. |
-| **No experiment tracking** | No MLflow / W&B; results are TensorBoard, `progress.jsonl` and the run log. |
-| **No Ray Tune integration** | `train()` is a hand-rolled loop; using `tune.Tuner` would bring scheduling, fault tolerance and sweeps essentially for free. |
-| **No resource requests / limits** | Not documented for a cluster deployment beyond [00](00_getting_started.md) §0.2. |
-
-The observation and action layout versions are recorded in every checkpoint, so a layout change
-is refused by name at restore rather than by tensor shape. That, the Docker image installing from
-`requirements.txt`, and `build_algo` returning the live callback are fixed gaps
-([S4-19, S4-8](29_fixed_issues.md#s4--minor), [S3-8](29_fixed_issues.md#s3-8--build_algo-returns-a-detached-callback-on-the-restore-path-fixed)).
+| **No serving path** | `train.evaluate` plays a checkpoint's modules from Python; there is no export to a serving format and no service around it |
+| **No experiment tracking** | No MLflow or W&B; results are `progress.jsonl` and the console |
+| **No sweep tooling** | A sweep is a shell loop over `train.cli` with different flags or config files |
+| **No container for the JAX package** | The Docker image in `deprecated/docker/ml/` is the RLlib implementation's |
 
 ### 5.9.1 Checkpoint/restore: what actually happens
 
-This was worth testing rather than assuming, because the league's state (`champion_history`,
-`available_modules`) lives on a plain Python object held by the callback, not in any
-RLlib-managed structure.
-
-**[verified]** — save a run with two champions, then restore it:
-
-```
-BEFORE save    -> champion_history: ['champion_1', 'champion_2']
-                  available_modules: [policy_0..policy_3, champion_1, champion_2]
-
-AFTER restore  -> modules on env_runner:  [champion_1, champion_2, policy_0..policy_3]  ✅
-               -> algo's own callback:    champions ['champion_1', 'champion_2']        ✅
-               -> mapping fn draws:       {'policy_3', 'champion_1'}                    ✅
-               -> callback returned by build_algo(): champion_history: []               ❌
-                  available_modules: [policy_0, policy_1, policy_2, policy_3]
-```
-
-So **league state does survive a checkpoint round-trip** — `.callbacks(lambda:
-callback_instance)` closes over the instance, RLlib cloudpickles it into the checkpoint, and the
-restored `Algorithm` gets a callback with its history intact. That is better than the design
-suggests, and worth knowing.
-
-`build_algo` returns that instance on the restore path, `algo_callback(algo)`, and `None` with
-a warning if the restored algorithm has no `SelfPlayCallback`: a caller that inspects a detached
-league would get a wrong answer silently, where an attribute error on `None` does not. Checkpoints
-are `chkpt/iter_N/`, staged and renamed with the newest `chkpt_keep` retained; a structural config
-divergence on restore raises; `num_iters` is a target iteration; and `league_state.json` sits
-beside each checkpoint. The probe's last line above is the defect it found, that `build_algo`
-returned a fresh, empty callback, fixed with four adjacent checkpoint defects in [S3-8](29_fixed_issues.md#s3-8--build_algo-returns-a-detached-callback-on-the-restore-path-fixed).
-
-The remaining gap is structural rather than a bug: `train()` is still a hand-rolled loop, so this
-is a reimplementation of retention and fault tolerance that `tune.Tuner` would provide (§5.9).
+A save writes the trainable modules, the champions' parameters, the step count and the key to
+`state.npz`, and the league's bookkeeping (which champion is in which slot, the layout stamp, the
+structural settings) to `league_state.json`, staged in `iter_<n>.tmp` and renamed. A restore
+rebuilds the run from the current config, refuses a checkpoint whose layout, agent counts or network
+shape differ, loads the arrays, and repairs the league's bookkeeping against the champions it finds,
+logging each repair. Environment states are not saved, so a restored run starts new episodes. The
+reference package's restore, and the league-state defect it once had, is
+[deprecated/docs/14](../deprecated/docs/14_perspective_ai_engineer.md) §5.9.1.
 
 ---
 
 ## 5.10 Security and safety
 
-Low risk overall (a self-contained simulator), but two notes:
+Low risk overall (a self-contained simulator):
 
-1. **Episode data is Parquet**, read by `ray.data.read_parquet`, pandas or DuckDB without this
-   package installed, so there is no arbitrary-code-execution-on-load surface. It used to be
-   pickle ([S4-9](29_fixed_issues.md#s4--minor)).
-2. **Nothing in the engine can end an env-runner process**: malformed input raises `ValueError`
-   (§5.5).
+1. **A JAX checkpoint executes nothing on load**: `np.load` without pickle, and JSON. The reference
+   package's RLlib checkpoints do unpickle code ([26](26_runbook.md) §26.7).
+2. **Episode data is Parquet**, readable by pandas or DuckDB without this package.
+3. **Nothing in the step can end the process**: refusals are counted, not raised (§5.5).
 
 ---
 
 ## 5.11 Prioritised engineering agenda
 
-Twelve of the fifteen items on the agenda this document first set are done; the table, with what
-closed each, is in [29](29_fixed_issues.md#14-511--the-engineering-agenda-as-first-set). What is
-left (`pre-commit` and the coverage gate, `tune.Tuner`, the state/action composition refactor of
-§5.2) is in [15](15_findings_and_recommendations.md#open-from-the-perspective-reviews).
+1. **Stop importing the deprecated package at run time**: give gym-CDA its own config loader (or move
+   the shared one out of `deprecated/`) and its own charts, then package it in the wheel with jax and
+   optax as an extra.
+2. **Port the `levels` observation mode** (#535) so every reference feature has a JAX counterpart.
+3. **A container for GPU runs**, replacing the RLlib image.
+4. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
+
+The agenda this document first set for the RLlib code is in
+[29](29_fixed_issues.md#14-511--the-engineering-agenda-as-first-set) and
+[15](15_findings_and_recommendations.md#open-from-the-perspective-reviews).

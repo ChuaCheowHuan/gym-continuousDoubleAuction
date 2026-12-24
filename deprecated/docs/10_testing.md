@@ -1,6 +1,6 @@
 # 10. Testing
 
-> **Deprecated.** This is the RLlib implementation's version of this document, kept as it was when the RLlib implementation was deprecated ([MOVED.md](../MOVED.md)). The current gym-CDA is the JAX implementation, and its version is [docs/10_testing.md](../../docs/10_testing.md).
+> **Deprecated.** This is the RLlib implementation's version of this document, kept as it was when the RLlib implementation was deprecated ([MOVED.md](../MOVED.md)), except that its file inventory is kept current, because CI still runs this suite. The current gym-CDA is the JAX implementation, and its version is [docs/10_testing.md](../../docs/10_testing.md), which also lists the repository checks.
 
 Every test file, what each case pins down, how to run the suite, what CI enforces, and what is
 not covered.
@@ -53,12 +53,10 @@ them. There is no xfail.
 
 Counts re-measured with `--collect-only`. Since the RLlib implementation was deprecated
 ([MOVED.md](../MOVED.md)), the unit suite lives in two folders, and `pytest` with no
-path runs both (`pyproject.toml` `testpaths`). Twelve files in `tests/` check the repository:
-`test_ci_configuration.py`, `test_dev_env.py`, `test_doc_sync_claims.py`, `test_docs_coverage.py`,
-`test_docs_pointers.py`, `test_jax_shards.py`, `test_links.py`, `test_lint.py`,
-`test_local_ci.py`, `test_pins.py`, `test_sync_skills.py` and `test_types.py`. Every other file
-below is in `deprecated/gym_continuousDoubleAuction/test/`, and checks the RLlib package that the
-JAX port's parity tests use as their reference.
+path runs both (`pyproject.toml` `testpaths`). The twelve files in `tests/` check the
+repository and are listed in [docs/10_testing.md](../../docs/10_testing.md). Every file below is in
+`deprecated/gym_continuousDoubleAuction/test/`, and checks the RLlib package that the JAX tests use
+as their reference. This table is kept current: `cda-doc-sync` checks its rows and totals.
 
 | File | Tests | Area |
 |---|---|---|
@@ -118,7 +116,6 @@ JAX port's parity tests use as their reference.
 | `test_activity_metrics.py` | 34 | `pass_action_fraction` / `order_rejection_fraction` / `obs_clip_fraction`: the S1-3 detector, per-episode tallies, pickling; the reward-term variance split, the maker-ratio metric and the end-of-episode account metrics |
 | `test_speed_regression.py` | 4 | The matching engine and the env step against a same-machine calibration loop (about 10x margin), plus two self-scaling checks that an O(n) scan per order or a quadratic sweep would fail (#209) |
 | `test_performance.py` | 27 | Risk-adjusted performance (S3-9): Sharpe, Sortino, max drawdown, hit rate, turnover and inventory against a hand-worked series, undefined metrics left out rather than logged as 0, bad NAVs skipped, and the callback logging them per module (#121) |
-| `test_doc_sync_claims.py` | 13 | `cda-doc-sync`'s `claims.py` checking the inventory table, the code size and that every config key and CLI flag is mentioned in some doc, each in both directions (#264) |
 | `test_episode_record.py` | 47 | The Parquet per-step record: declared schema and its drift guard against `InfoBuilder`, identity columns, sampling rate, byte cap, eviction of episodes that never end, the ways it must fail without raising, and the end-of-sample flush that gets finished episodes to disk without waiting for exit (#245) |
 | `test_encoder_registry.py` | 36 | The selectable-encoder seam: registry, `CDACatalog`, the `mlp` pass-through staying byte-for-byte what it was, `ObsLayout`, tokenisation |
 | `test_encoder_plugins.py` | 18 | An encoder an installed package lists under `gym_cda.encoders`: listed without importing, imported on first lookup, a failed import named by package and chained to its cause, refused unless its extension is enabled, says for itself whether it needs `NEXT_OBS`; the pretrained-weights format in `encoders.pretrained` |
@@ -137,13 +134,9 @@ JAX port's parity tests use as their reference.
 | `test_probe_corpus_config.py` | 8 | The probe corpus follows the run's env config: `book_mode` and `n_hist` change its width, explicit arguments win, the caller's dict is untouched, and `train.compare` hands its overridden config to the corpus (#261) |
 | `test_compare.py` | 20 | The encoder comparison driver's aggregation: means and standard deviations across seeds, the separation rule and its three-seed floor, the rendered table and its caveats; `--set` coerces a fractional `tick_size` to float and names the field on an unparseable scalar (#355) |
 | `test_export.py` | 20 | `train.export`'s pure half: which module is the winner, the no-champion and foreign-layout messages, and what the written record carries (docs/26 §26.9.2) |
-| `test_lint.py` | 4 | The package, `tools/` and the skill scripts are ruff-clean under the `pyproject.toml` rule set (`F`, `E9`, `B`, `PLE`, `SIM115`, `RUF012`, `RUF013`), and the lint reaches the directories it claims to; any message fails the suite (S4-6, #249, #360); no test puts a working-directory-relative path on `sys.path` (#341) |
-| `test_links.py` | 9 | `tools/check_links.py` reports no broken link in the docs, `AGENTS.md`, `CLAUDE.md`, the skills and the repo files they name (#250) |
-| `test_sync_skills.py` | 6 | `CLAUDE.md` only imports `AGENTS.md`; `.claude/skills` is in step with `.agents/skills` (`tools/sync_skills.py --check`); an edited skill is reported, then copied; a skill, a file or a newer edit only in `.claude/skills` stops the sync before anything is copied |
 | `test_pnl_split_and_markouts.py` | 39 | Realised and unrealised P&L against the NAV identity in random play, fill counters, forced fills excluded, mark-outs, and the callback and config wiring (#286) |
 | `test_composition.py` | 23 | Reward, episode status, info and liquidation as composed components: out of the MRO, usable alone with explicit inputs, the env's old attributes still forwarded, and `SharedState` / `AccountState` naming real attributes (#152) |
 | `test_trade_history.py` | 16 | The recent-trade block (`trade_history`, [05](05_observation_space.md) §3.6): off by default with the width unchanged, placed before the private block with the mask still the tail, empty at reset, the newest print equal to the last tape entry and shared by every agent, ageing on a quiet step, keeping the newest N and clearing on reset, no clipping under random play, every refused length, `ObsLayout` reading past it, the layout stamp, and `TrainConfig` |
-| `test_types.py` | 3 | `mypy` finds nothing in `envs/`, `ruff format --check` finds nothing to change, and the coverage floor stays configured (#148) |
 | `test_extensions.py` | 38 | The extension point ([30](30_extensions.md)): discovery through real entry points, nothing enabled changing nothing, validation of names and settings, composition order under CBP and by `learner_order`, the resume guards, an installed extension that is not enabled never imported (#337), and the version strings agreeing (#339) |
 | `test_loss_seam.py` | 7 | PPO's own loss sits behind `_policy_value_loss`, so an extension that replaces it keeps the MoE term and an encoder Learner's term added through `super()`; `discard_moe_stats` empties an extra pass's MoE stats (cda_disco_rl #26) |
 | `test_optim_learner.py` | 4 | `adam_settings` reads the `optimizer` group once: only the keys a run sets, betas as a tuple, nothing for the defaults so RLlib's own Adam is built. cda-cbp builds the authors' `AdamGnT` from the same function |
@@ -169,20 +162,13 @@ JAX port's parity tests use as their reference.
 | `test_config_refactor.py` | 22 | `EnvSettings` and the generated `env_config` (#257), including the order-shape validation (#354) |
 | `test_train_module_split.py` | 13 | The `train/` module split, its re-exports and import order (#254) |
 | `test_callback_refactor.py` | 31 | The callback as a `League` plus an `ActivityLog` plus the NAV audit and league statistics, a real pickle from before that split still loading (skipped on another Python minor, #368), and the league and activity log working alone (#253) |
-| `test_docs_pointers.py` | 4 | The layout-version pointer and doc 27's built skills (#273, #267) |
-| `test_ci_configuration.py` | 13 | The CI smoke command, the integration suite collected once, and the 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/` (one case each; the packages' suites no longer repeat them, #433), Dependabot, the lockfile audit, loopback Jupyter, the Docker-socket warning and the checkpoint code warning (#266, #363-#365, #357/#362); `python_requires` admitting only the minor CI tests (#398); the Docker images running unprivileged from digest-pinned bases with versioned tools (#378); a package under `packages/` with a `pyproject.toml` has a workflow of its own (none does now, §7) |
-| `test_docs_coverage.py` | 3 | Every config key and CLI flag is mentioned in some document (#249, #250) |
 | `test_logging_multi_runner.py` | 40 | The logging review's issues under multiple env runners: the kept start of a run log, pruning of worker logs, Ray's own records in the run log (once per record), the driver learning each process's log path, the iteration broadcast to remote learners, a missed broadcast reading `-`, and a worker's console not repeating its file (#216-#221) |
 | `test_terminal_valuation.py` | 15 | `terminal_valuation: liquidation`: the last step's `nav_term` valued against the final book, hand-worked for a long and a short, the haircut at 0 and 1, the taker fee, earlier steps and accounts unchanged, and training's default (S2-16); `step_valuation: liquidation`: every step valued against the book, hand-worked, the same episode total, reset between episodes |
 | `test_liquidation_sharing.py` | 12 | `liquidation_sharing`: two longs sharing one bid (#392's case), shares by position size, a holder never taking its own order, longs and shorts on separate sides, one holder valued as before, the fee on each share, an empty side, `"independent"` as the old valuation, the env using the configured rule, `"pro_rata"` the default (#395) |
 | `test_exogenous.py` | 41 | The `exogenous` key: off by default and drawing nothing, the merge and every refused value, the informed trader's `size_mode` (`max` sends the cap, `uniform` draws 1 to `max_size` and leaves every other draw unchanged), background accounts after the agents with the spaces unchanged, NAV conservation on every step under both clearing modes with fees, seeded repeats, the fundamental independent of the agents, the book tracking it and the informed trader profiting, settlement hand-worked for a long and a short, the replay book, its scaling, start and refusals ([31](31_exogenous_market.md)) |
 | `test_algorithms.py` | 36 | The `algorithm` menu ([32](32_algorithms.md)): PPO builds what it did, APPO and IMPALA their own config, Learner and module, APPO's target network masked like the live one, settings reaching the algorithm and nulls keeping RLlib's default, every refused key, the algorithm unrestorable and read from the config class, extensions PPO-only unless they list another, and `init_weights_from` checked |
 | `test_sac.py` | 11 | Hybrid-action SAC ([32](32_algorithms.md) §6) on the env's spaces: heads in the Dict's order and the "auto" entropy target, no masked category ever sampled, the actor's one-hot sample carrying gradients, replayed actions encoded, `_forward_train` giving RLlib's continuous loss its keys with the critic frozen for the actor, target networks, the menu entry, settings split between `.training()` and `.env_runners()` with SAC's learning rates, and the refusals (a non-`mlp` encoder, a key SAC does not take, a single-agent replay buffer) |
-| `test_local_ci.py` | 7 | `tools/local_ci.py`, the pre-push local CI (§7): gym-CDA's checks run on every push (the only area), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, a branch deleted from the checkout is pruned from the test clone, and untracked leftovers (a removed package's submodule checkouts included) are cleaned from it; a worktree is cloned and fetched from its own git dir, through `/mnt/<drive>` in WSL (#437) |
-| `test_dev_env.py` | 6 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): every package under `packages/` is installed, all editable in one pip call with the lock file, the lock file's torch line left out, the CPU and CUDA torch builds, and pip's cache off with git checking out LF |
-| `test_pins.py` | 6 | Each pin has one value (CONTRIBUTING §3): torch read from `requirements-lock.txt` by the workflows and `tools/` (and the same in the Docker image), ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
-| `test_jax_shards.py` | 3 | The `jax-port` CI job runs the JAX suite in shards (`tools/jax_test_shards.py`): every test file is in exactly one shard, and the workflow's matrix is the shards; four shards balanced by measured time, the runners in their own (#526) |
-| **unit total** | **2,229** | |
+| **unit total** | **2,152** | the reference package's; with the 83 repository checks, 2,235 |
 | `integration/test_league_wiring.py` | 13 | RLlib wiring, 3 topologies |
 | `integration/test_checkpoint_roundtrip.py` | 7 | One real save and restore: weights, league, iteration, optimizer |
 | `integration/test_evaluate_checkpoint.py` | 3 | Train one iteration, save, and roll episodes with the checkpoint's own mapping fn and modules; determinism; the layout stamp refusing a foreign checkpoint (S4-12) |
@@ -209,7 +195,7 @@ JAX port's parity tests use as their reference.
 
 ```mermaid
 mindmap
-  root((2,369 tests))
+  root((2,292 tests))
     Simulator
       orderbook 88
         the demo scripts as tests, a shadow model

@@ -11,8 +11,8 @@ The deprecation lands in three pull requests:
 | 1 | The RLlib package, and the repository-wide tests that lived in its test folder | done (#540) |
 | 2 | The documents and diagrams that describe only the RLlib implementation, into `deprecated/docs/`, with the RLlib Docker image | done (#541) |
 | 3a | RLlib copies of every document to be rewritten; the README, 00, 01, the map, AGENTS.md and CONTRIBUTING rewritten for JAX | done (#542) |
-| 3b | 02 to 08 and 31 (the architecture, the market, the learning problem, the league), with their diagrams | this change |
-| 3c | 10 to 14, 18, 23, 26 and 28 (testing, logging, perspectives, configuration, probe, runbook, glossary) | to follow |
+| 3b | 02 to 08 and 31 (the architecture, the market, the learning problem, the league), with their diagrams | done (#543) |
+| 3c | 10 to 14, 18, 23, 26 and 28 (testing, logging, perspectives, configuration, probe, runbook, glossary); the JAX package's own 10, 11 and 18 merged into them | this change |
 
 ## Why the package is kept, and still importable
 
@@ -150,6 +150,39 @@ the JAX implementation, and what happened to their diagrams:
 Each now names its RLlib copy at the top and links the
 [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) where the two
 implementations differ.
+
+## Step 3c: testing, logging, configuration, the perspectives, the probe, the runbook and the glossary
+
+Nothing of the RLlib documents moved in this step: their versions were copied in step 3a. Two things
+did move:
+
+- **The reference package's test inventory.** `docs/10_testing.md` now lists the JAX suite and the
+  twelve repository checks; the reference package's per-file inventory, with its totals, is kept in
+  `deprecated/docs/10_testing.md`, which is kept current while CI runs that suite. `cda-doc-sync`
+  checks both.
+- **The JAX package's own 10, 11 and 18** (`gym_continuousDoubleAuction_jax/docs/`) are merged into
+  `docs/10`, `docs/11` and `docs/18`; the package's files are now pointers to them.
+
+| Document | What changed | Diagrams |
+|---|---|---|
+| `docs/10_testing.md` | Rewritten: the three suites, how the JAX code is checked (differential tests, golden fixtures, mutation checks, the invariant), the JAX inventory, the repository checks, the reference suite by pointer, CI's five jobs, the gaps | the RLlib coverage mindmap (1) is in the RLlib copy |
+| `docs/11_logging_and_observability.md` | Rewritten: the `Info`, `progress.jsonl`, the console, the NAV audit, the capacity guard, checkpoints, the episode record and the charts, and what the reference package reduced that a JAX run does not | 1 new: what a run records; the RLlib channel diagram is in the RLlib copy |
+| `docs/12_perspective_rl_researcher.md` | Implementation parts: the JAX PPO, random seats, the critic's metric, the batch and its throughput, lockstep episodes, key-driven reproducibility | none |
+| `docs/13_perspective_financial_trader.md` | Integer money, `initial_margin` below 1.0, what gym-CDA records and which desk metrics only the reference package reduced | none |
+| `docs/14_perspective_ai_engineer.md` | Rewritten: functions over arrays, one process and many markets, the run-time dependency on the deprecated package, checkpoints that load no code, a new agenda | none |
+| `docs/18_configuration.md` | A new front half (sections 1 and 2): which implementation reads which file, the loader, precedence, the layout keys a run cannot change, the JAX command line; the start of section 5 rewritten for `RunConfig`; RLlib-only subsections marked *reference package only*. Section numbers kept, since other documents cite them | the file mindmap replaced by a flowchart of who reads what (new), the precedence diagram redrawn for a JAX run, the runtime-profile diagram kept (reference package only) |
+| `docs/23_probe_harness.md` | The JAX probe: one encoder, its flags, its tests; RLlib-only parts marked | 1 kept |
+| `docs/26_runbook.md` | Rewritten for `train.cli`, the run directory, resume, the charts, the probe, `bench/`, and a JAX troubleshooting table | 1 redrawn (the loop); the goal picker became a table; the RLlib checkpoint diagram is in the RLlib copy |
+| `docs/28_glossary.md` | JAX terms added (`EnvState`, money units, `nav_residual`, the book's capacity, seats, the batch, the gate, payoff and Elo, the reference package, the register); RLlib-only terms marked | none |
+
+Two tools changed with it. `claims.py` (skill `cda-doc-sync`) reads the reference package's
+inventory in `deprecated/docs/10_testing.md` and counts a key documented only in `deprecated/docs/`.
+`tools/check_links.py` accepts an anchor from a history file (16, 17) into a section that a rewrite
+left only in the RLlib copy of its document, since history files are not edited.
+
+The deprecation is complete with this step. What still ties gym-CDA to the deprecated package at
+run time (its config loader and some charts) is the agenda's first item in
+[docs/14](../docs/14_perspective_ai_engineer.md) §5.11.
 
 ## Not moved
 

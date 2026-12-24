@@ -1,20 +1,18 @@
 # 23. Reward-Free Tools: the Probe Harness
 
-`train/probe/` scores what an observation encoder has learned to represent, **without going
-through the reward**, and §10 measures a network's effective rank on a fixed corpus. It is the
-implementation of Proposal A in the JEPA research note (cda-jepa's
-docs/jepa.md §4.1).
+`gym_continuousDoubleAuction_jax/train/probe/` scores what an observation encoder has learned to
+represent, **without going through the reward**, and §10 measures a network's effective rank on a
+fixed corpus. It is a port of the reference package's probe (register entry 55 in
+[parity_divergences.md](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md)): the same
+targets, splits, ridge readout, rank and report, checked against the reference by
+`test/test_probe.py`. What differs: gym-CDA has one encoder, `mlp`, so the score matrix compares
+`raw`, the untrained `mlp` and trained modules from a checkpoint; an encoder the config names that
+gym-CDA does not have (`transformer`, the default list's other entry) is skipped with a log line;
+only the `grid` layout exists; and there is no `--pretrained` flag, since offline pretraining was an
+RLlib extension. The reference package's version of this page, with every encoder and the
+pretrained-weights path, is [deprecated/docs/23_probe_harness.md](../deprecated/docs/23_probe_harness.md).
 
-Offline JEPA pretraining, once Part 2 of this page (§11 to §18, and before that its own page
-`24_pretraining.md`), is the cda-jepa package's
-docs/pretraining.md,
-with the same section numbers. What stayed here reads its output: the pretrained-weights format
-(`train/model/encoders/pretrained.py`, [30](../deprecated/docs/30_extensions.md) §3.1) and the probe's `--pretrained`
-flag (§2).
-
-Related: [10_testing.md](10_testing.md) §7 (the gap this closes),
-[18_configuration.md](18_configuration.md) §5.4–5.5 (the encoder group and the comparison
-protocol this supplies a metric for),
+Related: [10_testing.md](10_testing.md) §6 (the gap this narrows),
 [05_observation_space.md](05_observation_space.md) (what the targets are read out of),
 [29_fixed_issues.md](29_fixed_issues.md) (S1-1, S1-2, S1-3).
 
@@ -22,12 +20,10 @@ protocol this supplies a metric for),
 
 ## 1. The question it answers
 
-[10](10_testing.md) §7 states the gap:
-
-> **No encoder is tested for whether it *learns***. §6.4 proves every encoder builds, trains for
-> an iteration, checkpoints and survives a champion snapshot — mechanics, not merit. Nothing runs
-> long enough to say whether the transformer or the LSTM beats the MLP, which is the question the
-> `encoder` group exists to answer.
+[10](10_testing.md) §6 states the gap: no encoder or policy is shown to learn. The suites prove
+mechanics, not merit. When the probe was written the question was whether the reference package's
+transformer or LSTM beat its MLP; in gym-CDA, with one encoder, it is whether training made the
+`mlp`'s latent carry more of the market than it did at initialisation.
 
 The obvious way to close it — train each architecture, compare returns — could not work when this
 was written: S1-1 left the critic flat and S1-3 made passivity the joint optimum, so the winner
@@ -48,24 +44,23 @@ on the reward.
 ## 2. Running it
 
 ```bash
-python -m gym_continuousDoubleAuction.train.probe
-python -m gym_continuousDoubleAuction.train.probe --encoders mlp transformer lstm moe_transformer
-python -m gym_continuousDoubleAuction.train.probe --parquet episode_data/<run_id>
-python -m gym_continuousDoubleAuction.train.probe --checkpoint <chkpt>/iter_12 --module-id policy_0
+python -m gym_continuousDoubleAuction_jax.train.probe
+python -m gym_continuousDoubleAuction_jax.train.probe --parquet runs/episode_data/<run_id>
+python -m gym_continuousDoubleAuction_jax.train.probe --checkpoint runs/results/<run_id>/checkpoints/iter_00012 --module-id policy_0
 ```
 
-Defaults live in [`config/cli_defaults.json`](../config/cli_defaults.json) under `cda_probe`; this
-module holds no literal default, on the same rule as `CDA_rand`. The report goes to the logger, so
-it also lands in `run.log`; `--out` writes it to a file as well.
+Defaults live in [`config/cli_defaults.json`](../config/cli_defaults.json) under `cda_probe`, shared
+with the reference package's probe; this module holds no literal default, on the same rule as
+`CDA_rand`. The report goes to the logger; `--out` writes it to a file as well.
 
 | Flag | What it selects |
 |---|---|
-| `--encoders` | Architectures scored **untrained** — the inductive-bias baseline |
-| `--checkpoint` / `--module-id` | A trained module, scored alongside them |
+| `--encoders` | Architectures scored **untrained**, the inductive-bias baseline; only `mlp` exists, others are skipped |
+| `--checkpoint` / `--module-id` / `--trained-agents` | A trained module from a JAX checkpoint, scored alongside them; the network's shape is read from the current config, since the arrays do not carry it |
 | `--targets` / `--horizons` | Which microstructure quantities, how far ahead |
-| `--episodes` / `--steps` / `--agents` / `--seed` | The random-agent rollout corpus (`--episodes` defaults to `cda_probe.num_episodes`, 3, in `config/cli_defaults.json`), always in the default env layout (`train.compare` instead passes its run's config to `from_rollouts(env_config=...)`) |
-| `--parquet` / `--max-rows` | Use `episode_record` output instead of rollouts |
-| `--pretrained` / `--pretrained-encoder` | A pretrained-encoder directory, scored beside the same architecture untrained; `--pretrained-encoder` names the architecture (`cda_probe.pretrained_encoder`, `jepa`, which needs cda-jepa installed) |
+| `--episodes` / `--steps` / `--agents` / `--seed` | The random-agent rollout corpus (`--episodes` defaults to `cda_probe.num_episodes`, 3), in the default env layout |
+| `--parquet` / `--max-rows` / `--book-mode` / `--per-agent` | Use episode-record output instead of rollouts |
+| `--log-level` | The probe's logging level |
 
 ---
 
@@ -279,10 +274,10 @@ win on random-agent books.
 | `report.py` | The (feature set × target) matrix and its rendering |
 | `__main__.py` | The CLI |
 
-Tests: [`test/test_probe.py`](../deprecated/gym_continuousDoubleAuction/test/test_probe.py) (41, the
-arithmetic, on synthetic observations) and
-[`test/integration/test_probe_harness.py`](../deprecated/gym_continuousDoubleAuction/test/integration/test_probe_harness.py)
-(25, against the real env, every registered encoder, and a real checkpoint).
+The modules are in `gym_continuousDoubleAuction_jax/train/probe/`. Tests:
+`gym_continuousDoubleAuction_jax/test/test_probe.py` (8, the targets, scores and report against the
+reference package's probe on the same corpus). The reference package's own probe tests are listed in
+[deprecated/docs/10_testing.md](../deprecated/docs/10_testing.md).
 
 ---
 
@@ -308,6 +303,10 @@ than by the encoder (rank cannot exceed `min(rows, width)`), which is a warning 
 describes the corpus and not the thing you wanted to compare.
 
 ### 10.1 Why it is here and not on the Learner
+
+> The measurement below was made on the reference package, whose Continual Backprop extension
+> reported a rank on the training minibatch. gym-CDA has no such extension, so the argument is the
+> reason to read this table, not a training-time metric, for any plasticity claim.
 
 Because it is only a statement about the network if the inputs hold still, and this harness is
 the only place in the repository where they do.
@@ -337,6 +336,6 @@ checkpoints (`--checkpoint`), not the training-time metric across a run.
 
 ## Part 2: offline JEPA pretraining
 
-Moved to cda-jepa's
+*Reference package only.* Moved to cda-jepa's
 docs/pretraining.md,
 with its section numbers (§11 to §18) unchanged.

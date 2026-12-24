@@ -11,6 +11,13 @@ information process, cash-collateralised shorts with no borrow cost, no position
 types beyond limit and market, and no latency model. The defects this document used to list, and
 how each was fixed, are in [29_fixed_issues.md](29_fixed_issues.md).
 
+The market is the same in gym-CDA (JAX) and in the deprecated RLlib implementation this was first
+written against, with two differences a desk would notice: money is exact integers rather than
+`Decimal` (§2), and `initial_margin` below 1.0 lets gym-CDA lend part of a position (§5). The
+desk statistics of §7 were computed by the reference package's training loop; gym-CDA records
+what they need but does not reduce them. The RLlib version of this page is
+[deprecated/docs/13_perspective_financial_trader.md](../deprecated/docs/13_perspective_financial_trader.md).
+
 ---
 
 ## 1. What kind of market is this?
@@ -26,7 +33,7 @@ how each was fixed, are in [29_fixed_issues.md](29_fixed_issues.md).
 | Fees | Maker/taker in bps of notional (`maker_fee_bps`, `taker_fee_bps`); **0 by default** |
 | Settlement | Instantaneous, T+0, no clearing house |
 | Short selling | Allowed, 100% cash-collateralised, no borrow fee, no locate |
-| Leverage | **None** — 1:1 cash-collateralised both directions |
+| Leverage | **None by default** — 1:1 cash-collateralised both directions; `initial_margin` below 1.0 lends the rest in gym-CDA ([04](04_accounting.md) §8) |
 | Halts / limits / auctions | None |
 | Zero-sum in NAV | Yes, exactly (**[verified]**) |
 
@@ -71,11 +78,12 @@ has `best_ask > best_bid`. The observation code relies on this to use
 `log1p_spread_ticks == 0.0` as an unambiguous "no two-sided market" sentinel — a nice, tested
 invariant (`test_orderbook_crossed_book.py`), and one that now holds on *every* modification path.
 
-**Exact money arithmetic.** Prices, quantities and cash are `Decimal` throughout, with
-`Decimal(str(x))` conversion at the float boundary. No float drift in the ledger. This is why the
-NAV conservation check passes to the cent.
+**Exact money arithmetic.** Prices are integer ticks and money is `int64` in units of 10^-8 of a
+tick-contract (`jax_money.decimals`), so every sum in the ledger is exact. This is why
+`nav_residual`, the conservation check, is exactly 0 rather than within a tolerance
+([04](04_accounting.md)). The reference package got the same exactness from `Decimal`.
 
-**Buying power is enforced before execution.** `_order_approved` computes the *opening* portion
+**Buying power is enforced before execution.** `order_approved` computes the *opening* portion
 of an order — the part that increases risk — and only cash-checks that. Closing or covering is
 always permitted, a cancel is never checked, a modify may spend the escrow it releases, and margin
 held against a resting *exit* order counts as buying power for a new position. A market order is
@@ -148,11 +156,11 @@ When there were no fees at all and the reward's proxies were too small to matter
 
 ### What exists
 
-- **Solvency gate.** `_order_approved` rejects any new order when `nav <= 0`.
+- **Solvency gate.** `order_approved` rejects any new order when `nav <= 0`.
 - **Buying-power check** on the risk-increasing portion only (§2).
-- **Full cash collateral** on both longs and shorts — effectively 100% initial margin, no
-  leverage. Confirmed by `test_limit_order_placement_hold`: a limit *sell* at 102 puts 102 on
-  hold, exactly as a buy would.
+- **Full cash collateral** on both longs and shorts at the default `initial_margin` of 1.0, no
+  leverage: a limit *sell* at 102 puts 102 on hold, exactly as a buy would. Below 1.0 the holder
+  posts that share of the notional and the exchange lends the rest (issue #512).
 - **High-water mark** tracked per account (`max_nav`) and used as a drawdown penalty in the
   reward.
 - **Maintenance margin and liquidation.** A trader whose equity falls to `maintenance_margin` of
@@ -217,50 +225,49 @@ order imbalance was studied at some point; it just never became a model input.
 
 ### What is measured
 
+What gym-CDA records, per step and per agent, in the `Info` and the episode record
+([11](11_logging_and_observability.md) §1.1, §1.7):
+
 | Metric | Where |
 |---|---|
-| NAV per agent, per step | `info["NAV"]` ([`info_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/info_helper.py)), and the `nav` / `nav_str` columns of the Parquet record |
-| Inventory, VWAP, cash, cash-on-hold, position value | `info`, per agent per step, and their own columns |
-| Drawdown level and the running peak | `info["drawdown"]`, `info["max_nav"]` |
-| Top of book and the raw spread | `info["best_bid"]` / `["best_ask"]` / `["spread"]` — recorded rather than derived and discarded |
-| Per-step activity | `num_trades_step`, `num_passive_fills_step`, `order_step_placed`, `num_rejected_step`, `is_pass_action` |
-| Reward, decomposed | `info["reward"]` and `info["reward_terms"]` — five signed contributions summing to it |
-| Cumulative trade count | `info["num_trades"]` |
-| `total_profit` = NAV − initial NAV | [`calculate.py`](../deprecated/gym_continuousDoubleAuction/envs/account/calculate.py) |
-| System NAV / system profit | [`exchg_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/exchg_helper.py) |
-| NAV conservation check | end of every episode, callback |
-| Per-episode desk metrics | `episode_nav_mean/_min/_max`, `mean_agent_drawdown`, `mean_abs_net_position`, `mean_num_trades`, `maker_fill_ratio_max` |
-| Risk-adjusted performance, per module | `module_sharpe`, `module_sortino`, `module_max_drawdown`, `module_hit_rate`, `module_position_turnover`, `module_mean_abs_position`, `module_max_abs_position` ([11](11_logging_and_observability.md) §1.2) |
-| P&L attribution, per module | `module_realised_pnl`, `module_unrealised_pnl`, and adverse-selection mark-outs `module_markout_<h>` for each `markout_horizons` entry |
-| League mean/std return, league size, promotions, idle modules | RLlib metrics |
+| NAV per agent, per step | `Info.nav`, and the `NAV` column of the Parquet record |
+| Inventory, VWAP, cash, cash-on-hold, position value | `net_position`, `vwap`, `cash`, `cash_on_hold`, `position_val` |
+| Drawdown level and the running peak | `drawdown`, `max_nav` |
+| Realised and unrealised P&L | `realised_pnl`, `unrealised_pnl` |
+| Top of book and the raw spread | `best_bid`, `best_ask`, `spread`, `last_price` |
+| Per-step activity | `num_trades_step`, `num_passive_fills_step`, `order_step_placed`, `num_rejected_step`, `num_unmatched_step`, `fill_qty_step`, `fill_value_step`, `is_pass_action` |
+| Reward, decomposed | `reward` and `reward_terms`: six signed contributions summing to it |
+| Liquidations | `num_liquidations_step`, `liquidated_book_qty_step`, `liquidated_adl_qty_step`, `adl_qty_step` |
+| NAV conservation | `nav_residual` every step, audited at every episode end ([11](11_logging_and_observability.md) §1.4) |
+| Per module, per iteration | mean `return`, `trades`, `rejected`, `unmatched` per episode in `progress.jsonl` |
+| League state, champions, payoff matrix, Elo | `progress.jsonl` ([08](08_self_play_league.md)) |
 | NAV, drawdown, reward decomposition, execution-quality and order-book charts | `visualize/run_all.py` |
 
 ### What is absent
 
-Most of what a desk would ask for is now reduced into a metric ([S3-9](29_fixed_issues.md#s3-9--no-risk-adjusted-performance-metrics-fixed)). Still absent:
+The reference package reduced the desk metrics inside its training loop
+([S3-9](29_fixed_issues.md#s3-9--no-risk-adjusted-performance-metrics-fixed)): per-episode
+`episode_nav_mean/_min/_max`, `mean_agent_drawdown`, `mean_abs_net_position`,
+`maker_fill_ratio_max`; per module `module_sharpe`, `module_sortino`, `module_max_drawdown`,
+`module_hit_rate`, `module_position_turnover` and the adverse-selection mark-outs
+`module_markout_<h>`. gym-CDA does not compute them while it trains (register entry 53); each is a
+function of the episode record's columns, so a notebook or a chart can compute it from a recorded
+evaluation. Absent in both:
 
 - **Average win / average loss**, and P&L per unit of turnover
-- **Time-weighted inventory**: mean and max |position| are metrics; the time-weighted version is not
+- **Time-weighted inventory**
 - **Quote presence / time at the touch**, the basic market-making KPI. Nothing tracks how long an
   agent's order rested at the best price
 
 One caveat on the maker/taker ratio, because the obvious version of it is a tautology here: in a
 closed double auction exactly one side of every fill is passive, so the *aggregate* maker share is
 0.5 in every episode regardless of behaviour. A real 3-iteration run reported 0.5000 three times,
-which is what exposed it. `maker_fill_ratio_max` — the most maker-like agent's share of its own
-fills, among agents with enough fills for the ratio to mean anything — is the version that carries
-information.
+which is what exposed it. The most maker-like agent's share of its own fills, among agents with
+enough fills for the ratio to mean anything, is the version that carries information.
 
-Note also that `info["NAV"]` is serialised as a **string**. That is deliberate: it is the exact
-`str()` of a `Decimal`, and the conservation check parses it back with `Decimal` rather than
-`float`, which is what makes the check exact instead of approximate. The other money fields are
-floats, because they are read for plots and diagnostics where a float is both sufficient and
-directly usable. The Parquet record carries both — `nav` for arithmetic and `nav_str` for the
-exact value.
-
-**Recommendation:** the remaining reductions belong in `train/performance.py` beside the ones
-already there, or in `visualize/` for anything that needs the whole trajectory. See
-[11_logging_and_observability.md](11_logging_and_observability.md) §1.2 and §2.
+**Recommendation:** the reductions a desk needs during training belong in the run loop's reduction
+of `Info` (host-side, per iteration); anything that needs the whole trajectory belongs in
+`visualize/`. See [11_logging_and_observability.md](11_logging_and_observability.md) §2.
 
 ---
 

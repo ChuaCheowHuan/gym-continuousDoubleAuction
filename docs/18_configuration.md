@@ -2,89 +2,67 @@
 
 Every value in the project lives in `config/`. No module holds a literal copy of one.
 
-The `config/` folder at the repository root holds five JSON files, **all five of which are real
-inputs**. Python code declares the *schema* — what each knob is called, what type it has, what it
-does — and reads the *value* from these files through
-[`config_loader.py`](../deprecated/gym_continuousDoubleAuction/config_loader.py). No configured value is
-read with `.get(key, some_default)`, and no function takes one as a literal keyword default (an
-argument left as `None` is read from the file), because a default written in Python is exactly the
-second copy this arrangement exists to remove. `.get` with a default does appear on runtime dicts,
-such as actions, orders and `info`, which hold no configured values.
+The `config/` folder at the repository root holds five JSON files. Python code declares the *schema*
+(what each setting is called, what type it has, what it does) and reads the *value* from these files.
+gym-CDA, the JAX implementation, reads them through
+[`gym_continuousDoubleAuction_jax/config_loader.py`](../gym_continuousDoubleAuction_jax/config_loader.py),
+which re-exports the loader of the deprecated RLlib package
+([`config_loader.py`](../deprecated/gym_continuousDoubleAuction/config_loader.py)). Both implementations
+therefore read the same files the same way, and a default cannot drift between them. No configured
+value is read with `.get(key, some_default)`, and no function takes one as a literal keyword default
+(an argument left as `None` is read from the file): a default written in Python is the second copy
+this arrangement exists to remove ([AGENTS.md](../AGENTS.md) rule 1).
 
 JSON has no comment syntax, so each file (and each group inside it) carries a `_source` key naming
 the module that reads it, plus a `_description` and often a `_note`. The loader strips any key
 beginning with `_`, at every level.
 
+This page describes what gym-CDA reads. Sections 3, 4 and 6 describe keys both implementations
+read; the subsections marked *reference package only* describe keys only the deprecated RLlib
+implementation reads, and its full version of this page is
+[deprecated/docs/18_configuration.md](../deprecated/docs/18_configuration.md).
+
 ---
 
 ## 1. The five files
 
-| File | Holds | Read by |
-|---|---|---|
-| [`config/train_config.json`](../config/train_config.json) | Every `TrainConfig` value, **including the env keys** | `TrainConfig`, `default_model_config`, `SelfPlayCallback` |
-| [`config/env_defaults.json`](../config/env_defaults.json) | Fallbacks for an env built without a full config dict | `continuousDoubleAuctionEnv` and the env mixins |
-| [`config/tunable_constants.json`](../config/tunable_constants.json) | Structural constants: space layout, ID prefixes, logging setup, path defaults | `state_helper`, `action_helper`, `policy_handler`, `logging_setup`, `visualize/` |
-| [`config/cli_defaults.json`](../config/cli_defaults.json) | Flag defaults with no other config home | `CDA_rand`, `train/probe`, `train/compare`, `train/export`, `train/evaluate` |
-| [`config/runtime_profiles.json`](../config/runtime_profiles.json) | *Where* a run executes: the `gpu` / `cpu` hardware sets and per-platform paths | `train/runtime.py`, `CDA_train.ipynb` |
+| File | Holds | Read by gym-CDA (JAX) | Read by the reference package |
+|---|---|---|---|
+| [`config/env_defaults.json`](../config/env_defaults.json) | The exchange's settings for an env built without a full config | the exchange (`exchg_helper.from_config`); the layout keys are read only here (§1.3) | `continuousDoubleAuctionEnv` and its mixins |
+| [`config/train_config.json`](../config/train_config.json) | What a training run does, **including the env keys** | `RunConfig`: the `environment`, `ppo`, `optimizer`, `league_self_play` and `run` groups | `TrainConfig`, every group |
+| [`config/tunable_constants.json`](../config/tunable_constants.json) | Structural constants: space layout, bounds, ID prefixes, paths, and the `jax_*` groups | the shared groups and the `jax_*` groups (§4.3) | the shared groups |
+| [`config/cli_defaults.json`](../config/cli_defaults.json) | Flag defaults with no other config home | `CDA_rand` (`cda_env_rand`) and the probe (`cda_probe`) | `CDA_rand`, `train/probe`, `train/compare`, `train/export`, `train/evaluate` |
+| [`config/runtime_profiles.json`](../config/runtime_profiles.json) | Where an RLlib run executes: hardware sets and per-platform paths | not read | `train/runtime.py` (§8) |
 
 ```mermaid
-mindmap
-  root((config/))
-    train_config.json
-      what the run does
-      identical on every machine
-      environment
-        agent counts, cash, max_step
-        sizing, reward coefficients
-      rollouts
-        num_env_runners, sample_timeout_s
-      learner
-        num_learners, gpus per learner
-      ppo
-        lr, epochs, net shape
-      league_self_play
-        promotion, matchmaking
-        episode record bounds
-        NAV tolerance
-      run
-        iterations, checkpoints
-        run_id, log levels
-    env_defaults.json
-      fallbacks for a bare env
-      deliberately smaller and noisier
-      never reached by a training run
-    tunable_constants.json
-      structural, not per-run
-      observation_layout
-      observation_bounds
-      action_space
-      module_id_prefixes
-      logging
-      visualize_paths
-      jax_money
-    cli_defaults.json
-      flag defaults for CDA_rand, probe,
-      compare, evaluate, export
-      train.py deliberately absent
-    runtime_profiles.json
-      where the run executes
-      hardware: gpu and cpu sets
-      platforms: colab, docker, local
+flowchart LR
+    subgraph C["config/"]
+        ED["env_defaults.json"]
+        TC["train_config.json"]
+        TK["tunable_constants.json"]
+        CL["cli_defaults.json"]
+        RP["runtime_profiles.json"]
+    end
+    L["config_loader<br/>(one loader, re-exported)"]
+    C --> L
+    L --> J["gym-CDA (JAX)<br/>exchange, RunConfig,<br/>CDA_rand, probe"]
+    L --> R["reference package (deprecated)<br/>env, TrainConfig, CLIs"]
+    RP -. "RLlib only" .-> R
 ```
 
-The split between the first file and the last is the one worth holding on to: `train_config.json`
-is **what the run does** and is identical on every machine; `runtime_profiles.json` is **what the
-machine is** and changes with it. Moving a run between hardware sets changes wall-clock time and
-output paths, not the trained policy. See [§8](#8-runtime-profiles).
+The keys of the `rollouts`, `learner`, `algorithm`, `extensions` and `encoder` groups of
+`train_config.json`, and all of `runtime_profiles.json`, configure Ray and RLlib; gym-CDA has no
+counterpart and does not read them. A JAX run is one process, its batch of markets is
+`jax_train.num_envs`, and the device is whatever JAX finds (`JAX_PLATFORMS=cpu` forces the CPU).
 
 ### 1.1 The loader
 
 ```python
-from gym_continuousDoubleAuction.config_loader import constant, env_default, group, value
+from gym_continuousDoubleAuction_jax import config_loader
 
-k_rows = constant("observation_layout", "k_rows")  # tunable_constants.json
-init_cash = env_default("init_cash")  # env_defaults.json
-ppo = group("train_config.json", "ppo")
+k_rows = config_loader.constant("observation_layout", "k_rows")  # tunable_constants.json
+init_cash = config_loader.env_default("init_cash")  # env_defaults.json
+ppo = config_loader.group("train_config.json", "ppo")
 ```
 
 Three rules it enforces:
@@ -94,110 +72,114 @@ Three rules it enforces:
 - **`_`-prefixed keys are documentation** and are stripped recursively.
 - **Files are read once** and cached per directory. `reload()` clears the cache.
 
-`$CDA_CONFIG_DIR` points the loader at a different config tree. That is how the tests in
-[`test_config_sources.py`](../deprecated/gym_continuousDoubleAuction/test/test_config_sources.py) prove there
-are no literals left: they copy `config/`, change a value, and assert the change comes out the far
-end of the env or of `TrainConfig`. A literal left behind in Python would keep the old value and
-fail.
+`$CDA_CONFIG_DIR` points the loader at a different config tree. Without it, the loader looks at the
+repository root's `config/`, then beside the package, then inside it, so a checkout and an
+installed wheel (which carries `config/*.json`) both work. The reference package's
+[`test_config_sources.py`](../deprecated/gym_continuousDoubleAuction/test/test_config_sources.py)
+proves there are no literals left on its side: it copies `config/`, changes a value, and asserts
+the change comes out the far end. On the JAX side, the money check
+(`config_loader.check_money_config`) refuses a starting cash or fee rate the integer money scale
+cannot hold, before anything is built.
 
 ### 1.2 Derived values are not stored
 
-`snapshot_dim` is `book_rows × k_rows + extra_dim`; `train_batch_size` is
-`max_step × num_episodes_per_iter`; `limit_max_size` is `mkt_max_size × limit_size_multiple`. None
-of these appear in any file. Writing a derived value down creates a second copy that can disagree
-with the first — the same failure the files exist to prevent, one level up.
-
----
+`snapshot_dim` is `book_rows × k_rows + extra_dim`; `train_batch_size` is `num_episodes_per_iter`
+episodes of the expected length (`max_step`, or under a random horizon the mean of
+`[max_step_min, max_step_max]`, issue #522); `limit_max_size` is `mkt_max_size × limit_size_multiple`.
+None of these appear in any file. Writing a derived value down creates a second copy that can
+disagree with the first.
 
 ### 1.3 Precedence
 
 ```mermaid
 flowchart TD
-    subgraph T["A training run"]
-        A["config/train_config.json<br/>supplies every TrainConfig default"] --> B["--config other.json<br/>keys it omits fall back to the above"]
-        B --> C["explicit CLI flags<br/>(unset flags are absent, not defaulted)"]
-        C --> D["TrainConfig"]
-        D -->|"runtime profile, if one is applied"| E["dataclasses.replace<br/>hardware + path fields only"]
-        E --> F["env_config -> continuousDoubleAuctionEnv"]
+    subgraph T["A JAX training run"]
+        A["config/train_config.json<br/>every RunConfig default"] --> B["command-line flags<br/>(an unset flag is absent)"]
+        B --> D["RunConfig"]
+        D --> P["market preset<br/>jax_market_presets"]
+        P --> O["env_overrides<br/>(Python API only)"]
+        O --> F["env config -> the exchange"]
     end
-
     subgraph S["A bare env"]
         G["continuousDoubleAuctionEnv(config)"] --> H{"key in config?"}
         H -->|"yes"| I["use it"]
         H -->|"no"| J["config/env_defaults.json"]
-        J --> K{"key present there?"}
+        J --> K{"present there?"}
         K -->|"no"| L["raise, naming the file and its keys"]
     end
-
-    M["config/tunable_constants.json"] --> N["read directly at the point of use:<br/>state_helper, action_helper,<br/>policy_handler, logging_setup, visualize/"]
+    M["config/tunable_constants.json"] --> N["read at the point of use"]
 ```
 
-Two properties this arrangement buys. **An unset CLI flag is absent from the namespace** — every
-flag declares `argparse.SUPPRESS` — so the config file's value survives instead of being
-overwritten by an argparse default. And **a missing key raises** rather than falling back to a
-literal, which is what makes "no module holds a copy of a configured value" checkable: see §1.1.
+For a JAX run the order is **`config/train_config.json`, then the flags**. The reference package's
+`--config <other file>` is not ported. Every flag defaults to `None`, so a flag left unset keeps the
+file's value. A market preset (`--market-preset`, the `jax_market_presets` group) is merged over the
+`environment` group, and `RunConfig.env_overrides`, from Python, is merged last.
+
+**The layout keys are not per-run.** `action_mask`, `book_mode`, `is_render`, `limit_size_multiple`,
+`min_size`, `mkt_max_size`, `n_hist`, `position_scale` and `tape_display_length` fix the shape of the
+observation and action, which the jitted step is compiled for. The exchange reads them from
+`env_defaults.json` only; a `train_config.json` that sets one to a different value is refused, and
+so is a market preset that names one (register entry 53).
 
 ---
 
 ## 2. Running it
 
 ```bash
-python -m gym_continuousDoubleAuction.train.train --iters 4
-python -m gym_continuousDoubleAuction.train.train --config sweeps/wide_book.json
+python -m gym_continuousDoubleAuction_jax.train.cli --iters 4
+python -m gym_continuousDoubleAuction_jax.train.cli --num-envs 16 --max-step 256 --iters 1
+python -m gym_continuousDoubleAuction_jax.train.cli --market-preset realistic --run-id my-run
 ```
 
 ```python
-cfg = TrainConfig()  # values from config/train_config.json
-env = continuousDoubleAuctionEnv(cfg.env_config)
+from gym_continuousDoubleAuction_jax.train.train import RunConfig, train
+
+train(RunConfig(num_iters=4, ppo_overrides={"lr": 1e-4}))
 ```
 
-Precedence is **`config/train_config.json` → `--config <other file>` → explicit flags**.
-
-`train_config.json` is not something you opt into with a flag; it *is* the default. `TrainConfig()`
-with no arguments reads it, so editing the file changes what a run does. `--config` is for running
-against a *different* file — a sweep variant, or a config saved beside a past run — and keys that
-file omits fall back to the checked-in one.
-
-Every flag declares `argparse.SUPPRESS` as its default, so an unset flag is absent from the
-namespace rather than carrying a value. That is what makes the precedence work, and it is also why
-no flag has a default of its own: an argparse default would silently overwrite the config file for
-any flag you did not pass.
-
-Unknown keys raise rather than being ignored — a misspelled or renamed key would otherwise have no
-symptom at all.
+`train_config.json` is not something you opt into with a flag; it *is* the default. `RunConfig()`
+with no arguments reads it, so editing the file changes what a run does. The flags are `--agents`,
+`--trained-agents`, `--iters`, `--delta`, `--num-envs`, `--market-preset`, `--max-step`,
+`--episodes-per-iter`, `--chkpt-freq`, `--chkpt-keep`, `--log-base-dir`, `--run-id`, `--restore`,
+`--restore-path` and `--seed` (§5.2 says what each sets). From Python, `env_overrides`,
+`ppo_overrides` and `league_overrides` replace keys of the `environment`, `ppo` and
+`league_self_play` groups for one run. The reference package's command line is in
+[deprecated/docs/18_configuration.md](../deprecated/docs/18_configuration.md) §2.
 
 ### 2.1 The one name change across the env boundary
 
-**Adding an env key.** A field in `EnvSettings` (`envs/settings.py`), the key in `env_defaults.json` and in
-`train_config.json`, and a `TrainConfig` field of the same name (or an entry in `TrainConfig._ENV_KEY_FIELDS`).
-The env reads and validates every key once through `EnvSettings.from_config`, and `TrainConfig.env_config` is
-generated from the same field list, so there is no third place to list it (issue #257).
+The `environment` group of `train_config.json` is what `RunConfig.env_config()` forwards to the
+exchange, so the env keys and the run settings live in one file. Two things to know:
 
-The `environment` group of `train_config.json` is what `TrainConfig.env_config` forwards to the
-env, so the env keys and the run settings live in one file. Two things to know:
+- **One key changes name.** The setting is `num_agents`; the env receives `num_of_agents`.
+- **`num_trained_agents` sits in the `environment` group but is not forwarded**: it configures the
+  seats, not the market.
 
-- **One key changes name.** The field is `num_agents`; the env receives `num_of_agents`. Writing
-  `num_of_agents` in `train_config.json` is rejected.
-- **`num_trained_agents` sits in the `environment` group but is not forwarded** — it configures
-  the policy/module wiring, not the env.
+A new env key goes in both `env_defaults.json` and `train_config.json` (rule 1), and the reference
+package's `EnvSettings` must accept it too, since both implementations read the same files.
 
 ### 2.2 `env_defaults.json` and why it is separate
 
-A training run supplies every env key from `train_config.json`, so it never reaches a fallback. A
-bare `continuousDoubleAuctionEnv({})` — a test fixture, a notebook, an `env_config` you build by
-hand — falls back to `env_defaults.json`.
+A training run supplies every env key from `train_config.json`, so it reaches a fallback only for
+the layout keys of §1.3. A bare `continuousDoubleAuctionEnv({})` (a test fixture, a notebook, an env
+config built by hand) falls back to `env_defaults.json`.
 
-Those standalone values deliberately differ from the training ones: `num_of_agents=5`,
-`max_step=64`, `init_cash=1000000`. A bare env is small and cheap; a training env is large. Both
-ship `is_render=false` ([29](29_fixed_issues.md) S4-7). Keeping them in a separate file is what lets both be
-explicit instead of one being a literal buried in `__init__`.
+Those standalone values deliberately differ from the training ones: `num_of_agents=5`, `max_step=64`,
+`init_cash=1000000`. A bare env is small and cheap; a training env is large. Both ship
+`is_render=false` ([29](29_fixed_issues.md) S4-7).
 
 ---
 
 ## 3. Environment config
 
-The `environment` group of `train_config.json`, forwarded as an `env_config` dict to
-`continuousDoubleAuctionEnv` by `TrainConfig.env_config`. The original keys, with the standalone
+Both implementations read these keys, and each one means the same in both; where the JAX exchange
+behaves differently the difference is an entry in the
+[divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md). Code links in
+this section and the next point at the reference package, where each key was introduced; the JAX
+module of the same name (`envs/exchg/`, `envs/account/`) reads it the same way.
+
+The `environment` group of `train_config.json`, forwarded as an env config dict to the exchange by
+`RunConfig.env_config()` (and by the reference package's `TrainConfig.env_config`). The original keys, with the standalone
 default and the training value of each (the keys added since have their own subsections below):
 
 | Key | Standalone default | `TrainConfig` value | Meaning |
@@ -268,7 +250,7 @@ last, under batch the curve is flat and every step prints one price, at about 15
 | `liquidation` | `"market_adl"` | `"market_adl"`: a trader below maintenance margin is closed out at the end of the step - resting orders cancelled, an immediate-or-cancel order to the book limited to its bankruptcy price, ADL at the mark for the remainder. `"gradual_adl"`: the same spread over up to `liquidation_horizon` steps ([04](04_accounting.md) §8.5). `"off"`: no margin; a trader terminated at NAV <= 0 keeps its position to the end of the episode (the behaviour before 2026-09-19) |
 | `liquidation_horizon` | `10` | `"gradual_adl"` only: the most steps a close-out may take. The account is frozen, each step closes `ceil(remaining / steps_left)` in the book inside the band, and ADL takes what is left on the last step; if NAV reaches 0 first the remainder is closed at once. 1 is `"market_adl"`. Must be >= 1 |
 | `maintenance_margin` | `0.3` | Equity a position must keep, as a fraction of its value at the mark: liquidated when `nav <= m * |net_position| * mark`. In `(0, 1)`: 0 is refused, because it liquidates only at NAV <= 0, when no equity is left to bound the close ([15](15_findings_and_recommendations.md) R-3). At NAV <= 0 the close is tried at the touch before ADL |
-| `initial_margin` | `1.0` | The share of a position's notional (and of a resting order's) its holder posts. 1.0 is the fully funded ledger; below it the JAX exchange lends the rest, and a position's value to its holder is its fully funded value less the borrowed `(1 - initial_margin) x cost basis` (issue #512). In `(0, 1]`, at most 7 decimals. gym-CDA refuses any value but 1.0 ([04](04_accounting.md) §8) |
+| `initial_margin` | `1.0` | The share of a position's notional (and of a resting order's) its holder posts. 1.0 is the fully funded ledger; below it the JAX exchange lends the rest, and a position's value to its holder is its fully funded value less the borrowed `(1 - initial_margin) x cost basis` (issue #512). In `(0, 1]`, at most 7 decimals. The reference package refuses any value but 1.0 ([04](04_accounting.md) §8) |
 
 [04](04_accounting.md) §8 has the mechanism and a worked example. At the default `initial_margin` of 1.0 positions are fully paid, so only
 shorts can breach; at 0.3 an all-in short is closed out after a 54% rise instead of running on past
@@ -419,9 +401,9 @@ builds, the clearing mode on every step, and the fees on every account. The draw
 reported as `market` in each agent's reset `infos`; the policy is not shown them. With `{}` nothing
 is drawn, so the generator's stream, and every existing run, is unchanged.
 
-The JAX port (issue #538) draws `matching_rule`, `maker_fee_bps` and `taker_fee_bps` the same way, uniformly per reset, and refuses
+gym-CDA (issue #538) draws `matching_rule`, `maker_fee_bps` and `taker_fee_bps` the same way, uniformly per reset, and refuses
 `step_clearing`: its clearing mode is fixed when the step is compiled (issue #537). Its draws come from the reset key, so they are not
-gym-CDA's draws (register entry 43 in `gym_continuousDoubleAuction_jax/docs/parity_divergences.md`).
+the reference package's draws (register entry 43 in `gym_continuousDoubleAuction_jax/docs/parity_divergences.md`).
 
 Only these four keys can vary: none changes the observation or action space, and none needs the
 env rebuilt. Construction refuses an unknown key, an empty list, a matching rule or clearing mode
@@ -452,7 +434,8 @@ observation and action spaces do not change. Pair it with `terminal_valuation: "
 
 ## 4. Structural constants
 
-`config/tunable_constants.json`. These shape the observation and action spaces, the module-ID
+`config/tunable_constants.json`. Both implementations read the shared groups; the `jax_*` groups of
+§4.3 are read only by gym-CDA. These shape the observation and action spaces, the module-ID
 naming contract, and the plot and path defaults.
 
 ### 4.1 Observation layout
@@ -548,9 +531,9 @@ format), `env_var` (the environment variable the level travels in, `CDA_LOG_LEVE
 process on the first `get_logger` call — including inside Ray's worker processes, which never run
 `main()` and would otherwise come up unconfigured. The pid is in the format on purpose: with
 `num_env_runners > 0` several processes log into one stream. See
-[11 §1.3](11_logging_and_observability.md).
+[11 §1.3](../deprecated/docs/11_logging_and_observability.md).
 
-The last four keys are about many processes writing logs ([11](11_logging_and_observability.md) §5.2.5, §5.2.7, §5.3.4):
+The last four keys are about many processes writing logs ([11](../deprecated/docs/11_logging_and_observability.md) §5.2.5, §5.2.7, §5.3.4):
 `file_keep_head` keeps the first `file_max_bytes` of every run log as `<name>.head`, because rotation
 discards the start of a run first; `file_max_worker_files` keeps only the newest N worker logs in a
 directory (each restarted env runner opens a new set), `0` meaning no pruning; `worker_console_level` is
@@ -586,7 +569,7 @@ They are the PPO settings this package's RLlib run leaves at RLlib's `PPOConfig`
 starting at `0.2` toward a target of `0.01`, advantages standardised with a floor of `0.0001` on their standard
 deviation, a minibatch of `128` samples when `ppo.minibatch_size` is null, Adam's epsilon `1e-08`, no gradient clipping), written down because the JAX trainer does not use
 RLlib. The learning rate, `gamma`, `lambda_`, the entropy schedule, the epochs and the Adam betas and weight
-decay are the `ppo` and `optimizer` groups of `train_config.json`, read as gym-CDA reads them. See
+decay are the `ppo` and `optimizer` groups of `train_config.json`, read as the reference package reads them. See
 `gym_continuousDoubleAuction_jax/docs/phase5.md`.
 
 **JAX policy** (`jax_policy`: `size_distribution` `beta` or `gaussian`, default `beta`; `size_mapping` `log` or `linear`, default
@@ -597,7 +580,7 @@ contracts (`M` the largest of the order's type) before the env, whose decoding i
 **JAX league** (`jax_league`: `gate_episodes` 4, `gate_margin` 0.0, `payoff_every` 4, `payoff_episodes` 2, `elo_k` 32,
 `elo_start` 1500). Read only by `gym_continuousDoubleAuction_jax/train/callbk/league_eval.py` and the JAX run driver: the
 head-to-head gate a candidate must pass before it is promoted, and how often the champions' payoff matrix and Elo ratings are
-recorded (issue #509; gym-CDA's league has neither).
+recorded (issue #509; the reference package's league has neither).
 
 **JAX trainer** (`jax_train`: `num_envs`, default `64`; `stagger_start`, default `true`). Read only by
 `gym_continuousDoubleAuction_jax/train/trainer.py`: how many environments it steps side by side, and whether the run driver
@@ -611,11 +594,11 @@ each environment runs `ceil(train_batch_size / num_envs)` of them. See `gym_cont
 layout key is refused, so every preset has the same observation and action layout. `closed` (empty) is today's market.
 `realistic` opens at 1,000-2,000 at tick 1 (one tick is 0.05-0.1% of the price), turns the background market on with
 settlement at the fundamental ([31](31_exogenous_market.md)), and multiplies every cash by 20 so an order is the same
-share of an account (issue #515). gym-CDA does not read the group.
+share of an account (issue #515). The reference package does not read the group.
 
 **JAX research layer** (`jax_research`: `value_step_sd`, `jump_prob`, `jump_sd`, `regime_switch_prob`,
 `regime_high_mult`). Read only by `gym_continuousDoubleAuction_jax/envs/research/value.py`, the hidden value of
-the research layer (Phase 7, off by default, so gym-CDA's behavior is unchanged whatever is set): a random walk in
+the research layer (Phase 7, off by default, so the market is unchanged whatever is set): a random walk in
 ticks whose step has sd `value_step_sd` and, with probability `jump_prob`, a jump of sd `jump_sd`, both multiplied by
 `regime_high_mult` while a volatile regime is on; the regime flips with probability `regime_switch_prob` a step
 (0, the default, keeps it calm). Signals (7b) add `signal_p_none`, `signal_p_high`, `signal_sd_low` and
@@ -646,51 +629,37 @@ values. See `gym_continuousDoubleAuction_jax/docs/phase7.md`.
 
 ## 5. Training config
 
-`TrainConfig` ([`config.py`](../deprecated/gym_continuousDoubleAuction/train/config.py)) is the schema: it names
-every knob, gives it a type, and documents what it does. It holds no values — each field's default
-is `_default("key")`, which reads `config/train_config.json` when a `TrainConfig` is instantiated.
+gym-CDA's run is a `RunConfig`
+([`train/train.py`](../gym_continuousDoubleAuction_jax/train/train.py)): every field is `None` until
+`__post_init__` reads it from `config/train_config.json`, so the dataclass holds no values and a key
+missing from the file raises. It reads five groups:
 
-Two consequences worth knowing:
+| Group | What gym-CDA takes from it |
+|---|---|
+| `environment` | the env config (§3), `num_agents`, `num_trained_agents`, `max_step` |
+| `ppo` | `gamma`, `lambda_`, `lr`, `num_epochs`, `minibatch_size` (`null` takes `jax_ppo.minibatch_size`), the entropy schedule (`entropy_coeff`, `entropy_coeff_final`, `entropy_decay_iters`, §5.0), `num_episodes_per_iter`, and the network: `fcnet_hiddens`, `fcnet_activation`, `vf_share_layers` |
+| `optimizer` | `adam_betas` and `adam_weight_decay` (§5.6.2); `null` keeps Adam's usual values |
+| `league_self_play` | the champion check and the opponent pool ([08](08_self_play_league.md)), `strict_nav_check`, and the episode record's `episode_max_live_episodes` |
+| `run` | iterations, checkpoints, the run directory, restore and seed (§5.2) |
 
-- **The dataclass and the file cannot disagree** ([29](29_fixed_issues.md#18-2--the-dataclass-and-the-file-disagreed) has the run that silently used the
-  dataclass's values).
-- **A key missing from the file raises**, rather than resolving to something written in Python.
+The rest of PPO is in `jax_ppo` (§4.3): the clip, value and KL settings, the advantage floor, Adam's
+epsilon and the gradient clip, equal to the defaults of RLlib's `PPOConfig`, which the reference
+package leaves unset. The size of the batch of markets is `jax_train.num_envs`; each market runs
+`ceil(train_batch_size / num_envs)` steps an iteration. `vf_share_layers` is `False` deliberately:
+the trainable modules train against non-stationary league opponents, where sharing a trunk between
+policy and value tends to destabilise the value estimate.
 
-Network shape is configured through `fcnet_hiddens`, `fcnet_activation` and `vf_share_layers`,
-threaded to `default_model_config` via `create_multi_agent_config`. Called without arguments,
-`default_model_config` reads the same `ppo` group directly, so both paths agree by construction.
-`vf_share_layers` is `False` deliberately: the learners train against non-stationary league
-opponents, where sharing a trunk between policy and value tends to destabilise the value estimate.
+`strict_nav_check` decides what a broken money ledger does: with it true (the default) a run whose
+`nav_residual` is not 0 at an episode's end stops with `NavConservationError` after the iteration
+and before its checkpoint; false logs a warning and goes on. There is no tolerance: the arithmetic is
+integer, so `nav_tolerance` is read only by the reference package. The capacity guard (a full book
+side, batch queue or tape) stops the run under the same key ([11](11_logging_and_observability.md)).
 
-Which *kind* of network sits underneath that is the separate `encoder` group — see §5.4.
-
-How that network is *updated* is the `optimizer` group (§5.6) and any installed extension enabled
-in the `extensions` group (§5.7), such as Continual Backprop. Both are off by default in the sense
-that matters: at their shipped values the optimiser is the one RLlib has always built and the
-learner class is the one the encoder selects, unchanged.
-
-`SelfPlayCallback` does the same with the `league_self_play` group and the two agent counts. That
-group also carries the two knobs on the episode-end NAV conservation check: `nav_tolerance`, the
-absolute cash tolerance, and `strict_nav_check` (`--no-strict-nav-check`), which decides whether a
-violation stops the run or only logs. It defaults to stopping — a conservation break means the
-ledger is corrupt — and the `nav_conservation_error` metric is emitted either way. The stop is
-decided **on the driver**, from the `nav_conservation_violations` count, rather than raised inside
-the episode hook: that hook runs on the env runner, where RLlib's fault tolerance swallows the
-exception and restarts the worker. See [11 §1.5](11_logging_and_observability.md) and
-[11 §5.2.1](11_logging_and_observability.md).
-
-The same group carries the four knobs on the per-step episode record:
-
-| Key | Flag | Meaning |
-|---|---|---|
-| `episode_data_dir` | `--no-episode-data` | Root of the record (default `runs/episode_data`); `null` switches it off entirely, buffering included. Resolved to an absolute `<dir>/<run_id>` before it reaches the callback, because the callback is pickled into every env runner |
-| `episode_sample_every` | `--episode-sample-every` | Record one episode in N, chosen by `crc32` of the episode id so every runner picks the same subset |
-| `episode_max_bytes` | `--episode-max-bytes` | Cap on what **each writer** keeps, oldest deleted first but never the newest file (a cap smaller than one file is kept at one file and warned about, once); `0` keeps everything |
-| `episode_rows_per_file` | — | Rows buffered before a file is written. A floor, not a size: rows are handed over a whole episode at a time, so no episode is split across two files. The buffer is also written at the end of every sample, so a file can hold fewer rows than this |
-| `episode_max_live_episodes` | — | Floor for how many unfinished episodes the recorder buffers per process (8). The run raises it to `num_envs_per_env_runner` when a runner steps more environments than that, because an episode with no place in the buffer is dropped from the record ([15](15_findings_and_recommendations.md) R-10) |
-
-`num_learners`, the reward coefficients and the sizing knobs have no CLI flag, so the file is the
-only way to set them outside the Python API.
+The episode record's other keys (`episode_data_dir`, `episode_sample_every`, `episode_max_bytes`,
+`episode_rows_per_file`) and the reference package's per-key flags are in
+[the reference version of this page](../deprecated/docs/18_configuration.md) §5. A JAX training
+rollout does not write the record; `train.evaluate.roll_episode` with an `EpisodeRecorder` does
+([11](11_logging_and_observability.md)).
 
 ### 5.0 The entropy bonus and the champion guard
 
@@ -721,6 +690,8 @@ The champion guard and its reasoning are in [08](08_self_play_league.md) §10.
 
 ### 5.1 `sample_timeout_s`, and the run that trains on nothing
 
+> *Reference package only.* gym-CDA (JAX) does not read the `rollouts` group: a JAX run has no remote env runners to wait for. Kept for the deprecated RLlib implementation, which still does.
+
 In the `rollouts` group, with `--sample-timeout`. It is how long the driver waits for a remote env
 runner to hand back its share of `train_batch_size` before giving up on it.
 
@@ -750,6 +721,30 @@ the driver then samples in-process with no timeout to miss.
 
 ### 5.2 The `run` group
 
+These keys still mean something on a restored run. gym-CDA's flags:
+
+| Key | gym-CDA flag | What it does |
+|---|---|---|
+| `num_iters` | `--iters` | The iteration to train **through**, not a number of iterations to run |
+| `num_iters_is_delta` | `--delta` | Read `num_iters` as "this many more from wherever the restore landed" |
+| `chkpt_freq` | `--chkpt-freq` | Save every N iterations (0 saves only at the end) |
+| `chkpt_keep` | `--chkpt-keep` | How many saves to retain, newest by modification time |
+| `is_restore` | `--restore` | Resume from a checkpoint rather than starting from scratch |
+| `restore_path` | `--restore-path` | Which checkpoint; `null` takes the newest readable one, falling back to an older one when it cannot be read |
+| `log_base_dir` | `--log-base-dir` | Root for runs (default `runs/results`) |
+| `run_id` | `--run-id` | This run's directory under `log_base_dir`; `null` generates one (`YYYYMMDD-HHMMSS-` and six hex digits) |
+| `seed` | `--seed` | The run's PRNG key; `null` is 0 |
+
+A JAX run keeps everything in `<log_base_dir>/<run_id>/`: `progress.jsonl` and
+`checkpoints/iter_<n>/`. Its checkpoints are inside the run directory, so a restore names the run
+with `--run-id` (and `--restore`). A JAX checkpoint is arrays (`state.npz`) and JSON, nothing
+pickled, so loading one runs no code. `log_level`, `cda_log_level` and `ray_log_encoding` are read
+only by the reference package: a JAX run logs through Python's `logging` at the level its caller
+sets (`train.cli` uses INFO).
+
+*The rest of this subsection is the reference package's.* In it the checkpoint tree is shared
+between runs, which is what its run lock protects:
+
 These are the keys that still mean something on a **restored** run. Everything else in the file is
 baked into the checkpoint — see §5.3.
 
@@ -775,7 +770,7 @@ interleave two drivers inside one JSON line. The **checkpoint tree stays at
 `iter_*` an *earlier* run wrote, and scoping it per run would make every resumed run start from
 nothing. Pass `--run-id` with a previous run's id to write into that directory again, which is how
 a restored run extends the progress history it left. See
-[11_logging_and_observability.md](11_logging_and_observability.md) §1.11.
+[11_logging_and_observability.md](../deprecated/docs/11_logging_and_observability.md) §1.11.
 
 Sharing that tree is only safe when the runs are not simultaneous: two live runs overwrite each
 other's same-numbered save, and `chkpt_keep` pruning keeps the newest N across both. So `train()`
@@ -789,14 +784,14 @@ live; two runs finding the same stale lock take it one after the other, through 
 **Two log levels, deliberately.** Ray at `INFO` is noise; this package at `INFO` is the per-episode
 NAV table, the per-iteration league statistics and the checkpoint lines — the output a run is meant
 to produce. Set `cda_log_level` to `DEBUG` for the per-step render and account tables, `WARNING`
-for a quiet run. See [11 §1.3](11_logging_and_observability.md).
+for a quiet run. See [11 §1.3](../deprecated/docs/11_logging_and_observability.md).
 
 **`ray_log_encoding` is the third logging knob, and it is not a level.** It is handed to
 `ray.LoggingConfig`, which is the only lever that reaches a *worker's* Ray-side output — the
 env-runner restart notices, and the traceback RLlib swallows when a runner dies. Setting it also
 turns off propagation from this package's logger to the root one, since `LoggingConfig` configures
 root and both handlers would otherwise print every line twice. See
-[11 §1.15](11_logging_and_observability.md).
+[11 §1.15](../deprecated/docs/11_logging_and_observability.md).
 
 **`num_iters` is a target.** A 16-iteration run resumed at iteration 9 does 7 more, so the length
 of a run does not depend on how many times it was interrupted. ([29](29_fixed_issues.md#18-52--num_iters-restarted-at-zero-on-every-resume) has the count it replaced.) The iteration numbers are the algorithm's own — RLlib stores `training_iteration` in the checkpoint —
@@ -868,6 +863,8 @@ The notebook has no separate knob for any of this — it is a thin driver that r
 
 ### 5.3 What a restore ignores
 
+> *Reference package only.* gym-CDA (JAX) does not read this: a JAX restore rebuilds the run from the current files and refuses a checkpoint whose layout stamp, agent counts or network shape differ, naming the difference ([08](08_self_play_league.md)). Kept for the deprecated RLlib implementation, which still does.
+
 `Algorithm.from_checkpoint` rebuilds everything from the config stored *in the checkpoint*. The
 `PPOConfig` built from `train_config.json` is discarded. Since resuming means editing
 `train_config.json` to set `is_restore`, that is the same file holding `lr`, the reward
@@ -895,6 +892,8 @@ To train with new values, start a fresh run — `is_restore` false, or a new `lo
 ---
 
 ### 5.4 The `encoder` group
+
+> *Reference package only.* gym-CDA (JAX) does not read the `encoder` group: its network is the `mlp` encoder only, shaped by `fcnet_hiddens`. Kept for the deprecated RLlib implementation, which still does.
 
 Selects the network the **trainable** modules encode observations with. The frozen
 `RandomRLModule` baselines have no network and ignore it.
@@ -1066,6 +1065,8 @@ docs/metrics.md.
 
 ### 5.5 Comparing architectures
 
+> *Reference package only.* gym-CDA (JAX) does not read `train/compare` and has one encoder, so this protocol applies to the reference package. Kept for the deprecated RLlib implementation, which still does.
+
 The `encoder` group exists to make architectures comparable, and a comparison is easy
 to run in a way that measures the wrong thing. Four points, in rough order of how much
 damage getting them wrong does:
@@ -1141,6 +1142,8 @@ loss or throughput alone.
 
 ### 5.6 The `optimizer` group
 
+> gym-CDA reads `adam_betas` and `adam_weight_decay` from this group into its optax Adam (§5.6.2). The rest of §5.6 is the reference package's.
+
 A group that changes how the network is *updated* rather than what shape it is. It ships inert:
 leave it alone and a run builds the same optimiser it always has.
 
@@ -1188,6 +1191,8 @@ such a run actually *did* (torch's own Adam) rather than being skipped. The same
 
 ### 5.6.3 The `algorithm` group
 
+> *Reference package only.* gym-CDA (JAX) does not read the `algorithm` group: it trains with PPO only. Kept for the deprecated RLlib implementation, which still does.
+
 Which RLlib algorithm trains the trainable modules ([32](../deprecated/docs/32_algorithms.md)). Both keys are
 unrestorable: a resume must use the checkpoint's algorithm.
 
@@ -1198,6 +1203,8 @@ unrestorable: a resume must use the checkpoint's algorithm.
 | `init_weights_from` | `{}` | `{module_id: saved RLModule dir}`: where a fresh run's trainable modules start. Same module class only; ignored on a restore ([32](../deprecated/docs/32_algorithms.md) §5). Lives in the `encoder` group beside `pretrained_encoder_path` |
 
 ### 5.7 The `extensions` group
+
+> *Reference package only.* gym-CDA (JAX) does not read the `extensions` group: it has no extension point. Kept for the deprecated RLlib implementation, which still does.
 
 Separately installed packages that add to the learning stack ([30](../deprecated/docs/30_extensions.md)). Both keys
 are unrestorable: a resume must enable exactly what the checkpoint did, with the same settings.
@@ -1265,6 +1272,8 @@ replayed real order flow, an external feed.
 ---
 
 ## 8. Runtime profiles
+
+> *Reference package only.* gym-CDA (JAX) does not read `runtime_profiles.json`: a JAX run is one process on whatever device JAX finds. Kept for the deprecated RLlib implementation, which still does.
 
 [`config/runtime_profiles.json`](../config/runtime_profiles.json) answers a question the other four
 files deliberately do not: *what machine is this?* It exists because `CDA_train.ipynb` has to run
