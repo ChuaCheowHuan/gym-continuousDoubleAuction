@@ -93,7 +93,7 @@ def main(argv=None):
         "--book-mode",
         choices=("grid", "levels"),
         default=None,
-        help="The run's book_mode (only grid is ported).",
+        help="The run's book_mode; needed only for a width that fits both.",
     )
     p.add_argument(
         "--per-agent",

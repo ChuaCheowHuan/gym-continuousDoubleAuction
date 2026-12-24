@@ -108,7 +108,7 @@ class ExchgConfig(NamedTuple):
 
 def from_config(override=None, book_capacity=None) -> ExchgConfig:
     """The exchange's settings from `config/`, with `override` (an env config dict) laid over.
-    Refuses what is not ported: the `levels` book mode and a `market_variety` of `step_clearing`."""
+    Refuses what is not ported: a `market_variety` of `step_clearing`."""
     ov = dict(override or {})
     get = lambda k: ov.pop(k) if k in ov else config_loader.env_default(k)  # noqa: E731
     n_agents = int(get("num_of_agents"))
@@ -156,6 +156,7 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
         if k in ov
     }
     trade_history = ov.pop("trade_history", None)
+    book_mode = ah.check_book_mode(get("book_mode"))
     cfg = ExchgConfig(
         n_agents=n_agents,
         n_background=exo.n_seats if exo.enabled else research.n_random,
@@ -179,8 +180,9 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
         episode_length_mode=episode_length_mode,
         max_step_min=int(get("max_step_min")),
         max_step_max=max_step_max,
-        action=ah.from_config(),
+        action=ah.from_config(book_mode=book_mode),
         state=sh.from_config(
+            book_mode=book_mode,
             trade_history=trade_history,
             time_left_horizon=max_step_max if episode_length_mode == "random" else max_step,
         ),
@@ -567,7 +569,8 @@ def step_core(
     else:
         dec = ah.decode(
             cfg.action, action.category, action.size, action.price, action.price_offset,
-            action.order_slot, ref_ticks,
+            action.order_slot, ref_ticks, sh.level_ticks(cfg.state, raw),
+            jnp.rint(jnp.asarray(state.last_price, jnp.float64) / tick * 2).astype(_I),
         )  # fmt: skip
         if cfg.research.seats is not None:  # a seat that sits out sends no orders
             dec = dec._replace(acting=dec.acting & ~state.done[:n_a])
