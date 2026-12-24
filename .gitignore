@@ -32,6 +32,7 @@ dist
 # build_py so the wheel carries it. Generated, never edited - the canonical
 # tree is ./config/, which config_dir() finds first when running in-tree.
 deprecated/gym_continuousDoubleAuction/config
+gym_continuousDoubleAuction_jax/config
 # Hypothesis example database, written beside the tests it drives
 .hypothesis
 .coverage

@@ -25,8 +25,13 @@ The JAX port (`gym_continuousDoubleAuction_jax/`, at the repo root) is gym-CDA n
 The RLlib package moved to `deprecated/gym_continuousDoubleAuction/` and keeps its
 import name: `package_dir` below maps it, so an install still provides
 `import gym_continuousDoubleAuction`. It stays because the JAX port's parity tests
-run it as their reference (deprecated/MOVED.md). This distribution still carries only
-that package; the JAX package is run from a checkout.
+run it as their reference (deprecated/MOVED.md). The distribution carries both:
+`gym_continuousDoubleAuction_jax` from the repo root, which imports nothing of the
+deprecated package at run time, and needs the `jax` extra (jax and optax, at the
+versions CI pins):
+
+    pip install -e ".[jax]"
+
 
 ------------------------------------------------------------------------------
 The config tree ships inside the wheel
@@ -40,10 +45,10 @@ default arguments evaluated at class-definition time (`Exchg_Helper`,
 installed copy raised `FileNotFoundError` on *import* rather than on use.
 
 `_BuildPyWithConfig` stages the root `config/*.json` into
-`deprecated/gym_continuousDoubleAuction/config/` at build time, and `package_data` puts it
-in the distribution - which is exactly the second location `config_dir()`
-already searched and never found. Nothing moves and no path in the docs
-changes. The staged copy is a build artefact, is git-ignored, and is never
+`deprecated/gym_continuousDoubleAuction/config/` and `gym_continuousDoubleAuction_jax/config/`
+at build time, and `package_data` puts both in the distribution - which is where each
+package's `config_dir()` looks after the repository root. Nothing moves and no path in the docs
+changes. The staged copies are build artefacts, are git-ignored, and is never
 preferred in-tree because `config_dir()` checks the repo root first.
 """
 
@@ -57,14 +62,20 @@ _HERE = os.path.abspath(os.path.dirname(__file__))
 _PACKAGE = "gym_continuousDoubleAuction"
 #: The folder the package sits in (deprecated/MOVED.md).
 _SRC = "deprecated"
+#: gym-CDA, at the repository root.
+_JAX_PACKAGE = "gym_continuousDoubleAuction_jax"
+_TEST_DIRS = ["*test", "*test.*", "test.*", "test"]
 
-#: Canonical config tree (repo root) and the in-package copy built from it.
+#: Canonical config tree (repo root) and the in-package copies built from it.
 _CONFIG_SRC = os.path.join(_HERE, "config")
-_CONFIG_DST = os.path.join(_HERE, _SRC, _PACKAGE, "config")
+_CONFIG_DSTS = (
+    os.path.join(_HERE, _SRC, _PACKAGE, "config"),
+    os.path.join(_HERE, _JAX_PACKAGE, "config"),
+)
 
 
 def _stage_config():
-    """Copy `config/*.json` into the package so the build can include it.
+    """Copy `config/*.json` into each package so the build can include it.
 
     Rebuilt from scratch each time rather than updated in place, so a file
     deleted from the canonical tree cannot survive in the staged one and end up
@@ -73,11 +84,12 @@ def _stage_config():
     """
     if not os.path.isdir(_CONFIG_SRC):
         return
-    shutil.rmtree(_CONFIG_DST, ignore_errors=True)
-    os.makedirs(_CONFIG_DST, exist_ok=True)
-    for name in os.listdir(_CONFIG_SRC):
-        if name.endswith(".json"):
-            shutil.copy2(os.path.join(_CONFIG_SRC, name), os.path.join(_CONFIG_DST, name))
+    for dst in _CONFIG_DSTS:
+        shutil.rmtree(dst, ignore_errors=True)
+        os.makedirs(dst, exist_ok=True)
+        for name in os.listdir(_CONFIG_SRC):
+            if name.endswith(".json"):
+                shutil.copy2(os.path.join(_CONFIG_SRC, name), os.path.join(dst, name))
 
 
 class _BuildPyWithConfig(_build_py):
@@ -95,13 +107,14 @@ setup(
     # mentioned.
     version="2.8.0",
     description=(
-        "Deprecated RLlib implementation of a multi-agent continuous double auction "
-        "(limit order book) environment, with league-based self-play; the JAX port in "
-        "the repository replaces it."
+        "Multi-agent continuous double auction (limit order book) environment with "
+        "league-based self-play, in JAX (gym_continuousDoubleAuction_jax), with the "
+        "deprecated RLlib implementation it replaced kept as its reference."
     ),
-    package_dir={"": _SRC},
-    packages=find_packages(where=_SRC, exclude=["*test", "*test.*", "test.*", "test"]),
-    package_data={_PACKAGE: ["config/*.json"]},
+    package_dir={"": _SRC, _JAX_PACKAGE: _JAX_PACKAGE},
+    packages=find_packages(where=_SRC, exclude=_TEST_DIRS)
+    + find_packages(include=[_JAX_PACKAGE, _JAX_PACKAGE + ".*"], exclude=_TEST_DIRS),
+    package_data={_PACKAGE: ["config/*.json"], _JAX_PACKAGE: ["config/*.json"]},
     cmdclass={"build_py": _BuildPyWithConfig},
     # Only 3.12 is CI-tested (see .github/workflows/tests.yml). >=3.10 is not
     # claimed: numpy stopped shipping 3.10/3.11 wheels partway through its 2.x
@@ -143,6 +156,9 @@ setup(
             "tensorboardX>=2.6.5",
         ],
         "plot": ["matplotlib>=3.11,<4", "scipy>=1.18,<2"],
+        # pip install -e ".[jax]": what gym_continuousDoubleAuction_jax needs beyond the
+        # above (CPU wheels; the versions the `jax-port` CI job installs).
+        "jax": ["jax==0.12.1", "optax==0.2.9"],
         # pytest runs the suite; ruff is what `test_lint.py` runs over the
         # package, tools and skill scripts, so lint is enforced by the same CI
         # step as the tests without a workflow change; hypothesis drives the
