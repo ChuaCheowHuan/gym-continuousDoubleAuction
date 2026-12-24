@@ -7,8 +7,8 @@ run, not typed from memory.
 
 The detail behind each step lives elsewhere and is linked; this page is the path through it.
 
-Related: [18](18_configuration.md) (every value and where it lives), [19](19_docker.md) (the GPU
-image), [20](20_colab.md) (Colab), [11](11_logging_and_observability.md) (what a run records),
+Related: [18](18_configuration.md) (every value and where it lives), [19](../deprecated/docs/19_docker.md) (the GPU
+image), [20](../deprecated/docs/20_colab.md) (Colab), [11](11_logging_and_observability.md) (what a run records),
 [10](10_testing.md) (the suite), [08](08_self_play_league.md) (the league).
 
 ---
@@ -69,8 +69,8 @@ flowchart LR
 ## 26.1 Install
 
 The install commands are in [00](00_getting_started.md) §0.3, with the hardware and measured run
-times in §0.2. Python **3.12** only; on a GPU box use the Docker image in [19](19_docker.md), and
-on Colab follow [20](20_colab.md).
+times in §0.2. Python **3.12** only; on a GPU box use the Docker image in [19](../deprecated/docs/19_docker.md), and
+on Colab follow [20](../deprecated/docs/20_colab.md).
 
 ---
 
@@ -171,9 +171,9 @@ field of the same name): `--env-runners` sets `num_env_runners` (0 samples in th
 
 To train with a separately installed extension such as DiscoRL, install the package and list its
 name in the `extensions` group of the config you pass with `--config`
-([30](30_extensions.md) §7). Nothing changes until the name is listed.
+([30](../deprecated/docs/30_extensions.md) §7). Nothing changes until the name is listed.
 
-To use more than one core, raise `num_env_runners` and read [09](09_distributed_training.md)
+To use more than one core, raise `num_env_runners` and read [09](../deprecated/docs/09_distributed_training.md)
 first, especially about `sample_timeout_s`: an iteration whose runners time out trains on
 **nothing** and still checkpoints, and the log line for it says so
 (`iter N trained on no samples`).
@@ -223,7 +223,7 @@ The three failure modes a returns curve cannot show, and the number that shows e
 | `obs_clip_fraction` | `env_runners.obs_clip_fraction` | exactly 0.0 | anything else: the market has escaped a bound in `observation_bounds` and the policy is being shown a clipped value ([05](05_observation_space.md) §1.2); widen the bound, or accept the clip knowingly |
 | `nav_conservation_error` | `env_runners.nav_conservation_error`; `Conserved` lines in `run.log` | exactly 0.0 | anything else stops the run under `strict_nav_check`; the ledger is corrupt |
 | `league.promoted`, `league.idle_modules` | `progress.jsonl` `league` block | promotions every few iterations; idle 0 | idle > 0 for many iterations: an opponent is never drawn ([08](08_self_play_league.md) §7) |
-| `iter N trained on no samples` | `run.log` WARNING | absent | present: raise `sample_timeout_s` or shrink the batch ([09](09_distributed_training.md)) |
+| `iter N trained on no samples` | `run.log` WARNING | absent | present: raise `sample_timeout_s` or shrink the batch ([09](../deprecated/docs/09_distributed_training.md)) |
 
 `progress.jsonl` is plain JSON lines; the quickest reader is a one-liner:
 
@@ -301,7 +301,7 @@ A restore rebuilds the algorithm from the checkpoint's own config and **ignores*
 would not fit the weights (`num_agents`, `n_hist`, the encoder) or would silently not apply
 (`extensions_enabled`, `adam_betas`). Read the message; it names the key. Comparing architectures or
 switching an extension such as Continual Backprop on means a fresh run in a new `log_base_dir`
-([18](18_configuration.md) §5.3, [30](30_extensions.md) §5).
+([18](18_configuration.md) §5.3, [30](../deprecated/docs/30_extensions.md) §5).
 
 ---
 
@@ -343,7 +343,7 @@ The Parquet record itself is one `pandas.read_parquet` away, with one row per
 
 Both exist because the reward could not settle an encoder comparison
 ([23](23_probe_harness.md)). Pretraining is the cda-jepa package's, with the `jepa`
-encoder ([30](30_extensions.md) §9). Both take a corpus from random-agent
+encoder ([30](../deprecated/docs/30_extensions.md) §9). Both take a corpus from random-agent
 rollouts by default, or from a run's episode record with `--parquet`, which is the better corpus
 once a run exists.
 
@@ -421,7 +421,7 @@ checkpoint's sampled actions repeat, and the difference is the policies. `--max-
 which ignores `max_step`. A checkpoint from another
 observation or action layout is refused by name, and so is one trained with an extension, or
 pickling a class, that this install lacks: `evaluate` runs the same restore guards as a training
-resume ([30](30_extensions.md) §5).
+resume ([30](../deprecated/docs/30_extensions.md) §5).
 
 
 ### 26.9.2 Take a policy's weights out of a checkpoint
@@ -470,12 +470,12 @@ applied inside the module, so nothing extra is needed for it.
 | `FileNotFoundError: Could not locate the config/ directory` | package imported from a copy without the config tree | `pip install -e .` from the checkout, or set `CDA_CONFIG_DIR` to a `config/` directory |
 | `KeyError: train_config.json: ... has no key` | a key was removed or misspelled in a config file | restore it; every field must be present ([18](18_configuration.md) §1.1) |
 | `ValueError: ... unknown config keys` | a key in `--config` or a profile names no `TrainConfig` field | fix the spelling; see `--help` for names |
-| `iter N trained on no samples` | remote runners did not deliver the batch in `sample_timeout_s` | raise `--sample-timeout`, or lower `--max-step` / `num_episodes_per_iter` ([09](09_distributed_training.md) §5, [18](18_configuration.md) §5.1) |
+| `iter N trained on no samples` | remote runners did not deliver the batch in `sample_timeout_s` | raise `--sample-timeout`, or lower `--max-step` / `num_episodes_per_iter` ([09](../deprecated/docs/09_distributed_training.md) §5, [18](18_configuration.md) §5.1) |
 | `Cannot restore: the configuration changes the shape of the problem` | a structural key differs from the checkpoint | revert the key, or start fresh in a new `--log-base-dir` |
-| `Cannot restore: these keys are read when the Learner class is chosen` | `adam_*`, `extensions_enabled` or an `ext.<name>.*` setting changed alongside `--restore` | same: fresh run. For a checkpoint trained with Continual Backprop, enable `cbp` with the settings it used ([30](30_extensions.md) §8) |
-| `This checkpoint was trained with Continual Backprop ... Install the cda-cbp package` | resuming a CBP checkpoint without the package | `pip install -e packages/cda_cbp` from the checkout (after `git submodule update --init packages/cda_cbp/third_party/loss-of-plasticity`), then enable `cbp` ([30](30_extensions.md) §8) |
-| `it was trained with extension(s) <name> <version>, which are not installed here` | `--restore` or `train.evaluate` on a checkpoint whose run enabled an extension this install lacks | install that package (the version recorded is the one it ran), or start a fresh run ([30](30_extensions.md) §5) |
-| `... Continual Backprop moved out of gym-continuousDoubleAuction into the cda-cbp package` | a config or `--set` still names a `cbp_*` key | move it to `extension_settings.cbp` without the prefix ([30](30_extensions.md) §8) |
+| `Cannot restore: these keys are read when the Learner class is chosen` | `adam_*`, `extensions_enabled` or an `ext.<name>.*` setting changed alongside `--restore` | same: fresh run. For a checkpoint trained with Continual Backprop, enable `cbp` with the settings it used ([30](../deprecated/docs/30_extensions.md) §8) |
+| `This checkpoint was trained with Continual Backprop ... Install the cda-cbp package` | resuming a CBP checkpoint without the package | `pip install -e packages/cda_cbp` from the checkout (after `git submodule update --init packages/cda_cbp/third_party/loss-of-plasticity`), then enable `cbp` ([30](../deprecated/docs/30_extensions.md) §8) |
+| `it was trained with extension(s) <name> <version>, which are not installed here` | `--restore` or `train.evaluate` on a checkpoint whose run enabled an extension this install lacks | install that package (the version recorded is the one it ran), or start a fresh run ([30](../deprecated/docs/30_extensions.md) §5) |
+| `... Continual Backprop moved out of gym-continuousDoubleAuction into the cda-cbp package` | a config or `--set` still names a `cbp_*` key | move it to `extension_settings.cbp` without the prefix ([30](../deprecated/docs/30_extensions.md) §8) |
 | `NavConservationError` stops the run | the ledger created or destroyed cash | a bug, not a tuning problem: keep the run directory and the episode Parquet, open an issue with `run.log`'s `NAV conservation VIOLATED` block |
 | `checkpoint is already at iteration N, at or past the target` | `num_iters` is a target and the restore is past it | raise `--iters` or pass `--iters-is-delta` |
 | `already holds N checkpoint(s) from an earlier run` | fresh run into a used `runs/results/chkpt` | harmless now; dangerous with a later `--restore`. Move them or change `--log-base-dir` |

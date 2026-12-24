@@ -30,7 +30,7 @@ The concrete artefact is four layers:
    [`envs/exchg/`](../deprecated/gym_continuousDoubleAuction/envs/exchg/)).
 4. A **league-based self-play training stack** on Ray RLlib's new API stack, with champion
    snapshotting and weighted opponent matchmaking. PPO by default; APPO, IMPALA and a
-   hybrid-action SAC are on the algorithm menu ([32](32_algorithms.md))
+   hybrid-action SAC are on the algorithm menu ([32](../deprecated/docs/32_algorithms.md))
    ([`train/`](../deprecated/gym_continuousDoubleAuction/train/)).
 
 This is version 2 of a 2020 project, modernized for Gymnasium and Ray 2.56 (now 2.57.2).
@@ -218,12 +218,12 @@ observation content, reward scaling, PPO hyper-parameters — is where the high-
 | `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q` | The unit tests ([10](10_testing.md)); the integration suite is left out by default |
 | `python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q` | 140 integration tests that build real `Algorithm`s |
 | `python -m gym_continuousDoubleAuction.CDA_rand --help` | Flags for the smoke run; defaults in `config/cli_defaults.json` |
-| `CDA_train.ipynb` | Notebook driver; imports `TrainConfig` / `train` from `train.py`. Runs unchanged on [Colab](20_colab.md) and in the [docker image](19_docker.md) — set `PLATFORM` / `USE_GPU` in its first cell, everything else comes from `config/runtime_profiles.json` |
+| `CDA_train.ipynb` | Notebook driver; imports `TrainConfig` / `train` from `train.py`. Runs unchanged on [Colab](../deprecated/docs/20_colab.md) and in the [docker image](../deprecated/docs/19_docker.md) — set `PLATFORM` / `USE_GPU` in its first cell, everything else comes from `config/runtime_profiles.json` |
 | `python -m gym_continuousDoubleAuction.visualize.run_all` | Regenerates every chart in `visualize/` from the latest episode Parquet record and `progress.jsonl` |
 | `python -m gym_continuousDoubleAuction.train.evaluate --checkpoint <dir>` | Roll episodes with a checkpoint's policies and report what they do ([26](26_runbook.md)) |
 | `python -m gym_continuousDoubleAuction.train.export --checkpoint <dir>` | Export one module's weights from a checkpoint; `--list` shows the league ([26](26_runbook.md) §26.9.2) |
 | `python -m gym_continuousDoubleAuction.train.probe` | Score encoders on microstructure targets without the reward ([23](23_probe_harness.md)) |
-| `python -m cda_jepa.pretrain` | Pretrain a JEPA encoder on observations alone; needs the cda-jepa package ([30](30_extensions.md) §9) |
+| `python -m cda_jepa.pretrain` | Pretrain a JEPA encoder on observations alone; needs the cda-jepa package ([30](../deprecated/docs/30_extensions.md) §9) |
 | `python -m gym_continuousDoubleAuction.train.compare --encoders mlp transformer --seeds 0 1 2` | Seeded encoder sweep, each run scored by the probe ([18](18_configuration.md) §5.5) |
 
 Installation:

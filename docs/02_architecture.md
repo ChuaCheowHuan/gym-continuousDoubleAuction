@@ -88,7 +88,7 @@ four layers of §2.2.
 | Plotting | `matplotlib` | ≥3.11 | offline scripts in `visualize/` |
 | Packaging | setuptools | | `install_requires` + `[rllib]` / `[plot]` / `[dev]` extras |
 | CI | GitHub Actions | Python 3.12 | `test` job: unit tests → random smoke run → RLlib integration. `packaging` job: build the wheel, install it into a clean venv outside the checkout, step an env |
-| Containers | Docker | CUDA 12.9 + cu129 torch wheels | `docker/ml/dockerfile_ray_torch`; see [19_docker.md](19_docker.md) |
+| Containers | Docker | CUDA 12.9 + cu129 torch wheels | `deprecated/docker/ml/dockerfile_ray_torch`; see [19_docker.md](../deprecated/docs/19_docker.md) |
 
 ---
 
@@ -125,7 +125,7 @@ flowchart BT
 ```
 
 Arrows point up the dependency direction: each layer is built on the one below it. The extension
-packages build on the training layer from outside this repository ([30](30_extensions.md) §0).
+packages build on the training layer from outside this repository ([30](../deprecated/docs/30_extensions.md) §0).
 
 | Layer | Package | Responsibility |
 |---|---|---|
@@ -135,7 +135,7 @@ packages build on the training layer from outside this repository ([30](30_exten
 | Training | [`train/`](../deprecated/gym_continuousDoubleAuction/train/) | Modules, league self-play callback, checkpointing, the per-step episode record |
 | Cross-cutting | [`config_loader.py`](../deprecated/gym_continuousDoubleAuction/config_loader.py), [`logging_setup.py`](../deprecated/gym_continuousDoubleAuction/logging_setup.py) | Every configured value; every log record. Imported by all four layers above |
 | Offline analysis | [`visualize/`](../deprecated/gym_continuousDoubleAuction/visualize/) | Charts built from the episode Parquet record and `progress.jsonl` |
-| Extensions | [`packages/`](../packages/), each installed on its own ([30](30_extensions.md)) | Continual Backprop (cda-cbp), DiscoRL (cda-discorl), the `jepa` encoder (cda-jepa) |
+| Extensions | [`packages/`](../packages/), each installed on its own ([30](../deprecated/docs/30_extensions.md)) | Continual Backprop (cda-cbp), DiscoRL (cda-discorl), the `jepa` encoder (cda-jepa) |
 
 ---
 
@@ -685,7 +685,7 @@ parallelism) with 0/0 as the CPU-friendly default. `resolved_gpus_per_learner()`
 fraction to 0 when CUDA is absent, so a config written for a GPU box degrades to CPU with a
 printed notice instead of failing. The integration suite covers all three topologies: local,
 `num_env_runners=1`, and `num_learners=1`. See
-[09_distributed_training.md](09_distributed_training.md).
+[09_distributed_training.md](../deprecated/docs/09_distributed_training.md).
 
 Which values those knobs actually take on a given machine is a separate decision, made by
 [`train/runtime.py`](../deprecated/gym_continuousDoubleAuction/train/runtime.py) from the two hardware sets in
@@ -700,7 +700,7 @@ notebook. See [18_configuration.md](18_configuration.md) §8.
 Where each value is produced and who consumes it, with the process boundary drawn in. Everything
 inside `Env runner process` exists once per runner; everything in `Driver process` exists once.
 At the `num_env_runners=0` default they are the same process — which is exactly the assumption
-that broke three separate times, see [09_distributed_training.md](09_distributed_training.md).
+that broke three separate times, see [09_distributed_training.md](../deprecated/docs/09_distributed_training.md).
 
 ```mermaid
 flowchart TB

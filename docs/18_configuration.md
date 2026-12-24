@@ -1055,7 +1055,7 @@ indistinguishable from a value nobody chose.
 
 #### `jepa`, from cda-jepa
 
-The `jepa` encoder comes from the cda-jepa package ([30](30_extensions.md) §9). Installed, it is
+The `jepa` encoder comes from the cda-jepa package ([30](../deprecated/docs/30_extensions.md) §9). Installed, it is
 selected like the others plus `"jepa"` in `extensions_enabled`, and its block under
 `encoder_specs.jepa` overrides the package's defaults; with no block it runs on them. Its keys
 (`mask_axis`, `mask_ratio`, the predictor, `ema_decay`, the loss weights, `world_model`) and what
@@ -1145,7 +1145,7 @@ A group that changes how the network is *updated* rather than what shape it is. 
 leave it alone and a run builds the same optimiser it always has.
 
 Continual Backprop (CBP), which used to be a second group here, is the `cbp` extension of the
-cda-cbp package ([30](30_extensions.md) §8). A config that still carries a `cbp_*` key fails at
+cda-cbp package ([30](../deprecated/docs/30_extensions.md) §8). A config that still carries a `cbp_*` key fails at
 load, naming the package.
 
 ### 5.6.1 Why tuned Adam is separate from CBP
@@ -1188,18 +1188,18 @@ such a run actually *did* (torch's own Adam) rather than being skipped. The same
 
 ### 5.6.3 The `algorithm` group
 
-Which RLlib algorithm trains the trainable modules ([32](32_algorithms.md)). Both keys are
+Which RLlib algorithm trains the trainable modules ([32](../deprecated/docs/32_algorithms.md)). Both keys are
 unrestorable: a resume must use the checkpoint's algorithm.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `algorithm` | `"ppo"` | `"ppo"`, `"appo"`, `"impala"` or `"sac"` (hybrid-action SAC, [32](32_algorithms.md) §6). `"ppo"` builds exactly what a run built before the key existed |
+| `algorithm` | `"ppo"` | `"ppo"`, `"appo"`, `"impala"` or `"sac"` (hybrid-action SAC, [32](../deprecated/docs/32_algorithms.md) §6). `"ppo"` builds exactly what a run built before the key existed |
 | `algorithm_settings` | `{"ppo": {}, "appo": {}, "impala": {}, "sac": {...}}` | Extra `.training()` arguments per algorithm; null or absent is RLlib's default. A key the algorithm does not accept, or one another group sets (`lr`, `gamma`, the entropy schedule, the batch size; and for `ppo` its `num_epochs`, `lambda_`, `minibatch_size`), is refused. The `appo` and `impala` blocks are where their epochs and APPO's circular buffer are set. The `sac` block ships `replay_buffer_config` (a uniform multi-agent episode buffer of 100,000 timesteps) and `rollout_fragment_length` 64, the one key passed to `.env_runners()`; its `actor_lr` and `critic_lr` default to `lr` |
-| `init_weights_from` | `{}` | `{module_id: saved RLModule dir}`: where a fresh run's trainable modules start. Same module class only; ignored on a restore ([32](32_algorithms.md) §5). Lives in the `encoder` group beside `pretrained_encoder_path` |
+| `init_weights_from` | `{}` | `{module_id: saved RLModule dir}`: where a fresh run's trainable modules start. Same module class only; ignored on a restore ([32](../deprecated/docs/32_algorithms.md) §5). Lives in the `encoder` group beside `pretrained_encoder_path` |
 
 ### 5.7 The `extensions` group
 
-Separately installed packages that add to the learning stack ([30](30_extensions.md)). Both keys
+Separately installed packages that add to the learning stack ([30](../deprecated/docs/30_extensions.md)). Both keys
 are unrestorable: a resume must enable exactly what the checkpoint did, with the same settings.
 
 | Key | Default | Meaning |
@@ -1212,7 +1212,7 @@ checkpoint that ran an extension cannot be resumed by a config that leaves it ou
 otherwise go on running it from the checkpoint's own config, with nothing saying so). A checkpoint
 from before Continual Backprop moved out carries its settings as the old `continual_backprop`
 group; the restore check reads that group as the `cbp` extension's settings, so it resumes with
-`extensions_enabled: ["cbp"]` and the same values ([30](30_extensions.md) §8).
+`extensions_enabled: ["cbp"]` and the same values ([30](../deprecated/docs/30_extensions.md) §8).
 
 ---
 
@@ -1268,13 +1268,13 @@ replayed real order flow, an external feed.
 
 [`config/runtime_profiles.json`](../config/runtime_profiles.json) answers a question the other four
 files deliberately do not: *what machine is this?* It exists because `CDA_train.ipynb` has to run
-unchanged on a [Colab VM](20_colab.md) and inside the
-[docker/ml image](19_docker.md), which differ in core count, GPU presence and filesystem layout —
+unchanged on a [Colab VM](../deprecated/docs/20_colab.md) and inside the
+[docker/ml image](../deprecated/docs/19_docker.md), which differ in core count, GPU presence and filesystem layout —
 and in nothing else. Resolved by
 [`train/runtime.py`](../deprecated/gym_continuousDoubleAuction/train/runtime.py).
 
 This document is the mechanism. For the step-by-step of actually running either target, see
-[20_colab.md](20_colab.md) and [19_docker.md](19_docker.md).
+[20_colab.md](../deprecated/docs/20_colab.md) and [19_docker.md](../deprecated/docs/19_docker.md).
 
 ### 8.1 The two hardware sets
 
@@ -1301,7 +1301,7 @@ Two choices in there are worth stating outright:
   environment matches orders in Python, measured at 86–112 env-steps/sec on one core
   ([00](00_getting_started.md) §0.2), against a PPO
   update the GPU finishes in seconds. This is the `num_env_runners=N, num_learners=0` shape
-  [docs/09 §5](09_distributed_training.md) recommends for exactly this case. A test asserts
+  [docs/09 §5](../deprecated/docs/09_distributed_training.md) recommends for exactly this case. A test asserts
   `num_env_runners × num_cpus_per_env_runner ≤ num_cpus`, because runners are actors: ask for more
   CPUs than `ray.init()` was given and they stay pending forever rather than failing.
 

@@ -145,7 +145,7 @@ printed warning — so a GPU config does not hard-fail on a laptop. Good defensi
 without CUDA selects the cpu parameter set and says so, rather than handing RLlib a device that is
 not there.
 
-Full mechanics in [09_distributed_training.md](09_distributed_training.md).
+Full mechanics in [09_distributed_training.md](../deprecated/docs/09_distributed_training.md).
 
 ### Distributed-state correctness
 
@@ -218,7 +218,7 @@ the observation as `signed_volume` ([13](13_perspective_financial_trader.md) §6
 
 ### What exists
 
-- **A GPU training image** — `docker/ml/dockerfile_ray_torch`, CUDA 12.9 runtime matched to cu129
+- **A GPU training image** — `deprecated/docker/ml/dockerfile_ray_torch`, CUDA 12.9 runtime matched to cu129
   torch wheels, with a comment explaining the CUDA/wheel-index coupling and a `--shm-size=2g`
   note about Ray's object store using `/dev/shm`. Both are real operational lessons.
 - **Checkpointing** — `algo.save()` every `chkpt_freq` iterations plus a final save, with

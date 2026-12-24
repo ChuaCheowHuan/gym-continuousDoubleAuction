@@ -3,7 +3,7 @@
 Champion snapshotting, matchmaking, configuration, monitoring, verification, and troubleshooting.
 
 Related: [02_architecture.md](02_architecture.md) §2.8,
-[09_distributed_training.md](09_distributed_training.md) (what changes when this runs across
+[09_distributed_training.md](../deprecated/docs/09_distributed_training.md) (what changes when this runs across
 processes), [10_testing.md](10_testing.md) §6,
 [11_logging_and_observability.md](11_logging_and_observability.md) (what this callback records).
 

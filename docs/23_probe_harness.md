@@ -9,7 +9,7 @@ Offline JEPA pretraining, once Part 2 of this page (§11 to §18, and before tha
 `24_pretraining.md`), is the cda-jepa package's
 docs/pretraining.md,
 with the same section numbers. What stayed here reads its output: the pretrained-weights format
-(`train/model/encoders/pretrained.py`, [30](30_extensions.md) §3.1) and the probe's `--pretrained`
+(`train/model/encoders/pretrained.py`, [30](../deprecated/docs/30_extensions.md) §3.1) and the probe's `--pretrained`
 flag (§2).
 
 Related: [10_testing.md](10_testing.md) §7 (the gap this closes),
@@ -329,7 +329,7 @@ and it did not move. The Learner-side metric is kept — "what the network is do
 is actually training on" is a real thing to want — but it is named `cbp_batch_effective_rank` so
 that what it is measured on is visible before it is interpreted.
 
-The practical consequence for Continual Backprop's open question ([30](30_extensions.md) §8): a plasticity
+The practical consequence for Continual Backprop's open question ([30](../deprecated/docs/30_extensions.md) §8): a plasticity
 measurement that wants to say something about the *network* must read this table across
 checkpoints (`--checkpoint`), not the training-time metric across a run.
 

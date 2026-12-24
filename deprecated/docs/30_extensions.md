@@ -1,5 +1,7 @@
 # 30. Extensions: Adding to the Learning Stack From Another Package
 
+> **Deprecated.** This document describes the RLlib implementation, which moved to `deprecated/` ([MOVED.md](../MOVED.md)). Extensions plug into RLlib's learner. The JAX implementation trains PPO with the `mlp` encoder only, so there is no extension seam. The current gym-CDA is the JAX implementation: see its [documentation map](../../gym_continuousDoubleAuction_jax/docs/map.md).
+
 An extension is a separately installed Python package that adds to how agents learn, without an
 edit to this repository. It can bring a Learner mixin (a new loss term, or a replacement for PPO's
 loss), an RLModule mixin (extra heads or state), an env wrapper, an observation encoder, or any mix
@@ -17,7 +19,7 @@ the steps on this side.
 
 ## 0. The packages
 
-Three general extensions exist, each its own package under [`packages/`](../packages/) in this
+Three general extensions exist, each its own package under [`packages/`](../../packages/) in this
 repository, installed on its own (a fourth package, cda_rsi, has
 extensions for its own research loops, §10). Each builds on the original authors' code,
 which it ships as a git submodule pinned to one commit and installs unchanged; none of the forks is
@@ -70,9 +72,9 @@ own loops (§10).
 Continual Backprop and the `jepa` encoder were built into this repository and moved out; §8 and §9
 list what stayed here so old configs and checkpoints keep working.
 
-The code is [`train/extensions.py`](../deprecated/gym_continuousDoubleAuction/train/extensions.py). Related:
-[18_configuration.md](18_configuration.md) §5.7 (the config group),
-[10_testing.md](10_testing.md) (the two test files).
+The code is [`train/extensions.py`](../gym_continuousDoubleAuction/train/extensions.py). Related:
+[18_configuration.md](../../docs/18_configuration.md) §5.7 (the config group),
+[10_testing.md](../../docs/10_testing.md) (the two test files).
 
 ---
 
@@ -114,7 +116,7 @@ enables, or a checkpoint being restored records, is imported, so an installed pa
 that does not enable it nothing, not even its imports (cda-discorl's JAX). An entry point that does
 not resolve to an `Extension`, or whose `name` differs from the entry-point name, raises when it is
 loaded. `extensions.discover()` loads every installed one, for tooling that wants them all; the
-training path never calls it ([29](29_fixed_issues.md#from-30--extensions), #337).
+training path never calls it ([29](../../docs/29_fixed_issues.md#from-30--extensions), #337).
 
 An extension that relies on the lazy loading or on `extra_trunk_heads` (§8) pins
 `gym_continuousDoubleAuction>=2.1,<3`.
@@ -181,7 +183,7 @@ An encoder whose config has a `pretrained_path` field can start from pretrained 
 checkpoint format (`encoder.pt`, `encoder_fingerprint.json`, `rl_module/`) is
 `train/model/encoders/pretrained.py`, which `pretrained_encoder_path` and the probe's
 `--pretrained` use; a package that trains such weights writes them with its `save`.
-[`test_encoder_plugins.py`](../deprecated/gym_continuousDoubleAuction/test/test_encoder_plugins.py) pins both.
+[`test_encoder_plugins.py`](../gym_continuousDoubleAuction/test/test_encoder_plugins.py) pins both.
 
 ## 4. Adding a loss term, or replacing PPO's
 
@@ -194,7 +196,7 @@ sits behind one method, `_policy_value_loss`:
   encoder terms are still added around it. Overriding `compute_loss_for_module` instead would drop
   them.
 
-[`test_loss_seam.py`](../deprecated/gym_continuousDoubleAuction/test/test_loss_seam.py) pins both halves for
+[`test_loss_seam.py`](../gym_continuousDoubleAuction/test/test_loss_seam.py) pins both halves for
 the PPO Learner and for an encoder Learner that reaches it through `super()`.
 
 **A Learner that runs a forward pass of its own** (a target network, a second policy evaluation)
@@ -210,7 +212,7 @@ same test file pins it.
   enabled any. A restore reads it before RLlib unpickles anything, and refuses by name when one is
   not installed: "trained with extension(s) myext 0.1.0, which are not installed here". A training
   resume and `train.evaluate` run the same guards, this one and the class check below
-  ([29](29_fixed_issues.md#from-30--extensions), #336).
+  ([29](../../docs/29_fixed_issues.md#from-30--extensions), #336).
 - `extensions_enabled` is unrestorable: changing it on a resume raises, whether it turns an
   extension on or off. A default run's config carries no extensions group, and it is compared as
   "none enabled". A checkpoint from before this feature reads the same way, so it restores with the
@@ -227,11 +229,11 @@ same test file pins it.
 
 ## 6. Tests
 
-[`test_extensions.py`](../deprecated/gym_continuousDoubleAuction/test/test_extensions.py) installs a dummy
+[`test_extensions.py`](../gym_continuousDoubleAuction/test/test_extensions.py) installs a dummy
 package as a `*.dist-info` directory on `sys.path`, exactly as pip leaves one, so discovery goes
 through real entry points. It covers discovery errors, the nothing-enabled identity, validation,
 composition order and the resume guards.
-[`integration/test_extensions_wiring.py`](../deprecated/gym_continuousDoubleAuction/test/integration/test_extensions_wiring.py)
+[`integration/test_extensions_wiring.py`](../gym_continuousDoubleAuction/test/integration/test_extensions_wiring.py)
 builds a real `Algorithm` with a dummy extension enabled, trains one iteration through the
 replaced loss, and round-trips a checkpoint.
 
@@ -302,9 +304,9 @@ example does not use:
 - **`learner_order=100`.** CBP replaces units after the optimiser step, so it has to see the step
   every other mixin's loss produced. A higher order wraps further out, whatever the names.
 - **The module layout contract.** CBP needs to know where each trunk ends and which heads read
-  it. It asks [`train/model/layout.py`](../deprecated/gym_continuousDoubleAuction/train/model/layout.py)
+  it. It asks [`train/model/layout.py`](../gym_continuousDoubleAuction/train/model/layout.py)
   rather than this repository's attribute paths, and
-  [`test_model_layout.py`](../deprecated/gym_continuousDoubleAuction/test/test_model_layout.py) fails here if
+  [`test_model_layout.py`](../gym_continuousDoubleAuction/test/test_model_layout.py) fails here if
   a rename would break it.
 - **Heads an extension adds.** A module mixin whose head reads a trunk's output declares it, so
   CBP resets that head's input weights with the trunk unit it replaces:
@@ -318,7 +320,7 @@ example does not use:
   `critic_encoder`). The declarations of every class in the module's MRO merge, and
   `trunk_outputs` reports the attributes the module has as `TrunkOutput.extra_heads`, apart from
   `heads` (`pi`, `vf`). An undeclared head keeps reading a replaced unit with the old unit's
-  weights ([29](29_fixed_issues.md#from-30--extensions), #338).
+  weights ([29](../../docs/29_fixed_issues.md#from-30--extensions), #338).
 
 From a checkout (the package is in `packages/cda_cbp`; its `lop` code is a submodule):
 
@@ -344,11 +346,11 @@ to move a config or resume a checkpoint from the built-in version
 
 What stayed here:
 
-- **Tuned Adam** (`adam_betas`, `adam_weight_decay`, [18](18_configuration.md) §5.6), which the CBP
+- **Tuned Adam** (`adam_betas`, `adam_weight_decay`, [18](../../docs/18_configuration.md) §5.6), which the CBP
   papers pair with it but which is a separate intervention. Its mixin is
   `train/model/optim_learner.py`.
 - **The module layout contract** (`train/model/layout.py`, above).
-- **The probe's effective rank** (`train/probe/rank.py`, [23](23_probe_harness.md) §10), the
+- **The probe's effective rank** (`train/probe/rank.py`, [23](../../docs/23_probe_harness.md) §10), the
   reward-free instrument for plasticity. cda-cbp's `cbp_batch_effective_rank` calls it.
 - **Old configs and checkpoints.** A config or `--set` that still carries a `cbp_*` key fails at
   load, naming cda-cbp. `train/model/cbp_learner.py` forwards the old mixin names to the package
@@ -389,7 +391,7 @@ What stayed here, so nothing written before the move breaks:
 - `encoder_type: "jepa"` without the package fails naming it (`MOVED_ENCODERS`), and the restore
   guard treats an old `jepa` checkpoint as having had the extension on (§5).
 - The pretrained-weights format (§3.1), so weights pretrained before the move load, and the probe
-  that reads them ([23](23_probe_harness.md) §2).
+  that reads them ([23](../../docs/23_probe_harness.md) §2).
 
 ## 10. cda_rsi
 
@@ -414,7 +416,7 @@ for the runs they start:
 | `rsi_poslimit` | `env_wrapper`: a hard position limit on the trained seats in training, the same as the evaluator's overlay | the L2 search |
 | `rsi_privileged` | `env_wrapper`, `learner_mixin`, `module_mixin`: a critic that also sees the hidden fundamental in training; the playing policy does not | the L2 search |
 
-It also relies on keys of this repository: `exogenous` ([31](31_exogenous_market.md)) for a
+It also relies on keys of this repository: `exogenous` ([31](../../docs/31_exogenous_market.md)) for a
 market with a hidden fundamental and background traders (its `informed_traders.size_mode`
 `uniform` gives cda_rsi's panel version 6 its equal-size informed twins), `algorithm`
 ([32](32_algorithms.md)) for its comparison of learning methods, `trade_history` for the trade

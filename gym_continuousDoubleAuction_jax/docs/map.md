@@ -18,19 +18,19 @@ build log is the `phase*.md` files, one per phase, each with how it was checked.
 | [05 Observation space](../../docs/05_observation_space.md) | Same layout, `grid` mode ([phase3.md](phase3.md)); the `levels` mode is not ported |
 | [06 Action space](../../docs/06_action_space.md), [07 Reward function](../../docs/07_reward_function.md) | Same ([phase3.md](phase3.md)) |
 | [08 Self-play league](../../docs/08_self_play_league.md) | Same league rules over the JAX modules ([phase5.md](phase5.md), 5d) |
-| [09 Distributed training](../../docs/09_distributed_training.md) | Not applicable: one process, a batch of environments on one device ([phase5.md](phase5.md), 5f; entry 53) |
+| [09 Distributed training](../../deprecated/docs/09_distributed_training.md) | Not applicable: one process, a batch of environments on one device ([phase5.md](phase5.md), 5f; entry 53) |
 | [10 Testing](../../docs/10_testing.md) | [10_testing.md](10_testing.md) |
 | [11 Logging and observability](../../docs/11_logging_and_observability.md) | [11_logging_and_observability.md](11_logging_and_observability.md) |
 | [12](../../docs/12_perspective_rl_researcher.md), [13](../../docs/13_perspective_financial_trader.md), [14](../../docs/14_perspective_ai_engineer.md) perspectives | gym-CDA's apply; the JAX speed is measured in [phase4.md](phase4.md) |
 | [15 Findings](../../docs/15_findings_and_recommendations.md), [29 Fixed issues](../../docs/29_fixed_issues.md) | One register, gym-CDA's; a fix in the JAX port is a changelog entry |
 | [16 Verification log](../../docs/16_verification_log.md), [17 Changelog](../../docs/17_changelog.md) | The changelog has an entry for each phase (history file: not edited) |
 | [18 Configuration](../../docs/18_configuration.md) | [18_configuration.md](18_configuration.md) |
-| [19 Docker](../../docs/19_docker.md), [20 Colab](../../docs/20_colab.md) | Not ported; the package runs wherever JAX does (GPU JAX runs under WSL2) |
+| [19 Docker](../../deprecated/docs/19_docker.md), [20 Colab](../../deprecated/docs/20_colab.md) | Not ported; the package runs wherever JAX does (GPU JAX runs under WSL2) |
 | [23 Probe harness](../../docs/23_probe_harness.md) | Same method ([phase6.md](phase6.md), 6b; entry 55) |
 | [26 Runbook](../../docs/26_runbook.md), [27 Agent skills](../../docs/27_agent_skills.md) | The commands are in [00_getting_started.md](00_getting_started.md); the skills are the repository's |
 | [28 Glossary](../../docs/28_glossary.md) | gym-CDA's, plus: **unit** (the money scale, 10^-8), **seat** (an agent position that a module plays), **slot** (a place in the champion store) |
 | (no gym-CDA counterpart) the research market of `cda_selfplay` | [phase7.md](phase7.md): optional overlays, off by default |
-| [30 Extensions](../../docs/30_extensions.md), [32 Algorithms](../../docs/32_algorithms.md) | Not ported: PPO with the `mlp` only (entries 48, 49, 55) |
+| [30 Extensions](../../deprecated/docs/30_extensions.md), [32 Algorithms](../../deprecated/docs/32_algorithms.md) | Not ported: PPO with the `mlp` only (entries 48, 49, 55) |
 | [31 Exogenous market](../../docs/31_exogenous_market.md) | Same ([phase3.md](phase3.md), 3e) |
 
 ## The structure, file by file

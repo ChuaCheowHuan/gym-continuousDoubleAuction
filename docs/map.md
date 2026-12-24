@@ -77,7 +77,7 @@ mindmap
 | # | Document | What it answers |
 |---|---|---|
 | 8 | [08_self_play_league.md](08_self_play_league.md) | League play: champion snapshotting and its four load-bearing ordering constraints, weighted matchmaking, configuration, monitoring, troubleshooting |
-| 9 | [09_distributed_training.md](09_distributed_training.md) | `num_env_runners` and `num_learners`: what each distributes, worked examples, and what goes stale across a process boundary with the guard and test for each |
+| 9 | [09_distributed_training.md](../deprecated/docs/09_distributed_training.md) | **Deprecated, RLlib only** ([MOVED.md](../deprecated/MOVED.md)). `num_env_runners` and `num_learners`: what each distributes, worked examples, and what goes stale across a process boundary with the guard and test for each |
 | 10 | [10_testing.md](10_testing.md) | Every test file, what each case pins down, CI, and the gaps |
 | 11 | [11_logging_and_observability.md](11_logging_and_observability.md) | What training records, where it goes, the gap between what is computed and what is surfaced, and (§5) what changes with `num_env_runners > 0` |
 
@@ -93,9 +93,9 @@ mindmap
 | 16 | [16_verification_log.md](16_verification_log.md) | Every executed probe and its raw output |
 | 17 | [17_changelog.md](17_changelog.md) | What changed since `original_v1` (2020) and why |
 | 23 | [23_probe_harness.md](23_probe_harness.md) | Scoring an encoder on microstructure targets without the reward, how to read it, why the probe is linear, and the effective rank of a network on a fixed corpus |
-| 30 | [30_extensions.md](30_extensions.md) | The three extension packages (Continual Backprop, DiscoRL, JEPA) and the forks they build on, and the extensions cda_rsi's research loops and training arms enable; what a package declares, how a run enables it, where its pieces are composed, how resumes are guarded, and what stayed here when CBP and JEPA moved out |
+| 30 | [30_extensions.md](../deprecated/docs/30_extensions.md) | **Deprecated, RLlib only** ([MOVED.md](../deprecated/MOVED.md)). The three extension packages (Continual Backprop, DiscoRL, JEPA) and the forks they build on, and the extensions cda_rsi's research loops and training arms enable; what a package declares, how a run enables it, where its pieces are composed, how resumes are guarded, and what stayed here when CBP and JEPA moved out |
 | 31 | [31_exogenous_market.md](31_exogenous_market.md) | The `exogenous` key: a hidden fundamental the position settles at, noise and informed traders, inventory-skewed market makers and a replayed order book, all accounts on the ledger |
-| 32 | [32_algorithms.md](32_algorithms.md) | The `algorithm` key: PPO (default), APPO with its replay buffer, IMPALA and hybrid-action SAC, what each keeps of gym-CDA's mask, MoE term and extension seam, what is refused, and mixing algorithms in one market |
+| 32 | [32_algorithms.md](../deprecated/docs/32_algorithms.md) | **Deprecated, RLlib only** ([MOVED.md](../deprecated/MOVED.md)). The `algorithm` key: PPO (default), APPO with its replay buffer, IMPALA and hybrid-action SAC, what each keeps of gym-CDA's mask, MoE term and extension seam, what is refused, and mixing algorithms in one market |
 | 27 | [27_agent_skills.md](27_agent_skills.md) | Which agent skills this repository would pay for, from the work that was done by hand in the review passes: what each does, its evidence, the scripts it needs, the mistakes it must not repeat, and the order to build them in |
 
 ### Configuration and deployment
@@ -104,8 +104,8 @@ mindmap
 |---|---|---|
 | 26 | [26_runbook.md](26_runbook.md) | The operator's page: every command in order, which command answers which goal, where each output lands, what to watch during a run, and what to do when it goes wrong |
 | 18 | [18_configuration.md](18_configuration.md) | The five `config/` files and what each owns, the loader's rules, precedence between file and flags, the runtime profiles that pick a hardware set, how to add a knob |
-| 19 | [19_docker.md](19_docker.md) | The GPU training image: build and run, what each flag is for, GPU prerequisites, where artefacts land in an ephemeral container, troubleshooting |
-| 20 | [20_colab.md](20_colab.md) | Running the notebook on a free Colab VM: setup, the forced restart, what the free tier gives you, where output goes, resuming after a disconnect |
+| 19 | [19_docker.md](../deprecated/docs/19_docker.md) | **Deprecated, RLlib only** ([MOVED.md](../deprecated/MOVED.md)). The GPU training image: build and run, what each flag is for, GPU prerequisites, where artefacts land in an ephemeral container, troubleshooting |
+| 20 | [20_colab.md](../deprecated/docs/20_colab.md) | **Deprecated, RLlib only** ([MOVED.md](../deprecated/MOVED.md)). Running the notebook on a free Colab VM: setup, the forced restart, what the free tier gives you, where output goes, resuming after a disconnect |
 
 ### Contributing
 
@@ -138,7 +138,7 @@ branch.
 [05](05_observation_space.md) → [07](07_reward_function.md)
 
 **Weighing a representation-learning change (JEPA)**
-[30](30_extensions.md) §9 (install cda-jepa) → cda-jepa's docs/jepa.md (the research note) →
+[30](../deprecated/docs/30_extensions.md) §9 (install cda-jepa) → cda-jepa's docs/jepa.md (the research note) →
 [05](05_observation_space.md) → [18](18_configuration.md) §5.4–5.5
 
 **Comparing encoders**
@@ -146,32 +146,32 @@ branch.
 [18](18_configuration.md) §5.5 (seeds, separate runs, parameter counts)
 
 **Pretraining an encoder before training a policy**
-[30](30_extensions.md) §9 (install cda-jepa) → cda-jepa's docs/pretraining.md →
+[30](../deprecated/docs/30_extensions.md) §9 (install cda-jepa) → cda-jepa's docs/pretraining.md →
 [23](23_probe_harness.md) (measuring what it taught)
 
 **Weighing a plasticity change for long runs (Continual Backprop)**
-[30](30_extensions.md) §8 (install cda-cbp, and what stayed here) → cda-cbp's
+[30](../deprecated/docs/30_extensions.md) §8 (install cda-cbp, and what stayed here) → cda-cbp's
 docs/continual_backprop.md (its note and cadence caveat) →
 [18](18_configuration.md) §5.6 (tuned Adam, kept here) →
 [23](23_probe_harness.md) §10 (the reward-free rank it must be scored on) →
 [29](29_fixed_issues.md) (S1-1, S1-3, which gated the returns comparison)
 
 **Adding a learning method from another package (extensions)**
-[30](30_extensions.md) → [18](18_configuration.md) §5.7 (the config group) →
-[30](30_extensions.md) §8 (Continual Backprop as an extension: `learner_order`, the layout contract)
+[30](../deprecated/docs/30_extensions.md) → [18](18_configuration.md) §5.7 (the config group) →
+[30](../deprecated/docs/30_extensions.md) §8 (Continual Backprop as an extension: `learner_order`, the layout contract)
 
 **Setting up training**
 [26](26_runbook.md) (the commands, in order) → [18](18_configuration.md) (where every value lives) → [08](08_self_play_league.md) →
-[09](09_distributed_training.md) (if raising `num_env_runners` or `num_learners` above their
+[09](../deprecated/docs/09_distributed_training.md) (if raising `num_env_runners` or `num_learners` above their
 `0` defaults) → [11](11_logging_and_observability.md)
 
 **Running it on Colab**
-[20](20_colab.md) → [18](18_configuration.md) §8 (the `gpu` / `cpu` parameter sets
+[20](../deprecated/docs/20_colab.md) → [18](18_configuration.md) §8 (the `gpu` / `cpu` parameter sets
 `CDA_train.ipynb` selects between)
 
 **Running it on a local GPU box**
-[19](19_docker.md) (the training image) → [18](18_configuration.md) §8 →
-[09](09_distributed_training.md) §5
+[19](../deprecated/docs/19_docker.md) (the training image) → [18](18_configuration.md) §8 →
+[09](../deprecated/docs/09_distributed_training.md) §5
 
 **Modifying the engine or accounts**
 [CONTRIBUTING](CONTRIBUTING.md) → [03](03_matching_engine.md) §4 (invariants) → [04](04_accounting.md) →

@@ -8,8 +8,8 @@ The deprecation lands in three pull requests:
 
 | Step | What it moves or changes | Status |
 |---|---|---|
-| 1 | The RLlib package, and the repository-wide tests that lived in its test folder | this change |
-| 2 | The documents and diagrams that describe only the RLlib implementation, into `deprecated/docs/` | to follow |
+| 1 | The RLlib package, and the repository-wide tests that lived in its test folder | done (#540) |
+| 2 | The documents and diagrams that describe only the RLlib implementation, into `deprecated/docs/`, with the RLlib Docker image | this change |
 | 3 | The current documents, rewritten for the JAX implementation | to follow |
 
 ## Why the package is kept, and still importable
@@ -75,6 +75,33 @@ The paths were updated wherever the current text names them: the config files' `
 (`docs/16_verification_log.md`, `docs/17_changelog.md`, `docs/history/`, `docs/research/`)
 keep the old paths. `tools/check_links.py` does not count a link from them into the old
 `gym_continuousDoubleAuction/` as broken.
+
+## Step 2: documents, diagrams and the Docker image
+
+A document moved if it describes something the JAX implementation does not have. The JAX
+package's [documentation map](../gym_continuousDoubleAuction_jax/docs/map.md) marks each of these
+"not applicable" or "not ported". The diagrams are Mermaid blocks inside the documents and moved
+with them. Each moved document has a deprecation note under its title, and its links were
+recomputed for the new folder. Otherwise it is unchanged. [docs/README.md](docs/README.md) indexes them.
+
+| From | To |
+|---|---|
+| `docs/09_distributed_training.md` (1 diagram) | `deprecated/docs/09_distributed_training.md` |
+| `docs/19_docker.md` (1 diagram) | `deprecated/docs/19_docker.md` |
+| `docs/20_colab.md` (1 diagram) | `deprecated/docs/20_colab.md` |
+| `docs/30_extensions.md` (1 diagram) | `deprecated/docs/30_extensions.md` |
+| `docs/32_algorithms.md` | `deprecated/docs/32_algorithms.md` |
+| `docker/ml/` (`dockerfile_ray_torch`, `test_rrlib_torch.ipynb`) | `deprecated/docker/ml/` |
+
+The build command is now `docker build -f deprecated/docker/ml/dockerfile_ray_torch -t cda-ray-torch .`,
+still run from the repository root. `docker/gemini/`, the Gemini CLI image, is not RLlib's and
+stays where it is.
+
+Every link into the moved files was recomputed, in the current documents, the README, both
+documentation maps and the skills. `tools/check_links.py` now also checks `deprecated/*.md` and
+`deprecated/docs/*.md`. It does not report a link from a history file to a moved document.
+`test_docs_coverage.py` reads `deprecated/docs/` too, because the RLlib package's config keys and
+flags are still read and are documented there.
 
 ## Not moved
 

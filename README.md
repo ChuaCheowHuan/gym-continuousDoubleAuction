@@ -9,7 +9,7 @@ fundamental value, traders who do not learn and a replayed order book
 
 The environment is a Gymnasium / Ray RLlib `MultiAgentEnv`. It comes with a league-based
 self-play training pipeline on RLlib 2.57's new API stack: PPO by default, with APPO, IMPALA and a
-hybrid-action SAC on the algorithm menu ([docs/32](docs/32_algorithms.md)).
+hybrid-action SAC on the algorithm menu ([docs/32](deprecated/docs/32_algorithms.md)).
 
 > **Research only.** This repository is not meant for real trading in any form. See the
 > [disclaimer](#disclaimer).
@@ -30,7 +30,7 @@ hybrid-action SAC on the algorithm menu ([docs/32](docs/32_algorithms.md)).
   snapshots, drawn by weighted matchmaking.
 - **Research tooling.** Four selectable observation encoders, a reward-free probe harness,
   evaluation and weight export. Continual Backprop, DiscoRL and the JEPA encoder (with its
-  pretrainer) are separately installed extensions ([docs/30](docs/30_extensions.md)).
+  pretrainer) are separately installed extensions ([docs/30](deprecated/docs/30_extensions.md)).
 - **Reproducible and tested.** Every value lives in `config/*.json`. Runs can be seeded and
   resumed from checkpoints. Over 2,000 tests run in CI.
 
@@ -62,7 +62,7 @@ flowchart BT
 
 Each layer builds on the one below it. One environment step, end to end, is drawn in
 [docs/02_architecture.md](docs/02_architecture.md); the extension packages and the forks they
-build on, in [docs/30_extensions.md](docs/30_extensions.md).
+build on, in [deprecated/docs/30_extensions.md](deprecated/docs/30_extensions.md).
 
 ## Quick start
 
