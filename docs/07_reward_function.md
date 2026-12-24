@@ -410,12 +410,11 @@ During training, monitor each term's contribution to total reward variance. A he
 | Penalties | ~20% |
 | Bonuses | ~10% |
 
-All six terms are logged individually, in `info["reward_terms"]`, as signed contributions that
-sum exactly to the reward. They are also **already reduced**: `reward_term_mean_<term>` and
-`reward_term_var_share_<term>` are emitted per episode, the shares normalised across the six so
-they sum to 1. "The drawdown penalty is now 80% of the signal" is therefore something a run says
-while it is happening, not something recovered afterwards from a file. See
-[11_logging_and_observability.md](11_logging_and_observability.md) §1.2 and §2.4.
+All six terms are recorded individually, in the `Info`'s `reward_terms`, as signed contributions
+that sum exactly to the reward, and the episode record keeps one `reward_term_<term>` column each.
+A JAX run does not reduce them while it trains; the reference package emitted
+`reward_term_mean_<term>` and `reward_term_var_share_<term>` per episode. See
+[11_logging_and_observability.md](11_logging_and_observability.md) §1.1 and §2.
 
 ### 6.5 Make coefficients scale-invariant
 

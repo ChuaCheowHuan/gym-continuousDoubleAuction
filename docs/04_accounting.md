@@ -178,8 +178,8 @@ the `order_rejection_fraction` metric per episode. An agent that is quiet becaus
 and one whose every order is refused for want of cash are distinguishable from the metrics alone.
 
 Dead `modify` and `cancel` actions are counted too. One that names no resting order changes
-nothing, increments `num_unmatched_step`, and is reduced into the `unmatched_action_fraction` metric
-([11](11_logging_and_observability.md) §1.2). Agents see their own resting orders in the own-book
+nothing, increments `num_unmatched_step`, and is counted per episode in `progress.jsonl`
+(`module_stats` `unmatched`, [11](11_logging_and_observability.md) §1.2). Agents see their own resting orders in the own-book
 block, and the miss itself arrives in the next observation as `unmatched_last_step`
 ([05](05_observation_space.md) §1.0.1).
 

@@ -301,8 +301,9 @@ width at exactly one `n_hist`. `ObsLayout.from_obs_space` infers the mode from t
 the process default first.
 
 `set_next_state` clips every emitted vector to these bounds and writes the number of elements it
-clipped to `num_obs_clipped_step`, which reaches `info`, the episode record and the training
-metric `obs_clip_fraction` ([11](11_logging_and_observability.md) §1.2). A bound is a claim about
+clipped to `num_obs_clipped_step`, which reaches the `Info` and the episode record
+([11](11_logging_and_observability.md) §1.1, §1.7; the reference package also reduced it to a training
+metric, `obs_clip_fraction`). A bound is a claim about
 the market; the counter is what makes a wrong claim a counted event rather than a silent
 saturation. Under the shipped bounds it is **0 on every one of the 112,000 agent-steps measured**.
 The first smoke test, with `bid_price` on `[0, 1]`, clipped 192 elements in 50 steps — the older

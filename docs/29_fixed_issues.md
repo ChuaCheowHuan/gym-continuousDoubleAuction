@@ -461,7 +461,7 @@ pid in the format and the level exported to worker processes; a violation raises
 emits `nav_conservation_error` either way. `test_logging_setup.py` fails the build if a `print`
 comes back.
 
-Still open, tracked in [11 §4](11_logging_and_observability.md#4-recommended-additions): only
+Still open, tracked in [11 §4](../deprecated/docs/11_logging_and_observability.md#4-recommended-additions): only
 three custom values reach TensorBoard, and no per-iteration history is written to disk.
 
 ### S2-9 · The JEPA anti-collapse hinge contributes zero gradient **[verified, fixed]**

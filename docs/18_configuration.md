@@ -531,9 +531,9 @@ format), `env_var` (the environment variable the level travels in, `CDA_LOG_LEVE
 process on the first `get_logger` call — including inside Ray's worker processes, which never run
 `main()` and would otherwise come up unconfigured. The pid is in the format on purpose: with
 `num_env_runners > 0` several processes log into one stream. See
-[11 §1.3](11_logging_and_observability.md).
+[11 §1.3](../deprecated/docs/11_logging_and_observability.md).
 
-The last four keys are about many processes writing logs ([11](11_logging_and_observability.md) §5.2.5, §5.2.7, §5.3.4):
+The last four keys are about many processes writing logs ([11](../deprecated/docs/11_logging_and_observability.md) §5.2.5, §5.2.7, §5.3.4):
 `file_keep_head` keeps the first `file_max_bytes` of every run log as `<name>.head`, because rotation
 discards the start of a run first; `file_max_worker_files` keeps only the newest N worker logs in a
 directory (each restarted env runner opens a new set), `0` meaning no pruning; `worker_console_level` is
@@ -770,7 +770,7 @@ interleave two drivers inside one JSON line. The **checkpoint tree stays at
 `iter_*` an *earlier* run wrote, and scoping it per run would make every resumed run start from
 nothing. Pass `--run-id` with a previous run's id to write into that directory again, which is how
 a restored run extends the progress history it left. See
-[11_logging_and_observability.md](11_logging_and_observability.md) §1.11.
+[11_logging_and_observability.md](../deprecated/docs/11_logging_and_observability.md) §1.11.
 
 Sharing that tree is only safe when the runs are not simultaneous: two live runs overwrite each
 other's same-numbered save, and `chkpt_keep` pruning keeps the newest N across both. So `train()`
@@ -784,14 +784,14 @@ live; two runs finding the same stale lock take it one after the other, through 
 **Two log levels, deliberately.** Ray at `INFO` is noise; this package at `INFO` is the per-episode
 NAV table, the per-iteration league statistics and the checkpoint lines — the output a run is meant
 to produce. Set `cda_log_level` to `DEBUG` for the per-step render and account tables, `WARNING`
-for a quiet run. See [11 §1.3](11_logging_and_observability.md).
+for a quiet run. See [11 §1.3](../deprecated/docs/11_logging_and_observability.md).
 
 **`ray_log_encoding` is the third logging knob, and it is not a level.** It is handed to
 `ray.LoggingConfig`, which is the only lever that reaches a *worker's* Ray-side output — the
 env-runner restart notices, and the traceback RLlib swallows when a runner dies. Setting it also
 turns off propagation from this package's logger to the root one, since `LoggingConfig` configures
 root and both handlers would otherwise print every line twice. See
-[11 §1.15](11_logging_and_observability.md).
+[11 §1.15](../deprecated/docs/11_logging_and_observability.md).
 
 **`num_iters` is a target.** A 16-iteration run resumed at iteration 9 does 7 more, so the length
 of a run does not depend on how many times it was interrupted. ([29](29_fixed_issues.md#18-52--num_iters-restarted-at-zero-on-every-resume) has the count it replaced.) The iteration numbers are the algorithm's own — RLlib stores `training_iteration` in the checkpoint —
