@@ -80,3 +80,32 @@ class TestTheCheckerItself:
 
     def test_a_tree_without_the_optional_files_is_fine(self, tmp_path):
         assert _run(self._tree(tmp_path, "ok\n")).returncode == 0
+
+
+class TestAnAnchorTheRewriteMovedToTheReferenceCopy:
+    """A document rewritten for the JAX implementation keeps its RLlib version in deprecated/docs/
+    under the same name (deprecated/MOVED.md). A history file's anchor into a section that is now
+    only in that copy is not a finding (AGENTS.md rule 2); anywhere else it still is."""
+
+    @staticmethod
+    def _tree(tmp_path, source, text):
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "deprecated" / "docs").mkdir(parents=True)
+        (tmp_path / "README.md").write_text("ok\n")
+        (tmp_path / "docs" / "11_x.md").write_text("# New\n")
+        (tmp_path / "deprecated" / "docs" / "11_x.md").write_text("# New\n\n## 5. Old section\n")
+        (tmp_path / "docs" / source).write_text(text)
+        return tmp_path
+
+    def test_from_a_history_file_it_passes(self, tmp_path):
+        root = self._tree(tmp_path, "17_changelog.md", "[x](11_x.md#5-old-section)\n")
+        assert _run(root).returncode == 0
+
+    def test_from_a_current_doc_it_is_reported(self, tmp_path):
+        root = self._tree(tmp_path, "b.md", "[x](11_x.md#5-old-section)\n")
+        out = _run(root)
+        assert out.returncode == 1 and "anchor 11_x.md#5-old-section" in out.stdout
+
+    def test_an_anchor_in_neither_copy_is_reported(self, tmp_path):
+        root = self._tree(tmp_path, "17_changelog.md", "[x](11_x.md#never-was)\n")
+        assert _run(root).returncode == 1
