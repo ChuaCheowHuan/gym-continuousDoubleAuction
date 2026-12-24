@@ -113,7 +113,9 @@ def packaging(area: Area, py: Path, src: Path) -> None:
 # gym-CDA's own code: every package is tested against the gym-CDA beside it, so a change here
 # runs every package, as each package's workflow does.
 GYM_CDA_PATHS = (
-    "gym_continuousDoubleAuction/",
+    "deprecated/gym_continuousDoubleAuction/",
+    "tests/",
+    "conftest.py",
     "config/",
     "setup.py",
     "pyproject.toml",
@@ -157,13 +159,29 @@ AREAS: dict[str, Area] = {
                     ],
                 ),
                 (
-                    "Env + order book unit tests",
-                    ["{py}", "-m", "pytest", "gym_continuousDoubleAuction/test", "-q"],
+                    "Repository checks + deprecated RLlib unit tests",
+                    [
+                        "{py}",
+                        "-m",
+                        "pytest",
+                        "tests",
+                        "deprecated/gym_continuousDoubleAuction/test",
+                        "-q",
+                    ],
                 ),
-                ("Random-agent env smoke run", ["{py}", "gym_continuousDoubleAuction/CDA_rand.py"]),
+                (
+                    "Random-agent env smoke run",
+                    ["{py}", "deprecated/gym_continuousDoubleAuction/CDA_rand.py"],
+                ),
                 (
                     "RLlib integration",
-                    ["{py}", "-m", "pytest", "gym_continuousDoubleAuction/test/integration", "-q"],
+                    [
+                        "{py}",
+                        "-m",
+                        "pytest",
+                        "deprecated/gym_continuousDoubleAuction/test/integration",
+                        "-q",
+                    ],
                 ),
                 ("Packaging: the wheel installs into a clean env", packaging),
             ],

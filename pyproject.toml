@@ -34,7 +34,7 @@ ignore = ["B905"]
 [tool.mypy]
 # The env package is type-checked and `test_types.py` holds it at zero errors. `train/`
 # is not covered yet: it has not been annotated to the same standard (issue #148).
-files = ["gym_continuousDoubleAuction/envs"]
+files = ["deprecated/gym_continuousDoubleAuction/envs"]
 ignore_missing_imports = true
 follow_imports = "silent"
 
@@ -45,17 +45,21 @@ follow_imports = "silent"
 quote-style = "preserve"
 
 [tool.pytest.ini_options]
-testpaths = ["gym_continuousDoubleAuction/test"]
+# `tests/` holds the repository-wide checks (links, lint, formatting, skills, CI shards);
+# the deprecated RLlib package keeps its own unit suite, because the JAX port's parity
+# tests use it as their reference (deprecated/MOVED.md). The JAX suite
+# (`gym_continuousDoubleAuction_jax/test`) is about an hour and is run by name.
+testpaths = ["tests", "deprecated/gym_continuousDoubleAuction/test"]
 # The integration suite builds real RLlib Algorithms and takes minutes; select
-# it explicitly (`pytest gym_continuousDoubleAuction/test/integration`) rather
+# it explicitly (`pytest deprecated/gym_continuousDoubleAuction/test/integration`) rather
 # than by default. Without the ignore, CI's unit step collected it too and the
 # integration step then ran it a second time.
-addopts = "-p no:cacheprovider --ignore=gym_continuousDoubleAuction/test/integration"
+addopts = "-p no:cacheprovider --ignore=deprecated/gym_continuousDoubleAuction/test/integration"
 
 [tool.coverage.run]
-source = ["gym_continuousDoubleAuction"]
+source = ["deprecated/gym_continuousDoubleAuction"]
 omit = [
-    "gym_continuousDoubleAuction/test/*",
+    "deprecated/gym_continuousDoubleAuction/test/*",
 ]
 branch = true
 
@@ -63,7 +67,7 @@ branch = true
 skip_covered = false
 show_missing = false
 precision = 1
-# Measured on the unit suite (`pytest gym_continuousDoubleAuction/test --ignore=.../integration
+# Measured on the unit suite (`pytest deprecated/gym_continuousDoubleAuction/test --ignore=.../integration
 # --cov`): 86.4% line-and-branch. The floor sits two points under it so an ordinary change
 # does not trip it and a real loss of coverage does. The integration suite is not under
 # coverage, so the CLI mains and the RLlib-bound modules are the least covered; raise this
