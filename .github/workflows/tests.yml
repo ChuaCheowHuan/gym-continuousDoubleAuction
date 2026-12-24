@@ -135,17 +135,18 @@ jobs:
           # nothing to bump to. Remove this flag when Pillow ships a fix (docs/10 section 7).
           pip-audit -r requirements-lock.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
 
-      - name: Env + order book unit tests
-        run: python -m pytest gym_continuousDoubleAuction/test -q
+      # tests/ (repository checks) and the deprecated RLlib package's own unit tests
+      # (pyproject.toml testpaths; deprecated/MOVED.md).
+      - name: Repository checks + deprecated RLlib unit tests
+        run: python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q
 
       - name: Random-agent env smoke run
-        run: python gym_continuousDoubleAuction/CDA_rand.py
+        run: python deprecated/gym_continuousDoubleAuction/CDA_rand.py
 
       - name: RLlib integration - build, train, and verify self-play wiring
         # This is the test that would have caught the silently-ignored
         # RandomPolicy and the champion weights never reaching the EnvRunners.
-        run: python -m pytest gym_continuousDoubleAuction/test/integration -q
-
+        run: python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q
 
   # Every job above installs the full requirements.txt from a checkout, so none
   # of them can see what a *user* gets from `pip install`. That is why both
