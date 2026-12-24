@@ -21,6 +21,7 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 # package or a document is removed: a link from them into packages/, or to one of the documents
 # removed with those packages, that no longer exists is not a finding. Nor is a link into
 # `gym_continuousDoubleAuction/`: the RLlib package moved to `deprecated/` (deprecated/MOVED.md).
+# Nor is an anchor into a section that a rewrite for JAX left only in the RLlib copy of its document.
 HISTORY = ("docs/16_verification_log.md", "docs/17_changelog.md")
 REMOVED_DOCS = ("docs/22_jepa_integration.md", "docs/25_continual_backprop.md", "docs/packages.md")
 # The RLlib-only documents moved to deprecated/docs/ (deprecated/MOVED.md, step 2).
@@ -34,6 +35,16 @@ MOVED_DOCS = tuple(
         "32_algorithms",
     )
 )
+
+
+def reference_copy(dest):
+    """The RLlib version of a document in docs/ that was rewritten for the JAX implementation:
+    deprecated/docs/ under the same name (deprecated/MOVED.md). A history file's anchor into a
+    section that is only there now is not a finding."""
+    path = Path(os.path.relpath(dest, ROOT)).as_posix()
+    if not path.startswith("docs/"):
+        return dest
+    return os.path.join(ROOT, "deprecated", path)
 
 
 def slug(heading):
@@ -108,6 +119,9 @@ def main():
                             continue
                         broken.append(f"{rel}:{i} missing {target}")
                     elif frag and dest.endswith(".md") and frag not in anchors(dest):
+                        copy = reference_copy(dest)
+                        if rel in HISTORY and os.path.exists(copy) and frag in anchors(copy):
+                            continue
                         broken.append(f"{rel}:{i} anchor {target}")
     print("\n".join(broken))
     print(f"TOTAL {len(broken)} broken link(s)", file=sys.stderr)
