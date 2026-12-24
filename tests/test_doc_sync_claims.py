@@ -95,14 +95,15 @@ class TestTheReferencePackagesInventory:
     """Since the RLlib implementation was deprecated, docs/10 describes the JAX suite and the
     reference package's file inventory is in deprecated/docs/10_testing.md. Its rows count."""
 
-    SPLIT = {"10_testing.md": "| `integration/test_b.py` | 2 | something |\n"}
+    ROW = "| `integration/test_b.py` | 2 | something |\n"
 
     def test_a_row_there_covers_its_file(self, tmp_path):
-        out = _run(tmp_path, inventory="| `test_a.py` | 7 | x |\n", deprecated=self.SPLIT)
+        split = {"10_testing.md": self.ROW}
+        out = _run(tmp_path, inventory="| `test_a.py` | 7 | x |\n", deprecated=split)
         assert out.strip() == ""
 
     def test_a_wrong_count_there_is_reported(self, tmp_path):
-        split = {"10_testing.md": self.SPLIT["10_testing.md"].replace("| 2 |", "| 4 |")}
+        split = {"10_testing.md": self.ROW.replace("| 2 |", "| 4 |")}
         out = _run(tmp_path, inventory="| `test_a.py` | 7 | x |\n", deprecated=split)
         assert "test_b.py 4 -> 2" in out
 
