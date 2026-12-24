@@ -57,13 +57,15 @@ reference package wrote as an early return computes both branches.
 
 ## 5.3 Dependency management
 
-The install is `pip install -e ".[jax,dev,plot]"` with `requirements.txt` and the lock file; the
-`jax` extra is `jax==0.12.1` and `optax==0.2.9`, the versions the CI workflow installs. gym-CDA
-imports nothing of the deprecated package at run time: it has its own
-[`config_loader`](../gym_continuousDoubleAuction_jax/config_loader.py) and its own copies of the
-episode charts (2026-12-24, [17 §222](17_changelog.md)). Ray and torch are still installed, because
-the distribution's `install_requires` is the reference package's and gym-CDA's tests import the
-reference implementation ([MOVED.md](../deprecated/MOVED.md)).
+gym-CDA's wheel requires numpy, `jax==0.12.1` and `optax==0.2.9`, the versions the CI workflow
+installs, and nothing else (2026-12-25, [17 §224](17_changelog.md)). That list is what
+`gym_continuousDoubleAuction_jax` imports at module level outside its tests; the charts and the
+episode record are the `plot` and `parquet` extras. gym-CDA imports nothing of the deprecated package
+at run time: it has its own [`config_loader`](../gym_continuousDoubleAuction_jax/config_loader.py)
+and its own copies of the episode charts ([17 §222](17_changelog.md)). The deprecated package's stack
+(Ray, torch, gymnasium) is the `rllib` extra. The development install is
+`pip install -e ".[rllib,dev,plot]"` with `requirements.txt` and the lock file, because gym-CDA's
+tests import the reference implementation ([MOVED.md](../deprecated/MOVED.md)).
 
 ### What is done well
 
@@ -73,15 +75,16 @@ reference implementation ([MOVED.md](../deprecated/MOVED.md)).
   `tools/`, and ruff is pinned once.
 - **The wheel is tested as a user gets it**: the `packaging` job installs it into a clean venv and
   steps an env from a directory with no checkout.
+- **gym-CDA installs without the RL stack**: a clean venv with the wheel and no extras has numpy,
+  jax, optax and their dependencies, runs `CDA_rand` and imports the trainer, and has no Ray, torch
+  or gymnasium.
 
 ### What is open
 
-- **The wheel's base requirements are the reference package's.** `setup.py` packages both
-  `gym_continuousDoubleAuction_jax` and `deprecated/gym_continuousDoubleAuction`, so a gym-CDA user
-  installs Ray and torch it does not import. Splitting the distribution, or removing the reference,
-  ends that.
-- **The `packaging` job does not yet step a gym-CDA env from the installed wheel**; it checks the
-  reference package's.
+- **The wheel still carries the reference package**, `deprecated/gym_continuousDoubleAuction`,
+  which without the `rllib` extra cannot be imported. Removing the reference ends that.
+- **The `packaging` job's change to step a gym-CDA env from the wheel without extras** is written
+  but not yet applied to `.github/workflows/tests.yml`, which only Huan can push.
 - **The loader exists twice** (gym-CDA's and the reference's) until the reference is removed;
   `test_runtime_independence.py` checks that both find the same directory and read the same values.
 
@@ -219,11 +222,12 @@ Low risk overall (a self-contained simulator):
 
 Every reference feature now has a JAX counterpart: gym-CDA no longer imports the deprecated package
 at run time ([17 §222](17_changelog.md)), and the `levels` observation mode is ported
-([17 §223](17_changelog.md)). The reference package's removal now waits only on the parity tests
-that use it.
+([17 §223](17_changelog.md)), and the wheel requires only numpy, jax and optax, with Ray, torch and
+gymnasium behind the `rllib` extra ([17 §224](17_changelog.md)). The reference package's removal now
+waits only on the parity tests that use it.
 
-1. **Give the wheel gym-CDA's own requirements**, without Ray and torch, and step a gym-CDA env from
-   it in the `packaging` job.
+1. **Step a gym-CDA env from the wheel, without extras, in the `packaging` job**: the workflow change
+   is written ([17 §224](17_changelog.md)) and waits to be applied.
 2. **A container for GPU runs**, replacing the RLlib image.
 3. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
 

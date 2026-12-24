@@ -6212,3 +6212,30 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Docs.** Register entry 30 closed and 55 no longer says `grid` only; 05, 06, 10, 14 (agenda), 23, 28, AGENTS.md and the
   package map.
 - **Counts.** The JAX suite goes from 961 to 969.
+
+## 224. Installing gym-CDA no longer pulls in Ray and torch (2026-12-25)
+
+- **Why.** Issue #550 (stage 3 of the RLlib removal, #547): since §222 the wheel carried `gym_continuousDoubleAuction_jax`,
+  but its `install_requires` were still the deprecated RLlib package's, so `pip install` of gym-CDA installed Ray, torch and
+  gymnasium, which gym-CDA does not import. It was the first item of [14](14_perspective_ai_engineer.md) §5.11.
+- **What changed.** `setup.py`'s `install_requires` is gym-CDA's own: numpy, `jax==0.12.1` and `optax==0.2.9`, what
+  `gym_continuousDoubleAuction_jax` imports at module level outside `test/`, `bench/` and `visualize/`. The charts are the
+  `plot` extra (matplotlib and scipy as before, plus pandas and pyarrow, which `visualize/episode_data.py` reads Parquet with),
+  and the per-step episode record is the new `parquet` extra (pyarrow, imported only when a file is written or read). The
+  deprecated package's whole stack (ray[rllib], gymnasium, pandas, sortedcontainers, pyarrow, tabulate, torch, tensorboardX)
+  is the `rllib` extra. The `jax` extra is kept, empty, so `pip install -e ".[jax]"` still works. `requirements.txt` gains
+  jax and optax, and `requirements-lock.txt` gains jax, jaxlib, ml_dtypes, opt_einsum and optax at the versions they resolve
+  to, so the lockfile audit covers them. The repository's own installs are unchanged in effect: the `test` job,
+  `tools/local_ci.py` and `tools/dev_env.py` install `requirements.txt` or the lock, which carry the reference's stack.
+- **Workflow (not yet applied).** The `selfplay` and `jax-port` jobs install `pip install -e .` without `requirements.txt`, so
+  they need the `rllib` extra now, and the `packaging` job installs the wheel without extras, steps gym-CDA's env with
+  `python -m gym_continuousDoubleAuction_jax.CDA_rand` from a directory with no checkout and fails if `pip show` finds ray,
+  torch or gymnasium, then checks the reference from the wheel with `[rllib]`. The change is in the PR description, for Huan to
+  apply, because the agent's token cannot push `.github/workflows/`.
+- **Checked.** In a clean Python 3.12 venv (WSL2 Ubuntu), the wheel with no extras installs numpy, jax, jaxlib, ml_dtypes,
+  opt_einsum, optax, scipy and absl-py; `pip show ray torch gymnasium` finds none; `CDA_rand --steps 50 --envs 8` completes and
+  the trainer imports with none of the three loaded. The same wheel with `[rllib]` and the CPU torch wheel steps the
+  reference env. No pytest test is added: the regression check is the `packaging` job.
+- **Docs.** [00](00_getting_started.md) §0.3, [14](14_perspective_ai_engineer.md) §5.3 and §5.11,
+  [26](26_runbook.md) §26.1.
+- **Counts.** Unchanged.
