@@ -416,3 +416,90 @@ def test_a_promoted_champion_plays_in_the_rollout_through_the_trainer():
         )
     ]
     assert max(moved) > 0
+
+
+# --- the head-to-head gate, the payoff matrix and Elo (issue #509, JAX only) -----------------------
+
+_GATE_CFG = dict(SETTINGS[0], std_dev_multiplier=0.0, min_iterations_between_champions=0)
+
+
+def _gate_league(gate):
+    league, store = jl.League(2, 2, **_GATE_CFG), Store(3)
+    returns = {"policy_0": 5.0, "policy_1": 1.0, "policy_2": 0.0, "policy_3": 0.0}
+    out = league.assess(store, lambda m: {"w": jnp.ones(3)}, returns, {}, 1, gate=gate)
+    return league, out
+
+
+def test_a_candidate_the_gate_refuses_is_not_promoted_and_one_it_passes_is():
+    asked = []
+
+    def refuse(candidate):
+        asked.append(candidate)
+        return False, {"candidate": -0.1, "champions": 0.2}
+
+    league, out = _gate_league(refuse)
+    assert asked == ["policy_0"] and out.promoted == 0 and league.champion_count == 0
+    assert out.state["refused_head_to_head"] == 1
+    assert out.state["gate"] == {"candidate": -0.1, "champions": 0.2}
+    league, out = _gate_league(lambda c: (True, {"reason": "no champions"}))
+    assert out.promoted == 1 and out.state["refused_head_to_head"] == 0
+    # without a gate the state is gym-CDA's (the parity tests above compare it key for key)
+    _, out = _gate_league(None)
+    assert out.promoted == 1 and "refused_head_to_head" not in out.state
+
+
+def test_elo_orders_a_clear_ranking_and_keeps_the_total():
+    from gym_continuousDoubleAuction_jax.train.callbk import league_eval as le
+
+    ids = ["a", "b", "c"]
+    payoff = {"a": {"b": 0.3, "c": 0.4}, "b": {"a": -0.3, "c": 0.1}, "c": {"a": -0.4, "b": -0.1}}
+    r = le.elo(payoff, ids, k=32.0, start=1500.0)
+    assert r["a"] > r["b"] > r["c"] and abs(sum(r.values()) - 3 * 1500.0) < 1e-9
+    even = le.elo({"a": {"b": 0.0}, "b": {"a": 0.0}}, ["a", "b"], k=32.0, start=1500.0)
+    assert even == {"a": 1500.0, "b": 1500.0}
+
+
+@pytest.fixture(scope="module")
+def evaluation():
+    from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv,
+    )
+    from gym_continuousDoubleAuction_jax.train.callbk import league_eval as le
+    from gym_continuousDoubleAuction_jax.train.model import model_handler as mh
+
+    env = continuousDoubleAuctionEnv({"num_of_agents": 4, "init_cash": 20000, "max_step": 12})
+    mcfg = mh.model_config(env.obs_dim, fcnet_hiddens=[16, 16])
+    sets = [mh.init(mcfg, jax.random.PRNGKey(i)) for i in range(4)]
+    stack = jax.tree_util.tree_map(
+        lambda *x: jnp.stack(x), *sets
+    )  # 2 trainable, then 2 champion slots
+    return le.Evaluator(env, mcfg), stack
+
+
+def test_fixed_seat_episodes_conserve_money_and_are_seeded(evaluation):
+    ev, stack = evaluation
+    rows = np.array([[0, 2, 3, 2], [1, 3, 2, rollout.RANDOM]])
+    nav = ev.play(stack, rows, jax.random.PRNGKey(5))
+    assert nav.shape == (2, 4) and np.abs(nav.sum(axis=1)).max() < 1e-9  # no fees: NAV is conserved
+    assert np.array_equal(nav, ev.play(stack, rows, jax.random.PRNGKey(5)))
+
+
+def test_the_gate_passes_by_its_margin_and_with_no_champions(evaluation):
+    from gym_continuousDoubleAuction_jax.train.callbk import league_eval as le
+
+    ev, stack = evaluation
+    key = jax.random.PRNGKey(7)
+    passed, detail = le.gate(ev, stack, 0, [], key, episodes=2, margin=0.0)
+    assert passed and detail == {"reason": "no champions"}
+    passed, detail = le.gate(ev, stack, 0, [2, 3], key, episodes=2, margin=float("inf"))
+    assert not passed and set(detail) >= {"candidate", "champions", "margin", "episodes"}
+    assert le.gate(ev, stack, 0, [2, 3], key, episodes=2, margin=-float("inf"))[0]
+
+
+def test_the_payoff_matrix_covers_every_pair_of_champions(evaluation):
+    from gym_continuousDoubleAuction_jax.train.callbk import league_eval as le
+
+    ev, stack = evaluation
+    m = le.payoff(ev, stack, [2, 3], ["policy_4", "policy_5"], jax.random.PRNGKey(9), episodes=2)
+    assert set(m) == {"policy_4", "policy_5"} and set(m["policy_4"]) == {"policy_5"}
+    assert abs(m["policy_4"]["policy_5"] + m["policy_5"]["policy_4"]) < 1e-9  # two players, no fees

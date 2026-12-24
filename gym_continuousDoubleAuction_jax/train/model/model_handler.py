@@ -50,9 +50,12 @@ def model_config(
     vf_share_layers=None,
     sizes=None,
     kind="gym",
+    size_dist=None,
+    size_map=None,
 ):
     """The network's shape from `train_config.json` -> `ppo` (what gym-CDA's `default_model_config`
-    reads), any of which an argument overrides."""
+    reads) and the size head from `tunable_constants.json` -> `jax_policy`, any of which an argument
+    overrides (`size_dist="gaussian"` is RLlib's head, for a comparison with an RLlib module)."""
     ppo = config_loader.group("train_config.json", "ppo")
     hiddens = tuple(
         int(h) for h in (ppo["fcnet_hiddens"] if fcnet_hiddens is None else fcnet_hiddens)
@@ -66,7 +69,18 @@ def model_config(
             f"the {kind!r} action has no default head sizes; pass sizes (the env's `action_heads`)"
         )
     sizes = layout_version.action_head_sizes() if sizes is None else sizes
-    return ModelConfig(int(obs_dim), ad.heads_from_sizes(sizes, kind), hiddens, act, share)
+    policy = config_loader.constants("jax_policy")
+    size = dict(
+        size_dist=str(policy["size_distribution"] if size_dist is None else size_dist),
+        size_map=str(policy["size_mapping"] if size_map is None else size_map),
+        size_eps=float(policy["size_eps"]),
+    )
+    if size["size_dist"] not in ("gaussian", "beta") or size["size_map"] not in ("log", "linear"):
+        raise ValueError(
+            f"jax_policy: size_distribution gaussian|beta, size_mapping log|linear; got {size}"
+        )
+    heads = ad.heads_from_sizes(sizes, kind, **({} if kind != "gym" else size))
+    return ModelConfig(int(obs_dim), heads, hiddens, act, share)
 
 
 def _linear(key, n_in, n_out):

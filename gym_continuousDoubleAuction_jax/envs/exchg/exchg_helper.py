@@ -662,6 +662,14 @@ def step_core(
         jax.lax.fori_loop(0, n_a, per_agent, init)
     )
     info = info._replace(num_obs_clipped_step=jnp.zeros(n_t, _I).at[:n_a].set(clipped))
+    # what the step dropped for lack of room (issue #521): the book's and the tape's counters run
+    # over the episode, the queue is the step's own
+    tape_before, tape_after = getattr(state.tape, "dropped", 0), getattr(tape, "dropped", 0)
+    info = info._replace(
+        book_overflow_step=(book.overflow - state.book.overflow).astype(_I),
+        batch_dropped_step=jnp.asarray(batch.dropped, _I),
+        tape_dropped_step=jnp.asarray(tape_after - tape_before, _I),
+    )
     all_done = dh.set_all_done(term, done[:n_a], live0, t_step, state.horizon)
     new = EnvState(
         book, accs, liq, done, obs_state, exo_state, tape, last_price, t_step + 1, state.horizon,
@@ -673,7 +681,7 @@ def step_core(
     elif cfg.research.enabled:
         fundamental = res.value.value.astype(_F)
     out = StepOut(
-        obs_out, rew.reward, live0, term, all_done.all_terminated, all_done.all_truncated,
+        obs_out, rew.reward, live0, all_done.terminated, all_done.all_terminated, all_done.all_truncated,
         all_done.agents, info, fundamental, clipped,
     )  # fmt: skip
     return new, out

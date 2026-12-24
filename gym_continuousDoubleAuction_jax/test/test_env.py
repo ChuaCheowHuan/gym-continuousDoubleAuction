@@ -119,7 +119,9 @@ def test_an_episode_ends_at_the_horizon_as_gym_cdas_does_and_auto_reset_starts_a
             done_at = steps
             break
     assert done_at == gym_steps == 6
-    assert bool(out.all_truncated)
+    # the horizon is a termination of every agent still in the episode, not a truncation (#506)
+    assert bool(out.all_terminated) and not bool(out.all_truncated)
+    assert np.asarray(out.terminated)[np.asarray(out.reported)].all()
     # the step's own last observation is kept; the state and obs returned are a fresh episode's
     assert not np.array_equal(np.asarray(out.terminal_obs), np.asarray(out.obs))
     assert int(state.t_step) == 0 and int(before.t_step) == 5

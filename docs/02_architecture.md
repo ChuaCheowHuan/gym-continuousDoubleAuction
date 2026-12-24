@@ -63,8 +63,8 @@ The observation is `n_hist` 4 × a 48-float grid snapshot + a 41-float private b
 ([05](05_observation_space.md) §1): every agent sees the same book and its own account. The arrival
 order is reshuffled every step. Accounts are marked at the mid of a two-sided book, else the last
 trade, and any account below maintenance margin is liquidated before the reward is computed. A
-bankrupt agent is terminated on its own; the episode terminates only when every agent is bankrupt
-and truncates at its horizon. The callback checks that total NAV plus fees equals total initial
+bankrupt agent is terminated on its own; the episode terminates when every agent is bankrupt
+or at its horizon, which terminates every agent still in it (#506). The callback checks that total NAV plus fees equals total initial
 cash at every episode end.
 
 Full detail: §2.5 for the step lifecycle, §2.9 for the same picture with the distributed boundaries
@@ -164,7 +164,7 @@ gym_continuousDoubleAuction/
 │   │   ├── shared_state.py                what State_Helper and Action_Helper share, declared
 │   │   ├── venue.py                       the protocol the components are given
 │   │   ├── reward_helper.py               RewardModel: the reward function
-│   │   ├── done_helper.py                 EpisodeStatus: termination / truncation
+│   │   ├── done_helper.py                 EpisodeStatus: bankruptcy and the horizon
 │   │   ├── info_helper.py                 InfoBuilder: per-agent info dict
 │   │   └── liquidation_helper.py          LiquidationEngine: margin breach, forced close, ADL
 │   ├── layout_version.py                observation + action layout versions, stamped beside checkpoints

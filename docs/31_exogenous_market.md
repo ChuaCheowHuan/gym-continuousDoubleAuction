@@ -126,6 +126,10 @@ rest is laid over from the default, and a key the default lacks raises by its do
 "terminal_valuation": "settlement"
 ```
 
+The JAX trainer has a named market that turns this on: `--market-preset realistic` (group `jax_market_presets` in
+[`tunable_constants.json`](../config/tunable_constants.json); [18](18_configuration.md)) opens at 1,000-2,000 and
+settles at the fundamental. It is not the default.
+
 Every bound is checked at construction (`exogenous.validate`), naming the key. Values in ticks
 are multiples of `tick_size`, so the same settings mean the same thing on any price grid.
 

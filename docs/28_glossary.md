@@ -46,7 +46,7 @@ is given in `code`.
 | Term | Meaning here | Owner |
 |---|---|---|
 | **Agent, trader** | One participant. `agent_<i>` is the RL name; `Trader` the object holding its account | [02](02_architecture.md) |
-| **Step, episode, horizon** | One step: every agent acts once and the book clears. An episode is truncated at `max_step`, or at a horizon drawn per episode when `episode_length_mode` is `random` | [02](02_architecture.md) §2.5 |
+| **Step, episode, horizon** | One step: every agent acts once and the book clears. An episode ends at `max_step` (a termination of every agent still in it), or at a horizon drawn per episode when `episode_length_mode` is `random` | [02](02_architecture.md) §2.5 |
 | **Observation** | 233 floats in `grid` mode, 305 in `levels` mode: four stacked book snapshots plus the agent's 41-float private block | [05](05_observation_space.md) |
 | **Grid / levels mode** | `book_mode`. Grid: book sizes on a fixed window of tick offsets around the reference price. Levels: the top levels' prices and sizes | [05](05_observation_space.md) |
 | **Reference price** | The mid snapped to the tick: the origin of the grid, and the price the action's price codes are counted from | [05](05_observation_space.md), [06](06_action_space.md) |

@@ -4,7 +4,7 @@ How the JAX package is shown to behave like gym-CDA, and what is in the suite. T
 ([parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) section 4); each phase's document says what it checked and how.
 
 ```bash
-python -m pytest gym_continuousDoubleAuction_jax/test -q      # 893 tests, about 30 minutes on CPU
+python -m pytest gym_continuousDoubleAuction_jax/test -q      # 915 tests, about 30 minutes on CPU
 python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 ```
 
@@ -25,7 +25,7 @@ python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 A test that needs a second implementation says so by importing gym-CDA's module, so the package's CI job installs gym-CDA. Tests
 that need pyarrow or matplotlib use `importorskip` or the job installs the extra (`.[plot]`).
 
-## The inventory (893 tests)
+## The inventory (915 tests)
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
@@ -39,16 +39,16 @@ that need pyarrow or matplotlib use `importorskip` or the job installs the extra
 | `test_state_helper.py` | 14 | the observation: public, private, tape, bounds |
 | `test_reward_and_done.py`, `test_terminal_value.py` | 9, 18 | reward, bankruptcy, terminal valuation |
 | `test_liquidation_helper.py` | 15 | margin, book close-out, ADL, gradual mode |
-| `test_info_helper.py`, `test_exogenous.py` | 3, 14 | the info record, the background market |
+| `test_info_helper.py`, `test_exogenous.py` | 4, 14 | the info record (a full book side's visible rejection), the background market |
 | `test_exchg_helper.py`, `test_batch_flow.py` | 7, 14 | the step, whole episodes against gym-CDA |
 | `test_env.py` | 11 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp |
-| `test_policy.py` | 8 | the network, the action distribution and mask against an RLlib module |
+| `test_policy.py` | 12 | the network, the action distribution and mask against an RLlib module; the Beta size head against scipy, the log mapping, the size-distribution guard |
 | `test_ppo.py` | 8 | GAE, the loss, the gradients and Adam steps against RLlib's learner |
-| `test_rollout.py` | 15 | collection, per-episode GAE, the minibatch stream |
-| `test_league.py` | 14 | promotion, eviction, the sidecar, the opponent pool |
+| `test_rollout.py` | 16 | collection, per-episode GAE, the minibatch stream, the horizon as a true end |
+| `test_league.py` | 19 | promotion, eviction, the sidecar, the opponent pool; the head-to-head gate, fixed-seat evaluation, the payoff matrix and Elo |
 | `test_checkpoint.py` | 7 | saves, retention, restore checks, the layout stamp |
 | `test_episode_record.py` | 7 | the recorder against gym-CDA's Parquet output |
-| `test_run_driver.py` | 17 | statistics, the NAV audit, the run loop, restore, evaluation, the CLI |
+| `test_run_driver.py` | 28 | statistics, the NAV audit and the capacity guard, the run loop, restore, evaluation, the CLI, the market presets, the staggered start, the league's gate and measures |
 | `test_visualize.py` | 5 | every chart from a JAX run's own files |
 | `test_probe.py` | 8 | the probe against gym-CDA's |
 | `test_instruments.py` | 9 | the research instruments that read arrays (7g-i): stylized facts and their bands, ridge probes, lean-move and position gap, plasticity monitors and alarms, the census pass and attribution alarms, against `cda_selfplay.instruments` on recorded inputs (`golden/instruments.json`), and by hand |
@@ -63,8 +63,11 @@ total above and the README's phase list move together ([AGENTS.md](../../AGENTS.
 ## CI
 
 The `jax-port` job of `.github/workflows/tests.yml` installs gym-CDA with CPU torch, the `plot` extra, CPU JAX and optax, and runs the suite with `JAX_PLATFORMS=cpu`. The suite
-is about half an hour on one CPU (the research layer's tests alone about 15 minutes), and the job once ran 57 minutes against its 60-minute limit, so it runs in **three shards**, one
-matrix job each (time limit 60 minutes each): `research` (`test_research_*.py`), `train` (the training stack's files, listed in `tools/jax_test_shards.py`) and `core` (every other
-file, by construction, so a new test file cannot be left out). `test_jax_shards.py` (in gym-CDA's suite) checks that the shards partition the files and that the workflow's matrix is
-the shards. To run one locally: `python -m pytest $(python tools/jax_test_shards.py research) -q`. No test needs a GPU; GPU speed is measured by `bench/` on the author's PC and
+is about 78 minutes on one CPU and the job once ran 57 minutes against its 60-minute limit, so it runs in **four shards**, one matrix job each
+(time limit 60 minutes each), split by measured time (issue #526): `core` (every file not listed below, by construction, so a new test file
+cannot be left out; 15.7 minutes on one CPU), `train` (the training stack's files, `TRAIN` in `tools/jax_test_shards.py`; 19.2), `research`
+(the `test_research_*.py` files not in `RUNNERS`; 20.3) and `runners` (the K1 and Stage 2 runners, the told-value market, the instruments
+and three of the research layer's slower files, `RUNNERS`; 22.4). With three shards `core` held the runners by their names alone and
+took 29.5 minutes, beside `research`'s 29.0. `test_jax_shards.py` (in gym-CDA's suite) checks that the shards partition the files and that
+the workflow's matrix is the shards. To run one locally: `python -m pytest $(python tools/jax_test_shards.py research) -q`. No test needs a GPU; GPU speed is measured by `bench/` on the author's PC and
 reported in [phase4.md](phase4.md).

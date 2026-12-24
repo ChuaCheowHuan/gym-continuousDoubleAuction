@@ -53,6 +53,10 @@ class Info(NamedTuple):
     best_bid: jax.Array
     best_ask: jax.Array
     spread: jax.Array
+    # what this step dropped for lack of room (issue #521; scalars, 0 unless a buffer was full)
+    book_overflow_step: jax.Array  # limit remainders that found no free slot on their side
+    batch_dropped_step: jax.Array  # orders the batch-clearing queue had no room for
+    tape_dropped_step: jax.Array  # trades past the tape's capacity, missing from the trade flow
 
 
 def set_info(
@@ -121,4 +125,7 @@ def set_info(
         best_bid=best_bid,
         best_ask=best_ask,
         spread=jnp.where(has_bid & has_ask, best_ask - best_bid, nan),
+        book_overflow_step=jnp.int32(0),
+        batch_dropped_step=jnp.int32(0),
+        tape_dropped_step=jnp.int32(0),
     )

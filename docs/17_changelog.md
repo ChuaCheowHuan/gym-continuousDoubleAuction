@@ -5903,3 +5903,150 @@ trading, and the observation carried order flow only as per-frame sums.
 
 - `train/stage2.py`: the frozen plan and curriculum (group `jax_stage2`), the Stage 2 market of each phase, one shared network in every learning seat on the Phase 5 rollout and update, resumable seeds (npz and JSON checkpoints), the evaluation (greedy, random share zero), the strict census cells, `final_measures`, the random baseline, `judge`, and a command line.
 - Checked against recorded `cda_selfplay` episodes (the strict cells, target metrics, presence and the whole of `final_eval`) and a fixture of judged results; the schedule and the checkpoints with the training stubbed; one small seed through the real trainer. The evaluation's first version read the auto-reset state of a finished episode: a test of the episode's length caught it. Divergence register entry 67. Whether the population passes Stage 2 is a GPU run.
+
+## 207. The JAX trainer's market presets: a realistic market beside the closed one (2026-12-23)
+
+- `config/tunable_constants.json` `jax_market_presets`: named markets for the JAX trainer, merged key by key over
+  `train_config.json`'s `environment` group before a run's `env_overrides`, never naming a layout key.
+  `closed` (empty) is today's market and stays the default, because `config/` is shared with gym-CDA and the parity
+  tests. `realistic` is the market decided on #514: opening prices 1,000-2,000 at tick 1, the background market on
+  with settlement at the fundamental, every cash 20x. Selected by `RunConfig.market_preset` or `--market-preset`.
+- The decision also named `mkt_max_size`, `position_scale` and `k_rows` for rescaling. They are layout keys, which the
+  JAX exchange reads from `env_defaults.json` only (register entry 53), so the preset scales cash with the price
+  instead: an order of a given size is about the same share of an account as before, and the layout is unchanged.
+- Measured over 32 environments x 512 steps of random play, closed then realistic: one tick 1.15% then 0.072% of the
+  mid (median); the book two-sided on 91.6% then 98.4% of steps; median spread 4 then 3 ticks; median move per step
+  1.80% then 0.12%; prices ending 0.48-6.2x then 0.99-1.05x their opening; no book overflow, dropped print,
+  liquidation or bankruptcy in either.
+- Five tests in `test_run_driver.py` (JAX suite 893 to 898), all failing on the previous source. Training on the
+  preset is a GPU run. Issue #515 (parent #513); docs/15 S3-4 stays open, for the default market.
+
+## 208. The episode horizon is a termination, in gym-CDA and the JAX port (2026-12-23)
+
+- **What was wrong.** The horizon was reported as a truncation (`truncateds["__all__"]`, the JAX `all_truncated`). The last step of every
+  episode then bootstrapped from the value of an observation no agent ever acts on: the terminal valuation is taken on that step and
+  nothing follows it. Measured on the JAX port (#504): the last step's value target was 0.01742 where the true end gives −1.96e-5.
+- **What changed (#505 option A, #506).** On the horizon's last step `EpisodeStatus.set_all_done` and the JAX `set_all_done` terminate every
+  agent still in the episode and set `__all__` terminated; the env truncates nothing (the JAX `all_truncated` is always false, kept for its
+  shape). Both change together, so the parity tests compare the per-agent flags as before. RLlib and the JAX trainer still truncate where
+  their own sampling stops.
+- **Evaluation.** Both `train/evaluate.py` files reported any termination as bankrupt. They now count one only when the agent's NAV reached
+  zero, the env's own rule; otherwise every agent would read as bankrupt at the horizon.
+- **Tests.** New: gym-CDA's last step (fixed and random horizons, an agent out earlier), the horizon not a bankruptcy in evaluation, the JAX
+  rollout's last-step target equal to the reward; the JAX parity check of `set_all_done` compares the per-agent flags. Tests that asserted a
+  truncation at the horizon now assert a termination. Unit suite 2,222 to 2,227 (with the `test_ci_configuration.py` row corrected to 13);
+  JAX suite 898 to 899.
+- **K1 and Stage 2.** Their runners train on the same flags, and `cda_selfplay`, their parity target, already ends an episode
+  without a bootstrap (`(1 - done)` in its GAE). Until this change the JAX runners bootstrapped there; they now match it.
+- **Found by the parity tests.** The first version still passed the newly bankrupt flags to the step's output, so the per-agent flag
+  stayed false at the horizon; `test_exchg_helper`'s step-by-step comparison with gym-CDA caught it.
+- **Not comparable.** Checkpoints and results trained before this change learned a different last-step target. The effect on training is a
+  GPU run.
+
+## 209. The JAX trainer staggers its environments at the start (2026-12-23)
+
+- **What was wrong (#501).** The run driver reset all `num_envs` environments together. With a fixed horizon they ended their episodes on
+  the same iteration, every `num_envs / num_episodes_per_iter` iterations: 16 at the defaults. `League.assess` had results on one
+  iteration in 16, and each update saw one stretch of an episode (openings, then middles, then ends).
+- **What changed (#502 option A, #503).** `trainer.stagger` sets each environment's step clock to a random point of `[0, its horizon)`.
+  The run driver's `build` applies it when `jax_train.stagger_start` is on (the default). Both a fresh run and a restore go through
+  `build`, and environment states are not checkpointed, so a restore is staggered too.
+- **A clock, not played steps.** The decision described a burn-in of played steps. Advancing the clock ends the first episode at the same
+  point without playing, trading or valuing anything. So there is nothing to keep out of training or the NAV audit, no compute is spent,
+  and the first episode doesn't start from positions random play built up. The first observation's `time_left` still reads the start;
+  it is right from the next step.
+- **Partial first episodes are not counted.** The episode tally (`callbk/activity.py`) carries `whole`, which says whether it has seen
+  each environment's episode from its start. A staggered environment's first, shorter episode is left out of the league's statistics.
+  So the first assessment comes one episode length into the run, as before, and from then on every iteration has one. A restore's first
+  episodes, which used to be counted from mid-episode, are left out too.
+- **Measured.** In `test_run_driver` (16-step episodes, 8 environments, 8 steps of each per iteration), the league is assessed on
+  iterations 2, 4, 6 and 8 in lockstep and on every iteration from the third on when staggered.
+- K1 and Stage 2 build their own states and are not staggered: `cda_selfplay`, their parity target, runs in lockstep. Register entry 50
+  is extended. Three tests in `test_run_driver.py` (JAX suite 899 to 902), all failing on the previous source. The effect on learning is
+  a GPU run.
+
+## 210. The JAX exchange reports what its fixed-size buffers drop (2026-12-23)
+
+- **What was wrong (#519).** A side of the JAX book (`jax_exchange.book_capacity`, 64), the batch queue and the tape (512 trades a step)
+  are fixed-size where gym-CDA's are unbounded, and each silently discarded what did not fit; nothing read their counters. A limit
+  remainder that found its side full vanished. It counted as placed (so it paid the order penalty), not as rejected, and nothing was
+  escrowed, while worse-priced orders kept resting. Register entries 44 and 47 say results equal gym-CDA's only while the counters stay
+  0, and no run reported them.
+- **What changed (#520, A and B; #521).**
+  - Each step's `Info` carries `book_overflow_step`, `batch_dropped_step` and `tape_dropped_step`.
+  - The rollout keeps them (`Trajectory.capacity`), and the run driver sums them per iteration into `progress.jsonl` (`book_overflow`,
+    `batch_dropped`, `tape_dropped`).
+  - On a non-zero count it warns, and a strict run (`strict_nav_check`) stops with `CapacityError` (`train/callbk/capacity.py`).
+  - A dropped remainder is a rejection the agent sees (`num_rejected_step`), counted as placed only if part of it traded, with nothing
+    escrowed.
+  - In batch clearing the queue holds one order per trader, so it cannot drop (register entry 26). A remainder that overflows while the
+    clearing rests it is counted but not attributed to its agent.
+- **Measured.** One agent bidding one level further away each step on a book of 8 slots a side: the ninth bid was placed and silently
+  dropped before (placed 1, rejected 0), and is a rejection now (placed 0, rejected 1, cash on hold unchanged). Under random play at the
+  training settings all three counters stay 0 (the most orders resting on one side were 17 of 64).
+- Three tests (JAX suite 902 to 905), all failing on the previous source. Register entries 44 and 47 and the JAX logging doc say what is
+  reported. Whether a trained league reaches the limit is a GPU run, which now reports it.
+
+## 211. The JAX policy's size head is a Beta with a logarithmic mapping (2026-12-23)
+
+- **What was wrong (#516).** The size head was RLlib's diagonal Gaussian, whose raw sample the env clips to `[0, 1]`.
+  - At initialisation 66% of the draws were clipped, to exactly 0 or 1.
+  - The log-probability PPO trains on was that of a number the env never sent.
+  - The entropy bonus, `log_std` plus a constant, rewarded a wider spread without bound, while a wider spread only clips more draws.
+- **What changed (#517, revised and amended; #518).**
+  - The two size outputs are a Beta on (0, 1), with `alpha` and `beta` each 1 + softplus. Sample, mode, log-probability, entropy and KL
+    are exact, and the entropy is never above 0.
+  - The policy maps the draw `u` to the fraction the env's unchanged decoding reads (`rollout.size_fraction`), so an order sends
+    `round(min x (M / min)^u)` contracts: 1 to 51 for a market order, 1 to 501 for a limit order. The batch keeps `u`.
+  - Random seats keep RLlib's uniform draw.
+  - The settings are the `jax_policy` group. `model_config(size_dist="gaussian")` is RLlib's head, which the comparisons with RLlib now ask
+    for.
+  - A checkpoint records the size distribution, and one of the other kind is refused (one without the key played the Gaussian).
+- **Not bumped.** The decision named `ACTION_LAYOUT_VERSION`. After the amendment the env's action layout and decoding are unchanged, so
+  the version stays; the checkpoint guard refuses a policy of the other kind instead.
+- **Measured** at initialisation over 512 observations, for a limit order:
+
+  | | clipped | at 1 contract | at 501 | median | 10th–90th percentile |
+  |---|---|---|---|---|---|
+  | Gaussian | 66.1% | 51.5% | 14.8% | 1 | 1–501 |
+  | Beta + log | 0% | 2.1% | 0% | 21 | 3–165 |
+
+- Four tests in `test_policy.py` (JAX suite 905 to 909), all failing on the previous source. Register entry 48. Whether trained policies
+  size better is a GPU run.
+
+## 212. The JAX league gates promotions head to head and records a payoff matrix and Elo (2026-12-23)
+
+- **What was wrong (#507).** The league promoted the best trainable module whenever one iteration's return cleared mean +
+  `std_dev_multiplier` x std. That measure is noisy and doesn't ask whether the candidate beats the champions it would join. Recomputed
+  on a recorded gym-CDA run, the best trainable cleared the threshold in 14 of 16 iterations, the first (untrained) one included. Nothing
+  measured whether later champions were stronger than earlier ones.
+- **What changed (#508, B and C; #509), JAX only.**
+  - `League.assess` takes an optional `gate`, asked last before a promotion. Without one the state is gym-CDA's, so the parity tests are
+    unchanged.
+  - The run driver's gate (`train/callbk/league_eval.py`) plays `gate_episodes` episodes with the candidate in seat 0 and the champions
+    in the other seats. It passes when the candidate's mean NAV change beats theirs by more than `gate_margin`, and with no champion it
+    passes.
+  - A refusal is logged and recorded in the league state (`refused_head_to_head`, with the gate's numbers in `gate`).
+  - Every `payoff_every` iterations, with two champions or more, every pair of champions plays `payoff_episodes` episodes in alternate
+    seats. `progress.jsonl` gets the payoff matrix (`league_payoff`) and an Elo rating per champion (`league_elo`: every pair one game,
+    won by the higher payoff, k-factor `elo_k`).
+  - The episodes are one compiled scan with every seat fixed and nothing trained, sent through the policy's size mapping (#518, on
+    which this change is stacked).
+  - Settings: `jax_league` in `config/tunable_constants.json`.
+- Six tests (JAX suite 909 to 915), all failing on the previous source. Register entry 51, `docs/08` section 5.1, `docs/18`, the JAX
+  logging doc. A league trained with the gate, and whether its Elo rises over a run, is a GPU run.
+
+## 213. The JAX CI suite runs in four shards, balanced by measured time (2026-12-24)
+
+- **What was wrong (#525).** Every PR waited about 25 minutes for the `jax-port (core)` job; on #529's run it was still going after 29.
+  `tools/jax_test_shards.py` put a file in `research` only when its name started with `test_research_`, so the K1 and Stage 2 runners,
+  the told-value market and the instruments sat in `core`.
+- **Measured first (#526).** The whole JAX suite with `--durations=0` on one CPU: 905 tests, 77.7 minutes of test time. With three shards
+  `core` took 29.5 minutes and `research` 29.0, so moving the four files into `research`, as #526 first proposed, would have made it
+  42.8, and the best three-way split is 25.9.
+- **What changed.** A fourth shard, `runners` (the `RUNNERS` list: `test_stage2.py`, `test_k1.py`, `test_known_truth.py`,
+  `test_instruments.py`, `test_research_record.py`, `test_research_value.py`, `test_research_reward.py`). Measured on one CPU: `core` 15.7
+  minutes, `train` 19.2, `research` 20.3, `runners` 22.4. `core` stays the default for a new file.
+- **The workflow.** The matrix in `.github/workflows/tests.yml` becomes `[core, train, research, runners]`. An agent's token cannot push
+  that file, so the owner applies it (the PR gives the line); until then `test_jax_shards` fails on purpose, because the matrix must be
+  the shards. One new test (unit suite 2,227 to 2,228), failing on the previous source.

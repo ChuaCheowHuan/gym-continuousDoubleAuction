@@ -227,7 +227,44 @@
   "jax_train": {
     "_source": "gym_continuousDoubleAuction_jax/train/trainer.py",
     "_note": "num_envs is how many environments the JAX trainer steps side by side: an iteration collects train_batch_size environment steps (num_episodes_per_iter episodes' worth), so each environment runs ceil(train_batch_size / num_envs) steps of it, and a chunk ends where the iteration does (the advantage recursion bootstraps from the value of the observation it stopped at, as RLlib's does at the end of a sample). RLlib's num_envs_per_env_runner is 1 and its runners are Python processes; a batch of environments is what makes the GPU worth using, and more of them make an iteration cost less time, not more. Episodes that end meanwhile restart at once.",
-    "num_envs": 64
+    "num_envs": 64,
+    "_note_stagger_start": "stagger_start (issue #503): whether the run driver (train/train.py build, so a fresh run and a restore alike) sets each environment's step clock to a random point of [0, its horizon) before the first iteration. With every environment reset together and a fixed horizon they end their episodes on the same iteration, every num_envs / num_episodes_per_iter iterations (16 at the defaults), so the league is assessed on one iteration in 16 and each update sees one stretch of an episode. Staggered, episodes end on every iteration. Only the clocks move: nothing is played, traded, trained on or counted, the first episode of each environment is simply shorter, and the episode tally leaves those partial first episodes out of the league's statistics. The first observation's time_left still reads the start (it is recomputed from the next step). K1 and Stage 2 build their own states and are not staggered: cda_selfplay, their parity target, runs in lockstep.",
+    "stagger_start": true
+  },
+  "jax_policy": {
+    "_source": "gym_continuousDoubleAuction_jax/train/model/action_dist.py, model_handler.py (model_config) and train/rollout.py (size_fraction)",
+    "_note": "The JAX policy's size head (issues #516-#518). size_distribution 'beta' (the default): the network's two size outputs become alpha = 1 + softplus and beta = 1 + softplus of a Beta on (0, 1), so every draw is a legal size with an exact log-probability, and the entropy is bounded above (0, the flat distribution's); 'gaussian' is RLlib's diagonal Gaussian, which the env clips to [size_low, size_high] (two-thirds of the draws at initialisation were clipped, and the entropy bonus grew the spread without bound), kept so the policy can be compared with an RLlib module. size_mapping 'log' (the default) turns a Beta draw u into the fraction the env's unchanged decoding expects so that an order sends round(min_size x (M / min_size)^u) contracts, M the largest order of its type (51 market, 501 limit at the defaults): each step of u multiplies the size, so small orders are common and large ones possible; 'linear' sends min_size + u x (M - min_size). The conversion is the policy's, done after the whole action is sampled (it needs the order type), and the batch keeps u, so the env and its action layout are gym-CDA's. size_eps clamps a stored u into [eps, 1 - eps] for its log-probability (a float32 draw can round to 0 or 1). A checkpoint records size_distribution, and one of the other kind is refused. gym-CDA keeps RLlib's Gaussian (register entry 48).",
+    "size_distribution": "beta",
+    "size_mapping": "log",
+    "size_eps": 1e-6
+  },
+  "jax_league": {
+    "_source": "gym_continuousDoubleAuction_jax/train/callbk/league_eval.py and train/train.py (the run driver)",
+    "_note": "The JAX league's head-to-head gate and progress measures (issue #509; gym-CDA's league has neither, register entry 51). A trainable module that clears the champion threshold on one iteration's returns (train_config.json -> league_self_play) is promoted only if, over gate_episodes episodes with it in seat 0 and the current champions in the other seats, its mean NAV change beats the champions' by more than gate_margin (a fraction of the NAV it started with); with no champion there is nothing to beat. One iteration's return is a noisy and opponent-blind measure: in a recorded gym-CDA run the best trainable cleared mean + 1.5 std in 14 of 16 iterations, the first, untrained one included. Every payoff_every iterations (0: never), with two champions or more, the run plays payoff_episodes episodes of every pair of champions (alternate seats) and records the payoff matrix and an Elo rating per champion (elo_start, k-factor elo_k) in progress.jsonl.",
+    "gate_episodes": 4,
+    "gate_margin": 0.0,
+    "payoff_every": 4,
+    "payoff_episodes": 2,
+    "elo_k": 32.0,
+    "elo_start": 1500.0
+  },
+  "jax_market_presets": {
+    "_source": "gym_continuousDoubleAuction_jax/train/train.py (RunConfig.env_config) and train/cli.py (--market-preset)",
+    "_note": "Named markets for the JAX trainer (issues #513-#515). A preset is a set of keys merged, deeply, over the `environment` group of train_config.json before a run's own env_overrides; it may not name a layout key (train.py _LAYOUT_KEYS), so every preset has the same observation and action layout. `closed` is today's market and the default: config/ is shared with gym-CDA and the parity tests, so the default changes only by a later decision once a GPU run has compared the two. `realistic` is the decided market of #514: opening prices 1,000-2,000 at tick 1, so one tick is 0.05-0.1% of the price (it was 1-10%, and the share varied 10x between episodes, docs/15 S3-4); the background market on (a fundamental, noise and informed traders, a market maker; docs/31_exogenous_market.md) with settlement at the fundamental. Every cash is 20x the closed market's, the ratio of the price ranges' midpoints rounded, so an order of a given size is about the same share of an account as before and the sizes, position_scale and k_rows (layout keys) need no change. Measured over 32 environments x 512 steps of random play: one tick 0.072% of the mid (median; 1.15% closed), the book two-sided on 98.4% of steps (91.6%), the median move per step 0.12% (1.80%), prices ending within 0.99-1.05x their opening (0.48-6.2x).",
+    "default": "closed",
+    "closed": {},
+    "realistic": {
+      "initial_price_min": 1000,
+      "initial_price_max": 2000,
+      "init_cash": 20000000,
+      "terminal_valuation": "settlement",
+      "exogenous": {
+        "enabled": true,
+        "noise_traders": {"cash": 200000000},
+        "informed_traders": {"cash": 200000000},
+        "market_makers": {"cash": 2000000000}
+      }
+    }
   },
   "jax_research": {
     "_source": "gym_continuousDoubleAuction_jax/envs/research/",

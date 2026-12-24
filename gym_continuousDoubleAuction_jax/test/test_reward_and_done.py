@@ -203,5 +203,9 @@ def test_the_episode_ends_when_every_trader_is_out_or_the_horizon_is_reached():
         got = dh.set_all_done(jnp.zeros(n, bool), done, jnp.ones(n, bool), t_step, horizon)
         assert bool(got.all_terminated) == term["__all__"]
         assert bool(got.all_truncated) == trunc["__all__"]
+        # per agent too: at the horizon every agent going into the step is terminated (#506)
+        assert {f"agent_{i}": bool(got.terminated[i]) for i in range(n)} == {
+            a: v for a, v in term.items() if a != "__all__"
+        }
         assert [f"agent_{i}" for i in np.flatnonzero(np.asarray(got.agents))] == agents
         assert np.asarray(dh.is_live(done)).tolist() == [env.is_live(t) for t in env.agent_traders]

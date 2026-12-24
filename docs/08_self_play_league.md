@@ -213,6 +213,14 @@ best trainable module with return > threshold  →  snapshot
                evict the oldest if champion_count > max_champions, AFTER the snapshot succeeded
 ```
 
+The JAX trainer adds one condition, asked last, and measures the league (issue #509; JAX only,
+`jax_league` in [`tunable_constants.json`](../config/tunable_constants.json)): the candidate must also
+beat the current champions head to head, over `gate_episodes` episodes with it in seat 0 and the
+champions in the other seats, by more than `gate_margin` in mean NAV change; and every `payoff_every`
+iterations the champions' payoff matrix and an Elo rating each go into `progress.jsonl`. gym-CDA's
+league is unchanged ([parity register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md),
+entry 51).
+
 Using `module_episode_returns_mean` rather than the old `agent_episode_returns_mean` with an
 `agent_X → policy_X` remap is the correct choice, because opponent agents play *whichever* module
 the pool assigned them that episode. The old fallback filed every opponent's return under

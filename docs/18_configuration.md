@@ -206,7 +206,7 @@ default and the training value of each (the keys added since have their own subs
 | `init_cash` | 1,000,000 | 1,000,000 | Starting cash per trader — must be > 0, see `env_defaults.json` |
 | `tick_size` | 1 | 1 | The price grid; reaches `Action_Helper.min_tick`, see [02](02_architecture.md) §2.7 |
 | `tape_display_length` | 10 | 10 | Tape rows kept for display |
-| `max_step` | 64 | 4,096 | Steps before truncation |
+| `max_step` | 64 | 4,096 | Steps in an episode (the horizon, a termination) |
 | `is_render` | `False` | `False` | Log book, tape and accounts every step (DEBUG only) |
 | `n_hist` | 4 | 4 | Observation history window |
 | `initial_price_min` | 10 | 10 | Lower bound of the per-episode price anchor |
@@ -386,12 +386,12 @@ the env would have given it; the components read theirs when they are built.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `episode_length_mode` | `"fixed"` | `"fixed"`: every episode truncates at `max_step`. `"random"`: each reset draws the horizon uniformly from `[max_step_min, max_step_max]` (inclusive) with the env's seeded generator, so `reset(seed=...)` reproduces it |
+| `episode_length_mode` | `"fixed"` | `"fixed"`: every episode ends at `max_step`. `"random"`: each reset draws the horizon uniformly from `[max_step_min, max_step_max]` (inclusive) with the env's seeded generator, so `reset(seed=...)` reproduces it |
 | `max_step_min`, `max_step_max` | `max_step / 2`, `max_step` | The range of the draw. Ignored in `"fixed"` mode |
 
 The drawn horizon is reported once, as `episode_horizon` in the reset `infos`, and never shown
 to the policy: `time_left` ([05](05_observation_space.md) §1) counts against `time_left_horizon`,
-the **latest possible end** (`max_step_max` in random mode, `max_step` in fixed), so at truncation
+the **latest possible end** (`max_step_max` in random mode, `max_step` in fixed), so on the last step
 it reads `1 − h / max_step_max` rather than 0. Showing the draw would hand the horizon back.
 Termination on bankruptcy is unchanged in both modes, and `TrainConfig.train_batch_size` is sized
 by the mean of the range (`expected_episode_length`), so `num_episodes_per_iter` is the number of
@@ -584,9 +584,29 @@ RLlib. The learning rate, `gamma`, `lambda_`, the entropy schedule, the epochs a
 decay are the `ppo` and `optimizer` groups of `train_config.json`, read as gym-CDA reads them. See
 `gym_continuousDoubleAuction_jax/docs/phase5.md`.
 
-**JAX trainer** (`jax_train`: `num_envs`, default `64`). Read only by `gym_continuousDoubleAuction_jax/train/trainer.py`:
-how many environments it steps side by side. An iteration still collects `train_batch_size` environment steps, so
+**JAX policy** (`jax_policy`: `size_distribution` `beta` or `gaussian`, default `beta`; `size_mapping` `log` or `linear`, default
+`log`; `size_eps`, default `1e-6`). Read only by `gym_continuousDoubleAuction_jax/train/model/` and `train/rollout.py`: the JAX
+policy's size head. The default is a Beta on (0, 1) whose draw the policy maps to an order of `round(min_size x (M / min_size)^u)`
+contracts (`M` the largest of the order's type) before the env, whose decoding is unchanged; `gaussian` is RLlib's head (issue #518).
+
+**JAX league** (`jax_league`: `gate_episodes` 4, `gate_margin` 0.0, `payoff_every` 4, `payoff_episodes` 2, `elo_k` 32,
+`elo_start` 1500). Read only by `gym_continuousDoubleAuction_jax/train/callbk/league_eval.py` and the JAX run driver: the
+head-to-head gate a candidate must pass before it is promoted, and how often the champions' payoff matrix and Elo ratings are
+recorded (issue #509; gym-CDA's league has neither).
+
+**JAX trainer** (`jax_train`: `num_envs`, default `64`; `stagger_start`, default `true`). Read only by
+`gym_continuousDoubleAuction_jax/train/trainer.py`: how many environments it steps side by side, and whether the run driver
+staggers their step clocks at the start so their episodes do not all end on the same iteration (issue #503; only the clocks
+move, and the partial first episodes are left out of the league's statistics). An iteration still collects `train_batch_size` environment steps, so
 each environment runs `ceil(train_batch_size / num_envs)` of them. See `gym_continuousDoubleAuction_jax/docs/phase5.md`.
+
+**JAX market presets** (`jax_market_presets`: `default`, default `closed`; one group per preset). Read only by
+`gym_continuousDoubleAuction_jax/train/train.py` (`RunConfig.market_preset`, `--market-preset`). A preset is a set of
+`environment` keys merged, key by key, over `train_config.json` before a run's own `env_overrides`; one that names a
+layout key is refused, so every preset has the same observation and action layout. `closed` (empty) is today's market.
+`realistic` opens at 1,000-2,000 at tick 1 (one tick is 0.05-0.1% of the price), turns the background market on with
+settlement at the fundamental ([31](31_exogenous_market.md)), and multiplies every cash by 20 so an order is the same
+share of an account (issue #515). gym-CDA does not read the group.
 
 **JAX research layer** (`jax_research`: `value_step_sd`, `jump_prob`, `jump_sd`, `regime_switch_prob`,
 `regime_high_mult`). Read only by `gym_continuousDoubleAuction_jax/envs/research/value.py`, the hidden value of

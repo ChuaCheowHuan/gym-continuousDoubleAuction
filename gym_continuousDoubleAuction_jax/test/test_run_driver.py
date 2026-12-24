@@ -24,7 +24,7 @@ from gym_continuousDoubleAuction_jax.envs import continuousDoubleAuction_env as 
 from gym_continuousDoubleAuction_jax.envs.account import money
 from gym_continuousDoubleAuction_jax.train import cli, evaluate, ppo, progress, rollout, trainer
 from gym_continuousDoubleAuction_jax.train import train as tr
-from gym_continuousDoubleAuction_jax.train.callbk import activity, nav_audit
+from gym_continuousDoubleAuction_jax.train.callbk import activity, capacity, nav_audit
 from gym_continuousDoubleAuction_jax.train.callbk import league as jl
 from gym_continuousDoubleAuction_jax.train.model import model_handler as mh
 
@@ -312,6 +312,8 @@ def test_an_episode_is_played_and_its_rows_report_each_seat():
         "policy_3",
     ]
     assert all(r["rejection_fraction"] <= 1 and r["num_trades"] >= 0 for r in ep["agents"])
+    # only a bankruptcy counts as terminated: the horizon terminates every solvent seat (#506)
+    assert all(r["terminated"] == (r["nav_change_frac"] <= -1) for r in ep["agents"])
     assert ep == evaluate.roll_episode(
         env, mcfg, stack, row, jax.random.PRNGKey(3), module_name=name
     )  # seeded
@@ -370,6 +372,8 @@ def test_a_run_writes_progress_checkpoints_and_trains(run):
     assert [r["training_iteration"] for r in rows] == [1, 2, 3]
     assert [r["env_steps"] for r in rows] == [64, 128, 192]
     assert all(r[nav_audit.NAV_VIOLATIONS_METRIC] == 0 for r in rows)
+    # nothing dropped for lack of room in the book, the batch queue or the tape (#521)
+    assert all(r[k] == 0 for r in rows for k in capacity.METRICS)
     assert set(rows[-1]["vf_explained_var"]) == {"policy_0", "policy_1"}
     assert result["training_iteration"] == 3
     # chkpt_freq 2 saves iteration 2, and the run's end saves 3 (a final checkpoint when the last is not on the cadence)
@@ -478,3 +482,226 @@ def test_the_command_line_overrides_only_what_it_is_given():
         cli._parse_args([]).chkpt_freq == file.chkpt_freq
         and cli._parse_args([]).is_restore == file.is_restore
     )
+
+
+# --- market presets (issue #515) ----------------------------------------------------------------
+
+
+def test_the_default_market_preset_is_the_closed_market_and_changes_nothing():
+    from gym_continuousDoubleAuction_jax import config_loader
+
+    presets = config_loader.constants("jax_market_presets")
+    cfg = tr.RunConfig(run_id="x")
+    assert cfg.market_preset == presets["default"] == "closed" and presets["closed"] == {}
+    raw = {
+        k: v
+        for k, v in config_loader.group("train_config.json", "environment").items()
+        if k not in tr._NOT_ENV and k not in tr._LAYOUT_KEYS
+    }
+    env = cfg.env_config()
+    assert {k: env[k] for k in raw if k != "max_step"} == {
+        k: v for k, v in raw.items() if k != "max_step"
+    }
+
+
+def test_the_realistic_preset_sets_the_decided_market_and_keeps_the_rest():
+    from gym_continuousDoubleAuction_jax import config_loader
+
+    closed = tr.RunConfig(run_id="x").env_config()
+    real = tr.RunConfig(run_id="x", market_preset="realistic").env_config()
+    assert (real["initial_price_min"], real["initial_price_max"], real["tick_size"]) == (
+        1000,
+        2000,
+        1,
+    )
+    assert real["exogenous"]["enabled"] is True and real["terminal_valuation"] == "settlement"
+    # cash grows with the price (x20), so an order is the same share of an account as in the closed market
+    assert real["init_cash"] == 20 * closed["init_cash"]
+    for group in ("noise_traders", "informed_traders", "market_makers"):
+        assert real["exogenous"][group]["cash"] == 20 * closed["exogenous"][group]["cash"]
+        # a key the preset does not name keeps its value (the merge is deep)
+        assert real["exogenous"][group]["count"] == closed["exogenous"][group]["count"]
+    assert real["exogenous"]["fundamental"] == closed["exogenous"]["fundamental"]
+    # nothing else moves, and the preset changes no layout key (the observation keeps its shape)
+    changed = {k for k in closed if closed[k] != real[k]}
+    assert changed == {
+        "initial_price_min",
+        "initial_price_max",
+        "init_cash",
+        "terminal_valuation",
+        "exogenous",
+    }
+    assert not set(config_loader.constant("jax_market_presets", "realistic")) & set(tr._LAYOUT_KEYS)
+    assert (
+        ce.continuousDoubleAuctionEnv(real).obs_dim == ce.continuousDoubleAuctionEnv(closed).obs_dim
+    )
+
+
+def test_env_overrides_win_over_the_preset_and_a_bad_preset_is_refused(monkeypatch):
+    from gym_continuousDoubleAuction_jax import config_loader
+
+    cfg = tr.RunConfig(
+        run_id="x", market_preset="realistic", env_overrides={"initial_price_min": 1500}
+    )
+    assert cfg.env_config()["initial_price_min"] == 1500
+    with pytest.raises(ValueError, match="no_such"):
+        tr.RunConfig(run_id="x", market_preset="no_such").env_config()
+    presets = dict(config_loader.constants("jax_market_presets"), bad={"n_hist": 2})
+    monkeypatch.setattr(config_loader, "constants", lambda g: presets)
+    with pytest.raises(ValueError, match="n_hist"):
+        tr.RunConfig(run_id="x", market_preset="bad").env_config()
+
+
+def test_the_command_line_selects_a_market_preset():
+    assert cli._parse_args(["--market-preset", "realistic"]).market_preset == "realistic"
+    assert cli._parse_args([]).market_preset == tr.RunConfig(run_id="x").market_preset
+
+
+def _tick_and_book(preset, n_envs=8, steps=128):
+    env = ce.continuousDoubleAuctionEnv(
+        tr.RunConfig(run_id="x", market_preset=preset, max_step=steps).env_config()
+    )
+    states, _, _ = jax.vmap(env.reset)(jax.random.split(jax.random.PRNGKey(0), n_envs))
+
+    def one(s, k):
+        ka, ks = jax.random.split(k)
+        s2, _ = env.step(s, env.sample_action(ka), ks)
+        bid = jnp.max(jnp.where(s2.book.qty[0] > 0, s2.book.price[0], -1))
+        ask = jnp.min(jnp.where(s2.book.qty[1] > 0, s2.book.price[1], 2**30))
+        return s2, (bid, ask)
+
+    run = jax.jit(jax.vmap(lambda s, k: jax.lax.scan(one, s, jax.random.split(k, steps))))
+    _, (bid, ask) = run(states, jax.random.split(jax.random.PRNGKey(1), n_envs))
+    bid, ask = np.asarray(bid), np.asarray(ask)
+    two = (bid > 0) & (ask < 2**30)
+    tick_share = 2.0 / (bid + ask)[two]  # one tick (tick_size 1) as a share of the mid
+    return float(np.median(tick_share)), float(tick_share.max()), float(two.mean())
+
+
+def test_the_realistic_market_has_a_fine_tick_and_a_two_sided_book_and_the_closed_one_does_not():
+    median, worst, two_sided = _tick_and_book("realistic")
+    assert worst < 0.001 and two_sided > 0.9  # every quoted mid: one tick under 0.1% of the price
+    median_closed, _, _ = _tick_and_book("closed")
+    assert median_closed > 0.005  # the closed market's tick is about 1% of the price
+
+
+# --- staggered environments (issue #503) ---------------------------------------------------------
+
+
+def test_the_stagger_puts_every_clock_inside_its_own_horizon():
+    env, mcfg, cfg, tx, store, st = _setup(n_envs=32)
+    assert not np.asarray(st.states.t_step).any()  # trainer.init itself starts every env together
+    staggered = trainer.stagger(st)
+    t, h = np.asarray(staggered.states.t_step), np.asarray(staggered.states.horizon)
+    assert ((0 <= t) & (t < h)).all() and len(set(t.tolist())) > 4
+    # only the clocks move: nothing is played, traded or valued
+    same = lambda a, b: all(  # noqa: E731
+        np.array_equal(np.asarray(x), np.asarray(y))
+        for x, y in zip(jax.tree_util.tree_leaves(a), jax.tree_util.tree_leaves(b))
+    )
+    assert same(staggered.states._replace(t_step=st.states.t_step), st.states)
+    assert same(staggered.obs, st.obs) and not np.array_equal(staggered.key, st.key)
+
+
+def test_a_tally_leaves_out_an_episode_it_did_not_see_from_the_start():
+    from typing import NamedTuple
+
+    class Traj(NamedTuple):  # the fields `finish` reads, as a pytree
+        reward: jax.Array
+        reported: jax.Array
+        done: jax.Array
+        activity: jax.Array
+        module: jax.Array
+
+    T, E = 6, 2
+    done = np.zeros((T, E), bool)
+    done[1, 0] = done[4, 0] = done[3, 1] = True
+    traj = Traj(
+        reward=jnp.ones((T, E, 1)), reported=jnp.ones((T, E, 1), bool), done=jnp.asarray(done),
+        activity=jnp.zeros((T, E, 1, 3), jnp.int32), module=jnp.zeros((T, E, 1), jnp.int32),
+    )  # fmt: skip
+    tally = activity.new_tally(E, 1, whole=jnp.asarray([False, True]))
+    tally, ended = activity.finish(tally, traj)
+    e = np.asarray(ended.ended)[:, :, 0]
+    assert e[:, 0].tolist() == [
+        False,
+        False,
+        False,
+        False,
+        True,
+        False,
+    ]  # its first end is left out
+    assert e[:, 1].tolist() == [False, False, False, True, False, False]
+    assert float(ended.ret[4, 0, 0]) == 3.0 and np.asarray(tally.whole).all()
+    assert np.asarray(activity.new_tally(3, 1).whole).all()  # the default: every episode whole
+
+
+def _assessed(tmp_path, monkeypatch, stagger):
+    monkeypatch.setattr(trainer, "stagger_start", lambda: stagger)
+    cfg = _cfg(tmp_path, num_iters=8, chkpt_freq=0)
+    tr.train(cfg)
+    with open(cfg.progress_path, encoding="utf-8") as fh:
+        rows = [json.loads(line) for line in fh]
+    return [r["training_iteration"] for r in rows if r["league"] is not None]
+
+
+def test_staggered_environments_give_the_league_an_assessment_every_iteration(
+    tmp_path, monkeypatch
+):
+    """`_cfg`: episodes of 16 steps, 8 environments, 8 steps of each per iteration. In lockstep every
+    environment ends on the same iteration, so the league is assessed every other one; staggered,
+    an episode ends on every iteration, and the partial first episodes are not counted, so the
+    league is assessed on every iteration from the third on."""
+    assert _assessed(tmp_path / "lockstep", monkeypatch, False) == [2, 4, 6, 8]
+    assert _assessed(tmp_path / "staggered", monkeypatch, True) == [3, 4, 5, 6, 7, 8]
+
+
+# --- the capacity guard (issue #521) ---------------------------------------------------------------
+
+
+def test_a_drop_for_lack_of_room_stops_a_strict_run_and_only_warns_otherwise(
+    tmp_path, monkeypatch, caplog
+):
+    monkeypatch.setattr(capacity, "counts", lambda traj: jnp.asarray([3, 0, 1]))
+    with pytest.raises(capacity.CapacityError, match="iteration 1"):
+        tr.train(_cfg(tmp_path / "s", num_iters=2, strict_nav_check=True))
+    with caplog.at_level(logging.WARNING, logger="gym_continuousDoubleAuction_jax"):
+        out = tr.train(_cfg(tmp_path / "w", num_iters=2, strict_nav_check=False))
+    record = out[3]
+    assert [record[k] for k in capacity.METRICS] == [3, 0, 1]
+    assert any("book_capacity" in r.getMessage() for r in caplog.records)
+
+
+def test_the_counts_sum_a_trajectorys_drops():
+    from typing import NamedTuple
+
+    class Traj(NamedTuple):
+        capacity: jax.Array
+
+    c = np.zeros((4, 3, 3), np.int32)
+    c[1, 0, 0], c[2, 2, 0], c[3, 1, 2] = 2, 1, 5
+    assert np.asarray(capacity.counts(Traj(jnp.asarray(c)))).tolist() == [3, 0, 5]
+    assert capacity.check(4, [0, 0, 0], strict=True) is None
+
+
+# --- the league's gate and its progress measures (issue #509) --------------------------------------
+
+
+def test_a_run_gates_promotions_and_records_the_payoff_matrix_and_elo(tmp_path, monkeypatch):
+    from gym_continuousDoubleAuction_jax import config_loader
+
+    league = dict(config_loader.constants("jax_league"), payoff_every=1, gate_margin=-1e9)
+    real = config_loader.constants
+    monkeypatch.setattr(
+        config_loader, "constants", lambda g: league if g == "jax_league" else real(g)
+    )
+    cfg = _cfg(tmp_path, num_iters=6, chkpt_freq=0)
+    tr.train(cfg)
+    with open(cfg.progress_path, encoding="utf-8") as fh:
+        rows = [json.loads(line) for line in fh]
+    gated = [r for r in rows if r["league"] is not None and r["league"].get("gate")]
+    assert gated and all("refused_head_to_head" in r["league"] for r in gated)
+    rated = [r for r in rows if r.get("league_elo")]
+    assert rated, "no iteration with two champions recorded a rating"
+    last = rated[-1]
+    assert set(last["league_elo"]) == set(last["league_payoff"]) == set(last["league"]["champions"])

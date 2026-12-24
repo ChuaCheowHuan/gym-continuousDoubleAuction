@@ -191,6 +191,14 @@ def apply_max_step(env_config: Dict[str, Any], max_step: Optional[int]) -> Dict[
     return config
 
 
+def _bankrupt(info: Optional[dict]) -> bool:
+    """Whether a terminated agent's info says it went bankrupt (NAV at or below zero). An info
+    with no NAV counts, as every termination did before the horizon became one (#506)."""
+    if not info or "NAV" not in info:
+        return True
+    return float(info["NAV"]) <= 0
+
+
 def roll_episode(
     algo, env, mapping_fn, episode_index: int, seed: Optional[int], deterministic: bool
 ) -> Dict[str, Any]:
@@ -238,7 +246,13 @@ def roll_episode(
         steps += 1
         for agent in actions:
             agent_steps[agent] += 1
-        terminated.update(a for a, done in terminateds.items() if done and a != "__all__")
+        # A bankruptcy, not the horizon: since #506 the horizon terminates every agent still in
+        # the episode, so only one whose NAV reached zero (the env's rule) counts as terminated.
+        terminated.update(
+            a
+            for a, done in terminateds.items()
+            if done and a != "__all__" and _bankrupt(infos.get(a))
+        )
         for agent, reward in rewards.items():
             totals[agent]["return"] += float(reward)
         for agent, info in infos.items():

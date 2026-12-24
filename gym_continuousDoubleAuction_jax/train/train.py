@@ -28,7 +28,7 @@ from ..envs.account import money
 from ..envs.continuousDoubleAuction_env import continuousDoubleAuctionEnv
 from . import checkpoint as ck
 from . import ppo, trainer
-from .callbk import activity, nav_audit
+from .callbk import activity, capacity, league_eval, nav_audit
 from .callbk import league as jl
 from .model import model_handler as mh
 from .policy.policy_handler import trainable_policy_ids
@@ -46,6 +46,28 @@ _LAYOUT_KEYS = (
     "action_mask", "book_mode", "is_render", "limit_size_multiple", "min_size", "mkt_max_size",
     "n_hist", "position_scale", "tape_display_length",
 )  # fmt: skip
+
+
+def _merge(base: Dict[str, Any], over: Dict[str, Any]) -> Dict[str, Any]:
+    """`base` with `over` merged in, a nested group key by key (so a preset can set one trader's cash)."""
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def market_preset(name: str) -> Dict[str, Any]:
+    """The keys of the named market in `config/tunable_constants.json` `jax_market_presets` (issue #515).
+    A preset that names a layout key is refused: every preset keeps the observation and action layout."""
+    presets = {
+        k: v for k, v in config_loader.constants("jax_market_presets").items() if k != "default"
+    }
+    if name not in presets:
+        raise ValueError(f"unknown market preset {name!r}; the presets are {sorted(presets)}")
+    layout = sorted(set(presets[name]) & set(_LAYOUT_KEYS + _NOT_ENV))
+    if layout:
+        raise ValueError(f"market preset {name!r} sets {layout}, which no preset may change")
+    return presets[name]
 
 
 def generate_run_id() -> str:
@@ -72,6 +94,7 @@ class RunConfig:
     seed: Optional[int] = None
     strict_nav_check: bool = None
     num_envs: int = None
+    market_preset: str = None
     env_overrides: Dict[str, Any] = field(default_factory=dict)
     ppo_overrides: Dict[str, Any] = field(default_factory=dict)
     league_overrides: Dict[str, Any] = field(default_factory=dict)
@@ -99,6 +122,8 @@ class RunConfig:
                 setattr(self, name, source[name])
         if self.num_envs is None:
             self.num_envs = trainer.num_envs()
+        if self.market_preset is None:
+            self.market_preset = config_loader.constant("jax_market_presets", "default")
         if self.run_id is None:
             self.run_id = generate_run_id()
 
@@ -131,9 +156,10 @@ class RunConfig:
                         f"environment.{key} in train_config.json differs from env_defaults.json; the JAX "
                         "exchange reads it from env_defaults.json (set both to the same value)"
                     )
+        env = _merge(env, market_preset(self.market_preset))
         env["num_of_agents"] = self.num_agents
         env["max_step"] = self.max_step
-        env.update(self.env_overrides)
+        env.update(self.env_overrides)  # a run's own override replaces a whole group, as before
         return env
 
 
@@ -159,6 +185,8 @@ def build(cfg: RunConfig):
     state = trainer.init(
         env, mcfg, pcfg, tx, key, cfg.num_trained_agents, frozen=store.stack(), n_envs=cfg.num_envs
     )
+    if trainer.stagger_start():  # a restore builds its states here too, so it is staggered alike
+        state = trainer.stagger(state)
     return (
         env,
         mcfg,
@@ -183,7 +211,8 @@ def checkpoint_state(state, store) -> dict:
 
 def config_fingerprint(cfg: RunConfig, env, mcfg) -> dict:
     ppo_group = config_loader.group("train_config.json", "ppo")
-    return ck.config_fingerprint(
+    size = {"size_distribution": getattr(mcfg.heads, "size_dist", "gaussian")}
+    return size | ck.config_fingerprint(
         cfg.num_agents,
         cfg.num_trained_agents,
         env.cfg.state.n_hist,
@@ -262,6 +291,15 @@ def train(cfg: RunConfig):
         return state, league, store, {}
     n_steps = trainer.rollout_length(cfg.train_batch_size, cfg.num_envs)
     n_slots = league.max_champions
+    # the head-to-head gate and the payoff matrix and Elo (issue #509): their own episodes, seeded
+    # apart from training's
+    lc = config_loader.constants("jax_league")
+    evaluator = league_eval.Evaluator(env, mcfg)
+    eval_key = jax.random.PRNGKey(1_000_003 + (0 if cfg.seed is None else int(cfg.seed)))
+
+    def champions_now():
+        held = [(s, c) for s, c in enumerate(store.slots) if c is not None]
+        return [cfg.num_trained_agents + s for s, _ in held], [c for _, c in held]
 
     @jax.jit
     def step_fn(s, tally, index, prob):
@@ -270,10 +308,15 @@ def train(cfg: RunConfig):
             return_traj=True,
         )  # fmt: skip
         tally, ended = activity.finish(tally, traj)
-        return s, metrics, tally, ended, nav_audit.violations(traj), nav_audit.worst(traj)
+        return (
+            s, metrics, tally, ended, nav_audit.violations(traj), nav_audit.worst(traj),
+            capacity.counts(traj),
+        )  # fmt: skip
 
     n_seats = cfg.num_agents
-    tally = activity.new_tally(cfg.num_envs, n_seats)
+    # an environment whose clock was staggered is not in its episode from the start: its first
+    # episode is left out of the statistics
+    tally = activity.new_tally(cfg.num_envs, n_seats, whole=state.states.t_step == 0)
     trainable = trainable_policy_ids(cfg.num_trained_agents)
     os.makedirs(cfg.run_dir, exist_ok=True)
     fingerprint = config_fingerprint(cfg, env, mcfg)
@@ -293,25 +336,51 @@ def train(cfg: RunConfig):
     for _ in range(target - start):
         iteration += 1
         index, prob = league.reseat_arrays(store, n_slots)
-        state, metrics, tally, ended, violations, residual = step_fn(state, tally, index, prob)
+        state, metrics, tally, ended, violations, residual, dropped = step_fn(
+            state, tally, index, prob
+        )
         violations, residual = float(violations), float(residual)
         slots = list(store.slots)
         stats = activity.module_stats(
             ended, activity.module_ids(cfg.num_trained_agents, n_seats, slots)
         )
         returns, env_results = activity.league_inputs(stats, league.available_modules)
+        k_gate, k_payoff = jax.random.split(jax.random.fold_in(eval_key, iteration))
+        stack = trainer.stack_params(state.modules, state.frozen)
+        codes = champions_now()[0]
+
+        def gate(candidate, stack=stack, codes=codes, key=k_gate):
+            return league_eval.gate(
+                evaluator, stack, int(candidate.split("_")[-1]), codes, key,
+                int(lc["gate_episodes"]), float(lc["gate_margin"]),
+            )  # fmt: skip
+
         assessment = league.assess(
             store,
             lambda m, modules=state.modules: modules[int(m.split("_")[-1])].params,
             returns,
             env_results,
             iteration,
+            gate=gate,
         )
         if assessment is not None and assessment.promoted:
             state = state._replace(frozen=store.stack())
         result = _record(
             iteration, state, metrics, stats, assessment, league, violations, trainable
         )
+        dropped = [int(v) for v in dropped]
+        result.update(zip(capacity.METRICS, dropped))  # issue #521
+        codes, ids = champions_now()
+        every = int(lc["payoff_every"])
+        if every and iteration % every == 0 and len(ids) >= 2:
+            matrix = league_eval.payoff(
+                evaluator, trainer.stack_params(state.modules, state.frozen), codes, ids, k_payoff,
+                int(lc["payoff_episodes"]),
+            )  # fmt: skip
+            result["league_payoff"] = matrix
+            result["league_elo"] = league_eval.elo(
+                matrix, ids, float(lc["elo_k"]), float(lc["elo_start"])
+            )
         logger.info(
             format_iteration(
                 iteration,
@@ -323,6 +392,9 @@ def train(cfg: RunConfig):
         )
         append_progress(result, cfg.progress_path)
         warning = nav_audit.check(iteration, violations, cfg.strict_nav_check, residual, money.UNIT)
+        if warning:
+            logger.warning(warning)
+        warning = capacity.check(iteration, dropped, cfg.strict_nav_check)
         if warning:
             logger.warning(warning)
         if cfg.chkpt_freq and iteration % cfg.chkpt_freq == 0:

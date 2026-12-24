@@ -124,7 +124,7 @@ def _grad_tree(mcfg, module):
 def test_the_loss_its_metrics_and_its_gradient_equal_rllibs(world):
     env, learner, rl_cfg, observations = world
     module = learner.module[MODULE].unwrapped()
-    mcfg = mh.model_config(observations.shape[1])
+    mcfg = mh.model_config(observations.shape[1], size_dist="gaussian")  # RLlib's head
     params = mh.from_torch(mcfg, module)
     cfg = _cfg(entropy_coeff=0.01, entropy_coeff_final=0.01)
     tb, jb = _batch(learner, observations)
@@ -154,7 +154,7 @@ def test_the_loss_its_metrics_and_its_gradient_equal_rllibs(world):
 def test_without_the_kl_term_and_with_a_mask_the_loss_is_the_mean_over_valid_samples(world):
     env, learner, rl_cfg, observations = world
     module = learner.module[MODULE].unwrapped()
-    mcfg = mh.model_config(observations.shape[1])
+    mcfg = mh.model_config(observations.shape[1], size_dist="gaussian")  # RLlib's head
     params = mh.from_torch(mcfg, module)
     cfg = _cfg(entropy_coeff=0.0, entropy_coeff_final=0.0)
     _, jb = _batch(learner, observations, seed=3)
@@ -177,7 +177,7 @@ def test_an_adam_step_and_a_training_loop_equal_torchs(world):
     env, learner, rl_cfg, observations = world
     base = learner.module[MODULE].unwrapped()
     module = copy.deepcopy(base)
-    mcfg = mh.model_config(observations.shape[1])
+    mcfg = mh.model_config(observations.shape[1], size_dist="gaussian")  # RLlib's head
     cfg = _cfg(
         entropy_coeff=0.01,
         entropy_coeff_final=0.01,

@@ -31,6 +31,7 @@ class Tally(NamedTuple):
 
     ret: jax.Array  # float64 [envs, seats]
     activity: jax.Array  # int64 [envs, seats, 3]
+    whole: jax.Array  # bool [envs]: the tally has seen this episode from its start (issue #503)
 
 
 class Ended(NamedTuple):
@@ -42,9 +43,12 @@ class Ended(NamedTuple):
     module: jax.Array  # int32 [T, envs, seats]: who played the seat
 
 
-def new_tally(n_envs: int, n_seats: int) -> Tally:
+def new_tally(n_envs: int, n_seats: int, whole=None) -> Tally:
+    """Zero totals. `whole` says which environments are at the start of an episode (all, by
+    default); the episode an environment is in when it is not is not reported when it ends."""
+    whole = jnp.ones(n_envs, bool) if whole is None else jnp.asarray(whole, bool)
     return Tally(
-        jnp.zeros((n_envs, n_seats), jnp.float64), jnp.zeros((n_envs, n_seats, 3), jnp.int64)
+        jnp.zeros((n_envs, n_seats), jnp.float64), jnp.zeros((n_envs, n_seats, 3), jnp.int64), whole
     )
 
 
@@ -53,18 +57,19 @@ def finish(tally: Tally, traj):
     """Advance `tally` through `traj`; returns (tally, `Ended`)."""
 
     def body(carry, row):
-        ret, act = carry
+        ret, act, whole = carry
         reward, reported, done, activity, module = row
         ret = ret + jnp.where(reported, reward, 0.0)
         act = act + jnp.where(reported[..., None], activity, 0).astype(jnp.int64)
         d = done[:, None]
-        out = (jnp.broadcast_to(d, ret.shape), ret, act, module)
-        carry = (jnp.where(d, 0.0, ret), jnp.where(d[..., None], 0, act))
+        out = (jnp.broadcast_to(d & whole[:, None], ret.shape), ret, act, module)
+        carry = (jnp.where(d, 0.0, ret), jnp.where(d[..., None], 0, act), whole | done)
         return carry, out
 
     rows = (traj.reward, traj.reported, traj.done, traj.activity, traj.module)
-    (ret, act), (ended, e_ret, e_act, e_mod) = jax.lax.scan(body, (tally.ret, tally.activity), rows)
-    return Tally(ret, act), Ended(ended, e_ret, e_act, e_mod)
+    init = (tally.ret, tally.activity, tally.whole)
+    (ret, act, whole), (ended, e_ret, e_act, e_mod) = jax.lax.scan(body, init, rows)
+    return Tally(ret, act, whole), Ended(ended, e_ret, e_act, e_mod)
 
 
 def module_ids(n_trained: int, n_seats: int, store_slots: List[Optional[str]]):

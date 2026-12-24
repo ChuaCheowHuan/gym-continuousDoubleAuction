@@ -23,6 +23,8 @@ from typing import Callable, NamedTuple, Optional
 import jax
 import jax.numpy as jnp
 
+from ..envs.agent import trader as jt
+from ..envs.exchg import action_helper as ah
 from .model import action_dist as ad
 from .model import model_handler as mh
 
@@ -60,6 +62,9 @@ class Trajectory(NamedTuple):
     residual: jax.Array = (
         None  # int64 [T, envs]: the step's NAV conservation residual (`nav_residual`)
     )
+    capacity: jax.Array = (
+        None  # int32 [T, envs, 3]: dropped for lack of room (`callbk/capacity.py`)
+    )
 
 
 def random_action(key, obs, mcfg: mh.ModelConfig, size_low, size_high):
@@ -83,6 +88,32 @@ def random_action(key, obs, mcfg: mh.ModelConfig, size_low, size_high):
         "price_offset": jax.random.randint(k[4], shape, 0, h.price_offset),
         "size": jax.random.uniform(k[5], shape, jnp.float32, size_low, size_high),
     }
+
+
+def size_fraction(acfg, category, u, mapping: str):
+    """The fraction of the env's size range (what its unchanged decoding reads) that sends the order
+    the Beta draw `u` in [0, 1] stands for (issue #518): `round(min x (M / min)^u)` contracts under the
+    "log" mapping, `min + u x (M - min)` under "linear", `M` the largest order of the type `category`
+    asks for (market or limit). The env clips the fraction to `[size_low, size_high]`, so `u = 1` is
+    exactly the largest order."""
+    c = jnp.maximum(jnp.asarray(category, jnp.int32) - 1, 0)
+    market = ah._KINDS[c % 4] == jt.MARKET
+    mul = jnp.where(market, acfg.mkt_size_mul, acfg.limit_size_mul)
+    lo = jnp.asarray(acfg.min_size, jnp.float64)
+    top = jnp.rint(mul) + lo  # the largest order the decoding can send
+    u = jnp.clip(jnp.asarray(u, jnp.float64), 0.0, 1.0)
+    target = lo * (top / lo) ** u if mapping == "log" else lo + u * (top - lo)
+    return ((target - lo) / mul).astype(jnp.float32)
+
+
+def env_actions(acfg, heads, actions, module):
+    """The actions as the env takes them: a Beta seat's stored size draw becomes the env's fraction
+    (`size_fraction`); a Gaussian head's raw sample and a random seat's uniform fraction (RLlib's
+    `RandomRLModule` draw, never trained on) go through unchanged."""
+    if not getattr(heads, "has_size", False) or getattr(heads, "size_dist", "gaussian") != "beta":
+        return actions
+    frac = size_fraction(acfg, actions["category"], actions["size"], heads.size_map)
+    return dict(actions, size=jnp.where(module == RANDOM, actions["size"], frac))
 
 
 def policy_all(mcfg, params_stack, obs):
@@ -140,7 +171,7 @@ def collect(
         actions, logp, logits, value = act(
             mcfg, params_stack, obs, seating.module, k_act, a.size_low, a.size_high
         )
-        action = env.action_from(actions)
+        action = env.action_from(env_actions(a, mcfg.heads, actions, seating.module))
         new_states, out = env.step_batch(states, action, jax.random.split(k_step, n_envs))
         v_terminal = jax.lax.cond(
             out.done.any(),
@@ -160,6 +191,9 @@ def collect(
                  out.info.num_unmatched_step[:, :n_seats]], axis=-1,
             ).astype(jnp.int32),
             "residual": out.nav_residual,
+            "capacity": jnp.stack(
+                [out.info.book_overflow_step, out.info.batch_dropped_step, out.info.tape_dropped_step], axis=-1,
+            ).astype(jnp.int32),
         }  # fmt: skip
         return (new_states, out.obs, next_seating), row
 
@@ -177,6 +211,6 @@ def collect(
     traj = Trajectory(
         rows["obs"], rows["actions"], rows["logp"], rows["logits"], values, next_value,
         rows["reward"], rows["reported"], rows["terminated"], truncated, rows["module"],
-        rows["done"], rows["activity"], rows["residual"],
+        rows["done"], rows["activity"], rows["residual"], rows["capacity"],
     )  # fmt: skip
     return states, obs, seating, traj

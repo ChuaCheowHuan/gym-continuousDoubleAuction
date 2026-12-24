@@ -428,6 +428,17 @@ def place_order(
         b, a, fills, rest = jax.lax.switch(otype, [limit, market_, modify, cancel], (b, a))
         a = _process_fills(a, fills, me, side)
         a = jax.lax.cond(rest.oid > 0, lambda x: ja.escrow(x, me, price, rest.qty), lambda x: x, a)
+        # A remainder that found its side full was dropped by the book (issue #521). It is a
+        # rejection the agent sees, not a placed order: nothing rests and nothing is escrowed, and
+        # the order counts as placed only if part of it traded.
+        dropped = b.overflow > book.overflow
+        traded = jnp.sum(fills.qty) > 0
+        a = a._replace(
+            num_rejected_step=a.num_rejected_step.at[me].add(dropped.astype(_L)),
+            order_step_placed=a.order_step_placed.at[me].set(
+                jnp.where(dropped & ~traded, accs.order_step_placed[me], a.order_step_placed[me])
+            ),
+        )
         return b, a, fills, rest
 
     return jax.lax.cond(nothing_to_modify | ~approved, refuse, place, None)
