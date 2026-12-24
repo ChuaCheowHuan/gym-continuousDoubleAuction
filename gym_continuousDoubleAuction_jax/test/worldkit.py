@@ -1,5 +1,14 @@
-"""Shared by the end-to-end tests: the same traders and book in gym-CDA and in JAX, stepped
-together and compared field by field."""
+"""Shared by the end-to-end tests: traders and a book in JAX, stepped and checked against a tape
+of gym-CDA's answers to the same orders (issue #548).
+
+`golden/generate_world.py` plays each scripted run through real gym-CDA traders and stores, per
+call, a digest of what the reference answered: the fills, what rests, the resting book, the clock
+and every exact account field (`observe`). `World` plays the same script through the JAX code,
+builds the same answer from its arrays and must match each digest. `entry_vwap` and
+`realised_pnl` come from a quotient gym-CDA keeps to 28 digits, so they are held to a bound at
+the checkpoints the tape keeps them for. The script is written once, in the test file, and both
+worlds run it.
+"""
 
 from decimal import Decimal
 
@@ -7,8 +16,7 @@ import numpy as np
 
 import jax
 
-from gym_continuousDoubleAuction.envs.agent.trader import Trader
-from gym_continuousDoubleAuction.envs.orderbook.orderbook import OrderBook
+from frozen import canon, digest, load
 from gym_continuousDoubleAuction_jax.envs.account import account as ja
 from gym_continuousDoubleAuction_jax.envs.account import money
 from gym_continuousDoubleAuction_jax.envs.agent import trader as jt
@@ -61,6 +69,10 @@ INTS = (
     "num_rejected_step",
     "num_unmatched_step",
 )
+#: the tape keeps the bounded fields every this many calls, and after the last
+CHECKPOINT = 25
+TOL_VWAP, TOL_REALISED = 200, 20_000
+WORLDS = "world_tapes.json"
 
 
 def _u(x):
@@ -71,12 +83,9 @@ def _round_units(x):
     return int((Decimal(x) * money.UNIT).to_integral_value(rounding="ROUND_HALF_EVEN"))
 
 
-def _resting_gym(lob):
-    return {
-        (name, int(oid), int(o.price), int(o.quantity), int(o.timestamp), int(o.trade_id))
-        for name, tree in (("bid", lob.bids), ("ask", lob.asks))
-        for oid, o in tree.order_map.items()
-    }
+def observe(kind, **parts):
+    """The canonical answer to one call: what both worlds build, and the tape digests."""
+    return canon({"kind": kind, **parts})
 
 
 def _resting_jax(book):
@@ -96,20 +105,15 @@ def _resting_jax(book):
     return out
 
 
-def _compare_accounts(traders, accs, where):
-    for i, t in enumerate(traders):
-        for field in EXACT:
-            got = int(getattr(accs, field)[i])
-            want = int(getattr(t.acc, field)) if field in INTS else _u(getattr(t.acc, field))
-            assert got == want, (where, i, field, got, want)
-        assert abs(int(accs.entry_vwap[i]) - _round_units(t.acc.entry_vwap)) <= 200, (where, i)
-        assert abs(int(accs.realised_pnl[i]) - _round_units(t.acc.realised_pnl)) <= 20_000, (
-            where,
-            i,
-        )
+def _accounts_jax(accs, n):
+    return [[int(getattr(accs, f)[i]) for f in EXACT] for i in range(n)]
 
 
-def _fills_jax(fills, me, side):
+def _approx_jax(accs, n):
+    return [[int(accs.entry_vwap[i]), int(accs.realised_pnl[i])] for i in range(n)]
+
+
+def _fills_jax(fills, me):
     q = np.asarray(fills.qty)
     idx = [i for i in np.argsort(np.asarray(fills.rank)) if q[i] > 0]
     return [
@@ -125,40 +129,16 @@ def _fills_jax(fills, me, side):
     ]
 
 
-def _fills_gym(trades):
-    return [
-        (
-            int(t["price"]),
-            int(t["quantity"]),
-            int(t["counter_party"]["ID"]),
-            int(t["counter_party"]["order_id"]),
-            int(t["counter_party"]["new_book_quantity"] or 0),
-            int(t["init_party"]["ID"]),
-        )
-        for t in trades
-    ]
+class World:
+    """JAX traders and a book, checked call by call against a stored gym-CDA tape."""
 
-
-class _World:
-    """The same traders and book in gym-CDA and in JAX, stepped together and compared."""
-
-    def __init__(self, allow_multiple, rule, cash=CASH):
-        self.n = len(cash)
-        self.allow_multiple, self.jrule = (
-            allow_multiple,
-            (ob.FIFO if rule == "fifo" else ob.PRO_RATA),
-        )
-        self.lob = OrderBook(matching_rule=rule)
-        self.traders = [
-            Trader(
-                i,
-                cash=Decimal(c),
-                maker_fee_bps=Decimal("1"),
-                taker_fee_bps=Decimal("5"),
-                allow_multiple_orders_per_level=allow_multiple,
-            )
-            for i, c in enumerate(cash)
-        ]
+    def __init__(self, key, allow_multiple, rule, cash=CASH):
+        self.key, self.n = key, len(cash)
+        self.allow_multiple = allow_multiple
+        self.jrule = ob.FIFO if rule == "fifo" else ob.PRO_RATA
+        stored = load(WORLDS)[key]
+        self.tape, self.end = stored["calls"], stored["end"]
+        self.calls, self.last2 = 0, 0
         self.book = ob.empty(64)
         self.accs = ja.reset(
             [_u(c) for c in cash],
@@ -167,21 +147,33 @@ class _World:
         )
         self.where = ""
 
+    def counter(self, me, field):
+        return int(getattr(self.accs, field)[me])
+
+    def _check(self, answer, where):
+        assert self.calls < len(self.tape), (self.key, where, "the script ran past the tape")
+        stored, mark, *bounded = self.tape[self.calls]
+        assert digest(answer) == stored, (self.key, self.calls, where, answer)
+        if bounded:  # a checkpoint: the bounded fields too
+            self._bounded(bounded[0], where)
+        self.calls += 1
+        if mark is not None:  # the call ends: every account is marked at the last trade
+            self.last2 = mark
+            self.accs = _mark(self.accs, mark)
+
+    def _bounded(self, stored, where):
+        for i, ((vw, rp), (gvw, grp)) in enumerate(zip(_approx_jax(self.accs, self.n), stored)):
+            assert abs(vw - gvw) <= TOL_VWAP, (self.key, where, i, "vwap", vw, gvw)
+            assert abs(rp - grp) <= TOL_REALISED, (self.key, where, i, "realised", rp, grp)
+
+    def finish(self):
+        """The script must have made every call the tape holds, and end where gym-CDA ended."""
+        assert self.calls == len(self.tape), (self.key, self.calls, len(self.tape))
+        self._bounded(self.end, "end")
+
     def step(self, me, otype, side, size, price, slot):
         where = f"{self.where} step ({otype} {side} {size}@{price} slot {slot} by {me})"
-        for t in self.traders:
-            t.acc.clear_step_counters()
         self.accs = _clear(self.accs)
-        last2 = int(Decimal(self.lob.tape[-1]["price"]) * 2) if self.lob.tape else 0
-        trades, in_book = self.traders[me].place_order(
-            otype,
-            side,
-            size,
-            -1.0 if otype == "market" else price,
-            self.lob,
-            self.traders,
-            slot=slot,
-        )
         self.book, self.accs, fills, resting = _place(
             self.book,
             self.accs,
@@ -192,44 +184,27 @@ class _World:
             price,
             slot,
             self.allow_multiple,
-            last2,
+            self.last2,
             self.jrule,
         )
-        assert _fills_jax(fills, me, side) == _fills_gym(trades), (where, "trades")
-        want = (0, 0) if not in_book else (int(in_book["order_id"]), int(in_book["quantity"]))
-        assert (int(resting.oid), int(resting.qty)) == want, (where, "rest")
-        assert _resting_jax(self.book) == _resting_gym(self.lob), (where, "book")
-        assert (int(self.book.clock), int(self.book.next_oid)) == (
-            self.lob.time,
-            self.lob.next_order_id,
-        ), where
-        _compare_accounts(self.traders, self.accs, where)
-        if self.lob.tape:  # the step ends: every account is marked at the last trade
-            mark = self.lob.tape[-1]["price"]
-            for t in self.traders:
-                t.acc.mark_to_mkt(t.ID, mark)
-            self.accs = _mark(self.accs, int(Decimal(mark) * 2))
-        return trades, in_book
+        found = _fills_jax(fills, me)
+        answer = observe(
+            "step",
+            fills=found,
+            rest=[int(resting.oid), int(resting.qty)],
+            book=_resting_jax(self.book),
+            clock=[int(self.book.clock), int(self.book.next_oid)],
+            accs=_accounts_jax(self.accs, self.n),
+        )
+        self._check(answer, where)
+        return len(found), bool(int(resting.oid))
 
     # --- a batch: queue every order, then clear and settle at one price -----------------------
     def begin_batch(self):
-        self.lob.begin_batch()
         self.batch = ob.empty_batch(16)
 
     def queue(self, me, otype, side, size, price, slot):
         where = f"{self.where} queue ({otype} {side} {size}@{price} slot {slot} by {me})"
-        self.traders[me].acc.clear_step_counters()
-        last2 = int(Decimal(self.lob.tape[-1]["price"]) * 2) if self.lob.tape else 0
-        self.lob_pending_before = len(self.lob.pending)
-        self.traders[me].place_order(
-            otype,
-            side,
-            size,
-            -1.0 if otype == "market" else price,
-            self.lob,
-            self.traders,
-            slot=slot,
-        )
         self.accs = self.accs._replace(
             **{
                 f: getattr(self.accs, f).at[me].set(0)
@@ -255,72 +230,99 @@ class _World:
             price,
             slot,
             self.allow_multiple,
-            last2,
+            self.last2,
         )
-        assert _resting_jax(self.book) == _resting_gym(self.lob), (where, "book")
-        assert (int(self.book.clock), int(self.book.next_oid)) == (
-            self.lob.time,
-            self.lob.next_order_id,
-        ), (where, "clock")
-        _compare_accounts(self.traders, self.accs, where)
-        pending = self.lob.pending
-        assert int(self.batch.n) == len(pending), (where, "queue length")
-        for i, q in enumerate(pending):
-            got = (
-                int(self.batch.side[i]),
-                int(self.batch.kind[i]),
-                int(self.batch.qty[i]),
-                int(self.batch.owner[i]),
-                int(self.batch.oid[i]),
-                int(self.batch.time[i]),
-            )
-            want = (
-                SIDE[q["side"]],
-                TYPES[q["type"]],
-                int(q["quantity"]),
-                int(q["trade_id"]),
-                int(q["order_id"]),
-                int(q["timestamp"]),
-            )
-            assert got == want, (where, "queue", i, got, want)
-            if q["type"] == "limit":
-                assert int(self.batch.price[i]) == int(q["price"]), (where, "queue price", i)
+        b = self.batch
+        queued = [
+            [
+                int(b.side[i]),
+                int(b.kind[i]),
+                int(b.qty[i]),
+                int(b.owner[i]),
+                int(b.oid[i]),
+                int(b.time[i]),
+                int(b.price[i]) if int(b.kind[i]) == jt.LIMIT else None,
+            ]
+            for i in range(int(b.n))
+        ]
+        answer = observe(
+            "queue",
+            queue=queued,
+            book=_resting_jax(self.book),
+            clock=[int(self.book.clock), int(self.book.next_oid)],
+            accs=_accounts_jax(self.accs, self.n),
+        )
+        self._check(answer, where)
 
     def clear(self, ref2):
         where = f"{self.where} clear (ref2 {ref2})"
-        ref = None if ref2 is None else Decimal(ref2) / 2
-
-        def affordable(tid, side, quantity, price, resting_limit, order_id):
-            return self.traders[tid].can_pay_at_clearing(
-                self.lob,
-                side,
-                int(quantity),
-                price,
-                resting_limit=resting_limit,
-                resting_order_id=order_id,
-            )
-
-        cleared = self.lob.clear_batch(reference_price=ref, affordable=affordable)
-        for q in self.lob.batch_unaffordable:
-            self.traders[q["trade_id"]].acc.num_rejected_step += 1
-        results = {tid: (trades, oib) for tid, trades, oib in cleared}
-        for tid, (trades, oib) in results.items():
-            self.traders[tid].settle_batch(trades, oib, self.traders)
-        self.book, self.accs, jcleared = _clear_settle(
+        self.book, self.accs, cleared = _clear_settle(
             self.book, self.accs, self.batch, ref2 or 0, ref2 is not None, self.jrule
         )
-        assert _resting_jax(self.book) == _resting_gym(self.lob), (where, "book")
-        assert (int(self.book.clock), int(self.book.next_oid)) == (
-            self.lob.time,
-            self.lob.next_order_id,
-        ), (where, "clock")
-        _compare_accounts(self.traders, self.accs, where)
-        if self.lob.tape:
-            mark = self.lob.tape[-1]["price"]
-            for t in self.traders:
-                t.acc.mark_to_mkt(t.ID, mark)
-            self.accs = _mark(self.accs, int(Decimal(mark) * 2))
-        return sum(len(t) for t, _ in results.values()), len(self.lob.batch_unaffordable)
+        t = cleared.trades
+        n = sum(1 for i in range(t.qty.shape[0]) if int(t.qty[i]) > 0 and int(t.recv[i]) >= 0)
+        away = int(np.asarray(cleared.unaffordable).sum())
+        answer = observe(
+            "clear",
+            book=_resting_jax(self.book),
+            clock=[int(self.book.clock), int(self.book.next_oid)],
+            accs=_accounts_jax(self.accs, self.n),
+            settled=[n, away],
+        )
+        self._check(answer, where)
+        return n, away
+
+
+def book_from_rows(rows, clock, next_oid, cap=64):
+    """A JAX book holding stored resting orders: rows of [side, oid, price, qty, time, owner],
+    in the slot order the reference listed them."""
+    import jax.numpy as jnp
+
+    book = ob.empty(cap)
+    arrays = {k: np.zeros((2, cap), np.int32) for k in ("price", "qty", "time", "owner", "oid")}
+    used = [0, 0]
+    for s, oid, price, qty, time, owner in rows:
+        i = used[s]
+        used[s] += 1
+        arrays["price"][s, i], arrays["qty"][s, i] = price, qty
+        arrays["time"][s, i], arrays["owner"][s, i], arrays["oid"][s, i] = time, owner, oid
+    return book._replace(
+        **{k: jnp.asarray(v) for k, v in arrays.items()},
+        clock=jnp.int32(clock),
+        next_oid=jnp.int32(next_oid),
+    )
+
+
+#: the account fields a stored snapshot holds, in integer units (or counts)
+SNAPSHOT = (
+    "cash",
+    "cash_on_hold",
+    "position_val",
+    "cost_basis",
+    "net_position",
+    "nav",
+    "max_nav",
+    "prev_nav",
+    "num_trades",
+    "num_rejected_step",
+    "realised_pnl",
+    "fill_qty_step",
+    "fill_value_step",
+    "order_step_placed",
+    "num_trades_step",
+    "num_passive_fills_step",
+    "total_profit",
+    "num_unmatched_step",
+    "entry_vwap",
+)
+
+
+def accs_from_snapshot(snap):
+    """JAX accounts holding a stored snapshot: {"init", "maker", "taker", field: [per trader]}."""
+    import jax.numpy as jnp
+
+    accs = ja.reset(snap["init"], snap["maker"], snap["taker"])
+    return accs._replace(**{f: jnp.array(snap[f], jnp.int64) for f in SNAPSHOT if f in snap})
 
 
 def book_from_gym(lob, cap=64):

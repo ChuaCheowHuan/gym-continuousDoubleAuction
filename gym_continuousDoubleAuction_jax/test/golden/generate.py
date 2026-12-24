@@ -17,8 +17,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for path in (ROOT, ROOT / "deprecated"):  # the reference lives in deprecated/ (deprecated/MOVED.md)
+    if str(path) not in sys.path:
+        sys.path.insert(0, str(path))
 
 RATES = ["0", "0.5", "1", "2.5", "10", "12.3456", "0.0001", "999.9999"]
 CASES = 400
@@ -151,6 +152,82 @@ def orderbook_streams():
     return out
 
 
+def _batch_party(p):
+    limit = p.get("limit_price")
+    return (
+        int(p["ID"]),
+        p["side"],
+        int(p["order_id"]),
+        int(p["new_book_quantity"] or 0),
+        bool(p["resting"]),
+        int(limit * 2) if limit is not None else 0,
+    )
+
+
+def _batch_trades(trades):
+    return [
+        (
+            int(Decimal(str(t["price"])) * 2),
+            int(t["quantity"]),
+            _batch_party(t["init_party"]),
+            _batch_party(t["counter_party"]),
+            int(t["timestamp"]),
+        )
+        for t in trades
+    ]
+
+
+def _batch_scenario(seed, rule):
+    """One seeded auction through gym-CDA's book, up to the clearing: the book with its batch
+    open, the reference price (twice it), each owner's budget and the operations, as a log."""
+    import numpy as np
+
+    from gym_continuousDoubleAuction.envs.orderbook.orderbook import OrderBook
+
+    rng = np.random.default_rng(seed)
+    gym = OrderBook(matching_rule=rule)
+    log = {"book": [], "queue": []}
+    for _ in range(int(rng.integers(4, 22))):  # a resting book
+        side = "bid" if rng.random() < 0.5 else "ask"
+        price = int(rng.integers(96, 105))
+        qty, owner = int(rng.integers(1, 9)), int(rng.integers(0, 6))
+        gym.process_order(
+            {"type": "limit", "side": side, "price": price, "quantity": qty, "trade_id": owner},
+            False,
+            False,
+        )
+        log["book"].append([side, price, qty, owner])
+    gym.begin_batch()
+    for _ in range(int(rng.integers(2, 12))):
+        live = sorted(
+            (side, int(oid), int(o.price), int(o.quantity), int(o.timestamp), int(o.trade_id))
+            for side, tree in (("bid", gym.bids), ("ask", gym.asks))
+            for oid, o in tree.order_map.items()
+        )
+        if live and rng.random() < 0.2:  # a modify while the batch is open
+            side, oid, price, qty, _ts, _owner = live[int(rng.integers(len(live)))]
+            new_price = int(rng.integers(97, 104)) if rng.random() < 0.6 else price
+            new_qty = int(rng.integers(1, 10))
+            gym.modify_order(oid, {"side": side, "price": new_price, "quantity": new_qty})
+            log["queue"].append(["modify", side, oid, new_price, new_qty])
+            continue
+        kind = "market" if rng.random() < 0.25 else "limit"
+        side = "bid" if rng.random() < 0.5 else "ask"
+        price, qty, owner = (
+            int(rng.integers(95, 106)),
+            int(rng.integers(1, 11)),
+            int(rng.integers(0, 6)),
+        )
+        quote = {"type": kind, "side": side, "quantity": qty, "trade_id": owner}
+        if kind == "limit":
+            quote["price"] = price
+        gym.process_order(quote, False, False)
+        log["queue"].append([kind, side, price, qty, owner])
+    ref2 = int(rng.integers(194, 210)) if rng.random() < 0.8 else None
+    budget = {o: int(rng.integers(150, 1500)) for o in range(6)}
+    return gym, ref2, budget, log
+
+
 def batch_scenarios():
     """Seeded batch auctions: the operations, then what gym-CDA's `clear_batch` answered.
 
@@ -159,18 +236,10 @@ def batch_scenarios():
     (a fill at price p of q contracts is affordable if q x p is within the owner's budget). The
     answers are the trades of each queued order, what of it rests, who sat out, and the book.
     """
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location(
-        "batch_scenarios_helper", HERE.parent / "test_orderbook_batch.py"
-    )
-    helper = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(helper)
-
     out = []
     for rule in ("fifo", "pro_rata"):
         for seed in range(100, 120):
-            gym, _book, _batch, queued, ref2, budget, _r, log = helper._scenario(seed, rule, True)
+            gym, ref2, budget, log = _batch_scenario(seed, rule)
             ref = None if ref2 is None else Decimal(ref2) / 2
             cleared = gym.clear_batch(
                 reference_price=ref,
@@ -184,7 +253,7 @@ def batch_scenarios():
                     {
                         "trades": [
                             [t[0], t[1], list(t[2]), list(t[3]), t[4]]
-                            for t in helper._trades_gym(trades)
+                            for t in _batch_trades(trades)
                         ],
                         "rest": [int(in_book["order_id"]), int(in_book["quantity"])]
                         if in_book

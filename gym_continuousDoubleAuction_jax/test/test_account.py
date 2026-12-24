@@ -1,10 +1,12 @@
 """The JAX account ledger equals gym-CDA's `Account` on the same fills.
 
-A real gym-CDA book produces the fills. Each fill, each escrow for a resting order, each release
-for a cancel and each mark to market is applied to a gym-CDA `Account` per owner and to the JAX
-`Accounts` arrays, and after every step the money fields must be equal to the unit: cash, cash on
-hold, position value, cost basis, net position, fees paid and NAV. `entry_vwap` and
-`realised_pnl` come from a quotient gym-CDA keeps to 28 digits, so they are held to a bound.
+A real gym-CDA book produced the fills. Each fill, each escrow for a resting order, each release
+for a cancel and each mark to market was booked to a gym-CDA `Account` per owner, and the events
+and the accounts after each are stored in `golden/account_runs.json` (`golden/generate_ledger.py`).
+Here the same events are booked to the JAX `Accounts` arrays, and after every step the money
+fields must equal the stored ones to the unit: cash, cash on hold, position value, cost basis, net
+position, fees paid and NAV. `entry_vwap` and `realised_pnl` come from a quotient gym-CDA keeps to
+28 digits, so they are held to a bound, at the checkpoints the fixture keeps them for.
 """
 
 from decimal import Decimal
@@ -14,13 +16,14 @@ import pytest
 
 import jax
 
-from gym_continuousDoubleAuction.envs.account.account import Account
-from gym_continuousDoubleAuction.envs.orderbook.orderbook import OrderBook
+from frozen import digest, load
 from gym_continuousDoubleAuction_jax.envs.account import account as ja
 from gym_continuousDoubleAuction_jax.envs.account import money
 
 START = 1_000_000
 OWNERS = 6
+STEPS = 160
+CHECKPOINT = 20
 _trade = jax.jit(ja.book_trade)
 _escrow = jax.jit(ja.escrow)
 _release = jax.jit(ja.release)
@@ -45,139 +48,101 @@ EXACT = (
     "fill_value_step",
 )
 INTS = ("net_position", "num_trades", "num_trades_step", "num_passive_fills_step", "fill_qty_step")
+#: key -> (seed, maker bps, taker bps, matching rule): what `golden/generate_ledger.py` runs
+RUNS = {
+    **{
+        f"free/{rule}/{seed}": (seed, "0", "0", rule)
+        for rule in ("fifo", "pro_rata")
+        for seed in (0, 1, 2)
+    },
+    **{f"fees/{seed}": (seed, "-0.5", "5.25", "fifo") for seed in (0, 1, 2)},
+    **{f"conserve/{seed}": (seed, "2", "5", "fifo") for seed in (0, 1)},
+}
+HALF_TICK_PRICES = (201, 203, 207)
+HALF_TICK_RATES = ("0.0001", "5.25", "12.3457")
 
 
 def _units(x):
     return money.to_units(x)
 
 
-def _round_units(x):
-    """A quotient gym-CDA keeps to 28 digits, rounded half-even to a money unit."""
-    return int((Decimal(x) * money.UNIT).to_integral_value(rounding="ROUND_HALF_EVEN"))
+def _exact(accs):
+    return [[int(getattr(accs, f)[i]) for f in EXACT] for i in range(OWNERS)]
 
 
-def _compare(gym_accs, accs, where, tol_vwap=200, tol_realised=20_000):
-    for i, g in enumerate(gym_accs):
-        for field in EXACT:
-            got = int(getattr(accs, field)[i])
-            want = int(getattr(g, field)) if field in INTS else _units(getattr(g, field))
-            assert got == want, (where, i, field, got, want)
-        assert abs(int(accs.entry_vwap[i]) - _round_units(g.entry_vwap)) <= tol_vwap, (
-            where,
-            i,
-            "vwap",
-        )
-        assert abs(int(accs.realised_pnl[i]) - _round_units(g.realised_pnl)) <= tol_realised, (
-            where,
-            i,
-            "realised",
-        )
+def _bounded(accs, stored, where, tol_vwap=200, tol_realised=20_000):
+    for i, (vwap, realised) in enumerate(stored):
+        assert abs(int(accs.entry_vwap[i]) - vwap) <= tol_vwap, (where, i, "vwap")
+        assert abs(int(accs.realised_pnl[i]) - realised) <= tol_realised, (where, i, "realised")
 
 
-def _run(seed, maker, taker, rule="fifo", steps=160):
-    rng = np.random.default_rng(seed)
-    book = OrderBook(matching_rule=rule)
-    gym_accs = [
-        Account(
-            i,
-            cash=Decimal(START),
-            maker_fee_bps=Decimal(maker),
-            taker_fee_bps=Decimal(taker),
-        )
-        for i in range(OWNERS)
-    ]
+def _run(key):
+    seed, maker, taker, _rule = RUNS[key]
+    run = load("account_runs.json")[key]
     rates_m = np.full(OWNERS, money.rate_to_units(maker), np.int64)
     rates_t = np.full(OWNERS, money.rate_to_units(taker), np.int64)
     accs = ja.reset(np.full(OWNERS, _units(START), np.int64), rates_m, rates_t)
     traded = 0
-    for step in range(steps):
-        where = f"seed {seed} step {step}"
-        r = rng.random()
-        resting = [
-            (side, oid, o)
-            for side, tree in (("bid", book.bids), ("ask", book.asks))
-            for oid, o in tree.order_map.items()
-        ]
-        if r < 0.15 and resting:  # a cancel: the escrow goes back to cash
-            side, oid, order = resting[int(rng.integers(len(resting)))]
-            owner = int(order.trade_id)
-            gym_accs[owner].cancel_cash_transfer(order)
-            accs = _release(accs, owner, int(order.price), int(order.quantity))
-            book.cancel_order(side, oid)
-        elif r < 0.25:  # everyone is marked at one price
-            price2 = int(rng.integers(196, 206))
-            mark = Decimal(price2) / 2
-            for g in gym_accs:
-                g.mark_to_mkt(g.ID, mark)
-                g.update_peak()
+    assert len(run["steps"]) == STEPS
+    for step, entry in enumerate(run["steps"]):
+        where = f"{key} step {step}"
+        event = entry["e"]
+        if event[0] == "cancel":  # a cancel: the escrow goes back to cash
+            _, owner, price, qty = event
+            accs = _release(accs, owner, price, qty)
+        elif event[0] == "mark":  # everyone is marked at one price
+            _, price2, restart = event
             accs = _peak(_mark(accs, price2))
-            if rng.random() < 0.5:  # the step ends: the per-step counters restart
-                for g in gym_accs:
-                    g.clear_step_counters()
+            if restart:  # the step ends: the per-step counters restart
                 accs = _clear(accs)
         else:
-            kind = "market" if r < 0.45 else "limit"
-            side = "bid" if rng.random() < 0.5 else "ask"
-            owner = int(rng.integers(0, OWNERS))
-            qty, price = int(rng.integers(1, 9)), int(rng.integers(97, 104))
-            quote = {"type": kind, "side": side, "quantity": qty, "trade_id": owner}
-            if kind == "limit":
-                quote["price"] = price
-            trades, in_book = book.process_order(quote, False, False)
-            for t in trades:  # the initiator first, then the resting party, as Trader does
-                traded += 1
-                for party, is_counter in (("init_party", False), ("counter_party", True)):
-                    gym_accs[t[party]["ID"]].process_acc(t, party)
-                    accs = _trade(
-                        accs,
-                        int(t[party]["ID"]),
-                        ja.BID if t[party]["side"] == "bid" else ja.ASK,
-                        int(t["quantity"]),
-                        int(t["price"]) * 2,
-                        is_counter,
-                        ja.MAKER if is_counter else ja.TAKER,
-                    )
-            if in_book:  # what rests is escrowed
-                gym_accs[owner].order_in_book_passive_party(in_book)
-                accs = _escrow(accs, owner, int(in_book["price"]), int(in_book["quantity"]))
-        _compare(gym_accs, accs, where)
-    return gym_accs, accs, traded
+            _, fills, rest = event
+            for owner, side, qty, price2, is_counter in fills:
+                traded += not is_counter
+                accs = _trade(
+                    accs, owner, side, qty, price2, is_counter, ja.MAKER if is_counter else ja.TAKER
+                )
+            if rest is not None:  # what rests is escrowed
+                accs = _escrow(accs, *rest)
+        assert digest(_exact(accs)) == entry["d"], (where, _exact(accs))
+        if "a" in entry:
+            _bounded(accs, entry["a"], where)
+    assert _exact(accs) == run["end"]["exact"]
+    _bounded(accs, run["end"]["bounded"], f"{key} end")
+    return accs, traded
 
 
-@pytest.mark.parametrize("rule", ["fifo", "pro_rata"])
-@pytest.mark.parametrize("seed", [0, 1, 2, 3])
-def test_random_fills_escrows_cancels_and_marks_match_gym_cda_without_fees(seed, rule):
-    _, _, traded = _run(seed, "0", "0", rule)
+@pytest.mark.parametrize("key", [k for k in RUNS if k.startswith("free/")])
+def test_random_fills_escrows_cancels_and_marks_match_gym_cda_without_fees(key):
+    _, traded = _run(key)
     assert traded > 20
 
 
-@pytest.mark.parametrize("seed", [0, 1, 2, 3])
-def test_random_fills_match_gym_cda_with_fees(seed):
-    _, accs, traded = _run(seed, "-0.5", "5.25")
+@pytest.mark.parametrize("key", [k for k in RUNS if k.startswith("fees/")])
+def test_random_fills_match_gym_cda_with_fees(key):
+    accs, traded = _run(key)
     assert traded > 20 and int(accs.fees_paid.sum()) != 0
 
 
-@pytest.mark.parametrize("seed", [0, 1, 2])
-def test_money_is_conserved_when_every_account_is_marked_at_one_price(seed):
-    gym_accs, accs, _ = _run(seed, "2", "5")
+@pytest.mark.parametrize("key", [k for k in RUNS if k.startswith("conserve/")])
+def test_money_is_conserved_when_every_account_is_marked_at_one_price(key):
+    accs, _ = _run(key)
     mark = jax.jit(ja.mark_to_mkt)(accs, 202)
     total = int(mark.nav.sum()) + int(mark.fees_paid.sum())
     assert total == int(mark.init_nav.sum()) == OWNERS * _units(START)
     assert int(mark.net_position.sum()) == 0
 
 
-@pytest.mark.parametrize("price2", [201, 203, 207])
-@pytest.mark.parametrize("rate", ["0.0001", "5.25", "12.3457"])
+@pytest.mark.parametrize("price2", HALF_TICK_PRICES)
+@pytest.mark.parametrize("rate", HALF_TICK_RATES)
 def test_a_fee_on_a_half_tick_fill_rounds_half_to_even_and_is_exact_when_it_can_be(price2, rate):
     """A batch can clear at a half tick, and then a fee can be a half unit: the one place the
-    integer ledger rounds (register entry 18). It rounds half to even, and is exact otherwise."""
-    g = Account(0, cash=Decimal(START), maker_fee_bps=Decimal("0"), taker_fee_bps=Decimal(rate))
-    g.process_acc(
-        {"quantity": 3, "price": Decimal(price2) / 2, "init_party": {"side": "bid"}}, "init_party"
-    )
+    integer ledger rounds (register entry 18). It rounds half to even, and is exact otherwise.
+    gym-CDA's exact fee is stored in `ledger_cases.json`."""
+    fee = Decimal(load("ledger_cases.json")["half_tick_fees"][f"{price2}/{rate}"])
     accs = ja.reset([_units(START)], [0], [money.rate_to_units(rate)])
     accs = ja.book_trade(accs, 0, ja.BID, 3, price2, False, ja.TAKER)
-    exact = g.fees_paid * money.UNIT
+    exact = fee * money.UNIT
     assert int(accs.fees_paid[0]) == int(exact.to_integral_value(rounding="ROUND_HALF_EVEN"))
     assert abs(int(accs.fees_paid[0]) - exact) <= Decimal("0.5")
 

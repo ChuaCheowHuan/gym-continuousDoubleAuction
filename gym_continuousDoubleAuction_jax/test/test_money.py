@@ -2,19 +2,18 @@
 
 gym-CDA keeps money as exact `Decimal`. The JAX version keeps it as integers, so that equality
 with gym-CDA is exact and not within a tolerance. These tests hold that: conversions are exact or
-refused, and a fee computed in integers equals the `Decimal` fee `Account._charge_fee` books.
+refused, and a fee schedule is refused exactly when gym-CDA refuses it (`ledger_cases.json`). That
+a fee computed in integers equals the `Decimal` fee `Account._charge_fee` books is checked over
+400 stored cases in `test_golden_fixtures.py` (`fees.json`).
 """
 
-import random
 from decimal import Decimal
 
 import pytest
 
-from gym_continuousDoubleAuction.envs.account.account import Account
+from frozen import load
 from gym_continuousDoubleAuction_jax import config_loader
 from gym_continuousDoubleAuction_jax.envs.account import money
-
-RATES = ["0", "0.5", "1", "2.5", "10", "12.3456", "0.0001", "999.9999"]
 
 
 def test_the_scale_is_read_from_config_not_written_in_code():
@@ -42,24 +41,6 @@ def test_a_fee_rate_with_more_decimals_than_the_scale_holds_is_refused():
     assert money.rate_to_units("12.3456") == 12_3456 * 10**0  # 8 - 4 = 4 decimals of bps
     with pytest.raises(ValueError, match="decimals"):
         money.rate_to_units("0.00001")
-
-
-@pytest.mark.parametrize("role", ["maker", "taker"])
-def test_an_integer_fee_equals_the_decimal_fee_gym_cda_books(role):
-    rng = random.Random(7)
-    for _ in range(300):
-        price, qty = rng.randint(1, 5000), rng.randint(1, 500)
-        taker = rng.choice(RATES)
-        maker = rng.choice(["-0.5", "-2.5", *RATES])  # a negative maker rate is a rebate
-        if Decimal(maker) + Decimal(taker) < 0:  # gym-CDA refuses a pair that mints money
-            maker = "0"
-        account = Account(
-            0, cash=Decimal(10**12), maker_fee_bps=Decimal(maker), taker_fee_bps=Decimal(taker)
-        )
-        account._charge_fee(Decimal(price * qty), role)
-        rate = money.rate_to_units(maker if role == "maker" else taker)
-        fee = money.fee_units(price * qty, rate)
-        assert money.from_units(fee) == account.fees_paid, (price, qty, role, maker, taker)
 
 
 def test_the_default_config_passes_the_money_check():
@@ -105,21 +86,9 @@ FEE_PAIRS = [
 
 @pytest.mark.parametrize("maker, taker", FEE_PAIRS)
 def test_a_fee_schedule_is_refused_exactly_when_gym_cda_refuses_it(maker, taker):
-    from gym_continuousDoubleAuction.envs.account.account import validate_fee_rates
-
-    def refused(fn, m, t):
-        try:
-            fn(m, t)
-        except (ValueError, TypeError):
-            return True
-        return False
-
-    def as_gym(v):  # gym-CDA takes numbers, not strings: give it the same value as a number
-        try:
-            return Decimal(v) if isinstance(v, str) else v
-        except Exception:
-            return v
-
-    assert refused(money.validate_fee_rates, maker, taker) == refused(
-        validate_fee_rates, as_gym(maker), as_gym(taker)
-    )
+    try:
+        money.validate_fee_rates(maker, taker)
+        refused = False
+    except (ValueError, TypeError):
+        refused = True
+    assert refused == load("ledger_cases.json")["fee_refusals"][repr((maker, taker))]
