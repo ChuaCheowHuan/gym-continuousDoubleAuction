@@ -1,12 +1,14 @@
 # 19. Docker — GPU Training Image
 
+> **Deprecated.** This document describes the RLlib implementation, which moved to `deprecated/` ([MOVED.md](../MOVED.md)). This is the RLlib training image (Ray and torch). The JAX implementation runs wherever JAX does, with GPU JAX under WSL2. The current gym-CDA is the JAX implementation: see its [documentation map](../../gym_continuousDoubleAuction_jax/docs/map.md).
+
 The training stack runs in a container so the CUDA runtime, the torch build and the Ray pins move
 together as one artefact. This document covers building it, running it (Linux, WSL2, Windows), and
 the four failure modes that account for nearly every build or import error.
 
 The image is defined by
-[`docker/ml/dockerfile_ray_torch`](../docker/ml/dockerfile_ray_torch). For what the pinned versions
-are and why, see [18_configuration.md](18_configuration.md) and `requirements.txt`.
+[`deprecated/docker/ml/dockerfile_ray_torch`](../docker/ml/dockerfile_ray_torch). For what the pinned versions
+are and why, see [18_configuration.md](../../docs/18_configuration.md) and `requirements.txt`.
 
 ---
 
@@ -15,7 +17,7 @@ are and why, see [18_configuration.md](18_configuration.md) and `requirements.tx
 From the **repository root** (the build context must be the root — `COPY .` copies the project):
 
 ```bash
-docker build -f docker/ml/dockerfile_ray_torch -t cda-ray-torch .
+docker build -f deprecated/docker/ml/dockerfile_ray_torch -t cda-ray-torch .
 ```
 
 The first build downloads a multi-GB torch wheel and takes a while. Subsequent builds reuse the
@@ -32,7 +34,7 @@ PowerShell needs different quoting — `-v "${PWD}:/workspace/code"`. The `127.0
 port is deliberate: it publishes Jupyter on the host's loopback rather than every interface (the
 container still binds `0.0.0.0` internally), and the token is required either way. Then open the
 `http://127.0.0.1:8888/?token=...` URL from the container's output and run
-[`CDA_train.ipynb`](../deprecated/gym_continuousDoubleAuction/CDA_train.ipynb) top to bottom. **Nothing in the
+[`CDA_train.ipynb`](../gym_continuousDoubleAuction/CDA_train.ipynb) top to bottom. **Nothing in the
 notebook needs editing for this image** — `PLATFORM` and `USE_GPU` are both `auto`, and the
 Colab bootstrap cell is a no-op here.
 
@@ -51,7 +53,7 @@ docker run --gpus all -it --rm --shm-size=2g -v "$PWD":/workspace/code cda-ray-t
 
 No flags: `config/train_config.json` already supplies every value, so the bare command *is* the
 configured run. Flags are for deviating from it — `--iters 4` for a smoke test,
-`--no-episode-data` to suppress the per-step record ([18_configuration.md](18_configuration.md) §2).
+`--no-episode-data` to suppress the per-step record ([18_configuration.md](../../docs/18_configuration.md) §2).
 
 **The test suite is not in the image.** It installs the package's runtime requirements and
 Jupyter, not the `dev` extra, so `python -m pytest` there says `No module named pytest`. To run the
@@ -80,8 +82,8 @@ hardware profile : gpu
 
 The profile decides the resource counts, not you: `gpu` gives 2 env runners and a GPU learner,
 `cpu` gives one in-process everything. Both are in
-[`config/runtime_profiles.json`](../config/runtime_profiles.json), and
-[18_configuration.md](18_configuration.md) §8 explains the sizing. If the container has more than
+[`config/runtime_profiles.json`](../../config/runtime_profiles.json), and
+[18_configuration.md](../../docs/18_configuration.md) §8 explains the sizing. If the container has more than
 2 CPUs and you want them used, raise `num_env_runners` and `num_cpus` in the `gpu` set together —
 runners are Ray actors, and asking for more CPUs than `ray.init()` was given leaves them pending
 forever rather than failing.
@@ -92,7 +94,7 @@ forever rather than failing.
 
 ```mermaid
 flowchart TD
-    B["docker build -f docker/ml/dockerfile_ray_torch -t cda-ray-torch .<br/>context MUST be the repo root"] --> IM["image: CUDA 12.9 base, venv at /opt/venv,<br/>project installed editable at /workspace/code,<br/>runs as user ubuntu"]
+    B["docker build -f deprecated/docker/ml/dockerfile_ray_torch -t cda-ray-torch .<br/>context MUST be the repo root"] --> IM["image: CUDA 12.9 base, venv at /opt/venv,<br/>project installed editable at /workspace/code,<br/>runs as user ubuntu"]
     IM --> R{"how are you running it?"}
     R -->|"with -v mounting the repo at /workspace/code"| MNT["your working tree shadows the baked copy<br/>edits take effect immediately<br/>outputs land in the host tree"]
     R -->|"no mount"| BAKE["the source as it was at build time<br/>outputs die with the container"]
@@ -129,7 +131,7 @@ ownership for you.
 
 The last two layers `COPY` the source to `/workspace/code` and `pip install --no-deps -e` it. This
 matters because of where the notebook lives:
-[`CDA_train.ipynb`](../deprecated/gym_continuousDoubleAuction/CDA_train.ipynb) sits *inside* the package directory,
+[`CDA_train.ipynb`](../gym_continuousDoubleAuction/CDA_train.ipynb) sits *inside* the package directory,
 so the path Jupyter puts on `sys.path` is the package directory itself, never the repository root.
 `import gym_continuousDoubleAuction` cannot resolve from there by accident — the package has to be
 genuinely installed.
@@ -181,7 +183,7 @@ driver advertising a *newer* CUDA than 12.9 runs the cu129 wheels fine; an older
 ## 19.4 GPU prerequisites
 
 The GPU is optional: it speeds up only the PPO update, and sampling stays on the CPU. Host CPU, RAM
-and disk needs are in [00](00_getting_started.md) §0.2. For this image, allow 10 GB of disk for
+and disk needs are in [00](../../docs/00_getting_started.md) §0.2. For this image, allow 10 GB of disk for
 the CUDA build of torch and the image layers.
 
 Verify passthrough before building anything — it isolates driver problems from build problems:
@@ -222,7 +224,7 @@ move to the `repo_path` its platform declares. Without that, notebook runs and
 `python -m ...train` runs would write to two different `runs/results/` directories one level apart.
 
 Mounting the repo root at `/workspace/code` means these land in your real working tree and survive.
-Both are already in [`.gitignore`](../.gitignore) and [`.dockerignore`](../.dockerignore), so they
+Both are already in [`.gitignore`](../../.gitignore) and [`.dockerignore`](../../.dockerignore), so they
 are neither committed nor copied back into the next image build.
 
 Checkpoints are the ones that matter: without a mount, `--rm` discards them and
@@ -254,9 +256,9 @@ WSL2.
 ## 19.7 Related
 
 - [20_colab.md](20_colab.md) — the other supported target, for when there is no local GPU
-- [02_architecture.md](02_architecture.md) — where the container sits in the overall stack
+- [02_architecture.md](../../docs/02_architecture.md) — where the container sits in the overall stack
 - [09_distributed_training.md](09_distributed_training.md) — Ray env runners and learner placement,
   which is what `--shm-size` and `--gpus` actually feed
-- [18_configuration.md](18_configuration.md) — `TrainConfig`, including `episode_data_dir` and
+- [18_configuration.md](../../docs/18_configuration.md) — `TrainConfig`, including `episode_data_dir` and
   `num_gpus_per_learner`; §8 covers `runtime_profiles.json`, which is what makes `CDA_train.ipynb`
   run unchanged in this image and on Colab

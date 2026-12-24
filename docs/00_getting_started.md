@@ -24,13 +24,13 @@ time sampling on the CPU: stepping the order book in Python and running the poli
 
 | | Minimum | Recommended |
 |---|---|---|
-| **OS** | 64-bit Linux | Linux (CI uses GitHub's `ubuntu-latest`), or Windows with WSL2 and the repository on the Linux filesystem ([19](19_docker.md) §19.4). macOS is not tested |
+| **OS** | 64-bit Linux | Linux (CI uses GitHub's `ubuntu-latest`), or Windows with WSL2 and the repository on the Linux filesystem ([19](../deprecated/docs/19_docker.md) §19.4). macOS is not tested |
 | **Python** | 3.12 | 3.12, the only version CI tests (`setup.py` says `>=3.12,<3.13`) |
 | **CPU** | 1 core: the `cpu` profile samples in-process | 2 or more cores: the `gpu` profile runs 2 env runners in parallel, and sampling is the bottleneck |
 | **RAM** | 4 GB (peaks measured below: 2.2 GB training, 3.3 GB integration tests) | 8 GB, for parallel env runners and headroom |
 | **GPU** | None | Optional. An NVIDIA GPU through the Docker image (CUDA 12.9) speeds up only the PPO update, about 8% of an iteration at the default model size |
 | **Disk** | About 3 GB: roughly 2 GB for a CPU-only install (estimated), plus about 250 MB of output per default run | 10 GB: the CUDA install is 6.2 GB (measured), plus the Docker image if you use it, plus room for the per-step record (capped at 2 GiB per writer) |
-| **Shared memory** (Docker only) | Docker's 64 MB default works, with a Ray warning | `--shm-size=2g` ([19](19_docker.md) §19.2) |
+| **Shared memory** (Docker only) | Docker's 64 MB default works, with a Ray warning | `--shm-size=2g` ([19](../deprecated/docs/19_docker.md) §19.2) |
 | **Network** | Install time only: PyPI, and `download.pytorch.org` for the CPU torch wheel | None at run time |
 
 ### What to expect on that hardware
@@ -92,8 +92,8 @@ the copy of `config/` shipped inside the package instead.
 | Where you run | Use |
 |---|---|
 | A Linux machine, CPU only (macOS is untested) | the commands above |
-| A machine with an NVIDIA GPU | skip the CPU wheel line and let `requirements.txt` resolve torch, or use the training image, [19_docker.md](19_docker.md) |
-| Google Colab | the notebook, [20_colab.md](20_colab.md) |
+| A machine with an NVIDIA GPU | skip the CPU wheel line and let `requirements.txt` resolve torch, or use the training image, [19_docker.md](../deprecated/docs/19_docker.md) |
+| Google Colab | the notebook, [20_colab.md](../deprecated/docs/20_colab.md) |
 
 ## 0.4 Check that it works
 
@@ -123,7 +123,7 @@ python -m gym_continuousDoubleAuction.train.train
 ```
 
 This runs league self-play with every value from `config/train_config.json` (PPO unless
-`algorithm` names another, [32](32_algorithms.md)). Pass a flag for
+`algorithm` names another, [32](../deprecated/docs/32_algorithms.md)). Pass a flag for
 a one-off change: `--iters 2` for a short run, `--seed 1` to pin randomness. `--help` lists
 every flag. The run writes:
 
@@ -150,7 +150,7 @@ python -m gym_continuousDoubleAuction.train.evaluate \
 | Understand what the market and the agents are | [01_overview.md](01_overview.md), then [02_architecture.md](02_architecture.md) |
 | Change a value: agents, cash, reward, network | [18_configuration.md](18_configuration.md) |
 | Resume, inspect, probe, troubleshoot | [26_runbook.md](26_runbook.md) |
-| Add Continual Backprop, DiscoRL or the JEPA encoder | [30_extensions.md](30_extensions.md) |
+| Add Continual Backprop, DiscoRL or the JEPA encoder | [30_extensions.md](../deprecated/docs/30_extensions.md) |
 | Know where the project stands | [15_findings_and_recommendations.md](15_findings_and_recommendations.md) (open), [29_fixed_issues.md](29_fixed_issues.md) (fixed) |
 | Look up a term (NAV, mark, ADL, champion…) | [28_glossary.md](28_glossary.md) |
 | Contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |

@@ -6119,3 +6119,16 @@ trading, and the observation carried order flow only as per-frame sums.
   stays at 954.
 - **Not in this change.** The workflow (`.github/workflows/tests.yml`) runs the old paths. Its edit is in the PR description, for a
   token with the workflow scope. After pulling, run `pip install -e .` again: an existing editable install points at the old folder.
+
+## 218. The RLlib-only documents, their diagrams and the RLlib Docker image move to `deprecated/` (2026-12-24)
+
+- **Why.** This is step 2 of 3 of the deprecation (section 217). A document moved if it describes something the JAX implementation
+  does not have. The JAX package's documentation map marks each of them "not applicable" or "not ported".
+- **What moved.** Docs 09 (distributed training), 19 (Docker), 20 (Colab), 30 (extensions) and 32 (algorithms) moved to `deprecated/docs/`,
+  with their Mermaid diagrams. `docker/ml/` moved to `deprecated/docker/ml/`. Each moved document has a deprecation note, and
+  `deprecated/docs/README.md` indexes them. [deprecated/MOVED.md](../deprecated/MOVED.md) has the table.
+- **What changed with it.** Every link into the moved files was recomputed. `docs/map.md` marks the five rows deprecated.
+  `tools/check_links.py` checks `deprecated/*.md` and `deprecated/docs/*.md`, and exempts history links to the moved documents. The docs
+  coverage test reads `deprecated/docs/`. `test_pins.py` and `test_ci_configuration.py` read the Dockerfile at its new path.
+- **Counts.** Unchanged. Step 3 rewrites the current documents for the JAX implementation.
+

@@ -1,7 +1,7 @@
 # GPU training image for gym-continuousDoubleAuction.
 #
 # Build:
-#   docker build -f docker/ml/dockerfile_ray_torch -t cda-ray-torch .
+#   docker build -f deprecated/docker/ml/dockerfile_ray_torch -t cda-ray-torch .
 #
 # Run (GPU), with your working tree mounted over the baked-in copy:
 #   docker run --gpus all -it --rm -p 127.0.0.1:8888:8888 --shm-size=2g \

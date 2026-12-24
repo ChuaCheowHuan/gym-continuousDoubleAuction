@@ -100,7 +100,7 @@ tests/test_pins.py`, and change each copy it names.
 
 | Pin | Set in | Also, kept equal by `test_pins.py` |
 |---|---|---|
-| torch (CPU, CI and the lock) | `requirements-lock.txt` | read by every workflow, `tools/local_ci.py` and `tools/dev_env.py --torch cpu`; copied in `docker/ml/dockerfile_ray_torch` |
+| torch (CPU, CI and the lock) | `requirements-lock.txt` | read by every workflow, `tools/local_ci.py` and `tools/dev_env.py --torch cpu`; copied in `deprecated/docker/ml/dockerfile_ray_torch` |
 | torch (CUDA, the GPU PC) | `tools/dev_env.py` (`TORCH["cu132"]`) | none |
 | ruff | `setup.py` (`dev`) | the packages' extras, the workflows' lint steps, `tools/local_ci.py` |
 | pyflakes | `packages/cda_cbp/pyproject.toml` (`dev`) | `cda_rsi`'s `dev` extra, the workflows' lint steps, `tools/local_ci.py` |
@@ -127,7 +127,7 @@ to the test inventory updates the file inventory and its totals in [10](10_testi
 place they are stated, and the code size in [14](14_perspective_ai_engineer.md).
 
 An extension package documents itself in its own `docs/` under `packages/<name>/`; gym-CDA's
-`docs/` documents only the contract and the steps on this side, in [30](30_extensions.md).
+`docs/` documents only the contract and the steps on this side, in [30](../deprecated/docs/30_extensions.md).
 
 ## 5. Reviews and issues
 

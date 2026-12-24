@@ -1498,7 +1498,7 @@ colour. Colours are keyed by term name, and a term without one fails at import.
 | S4-5 ([#147](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/147)) | **Fixed.** `test_accounting.py::test_insufficient_funds` asserts the refusal, the untouched ledger and the approved affordable half; it was an empty `pass` under a 15-line comment |
 | S4-6 ([#148](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/148)) | **Fixed.** pyflakes is enforced by `test_lint.py` (zero findings); `ruff format` was run once over the tree (188 files, quotes preserved, notebooks excluded) and `test_types.py` fails the suite if `ruff format --check` finds anything to change; `mypy` is configured for `envs/` and held at **zero errors** (it reported 110, 85 of them one finding: a mixin reading an attribute another class creates - see S4-10); `[tool.coverage.report] fail_under = 84` against **86.4%** line-and-branch measured on the unit suite (79.1% when this was written), `__main__` guards excluded. `ruff` (pinned) and `mypy` are in the `dev` extra. Not done: `train/` is not under mypy yet, and the threshold applies where `pytest --cov` is run - CI cannot be edited from here (no `workflow` scope), so it is a local and documented gate, not a CI one ([10](10_testing.md) §7; changelog [17](17_changelog.md) §82) |
 | S4-7 ([#149](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/149)) | **Fixed.** `is_render` defaults to `false` in `env_defaults.json` (`CDA_rand --render` and a DEBUG `cda_log_level` are the two ways to ask for it), and `_render` is read-only: the nulling of `model_actions`/`LOB_actions`/`shuffled_actions` and clearing of `seq_trades`/`seq_order_in_book` is gone, so toggling the render cannot change what the next step sees. Every one of those fields is reassigned at the top of `step()` or in `do_actions` anyway |
-| S4-8 ([#150](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/150)) | **Fixed.** `docker/ml/dockerfile_ray_torch` `COPY`s `requirements.txt` on its own layer and installs from it (plus jupyterlab and notebook); the hand-maintained copy of the list is gone, and torch stays the CUDA wheel because the file's `torch>=2.13.0,<3` is already satisfied |
+| S4-8 ([#150](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/150)) | **Fixed.** `deprecated/docker/ml/dockerfile_ray_torch` `COPY`s `requirements.txt` on its own layer and installs from it (plus jupyterlab and notebook); the hand-maintained copy of the list is gone, and torch stays the CUDA wheel because the file's `torch>=2.13.0,<3` is already satisfied |
 | S4-9 ([#151](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/151)) | **Fixed.** The per-step record is Parquet with a declared schema, written off the sampling thread and bounded by `episode_sample_every` / `episode_max_bytes`; the two committed `.pkl` files are deleted. Nothing in the repository writes a pickle |
 | S4-10 ([#152](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/152)) | **Fixed, with a stated remainder.** The defensive `getattr` reads were already gone. Four of the six mixins sharing the env's `self` are composed objects now: `RewardModel`, `EpisodeStatus`, `InfoBuilder` and `LiquidationEngine`, each taking its inputs explicitly (the last two through a narrow `Venue` protocol), with `Exchg_Helper` forwarding the attributes callers have always read (`env.order_penalty`, `env.done_set`, ...). What `State_Helper` and `Action_Helper` still share - and what `Calculate` and `Cash_Processor` share on the account - is declared in `SharedState` / `AccountState` and checked by `mypy`. Not done: unwinding the state/action pair itself, which share the observation layout and the book snapshot on every call ([02](02_architecture.md) §2.4; changelog [17](17_changelog.md) §82) |
 | S4-11 ([#153](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/153)) | **Fixed, after measuring.** The counter-party lookup is O(1) in the env (trader IDs index the roster; the scan is the fallback for arbitrary lists) - though at 0.2 µs for eight agents it never mattered. The pre-action `set_agg_LOB` was 5.9% of a 1.05 ms step and is now rebuilt only when the book changed since the post-action snapshot - which is exactly when `set_done` pulled a bankrupt trader's orders, tracked by `_snapshot_stale` - or when the render wants its "@ t-1" table. Behaviour is unchanged: the two snapshots were identical in every other case ([16](16_verification_log.md) §16.21) |
@@ -1541,7 +1541,7 @@ to run by hand.
 | #360 | **Fixed.** `[tool.ruff.lint]` selects `F`, `E9`, `B`, `PLE`, `SIM115`, `RUF012` and `RUF013` (`B905` ignored, because adding `strict=` everywhere is a behavioural change of its own). The 82 findings were fixed - unclosed files, unused loop variables, mutable class attributes, implicit `Optional` and the import-time defaults of #358 - and `test_lint.py` now runs `ruff check` instead of pyflakes. `pyflakes` left the `dev` extra |
 | #361 | **Fixed.** The seven batch-named test files were split into subject files (`test_account_refactor.py`, `test_batch_clearing_hardening.py`, `test_ci_configuration.py`, `test_logging_multi_runner.py`, ...); class names and docstrings keep the issue numbers. The move itself changes no test count; the batch's only additions are the one #358 test and the two #359 tests, for 2,103 unit. docs/10's inventory lists the new files |
 | #363 | **Fixed.** `.github/workflows/tests.yml` has `permissions: contents: read`, every `uses:` is a full commit SHA with the tag in a trailing comment, and `.github/dependabot.yml` updates the `github-actions` pins weekly. `test_ci_configuration.py` pins the permissions block, the SHA form and the Dependabot entry |
-| #364 | **Fixed.** The Jupyter run commands in `docker/ml/dockerfile_ray_torch` and docs/19 §19.1-19.2 publish `127.0.0.1:8888:8888`, with a note on what the bare mapping exposes and why the container still binds `0.0.0.0`. `docker/gemini/dockerfile` carries a warning beside the `/var/run/docker.sock` example: the mount is root-equivalent on the host, and nothing in the image needs it. `test_ci_configuration.py` pins both comments |
+| #364 | **Fixed.** The Jupyter run commands in `deprecated/docker/ml/dockerfile_ray_torch` and docs/19 §19.1-19.2 publish `127.0.0.1:8888:8888`, with a note on what the bare mapping exposes and why the container still binds `0.0.0.0`. `docker/gemini/dockerfile` carries a warning beside the `/var/run/docker.sock` example: the mount is root-equivalent on the host, and nothing in the image needs it. `test_ci_configuration.py` pins both comments |
 | #365 | **Fixed.** CI's `test` job installs `pip-audit` and runs `pip-audit -r requirements-lock.txt --no-deps --disable-pip` after the install, failing the build on a known vulnerability; a finding with no fix is handled with an explicit `--ignore-vuln <ID>` and its reason. docs/10 §7 documents the step. The msgpack 1.2.1 CVE (#366) that motivated it was found by hand because this step did not exist |
 | #367 | **Fixed.** `_write_league_state` stamps `sys.version_info[:2]` into `league_state.json` as `python`. `check_python_version` reads it before anything is unpickled - called from `build_algo` and `train.evaluate`, and from `probe.features.load_module` for `train.export` and the probe - and refuses a mismatch naming both versions and the way out (use the interpreter that wrote it, or start fresh). An unstamped checkpoint loads as before with a one-line warning. `test_checkpointing.py` and `test_evaluate.py` pin the refusal, the pass and the warning, and that `build_algo` refuses before `Algorithm.from_checkpoint` |
 | #368 | **Fixed.** `test_callback_refactor.py` records `FIXTURE_PYTHON = (3, 12)` for `fixtures/callback_before_league.pkl` and skips its three fixture tests under any other minor, so the 3.13 segfault in `test_its_mapping_function_still_maps` cannot end the suite. The other two fixtures (`learner_classes_f7c1353.pkl`, `jepa_classes_98c4900.pkl`) hold their classes by reference, with no bytecode, so they need no skip; `test_learner_class_compat.py` and `test_jepa_moved.py` say so |
@@ -1919,13 +1919,13 @@ migration.
 
 ### From 09 · Distributed Training: `num_env_runners` and `num_learners`
 
-Source: [09_distributed_training.md](09_distributed_training.md).
-Bare section numbers (§) and "this document" in this group refer to [09](09_distributed_training.md).
+Source: [09_distributed_training.md](../deprecated/docs/09_distributed_training.md).
+Bare section numbers (§) and "this document" in this group refer to [09](../deprecated/docs/09_distributed_training.md).
 
 #### 09 §4 · Bugs that only existed at non-default values
 
 Register: none; [08 §5.2](#08-52--the-ordering-constraints-as-bugs) has the snapshot-side detail.
-§3.1 below means [09](09_distributed_training.md) §3.1.
+§3.1 below means [09](../deprecated/docs/09_distributed_training.md) §3.1.
 
 Every bug in this section has been fixed in the current tree — the commit is named inline, and
 each has regression coverage that runs at the non-default value. They are documented because the
@@ -3178,8 +3178,8 @@ by row count (R-14, #184).
 
 ### From 30 · Extensions
 
-Source: [30_extensions.md](30_extensions.md).
-Bare section numbers (§) and "this document" in this group refer to [30](30_extensions.md).
+Source: [30_extensions.md](../deprecated/docs/30_extensions.md).
+Bare section numbers (§) and "this document" in this group refer to [30](../deprecated/docs/30_extensions.md).
 Found by the 2026-10-22 review of gym-CDA, cda-cbp and cda-discorl; each was reproduced before it
 was filed.
 
@@ -3281,7 +3281,7 @@ arrives as 1. `test_nav_callback.py` (`TestDriverCheck`) pins both cases against
 
 #### The Docker images ran as root from unpinned bases (#377, #378)
 
-`docker/ml/dockerfile_ray_torch` ran Jupyter as root with `--allow-root` over a `chmod -R 777`
+`deprecated/docker/ml/dockerfile_ray_torch` ran Jupyter as root with `--allow-root` over a `chmod -R 777`
 `/workspace`; `docker/gemini/dockerfile` ran as root on Debian 11, past its LTS window; neither
 base was pinned, nor were `torchvision`, `torchaudio`, `jupyterlab`, `notebook` or
 `@google/gemini-cli`. The ML image now runs as `ubuntu` (uid 1000), which owns only `/workspace`,

@@ -4,7 +4,7 @@ An audit of what training records, where it goes, and the gap between what is co
 is surfaced.
 
 Related: [08_self_play_league.md](08_self_play_league.md) (the callback that does most of the
-logging), [09_distributed_training.md](09_distributed_training.md) (what changes with multiple
+logging), [09_distributed_training.md](../deprecated/docs/09_distributed_training.md) (what changes with multiple
 workers), [14_perspective_ai_engineer.md](14_perspective_ai_engineer.md) §5.4.
 
 **Status.** Every module logs through `logging` (§1.3), the conservation check stops a corrupt run
@@ -820,7 +820,7 @@ What the logging above does once `num_env_runners > 0`, which is the shape the G
 what broke when the run was distributed, what the concurrency story is once Ray's fault tolerance
 is in the picture, and whether Ray/RLlib already provide the per-step recording this repository
 hand-rolls. It was written as a separate audit (`21_logging_review.md`, since deleted), whose §N is
-§5.N here. See also [09_distributed_training.md](09_distributed_training.md).
+§5.N here. See also [09_distributed_training.md](../deprecated/docs/09_distributed_training.md).
 
 Everything marked **[verified]** was checked against Ray 2.56.1 as pinned in `requirements.txt`,
 either by reading the installed source at the line cited or by running the code.
@@ -1114,7 +1114,7 @@ propagation off without a `LoggingConfig`), are in [29](29_fixed_issues.md#21-8-
 
 ## 6. Metrics from extensions
 
-An enabled extension ([30](30_extensions.md)) logs its own metrics per trainable module, beside
+An enabled extension ([30](../deprecated/docs/30_extensions.md)) logs its own metrics per trainable module, beside
 PPO's under `learners/<module_id>/`, through the same `self.metrics.log_dict(..., key=module_id,
 window=1)` path the MoE term uses. They are absent when the extension is not enabled. Each package
 documents its own:

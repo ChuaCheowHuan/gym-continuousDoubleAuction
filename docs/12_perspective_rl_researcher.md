@@ -253,7 +253,7 @@ Observations:
   values are not comparable.
 - **262k steps is a smoke-test budget**, not a training budget, for an 8-agent competitive game.
   Realistically this needs 10⁷–10⁸ steps, which is why `num_env_runners` matters — see
-  [09_distributed_training.md](09_distributed_training.md).
+  [09_distributed_training.md](../deprecated/docs/09_distributed_training.md).
 
 ---
 
