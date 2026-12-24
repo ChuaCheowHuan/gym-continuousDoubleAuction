@@ -16,7 +16,7 @@ Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_ma
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 954 | about an hour (1 h 05 min measured during the deprecation) |
+| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 961 | about an hour (1 h 05 min measured during the deprecation) |
 | Repository checks and the reference package's unit tests | `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q` | 2,235 | a few minutes |
 | The reference package's integration tests | `python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q` | 140 | about four minutes |
 
@@ -62,7 +62,7 @@ needs the reference implementation imports it from `deprecated/`, which is why t
 installs the whole repository. Tests that need pyarrow or matplotlib use `importorskip`, or the job
 installs the `plot` extra.
 
-## 2. The JAX suite (954 tests)
+## 2. The JAX suite (961 tests)
 
 Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is the shared harness: a
 reference world and a JAX world fed the same events. Count a file with `--collect-only`; when a file
@@ -73,6 +73,7 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 | --- | ---: | --- |
 | `test/test_golden_fixtures.py` | 450 | stored gym-CDA outputs: order book streams, batch scenarios, fees |
 | `test/test_money.py` | 35 | the integer money scale, fee rates, limits |
+| `test/test_runtime_independence.py` | 6 | no run-time module imports the deprecated package; gym-CDA's config loader finds the same `config/` as the reference's and reads the same values; its search order (repository root, then the wheel's packaged copy, the marker file, `$CDA_CONFIG_DIR`) |
 | `test/test_account.py` | 35 | the ledger against gym-CDA's `Account`; on initial margin, exact and field for field the old ledger at 1.0 |
 | `test/test_place_order.py` | 24 | placing and settling orders |
 | `test/test_orderbook.py`, `test/test_orderbook_batch.py` | 21, 4 | the book and batch clearing |
@@ -92,7 +93,7 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 | `test/test_checkpoint.py` | 7 | saves, retention, restore checks, the layout stamp |
 | `test/test_episode_record.py` | 7 | the recorder against gym-CDA's Parquet output |
 | `test/test_run_driver.py` | 30 | statistics, the NAV audit and the capacity guard, the run loop, restore, evaluation, the CLI, the market presets, the staggered start, the league's gate and measures, the batch under a random horizon |
-| `test/test_visualize.py` | 5 | every chart from a JAX run's own files |
+| `test/test_visualize.py` | 6 | every chart from a JAX run's own files; the charts import neither Ray, torch nor the deprecated package; a JAX episode reads the same through both packages' loaders |
 | `test/test_probe.py` | 8 | the probe against gym-CDA's |
 | `test/test_instruments.py` | 9 | the research instruments that read arrays (7g-i): stylized facts and their bands, ridge probes, lean-move and position gap, plasticity monitors and alarms, the census pass and attribution alarms, against `cda_selfplay.instruments` on recorded inputs (`golden/instruments.json`), and by hand |
 | `test/test_research_record.py`, `test/test_known_truth.py` | 6, 6 | the exchange's record of an episode and the census, accounting and attribution over it, and the told-value market of K1, against recorded `cda_selfplay` episodes (`golden/research_record.json`), the alarms by hand, a batch snapshot and the refusals |

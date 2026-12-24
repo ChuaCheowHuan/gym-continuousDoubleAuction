@@ -6174,3 +6174,23 @@ trading, and the observation carried order flow only as per-frame sums.
   `deprecated/docs/`; `tools/check_links.py` accepts a history file's anchor into a section left only in an RLlib copy. Each change
   has tests: 3 in `test_doc_sync_claims.py`, 3 in `test_links.py`.
 - **Counts.** 2,235 unit tests (2,229 before), 140 integration, 2,375 in all; the JAX suite is unchanged at 954.
+
+## 222. gym-CDA runs without the deprecated package (2026-12-24)
+
+- **Why.** gym-CDA re-exported the deprecated RLlib package's config loader and seven of its charts, so that package was a
+  run-time dependency and could not be removed. It was the first item of [14](14_perspective_ai_engineer.md) §5.11.
+- **What changed.** `gym_continuousDoubleAuction_jax/config_loader.py` is gym-CDA's own loader, with the reference's rules and
+  API; it looks for `config/` beside the package (the repository root), then inside it (a wheel). The reference keeps its copy
+  until it is removed, since it cannot import gym-CDA's without turning on JAX's 64-bit mode. The episode charts (`episode_data`,
+  `visualize_nav`, `visualize_orderbook`, `visualize_rewards`, `visualize_execution`, the two `inspect_latest_episode*`) are
+  copies with their imports pointed at gym-CDA; `visualize_orderbook` reads the layout from gym-CDA's `state_helper`, and
+  `visualize/_shared.py` is gone. `bench/` no longer stubs gymnasium. `setup.py` packages `gym_continuousDoubleAuction_jax`
+  beside the reference, stages `config/*.json` into both packages, and adds the `jax` extra (`jax==0.12.1`, `optax==0.2.9`);
+  the `packaging` job checks that each package carries its config. Register entry 54 and
+  [deprecated/MOVED.md](../deprecated/MOVED.md) (step 4) record the change.
+- **Tests.** `test_runtime_independence.py` (6) imports every non-test module of gym-CDA in a fresh interpreter and fails if
+  any `gym_continuousDoubleAuction` module is loaded, checks that the two loaders find the same `config/` and read the same
+  values, and pins the new loader's search order. `test_visualize.py` replaces the test that the charts were the reference's
+  objects with one that they import neither Ray, torch nor the reference, adds one for the order book chart's layout, and
+  checks that a JAX episode loads identically through both packages' readers. All of them fail on the previous source.
+- **Counts.** The JAX suite is 961 tests (954 before); the unit suite is unchanged at 2,235.

@@ -187,8 +187,9 @@ jobs:
           print(f"{wheel}: {len(shipped)} config file(s)")
           for name in shipped:
               print("  ", name)
-          if len(shipped) < 5:
-              sys.exit("the wheel is missing config/*.json - see docs/15 S3-18")
+          for package in ("gym_continuousDoubleAuction", "gym_continuousDoubleAuction_jax"):
+              if sum(n.startswith(package + "/config/") for n in shipped) < 5:
+                  sys.exit(f"{package} is missing config/*.json in the wheel - see docs/15 S3-18")
           PY
 
       - name: Install into a clean environment and build an env

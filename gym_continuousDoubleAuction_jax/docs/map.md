@@ -50,7 +50,7 @@ build log is the `phase*.md` files, one per phase, each with how it was checked.
 | `train/model/model_handler.py`, `train/policy/policy_handler.py` | the same names (plain functions over a parameter tree) |
 | `train/callbk/` (`league`, `league_stats`, `activity`, `nav_audit`) | the same names; the callback's work is `train/train.py` |
 | `train/probe/` | `train/probe/`, with `train/model/obs_layout.py` |
-| `visualize/` | `visualize/` (most charts are gym-CDA's, re-exported) |
+| `visualize/` | `visualize/` (the episode charts are copies of gym-CDA's) |
 | (RLlib's learner and sampler) | `train/ppo.py`, `gae.py`, `update.py`, `rollout.py`, `trainer.py` |
 | `train/compare.py`, `export.py`, `performance.py`, `run_lock.py`, `pretrain/`, `extensions.py`, `algorithms.py`, `runtime.py`, `build.py` | not ported (RLlib-only or optional) |
 | `test/` | `test/` ([docs/10](../../docs/10_testing.md)) |
