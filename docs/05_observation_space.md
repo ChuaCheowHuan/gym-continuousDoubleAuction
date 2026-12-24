@@ -1,5 +1,12 @@
 # 5. Observation Space
 
+> This page describes the JAX implementation, which builds the same observation as the RLlib one
+> ([`state_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/state_helper.py); the JAX tests
+> compare the two float by float, register entries 29 to 35). Only the `grid` book mode is ported: the
+> `levels` mode, described below for comparison, is the RLlib reference's, and the JAX exchange refuses
+> it (register entry 30, issue #535). The RLlib version of this page is
+> [deprecated/docs/05_observation_space.md](../deprecated/docs/05_observation_space.md).
+
 The complete specification of what agents see — layout, normalization, temporal stacking, market
 scalars, and the raw/normalized split — followed by the measured feature scales and the design
 defects.
@@ -24,7 +31,7 @@ snapshot (one frame), book_mode "grid" (the default, S3-15) = 48 floats
              46   log1p_trade_count    trades since the previous frame
              47   trade_direction      last initiator: +1 buy, -1 sell, 0 none
 
-snapshot (one frame), book_mode "levels" (kept for comparison) = 66 floats
+snapshot (one frame), book_mode "levels" (the RLlib reference only; not ported) = 66 floats
   index    0:10   normalized bid prices    (M_t - P) / M_t      of the 10 best occupied levels
           10:20   normalized bid sizes     sqrt(V / limit_max_size)
           20:30   normalized ask prices    (P - M_t) / M_t
@@ -81,8 +88,8 @@ Widths are defined once, in
 ```jsonc
 "k_rows": 10,      // book depth, price levels per side
 "book_rows": 4,    // bid_price, bid_size, ask_price, ask_size
-"extra_dim": 6,    // the market scalars; State_Helper.EXTRA_FIELDS names them
-"private_dim": 41  // the per-agent block; State_Helper.private_fields(k_rows) names them
+"extra_dim": 6,    // the market scalars; state_helper.EXTRA_FIELDS names them
+"private_dim": 41  // the per-agent block; private_state builds it, in the reference's private_fields order
 ```
 
 ### 1.0 Why there is a private block at all
@@ -99,18 +106,17 @@ could reconstruct it from a stream that never showed it.
 
 Every field is normalised by the trader's own `init_nav` or is already a ratio, so the block is on
 the same O(1) scale as the normalised book. An unbounded private field would saturate the `tanh`
-MLP exactly as the raw sizes once did ([S2-2](29_fixed_issues.md#s2-2--unnormalised-observation-scales-saturate-the-tanh-mlp-verified-fixed)). `State_Helper.private_fields(k_rows)` is the single
-definition of the layout, and `__init__` checks its length against `private_dim`.
+MLP exactly as the raw sizes once did ([S2-2](29_fixed_issues.md#s2-2--unnormalised-observation-scales-saturate-the-tanh-mlp-verified-fixed)). `private_state` builds the block in the RLlib
+reference's `private_fields(k_rows)` order, and the exchange checks its width against `private_dim`.
 
 #### 1.0.1 The own-book block (indices 9–30) and the dead-action flag (31)
 
 The block tells an agent *where* its escrowed cash is committed, not only how much, so a `modify`
 or `cancel` is aimed at state the policy can see (the blind version is [S3-24](29_fixed_issues.md#s3-24--modify-and-cancel-cannot-be-aimed-so-they-are-mostly-dead-actions-verified-fixed)). The block is this agent's resting size at each of the `k_rows` public levels on each side, on the
 public book's `sqrt(V / limit_max_size)` scale (non-negative on both sides since S4-17), so level k of the own book is
-level k of the public book **in the same snapshot** — which is what lets the tokenising encoders
-carry own size as two extra channels of each level token
-(`train/model/encoders/tokenize.py`; the level tokens were zero-padded to the scalars' width
-anyway, so it costs no width). Orders deeper than the shown book are in the two counts, which are
+level k of the public book **in the same snapshot**, which is what let the RLlib reference's
+tokenising encoders (not ported: the JAX policy is the `mlp`) carry own size as two extra channels
+of each level token. Orders deeper than the shown book are in the two counts, which are
 normalised by `action_space.max_own_orders` — the same number the `order_slot` action head is
 sized by, so what the agent sees and what it can aim at agree ([06](06_action_space.md) §1.5).
 `unmatched_last_step` is 1.0 on the observation that follows a `modify` or `cancel` with nothing
@@ -121,15 +127,14 @@ newest snapshot was taken from. `BOOK_ROW_ORDER` and
 config that the builder does not produce raises at construction instead of misaligning every
 consumer downstream.
 
-`book_dim` (= `book_rows × k_rows` = 40) and `snapshot_dim` (= 46) are **derived** in
-`state_helper`, not stored, so they cannot disagree with `k_rows`. Inside the env, use the
-instance attributes `self.k_rows` / `self.book_dim` / `self.snapshot_dim`, which
-`State_Helper.__init__` sets from the config. The module-level `K_ROWS` / `BOOK_DIM` /
-`SNAPSHOT_DIM` names read the same config at import and exist for consumers with no env instance —
-the visualizers and the tests. See [18_configuration.md](18_configuration.md) §4.1.
+`book_dim` (= `book_rows × k_rows` = 40) and `snapshot_dim` (= 46) are **derived** from the
+config by `StateConfig.from_config`, not stored, so they cannot disagree with `k_rows`. They are
+static: they fix the shape of every observation array, so changing them compiles a new step.
+Consumers with no environment (the policy, the probe, the visualizers) read the widths from
+`ObsLayout` ([`obs_layout.py`](../gym_continuousDoubleAuction_jax/train/model/obs_layout.py)). See
+[18_configuration.md](18_configuration.md) §4.1.
 
-**Never hardcode 40, 46, 160, 184, 193 or 216.** Use `self.snapshot_dim`, or import `SNAPSHOT_DIM` (and
-`BOOK_DIM` when you specifically mean the book block). The `[-40:]` slicing that predated `EXTRA_DIM` failed
+**Never hardcode 40, 46, 160, 184, 193 or 216.** Read the width from the config or the layout. The `[-40:]` slicing that predated `EXTRA_DIM` failed
 *silently* rather than loudly when the width changed — it returned the last 38 book values plus
 2 scalars, misaligning every block slice by 2 while still passing several assertions.
 
@@ -139,10 +144,10 @@ both sides**. Asks used to be negated so that the sign encoded the side; since 2
 an encoder share weights between the two halves of the book. The older frames of the stack can
 carry a negative price entry, because they are measured against the *newest* midpoint (§2.2).
 
-The declared space is a `Box` with **finite, measured bounds** — §1.2 — built by
-`State_Helper.observation_bounds` from `observation_bounds` in `tunable_constants.json`
-([`continuousDoubleAuction_env.py`](../deprecated/gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py)).
-It was `Box(-inf, inf)` until the same date (S4-15).
+The observation has **finite, measured bounds** (§1.2), built by `bounds` in
+[`state_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/state_helper.py) from
+`observation_bounds` in `tunable_constants.json`; a value outside them is clipped and counted. In
+the RLlib reference the space was `Box(-inf, inf)` until the same date (S4-15).
 
 ---
 
@@ -150,10 +155,10 @@ It was `Box(-inf, inf)` until the same date (S4-15).
 
 ```mermaid
 flowchart TD
-    LOB["OrderBook.bids / .asks<br/>SortedDict price -> OrderList"] --> TOP["take the top k_rows levels<br/>bids descending, asks ascending"]
+    LOB["Book.price / .qty / .time<br/>slots of each side, ordered by price then time"] --> TOP["take the top k_rows levels<br/>bids descending, asks ascending"]
     TOP --> RAW["bid_price, bid_size,<br/>ask_price, ask_size (all positive)"]
-    RAW --> KEEP["self.agg_LOB_raw<br/>BOOK_DIM = 40 floats, unnormalised"]
-    KEEP -.->|"read by Action_Helper._set_price<br/>to resolve a level into a real price"| ACT["action pricing"]
+    RAW --> KEEP["ObsState.raw<br/>BOOK_DIM floats, unnormalised"]
+    KEEP -.->|"the next step decodes its prices<br/>against the book these came from"| ACT["action pricing"]
 
     RAW --> M{"L1 sides present?"}
     M -->|"both"| M1["M = (bid1 + ask1) / 2"]
@@ -169,7 +174,7 @@ flowchart TD
     M -->|"both"| SPREAD["spread_ticks = (ask1 - bid1) / min_tick"]
     M -->|"otherwise"| SENT["spread_ticks = 0.0 sentinel"]
     MID --> MR["mid_return = M / M_prev_frame - 1<br/>0.0 on the first frame"]
-    TAPE["_trade_flow: tape since the last committed frame<br/>signed_volume, trade_count, trade_direction"]
+    TAPE["trade_flow: the step's prints from the tape<br/>signed_volume, trade_count, trade_direction"]
 
     RAW --> FRAME
     MID --> FRAME
@@ -179,7 +184,7 @@ flowchart TD
     TAPE --> FRAME
     FRAME["RAW frame: 60 book floats (4 rows of prices and sizes,<br/>2 rows of 0/1 occupancy) + M, spread_ticks, mid_return,<br/>signed_volume, trade_count, trade_direction"]
 
-    FRAME --> DEQ["obs_history deque, maxlen = n_hist<br/>holds RAW frames"]
+    FRAME --> DEQ["ObsState.frames [n_hist, ...]<br/>holds RAW frames, oldest first"]
     DEQ --> NORM["prep_next_state: normalise the WHOLE stack against the newest frame<br/>grid mode: every level re-gridded to its tick offset from R_t = snap(M_t)<br/>levels mode: prices -> distance from M_t, occupancy passes through<br/>sizes -> sqrt(V / limit_max_size); M -> log_mid (centred); spread_ticks -> log1p;<br/>the other three pass through, being frame-local already"]
     NORM --> OBS["concatenate -> n_hist x 48 = 192 book floats (grid)<br/>or n_hist x 66 = 264 (levels), shared by every agent"]
     OBS --> PRIV["+ 41 private floats per agent<br/>position, cash, NAV, drawdown, own book, action mask"]
@@ -188,7 +193,7 @@ flowchart TD
 
 Two things this picture makes concrete. The raw book is kept **beside** the normalised one and is
 `BOOK_DIM`, not `SNAPSHOT_DIM` — the market scalars are observation-only, so action pricing is
-untouched by them (§5). And the deque holds **raw** frames: normalisation is deferred to emission
+untouched by them (§5). And the history holds **raw** frames: normalisation is deferred to emission
 so that one midpoint, `M_t`, normalises every frame in the stack (§2.2). The per-frame normaliser
 this replaced is [S2-6](29_fixed_issues.md#s2-6--every-frame-in-the-observation-stack-has-a-different-normalizer-verified-fixed).
 
@@ -246,10 +251,9 @@ mechanisms keep those apart; the measurements of the ambiguity they removed are 
 - **Two occupancy rows per snapshot** (indices 40–59): `1.0` where the level holds an order. They
   ride in the raw frame, so every frame in the stack keeps the occupancy it was taken with, and pass
   through normalisation unchanged. With them, `occupied and 0.0` reads "a quote at the reference
-  price" and `absent and 0.0` reads "nothing here" — two values, two meanings. A tokenising encoder
-  gets them as two more channels of each level token (`tokenize.py`).
+  price" and `absent and 0.0` reads "nothing here" — two values, two meanings.
 - **A one-sided book is referenced to the last trade, not to its lone quote** (§2.1). The best
-  quote then reads its distance from the price that printed, which is information. This is also the chain `Exchg_Helper.mark_price` has used since
+  quote then reads its distance from the price that printed, which is information. This is also the chain the NAV mark (`liquidation_helper.mark_price`) has used since
   S2-5, so what the agent sees and what its NAV is marked at agree on a one-sided book.
 
 The occupancy row equals `size > 0` on every cell of every step (pinned by
@@ -315,13 +319,13 @@ Let `P_bid,1` and `P_ask,1` be the Level-1 prices.
 | Condition | `M` |
 |---|---|
 | both L1 sides present | `(P_bid,1 + P_ask,1) / 2` |
-| otherwise, a trade has printed (`last_price > 0`) | `self.last_price` |
+| otherwise, a trade has printed (`last_price > 0`) | `last_price` |
 | one side only and nothing has printed | that side's L1 quote |
 | nothing at all | `100.0` (`price_anchor_fallbacks.state_helper_midpoint`) |
 
 The last trade comes before the lone quote since S3-14 (2026-09-18); it was the other way round,
 which made the best quote of every one-sided book read exactly `0.0` (§1.3). The chain is now the
-one `Exchg_Helper.mark_price` uses for the NAV mark ([07](07_reward_function.md)), so the price the
+one `liquidation_helper.mark_price` uses for the NAV mark ([07](07_reward_function.md)), so the price the
 agent is shown and the price it is marked at agree whenever the book is not two-sided.
 
 `M` is therefore always strictly positive, so no division or logarithm in the pipeline can fault.
@@ -372,7 +376,7 @@ price features scale-invariant; the `sqrt` transform compresses volume dynamic r
 ## 3. Market-level scalars
 
 Six scalars are appended to **every frame** (not once per stack). They are **always on** — there
-is no config flag and no second code path. `State_Helper.EXTRA_FIELDS` is the definition of the
+is no config flag and no second code path. `state_helper.EXTRA_FIELDS` is the definition of the
 order, and `__init__` checks its length against `extra_dim`.
 
 | # | Index | Scalar | What it carries |
@@ -420,12 +424,10 @@ $$\texttt{log1p\_spread\_ticks} = \ln\!\left(1 + \frac{P_{ask,1} - P_{bid,1}}{\t
 Computed from the same `l1_bid` / `l1_ask` locals as `M`, so it is guaranteed consistent with the
 top of book actually present in the observation.
 
-**`min_tick`, not `tick_size` — deliberate, and now the same number.** `Action_Helper.min_tick`
-*is* the `tick_size` config key: it is the tick the action space quotes in, and `_set_price` is
-the only thing in the system that builds a price. Reading it here makes observation units match
-action units by construction. (When this was written the two were independent — `min_tick` was a
-hardcoded 1 and the config key was inert — so the choice was a workaround; it is now simply the
-right source. See [02_architecture.md](02_architecture.md) §2.7.)
+**`min_tick` is the `tick_size` config key.** It is the tick the action space quotes in, and
+`set_price` ([`action_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/action_helper.py))
+is the only thing in the system that builds a price. Reading it here makes observation units match
+action units by construction.
 
 **The `0.0` sentinel is unambiguous.** A resting book can never be locked or crossed — any bid
 `>= best ask` is filled on arrival ([03_matching_engine.md](03_matching_engine.md) §2.1) — so a
@@ -502,9 +504,8 @@ and a feature that encoded that gap would lean on the simulator rather than lear
   `log1p` up to 10.
 - **Where it sits.** Before the private block, so the private block and its action mask are still
   the tail. `mask_slice` reads the mask from the end and does not depend on the block's width.
-  `ObsLayout.from_obs_space(..., tape_dim=)` reads past it; the width does not say it, so a caller
-  that built the env with the block passes it. The tokenising encoders do not read the block yet,
-  and `TrainConfig` refuses a non-`mlp` `encoder_type` with it on.
+  `ObsLayout.from_state_config(..., tape_dim=)` reads past it; the width does not say it, so a
+  caller that built the env with the block passes it.
 - **Checkpoints.** A non-zero length is written into the layout stamp, like `book_mode`, and is a
   structural restore key; at 0 the stamp has no such key, so existing checkpoints still match.
 
@@ -523,55 +524,50 @@ patterns, and distinguishes a stable book from a rapidly evolving one.
 
 | Decision | Choice | Rationale |
 |---|---|---|
-| Observation format | Flat 1-D `(N × SNAPSHOT_DIM + PRIVATE_DIM,)` | Maximum compatibility with RLlib built-in policies (FCNet, LSTM expect flat inputs) |
+| Observation format | Flat 1-D `(N × SNAPSHOT_DIM + PRIVATE_DIM,)` | One array per agent that any network can read; first chosen for RLlib's built-in policies, and kept so the two implementations emit the same vector |
 | History scope | One shared environment-level `obs_history` deque | All agents observe the same public market; per-agent history would be redundant |
 | Default window *N* | 4 | Balances temporal context against input dimensionality |
-| Configurability | `config["n_hist"]` | Consistent with the existing RLlib config pattern |
+| Configurability | `config["n_hist"]` | A config key like every other ([18](18_configuration.md)) |
 
 ### 4.3 Mechanism
 
-`State_Helper` holds `self.obs_history = deque(maxlen=n_hist)`.
+`ObsState` ([`state_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/state_helper.py))
+holds `frames`, an array of `n_hist` raw frames, oldest first, with the latest raw book, the
+previous frame's mid and the recent prints.
 
-- `reset_traders_agg_LOB()` generates the initial **raw** frame *O₀* and fills the deque with *N*
-  copies of it, then normalises and concatenates. Padding with copies of *O₀* rather than zeros
-  avoids misleading agents into thinking there was prior inactivity.
-- `prep_next_state()` appends the new raw frame (the deque drops the oldest automatically),
-  advances `_tape_cursor` and `_prev_frame_mid`, and normalises the whole stack by `M_t`.
+- `reset_state` builds the initial **raw** frame *O₀* and fills the history with *N* copies of it.
+  Padding with copies of *O₀* rather than zeros avoids misleading agents into thinking there was
+  prior inactivity.
+- `prep_next_state` shifts the history by one and writes the new raw frame at the end, records the
+  frame's mid for the next `mid_return`, and normalises the whole stack by `M_t` (`stack`).
 
-Every agent receives the same **book prefix** and its own private tail:
-
-```python
-for trader in self.traders:
-    states = self.set_next_state(states, trader, stacked_obs, ...)
-```
-
-The reset path goes through `set_next_state` too, so the two blocks are laid out by exactly the
-same code at step 0 as at every later step — a reset that ordered them differently would be
-invisible until a policy trained on it behaved oddly on its first action.
+Every agent receives the same **book prefix** and its own private tail: the exchange builds the
+public block once per step and appends each agent's `private_state`. The reset path goes through
+the same functions, so the two blocks are laid out by exactly the same code at step 0 as at every
+later step.
 
 **[verified]** — the number of distinct observation vectors across agents was **1** before the
 private block existed, at reset and at every step. That was S1-2; §1.0 is the fix.
 
 ---
 
-## 5. The raw book: `agg_LOB_raw`
+## 5. The raw book
 
-Alongside the normalized observation, `set_agg_LOB()` keeps an **unnormalized** 40-element
-snapshot in `self.agg_LOB_raw`. This is what `Action_Helper._set_price()` reads to turn an
-agent's discrete price-level selection into an actual market price.
+Alongside the normalized observation, `snapshot` takes an **unnormalized** snapshot of the top
+levels in price units, kept in `ObsState.raw` (the RLlib reference's `agg_LOB_raw`). Action
+pricing reads the book in these units: at the start of a step, the exchange takes the snapshot
+of the book as it stands and the reference price from it, and decodes every agent's price head
+against that ([`exchg_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/exchg_helper.py)
+`step_core`, phase 1).
 
-**`agg_LOB_raw` is `BOOK_DIM` (40), not `SNAPSHOT_DIM`.** The market scalars are an
-observation-only addition; action price resolution
-(`np.array(agg_LOB_source).reshape(4, 10)`) is untouched by them. This separation is the key
-safety property of the design and is pinned by `test_agg_LOB_raw_still_book_sized`.
-
-`_set_price()` accesses it via `getattr(self, 'agg_LOB_raw', self.agg_LOB)` so `State_Helper`
-stays importable independently of the mixin chain.
+**The raw book is `BOOK_DIM`, not `SNAPSHOT_DIM`.** The market scalars are an observation-only
+addition; action price resolution is untouched by them. This separation is the key safety
+property of the design.
 
 ### Timing
 
 The observation returned at the end of step *t* reflects the book after all of *t*'s orders, and
-the `agg_LOB_raw` used to resolve action prices at *t+1* is recomputed from that same book state.
+the snapshot used to resolve action prices at *t+1* is taken from that same book state.
 There is no off-by-one between what the agent sees and what its price-level selections resolve
 against.
 
@@ -695,7 +691,7 @@ private (per agent):
 ```
 
 Everything on both lists is shipped. See §1 for the blocks as built, and
-`State_Helper.PRIVATE_FIELDS` / `EXTRA_FIELDS` for the field orders.
+`state_helper.EXTRA_FIELDS`, and the reference's `State_Helper.PRIVATE_FIELDS`, for the field orders.
 
 **Time remaining is now in the observation.** It was missing and cheap, and the argument for it
 still explains why it is there: this is a finite-horizon episode, so the optimal policy is
@@ -714,9 +710,9 @@ Anything that slices an observation must use `SNAPSHOT_DIM` / `BOOK_DIM`:
 
 | Site | Usage |
 |---|---|
-| [`continuousDoubleAuction_env.py`](../deprecated/gym_continuousDoubleAuction/envs/continuousDoubleAuction_env.py) | `Box` shape is `(n_hist * SNAPSHOT_DIM + tape_dim + PRIVATE_DIM,)`, `tape_dim` being `3 * trade_history` (§3.6), with `low` / `high` from `State_Helper.observation_bounds` (§1.2) |
-| [`exchg_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/exchg_helper.py) `print_table` | Slices the emitted book block (`obs_book_dim`) before reshaping it `(rows, cells)` for the mode, then prints trailing scalars on their own line. Without the slice, `reshape` raises `ValueError` on **every rendered step**. |
-| [`visualize_orderbook.py`](../deprecated/gym_continuousDoubleAuction/visualize/visualize_orderbook.py) | Slices the newest frame at `[(n_hist-1) * SNAPSHOT_DIM : n_hist * SNAPSHOT_DIM]`, deriving `n_hist` from the width after taking `PRIVATE_DIM` off — deliberately **not** `obs[-SNAPSHOT_DIM:]`, which returns the private block plus a truncated frame — and reads rows by name through `obs_row_slice`, which follows the process default `book_mode` |
+| [`exchg_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/exchg_helper.py) `obs_dim` | The width is `n_hist * SNAPSHOT_DIM + tape_dim + PRIVATE_DIM`, `tape_dim` being `3 * trade_history` (§3.6), with the bounds from `state_helper.bounds` (§1.2) |
+| [`obs_layout.py`](../gym_continuousDoubleAuction_jax/train/model/obs_layout.py) | `ObsLayout` slices the book block, the tape block and the private block (and the mask at its tail) for the policy and the probe |
+| [`visualize_orderbook.py`](../gym_continuousDoubleAuction_jax/visualize/visualize_orderbook.py) | Slices the newest frame at `[(n_hist-1) * SNAPSHOT_DIM : n_hist * SNAPSHOT_DIM]`, deriving `n_hist` from the width after taking `PRIVATE_DIM` off — deliberately **not** `obs[-SNAPSHOT_DIM:]`, which returns the private block plus a truncated frame — and reads rows by name through `obs_row_slice`, which follows the process default `book_mode` |
 | `test_obs_normalization.py`, `test_observation_history.py`, `test_obs_market_features.py` | All shape literals derive from the constants |
 
 Rendered output for the scalars looks like:

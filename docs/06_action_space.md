@@ -1,5 +1,11 @@
 # 6. Action Space
 
+> This page describes the JAX implementation, which decodes the same action as the RLlib one
+> ([`action_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/action_helper.py); register entry
+> 29). The `levels` paths (§2.2, §2.3) are the RLlib reference's: only `grid` is ported (register entry 30,
+> issue #535). The RLlib version of this page is
+> [deprecated/docs/06_action_space.md](../deprecated/docs/06_action_space.md).
+
 The current `Dict` action space, its deterministic price anchoring, and the legacy `Tuple` design
 it replaced. The defects of the action path that have been fixed are in
 [29_fixed_issues.md](29_fixed_issues.md).
@@ -13,7 +19,7 @@ Related: [05_observation_space.md](05_observation_space.md) §5 (prices resolve 
 ## 1. Current structure
 
 Each agent's action is a `gymnasium.spaces.Dict`
-([`action_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/action_helper.py)):
+([`action_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/action_helper.py)):
 
 | Key | Space | Config key | Description |
 |---|---|---|---|
@@ -42,10 +48,10 @@ flowchart TD
     CAT -->|"1-4 -> bid {market, limit, modify, cancel}"| SIZE
     CAT -->|"5-8 -> ask {market, limit, modify, cancel}"| SIZE
 
-    SIZE["_set_size:<br/>rint(size * mul), size clipped to its range<br/>no random draw"] --> PLUS["+ min_size, cast to int"]
+    SIZE["_size:<br/>rint(size * mul), size clipped to its range<br/>no random draw"] --> PLUS["+ min_size, cast to int"]
     PLUS --> TYPE{"type is market?"}
     TYPE -->|"yes"| MKT["price = -1.0<br/>price and price_offset ignored"]
-    TYPE -->|"no"| PR["_set_price(min_tick, side, price, price_offset)"]
+    TYPE -->|"no"| PR["set_price(min_tick, side, price, price_offset)"]
 
     PR --> MODE{"book_mode?"}
     MODE -->|"grid"| GRID["base = R -/+ code * min_tick<br/>R = reference price snapped to the tick"]
@@ -80,7 +86,7 @@ or matching — so "do nothing" costs nothing.
 ### 1.2 Size
 
 Constants, from
-[`action_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/action_helper.py):
+[`action_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/action_helper.py):
 
 ```python
 min_size = 1
@@ -96,7 +102,7 @@ The final size is `rint(size × mul)`, then `+ min_size` so it is at least 1. `s
 folded back. A full-scale limit order (`size = 1.0`) is therefore ≈ **500 contracts**, not 1,000:
 the multiplier is half the configured maximum, as it always was. `env.mkt_order_max` (51) and
 `env.limit_order_max` (501) give the largest order the head can reach, computed through the same
-`_set_size` an order takes; read them, not `mkt_max_size`, for the reachable maximum (#435;
+`_size` an order takes; read them, not `mkt_max_size`, for the reachable maximum (#435;
 keeping `size_high` at 1.0 rather than 2.0 was decided on #434, so no trained policy moved).
 
 > Until the action layout moved to version 4 the size was two heads, `size_mean` and `size_sigma`,
@@ -148,7 +154,7 @@ resting at all ([16](16_verification_log.md) §16.20). `max_own_orders` is 4, th
 resting orders per agent ([18](18_configuration.md) §4.2).
 
 - **Limit** still matches by price: a limit at a price the agent already rests at is an upsert, unless `allow_multiple_orders_per_level` is true, in which case it is a new order beside the first.
-  The match is made in `Decimal`, the type the book stores prices in, and `_set_price` snaps every
+  The match is made in integer ticks, the type the book stores prices in, and `set_price` snaps every
   price it emits to the `tick_size` grid before handing it over — so the price an agent names is
   the price level the book has, on any tick, not only on `tick_size` 1
   ([S3-4](29_fixed_issues.md#s3-4--the-order-books-tick_size-is-inert-verified-fixed)).
@@ -263,7 +269,7 @@ The price code mapped as:
 | 0 | Behind the worst visible price | Worst bid − 1 tick | Worst ask + 1 tick |
 
 The commented-out `act_space` at
-[`action_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/action_helper.py)
+[`action_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/action_helper.py)
 still preserves it inline.
 
 ### 5.2 The flaws that motivated the redesign
@@ -300,29 +306,26 @@ from the anchor rather than in occupied levels.
 
 **Discrete–continuous hybrid.** Mixing discrete and `Box` components in one space is awkward for
 some algorithms — DQN cannot handle the continuous parts, and PPO/SAC need branching heads.
-**Not resolved**; the current `Dict` has the same heterogeneity, though a flat `Dict` is easier
-for RLlib to handle than a nested `Tuple`.
+**Not resolved**; the current `Dict` has the same heterogeneity. The JAX policy has a categorical
+head for each discrete part and a Beta head for the size ([02](02_architecture.md) §2.7).
 
 ---
 
 ## 6. Simultaneous-move semantics
 
 All agents act on the same observation, and arrival order is randomised per step by
-`rand_exec_seq`
-([`action_helper.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/action_helper.py)).
+`exec_sequence`
+([`action_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/action_helper.py)).
 This makes the step a simultaneous-move stage game with a random tie-break — clean and
 defensible, and it means no agent can be systematically faster.
 
-`step()` calls `rand_exec_seq(actions, None)`, and `None` now means "draw from the env's own
-generator" rather than "fall through to a global stream". All three of the env's random draws —
-the price anchor in `reset`, order sizes in `_set_size`, and this shuffle — read `self.np_random`,
-the per-env `Generator` that `super().reset(seed=...)` seeds, so `reset(seed=...)` means what the
-Gymnasium API says it means. `test_seeding.py` pins it, and deliberately seeds the *global* NumPy
-stream to two different values while asserting the seeded episode is unchanged — which is the
-direction that would have hidden the original bug ([S3-5](29_fixed_issues.md#s3-5--seeding-is-entirely-non-functional-verified-fixed)).
-
-The explicit `seed` parameter still works for a caller that wants to pin this one shuffle without
-touching the env's stream.
+`exec_sequence` draws a permutation of the acting traders from the step's key. Every random draw
+of the environment, the price anchor and horizon at reset, and this permutation, comes from the
+key passed to `reset` or `step`, split once per use. There is no hidden generator, so the same key
+and state give the same step on any device, and a batch of markets gets independent keys
+(register entries 1, 31 and 45). The RLlib reference seeds a per-env NumPy generator instead
+([S3-5](29_fixed_issues.md#s3-5--seeding-is-entirely-non-functional-verified-fixed) has why that
+mattered).
 
 ---
 
@@ -336,7 +339,7 @@ a thin-cash stress config a further **33.9%** were orders the cash check refused
 
 **The mask.** The last nine entries of each agent's private block
 ([05](05_observation_space.md) §1) are `can_<category>`, `1.0` where that category is *possible*
-for that agent on the coming step, in `_CATEGORY_MAP` order. `Action_Helper.action_mask_for` sets
+for that agent on the coming step, in `_CATEGORY_MAP` order. `action_mask` sets
 them, and "possible" is exact rather than advisory:
 
 | Category | Possible when |
@@ -353,19 +356,19 @@ refused, and that remains part of `num_rejected_step` (docs/06 §7's measured re
 alternative — masking the category unless the reference price is affordable — forbade every bid for
 exactly the near-broke traders a cheap passive quote would help.
 
-**How it is applied.** `CDAPPOTorchRLModule` adds `−10⁹` to a masked category's logit on every
-forward pass — inference, exploration and training alike — so the sampler draws no mass there,
-`log_prob` of the drawn action is unchanged and the entropy counts only the live categories; the
-`mlp` path now uses this module too (with RLlib's own encoder and catalog). `RandomRLModule`
-redraws a masked category uniformly among the possible ones, so the baseline is "random among
-what can be done". Where the mask sits in the observation and where the category logits sit in
-`ACTION_DIST_INPUTS` are derived from the layouts, not assumed (`train/model/action_mask.py`).
-`train.evaluate` inherits both. `action_mask: false` in the env config makes the env emit all
-ones — same layout, information withheld — which is the unmasked baseline for
-`train.compare --set action_mask=false`.
+**How it is applied.** The policy adds `−10⁹` to a masked category's logit on every forward pass
+(inference, exploration and training alike), so the sampler draws no mass there, `log_prob` of the
+drawn action is unchanged and the entropy counts only the live categories. The random baseline
+draws a category uniformly among the possible ones, so it is "random among what can be done".
+Where the mask sits in the observation and where the category logits sit in the policy's output
+are derived from the layouts, not assumed
+([`train/model/action_mask.py`](../gym_continuousDoubleAuction_jax/train/model/action_mask.py)).
+`train.evaluate` uses both. `action_mask: false` in the env config makes the env emit all ones
+(same layout, information withheld), the unmasked baseline to compare a run against.
 
 **What it does, measured** (random play, 20 seeded episodes × 400 steps, mask honoured by the
-sampler the way `RandomRLModule` honours it):
+sampler the way the random baseline honours it; measured on the RLlib reference, whose mask the
+JAX one reproduces):
 
 | | unmatched | rejected | pass |
 |---|---|---|---|
@@ -460,8 +463,8 @@ against 51, because a single clearing price executes `min(demand, supply)` where
 arrival lets an aggressive order sweep several levels. NAV is conserved exactly under all four
 combinations.
 
-Both knobs are env-config keys and `TrainConfig` fields ([18](18_configuration.md) §3.0.2), so
-`train.compare --set step_clearing=batch` or `--set matching_rule=pro_rata` runs the same seeds
-and encoders under another regime. They change the game the agents play, not the layout, so a
+Both knobs are env-config keys ([18](18_configuration.md) §3.0.2), and `market_variety` can redraw
+the matching rule each episode (the clearing mode stays fixed in the JAX exchange, because it
+changes the shape of the step: issue #537). They change the game the agents play, not the layout, so a
 checkpoint restores across them; whether it *should* be evaluated across them is the researcher's
 question.
