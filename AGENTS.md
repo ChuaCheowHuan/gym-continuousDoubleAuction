@@ -91,7 +91,7 @@ whichever app you are.
   arrays, one entry per trader (`cash`, `cash_on_hold`, `position_val`, `cost_basis`, ...), in integer
   money units of 10^-8 (`envs/account/money.py`). Prices are integer ticks; the book is a fixed number
   of slots a side (`jax_exchange.book_capacity`).
-- Observation: 233 floats (`grid` mode, 4 x 48 + 41; `levels` is not ported, #535). Five action heads,
+- Observation: 233 floats in `grid` mode (4 x 48 + 41), 305 in `levels` mode (4 x 66 + 41). Five action heads,
   six reward terms, the `mlp` encoder only. Every difference from the RLlib implementation is an
   entry in `gym_continuousDoubleAuction_jax/docs/parity_divergences.md`.
 - NAV conservation, JAX: `nav_residual` (sum of NAV + fees - starting cash, integer units) is exactly 0.

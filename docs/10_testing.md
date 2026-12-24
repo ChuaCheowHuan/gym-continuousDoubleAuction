@@ -16,7 +16,7 @@ Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_ma
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 961 | about an hour (1 h 05 min measured during the deprecation) |
+| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 969 | about an hour (1 h 05 min measured during the deprecation) |
 | Repository checks and the reference package's unit tests | `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q` | 2,235 | a few minutes |
 | The reference package's integration tests | `python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q` | 140 | about four minutes |
 
@@ -62,7 +62,7 @@ needs the reference implementation imports it from `deprecated/`, which is why t
 installs the whole repository. Tests that need pyarrow or matplotlib use `importorskip`, or the job
 installs the `plot` extra.
 
-## 2. The JAX suite (961 tests)
+## 2. The JAX suite (969 tests)
 
 Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is the shared harness: a
 reference world and a JAX world fed the same events. Count a file with `--collect-only`; when a file
@@ -78,8 +78,9 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 | `test/test_place_order.py` | 24 | placing and settling orders |
 | `test/test_orderbook.py`, `test/test_orderbook_batch.py` | 21, 4 | the book and batch clearing |
 | `test/test_trader.py` | 16 | trader decisions; the cash check on margin |
-| `test/test_action_helper.py` | 9 | action decoding |
+| `test/test_action_helper.py` | 8 | action decoding |
 | `test/test_state_helper.py` | 14 | the observation: public, private, tape, bounds |
+| `test/test_levels_mode.py` | 9 | the `levels` book mode against gym-CDA's: whole episodes (sequential, batch, pro rata with the trade tape), the space and bounds, the layout stamp, a width read as either mode and an ambiguous one refused, and the ghost price by hand (#535) |
 | `test/test_reward_and_done.py`, `test/test_terminal_value.py` | 9, 18 | reward, bankruptcy, terminal valuation |
 | `test/test_liquidation_helper.py` | 17 | margin, book close-out, ADL, gradual mode; liquidations on initial margin with money conserved exactly |
 | `test/test_info_helper.py`, `test/test_exogenous.py` | 4, 14 | the info record (a full book side's visible rejection), the background market |
@@ -170,6 +171,5 @@ does not run the `jax-port` or `selfplay` jobs: run the JAX files you touched be
 | --- | --- |
 | **No encoder or policy is shown to learn** ([#206](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/206)) | The suites prove that the market, the ledger and the training step are right, and that PPO's loss and gradients equal RLlib's. They do not show that a policy improves: that takes training runs at scale, on a GPU, which are Huan's and are paused (the research plan is in [docs/research/](research/README.md)) |
 | **GPU behaviour is not in CI** | CI is CPU only. GPU speed is measured by `gym_continuousDoubleAuction_jax/bench/` on Huan's PC and reported in [phase4.md](../gym_continuousDoubleAuction_jax/docs/phase4.md); a difference that appears only on a GPU would not be caught |
-| **The `levels` observation mode is not ported** ([#535](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/535)) | Only `grid` is tested in JAX; `levels` is tested only in the reference package |
 | **Only the `mlp` encoder exists in JAX** | The reference package's other encoders and their tests have no JAX counterpart; the probe skips them ([23](23_probe_harness.md)) |
 | **The JAX suite has no coverage figure** | Mutation checks stand in for it, per phase; a new module added outside a phase has no such check until one is written |

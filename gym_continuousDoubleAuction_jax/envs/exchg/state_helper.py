@@ -6,9 +6,10 @@ frame), and the last `n_hist` frames are normalised against the current referenc
 concatenated: that stack is the public observation every agent sees.
 
 Prices here are in price units (a tick count times the tick size), as gym-CDA's are, and the
-arithmetic is float64 with the output cast to float32, as gym-CDA's is. Only the `grid` book mode
-is ported (in it the book is laid out on a fixed grid of ticks around the reference price); the
-`levels` mode is Phase 3b-iii. The private block, the trade tape and the bounds are here too.
+arithmetic is float64 with the output cast to float32, as gym-CDA's is. Both of gym-CDA's book modes
+are here: `grid` lays the book out on a fixed grid of ticks around the reference price, and
+`levels` shows the snapshot itself, the `k_rows` best occupied levels of each side with their prices,
+sizes and occupancy (issue #535). The private block, the trade tape and the bounds are here too.
 """
 
 import math
@@ -38,6 +39,12 @@ EXTRA_FIELDS = (
 )
 
 
+#: The rows of the raw snapshot, and of an emitted one in `levels` mode (gym-CDA's `BOOK_ROW_ORDER`).
+BOOK_ROW_ORDER = ("bid_price", "bid_size", "ask_price", "ask_size", "bid_occupied", "ask_occupied")
+#: The rows of an emitted snapshot in `grid` mode.
+GRID_ROWS = ("bid_size", "ask_size")
+
+
 class StateConfig(NamedTuple):
     k_rows: int
     n_hist: int
@@ -50,25 +57,33 @@ class StateConfig(NamedTuple):
     time_left_horizon: int
     max_own_orders: int
     trade_history: int
+    #: `levels` book mode (else `grid`)
+    levels: bool = False
 
     @property
     def book_dim(self):
         return 6 * self.k_rows
 
     @property
+    def book_rows(self):
+        """Rows of an emitted snapshot's book: `BOOK_ROW_ORDER` in `levels` mode, two in `grid`."""
+        return BOOK_ROW_ORDER if self.levels else GRID_ROWS
+
+    @property
     def cells(self):
-        return 2 * self.k_rows + 1
+        """Cells per emitted row: the `k_rows` levels, or the `2 x k_rows + 1` ticks of the grid."""
+        return self.k_rows if self.levels else 2 * self.k_rows + 1
 
     @property
     def snapshot_dim(self):
-        return 2 * self.cells + self.extra_dim
+        return len(self.book_rows) * self.cells + self.extra_dim
 
 
 def from_config(book_mode=None, trade_history=None, time_left_horizon=None) -> StateConfig:
-    """The observation's settings from `config/`, refusing what is not ported."""
-    mode = config_loader.env_default("book_mode") if book_mode is None else book_mode
-    if mode != "grid":
-        raise NotImplementedError(f"book_mode {mode!r}: only 'grid' is ported (register entry 30)")
+    """The observation's settings from `config/`."""
+    mode = ah.check_book_mode(
+        config_loader.env_default("book_mode") if book_mode is None else book_mode
+    )
     layout = config_loader.constants("observation_layout")
     n_prints = (
         config_loader.env_default("trade_history") if trade_history is None else trade_history
@@ -103,6 +118,7 @@ def from_config(book_mode=None, trade_history=None, time_left_horizon=None) -> S
         time_left_horizon=int(horizon if time_left_horizon is None else time_left_horizon),
         max_own_orders=int(config_loader.constant("action_space", "max_own_orders")),
         trade_history=int(n_prints),
+        levels=mode == "levels",
     )
 
 
@@ -157,6 +173,16 @@ def snapshot(cfg: StateConfig, book):
     bp, bs, bo = _levels(cfg, book, ob.BID)
     ap, as_, ao = _levels(cfg, book, ob.ASK)
     return jnp.concatenate([bp, bs, ap, as_, bo, ao])
+
+
+def level_ticks(cfg: StateConfig, raw):
+    """The snapshot's (bid, ask) level prices in ticks, 0 where a level is empty: what a `levels`
+    mode price code names (`action_helper.set_price`)."""
+    k = cfg.k_rows
+    return (
+        jnp.rint(raw[0:k] / cfg.tick).astype(jnp.int32),
+        jnp.rint(raw[2 * k : 3 * k] / cfg.tick).astype(jnp.int32),
+    )
 
 
 def l1_prices(cfg: StateConfig, raw):
@@ -215,17 +241,27 @@ def make_frame(cfg: StateConfig, raw, last_price, prev_mid, trades: StepTrades):
     return jnp.concatenate([raw, extras])
 
 
-def normalise_frame(cfg: StateConfig, frame, reference):
-    """A frame as the agent sees it, in grid mode: the sizes of the bid and ask levels laid out on
-    `2 x k_rows + 1` cells around `reference`, square-rooted and scaled, then six scalars."""
+def normalise_frame(cfg: StateConfig, frame, reference, m_t=None):
+    """A frame as the agent sees it, then its six scalars (gym-CDA's `_normalise_frame`).
+
+    `grid` mode: the sizes of the bid and ask levels laid out on `2 x k_rows + 1` cells around
+    `reference`, square-rooted and scaled. `levels` mode: the snapshot's six rows, prices as their
+    fractional distance from `m_t` (the newest frame's mid, so a price that has not moved reads the
+    same in every frame), sizes square-rooted and scaled, occupancy as it was."""
     k, cells = cfg.k_rows, cfg.cells
     book, extras = frame[: cfg.book_dim], frame[cfg.book_dim :]
-    rows = []
-    for price, size in ((book[0:k], book[k : 2 * k]), (book[2 * k : 3 * k], book[3 * k : 4 * k])):
-        cell = k + jnp.rint((price - reference) / cfg.tick).astype(jnp.int32)
-        ok = (price > 0) & (size > 0) & (cell >= 0) & (cell < cells)
-        add = jnp.where(ok, jnp.sqrt(size / cfg.limit_max_size), 0.0)
-        rows.append(jnp.zeros(cells, _F).at[jnp.where(ok, cell, 0)].add(add))
+    if cfg.levels:
+        rows = _level_rows(cfg, book, jnp.asarray(m_t, _F))
+    else:
+        rows = []
+        for price, size in (
+            (book[0:k], book[k : 2 * k]),
+            (book[2 * k : 3 * k], book[3 * k : 4 * k]),
+        ):
+            cell = k + jnp.rint((price - reference) / cfg.tick).astype(jnp.int32)
+            ok = (price > 0) & (size > 0) & (cell >= 0) & (cell < cells)
+            add = jnp.where(ok, jnp.sqrt(size / cfg.limit_max_size), 0.0)
+            rows.append(jnp.zeros(cells, _F).at[jnp.where(ok, cell, 0)].add(add))
     spread = extras[SPREAD_TICKS]
     scalars = jnp.stack(
         [
@@ -240,11 +276,30 @@ def normalise_frame(cfg: StateConfig, frame, reference):
     return jnp.concatenate(rows + [scalars]).astype(jnp.float32)
 
 
+def _level_rows(cfg: StateConfig, book, m):
+    """The six `levels` rows of one raw frame against the mid `m`: both price rows as the
+    fractional distance from `m` (positive on both sides), sizes square-rooted and scaled, the
+    occupancy as the frame took it."""
+    k = cfg.k_rows
+    bp, bs, ap, as_ = (book[i * k : (i + 1) * k] for i in range(4))
+
+    def size(v):
+        return jnp.where(v > 0, jnp.sqrt(v / cfg.limit_max_size), 0.0)
+
+    return [
+        jnp.where(bp > 0, (m - bp) / m, 0.0),
+        size(bs),
+        jnp.where(ap > 0, (ap - m) / m, 0.0),
+        size(as_),
+        book[4 * k : 6 * k],
+    ]
+
+
 def stack(cfg: StateConfig, frames, m_t):
     """The public observation: every frame in the history normalised against the current
     reference price, oldest first, as one float32 vector."""
     reference = snap_to_tick(cfg, m_t)
-    return jax.vmap(lambda f: normalise_frame(cfg, f, reference))(frames).reshape(-1)
+    return jax.vmap(lambda f: normalise_frame(cfg, f, reference, m_t))(frames).reshape(-1)
 
 
 def reset_state(cfg: StateConfig, book, last_price, trades: StepTrades) -> ObsState:
@@ -319,14 +374,24 @@ def trade_block(cfg: StateConfig, state: ObsState, m_t):
     return block[: cfg.trade_history].reshape(-1)
 
 
-def own_book(cfg: StateConfig, book, me, reference):
-    """The agent's own resting size at each of the `k_rows` levels from the reference price, on
-    each side (square-rooted and scaled), and how many orders it has resting on each side."""
+def own_book(cfg: StateConfig, book, me, reference, raw=None):
+    """The agent's own resting size at each of `k_rows` levels on each side (square-rooted and
+    scaled), and how many orders it has resting on each side (gym-CDA's `own_book`). In `grid` mode
+    level d is `d` ticks from the reference price on the passive side; in `levels` mode it is the
+    snapshot `raw`'s d-th occupied level, so it lines up with the public book's."""
     out, counts = [], []
+    k = cfg.k_rows
     for side, sign in ((ob.BID, -1.0), (ob.ASK, 1.0)):
         mine = (book.owner[side] == me) & (book.qty[side] > 0)
-        d = jnp.rint(sign * (book.price[side].astype(_F) * cfg.tick - reference) / cfg.tick)
-        d = d.astype(jnp.int32)
+        if cfg.levels:
+            start = 0 if side == ob.BID else 2 * k
+            ticks = jnp.rint(raw[start : start + k] / cfg.tick).astype(jnp.int32)
+            hit = (book.price[side][None, :] == ticks[:, None]) & (ticks[:, None] > 0) & mine
+            match = jnp.argmax(hit, axis=0)
+            d = jnp.where(hit.any(axis=0), match, -1).astype(jnp.int32)
+        else:
+            d = jnp.rint(sign * (book.price[side].astype(_F) * cfg.tick - reference) / cfg.tick)
+            d = d.astype(jnp.int32)
         ok = mine & (d >= 0) & (d < cfg.k_rows)
         qty = (
             jnp.zeros(cfg.k_rows, _F)
@@ -374,7 +439,7 @@ def private_state(
             left,
         ]
     )
-    own_bid, own_ask, n_bid, n_ask = own_book(cfg, book, me, reference)
+    own_bid, own_ask, n_bid, n_ask = own_book(cfg, book, me, reference, raw)
     cap = float(cfg.max_own_orders)
     tail = jnp.stack(
         [
@@ -386,8 +451,9 @@ def private_state(
     last2 = jnp.rint(jnp.asarray(last_price, _F) / cfg.tick * 2).astype(jnp.int32)
     ref_ticks = jnp.rint(reference / cfg.tick).astype(jnp.int32)
     mask = ah.action_mask(
-        acfg, book, accs, me, ref_ticks, last2, allow_multiple, liquidation_steps_left
-    )
+        acfg, book, accs, me, ref_ticks, last2, allow_multiple, liquidation_steps_left,
+        level_ticks(cfg, raw),
+    )  # fmt: skip
     return jnp.concatenate([base, own_bid, own_ask, tail, mask.astype(_F)]).astype(jnp.float32)
 
 
@@ -413,7 +479,7 @@ def bounds(cfg: StateConfig):
             )
         return float(low), float(high)
 
-    book = [pair("book", r) for r in ("bid_size", "ask_size")]
+    book = [pair("book", r) for r in cfg.book_rows]
     extra = [pair("extra", f) for f in EXTRA_FIELDS]
     snap_lo = np.concatenate([np.full(cfg.cells, lo) for lo, _ in book] + [[lo for lo, _ in extra]])
     snap_hi = np.concatenate([np.full(cfg.cells, hi) for _, hi in book] + [[hi for _, hi in extra]])

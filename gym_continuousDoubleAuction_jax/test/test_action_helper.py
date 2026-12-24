@@ -149,11 +149,6 @@ def _own(book, side, me):
     return (book.owner[side] == me) & (book.qty[side] > 0)
 
 
-def test_levels_mode_is_refused_until_the_observation_exists():
-    with pytest.raises(NotImplementedError, match="levels"):
-        ah.from_config(book_mode="levels")
-
-
 def test_the_action_mask_changes_at_exactly_the_cash_gym_cda_changes_it_at():
     """Random states rarely put cash between the price of the cheapest bid and the reference
     price, which is where a bid limit and an ask limit are refused differently. Sweep a trader's

@@ -8,8 +8,10 @@ the cash check would refuse; `exec_sequence` is the random order the step's orde
 
 Prices are integer ticks. In gym-CDA the reference price the levels hang from is snapped to the tick
 grid, and so is every price made from it, so in tick units there is nothing left to round
-(register entry 29). Only the `grid` book mode is ported: the `levels` mode reads a snapshot of the
-book that comes with the observation (Phase 3b).
+(register entry 29). In the `grid` book mode a price code counts ticks from the reference price; in
+the `levels` mode it names a level of the book's snapshot at the start of the step, or, where that
+level is empty, a "ghost" price stepped off the last trade, as gym-CDA's `_set_price` does
+(issue #535).
 """
 
 from typing import NamedTuple
@@ -20,6 +22,17 @@ import jax.numpy as jnp
 from ... import config_loader
 from ..agent import trader as jt
 from ..orderbook import orderbook as ob
+
+#: The book modes, as gym-CDA's `State_Helper.BOOK_MODES`.
+BOOK_MODES = ("levels", "grid")
+
+
+def check_book_mode(mode):
+    """`mode` if it is a book mode, else a `ValueError` naming the choices (gym-CDA's `check_book_mode`)."""
+    if mode not in BOOK_MODES:
+        raise ValueError(f"book_mode must be one of {BOOK_MODES}; got {mode!r}.")
+    return mode
+
 
 #: Category -> (side, order type): 0 is no action; 1 to 4 bid, 5 to 8 ask; each side market, limit,
 #: modify, cancel. The side is `(category - 1) // 4` and the kind `(category - 1) % 4`.
@@ -40,6 +53,8 @@ class ActionConfig(NamedTuple):
     max_own_orders: int
     k_rows: int
     mask_enabled: bool
+    #: `levels` book mode: a price code names a level of the start-of-step snapshot
+    levels: bool = False
 
     @property
     def limit_max_size(self):
@@ -59,13 +74,10 @@ class ActionConfig(NamedTuple):
 
 
 def from_config(book_mode=None) -> ActionConfig:
-    """The decoder's settings from `config/`, refusing what is not ported."""
-    mode = config_loader.env_default("book_mode") if book_mode is None else book_mode
-    if mode != "grid":
-        raise NotImplementedError(
-            f"book_mode {mode!r}: only 'grid' is ported; the levels mode needs the observation "
-            "snapshot (Phase 3b)"
-        )
+    """The decoder's settings from `config/`."""
+    mode = check_book_mode(
+        config_loader.env_default("book_mode") if book_mode is None else book_mode
+    )
     act = config_loader.constants("action_space")
     return ActionConfig(
         min_size=int(config_loader.env_default("min_size")),
@@ -78,6 +90,7 @@ def from_config(book_mode=None) -> ActionConfig:
         max_own_orders=int(act["max_own_orders"]),
         k_rows=int(config_loader.constant("observation_layout", "k_rows")),
         mask_enabled=bool(config_loader.env_default("action_mask")),
+        levels=mode == "levels",
     )
 
 
@@ -97,21 +110,47 @@ def _size(cfg: ActionConfig, otype, fraction):
     return (jnp.rint(f * mul)).astype(jnp.int32) + cfg.min_size
 
 
-def set_price(cfg: ActionConfig, side, price_code, price_offset, reference):
-    """gym-CDA's `_set_price` in grid mode, in ticks: the reference less the level for a bid, plus
-    it for an ask, moved by the offset (a bid up, an ask down), and never below one tick."""
+def set_price(
+    cfg: ActionConfig, side, price_code, price_offset, reference, levels=None, last2=None
+):
+    """gym-CDA's `_set_price`, in ticks, never below one tick.
+
+    `grid` mode: the reference less the level for a bid, plus it for an ask, moved by the offset (a
+    bid up, an ask down). `levels` mode: `levels` is the snapshot's (bid, ask) level prices in ticks,
+    0 where a level is empty, and `last2` the last trade in half-ticks. An occupied level quotes its
+    own price; an empty one `price_code + 1` ticks behind the last trade; the offset moves either,
+    and the result is rounded half up to the tick, as gym-CDA's `_snap_price` rounds."""
     offset = jnp.asarray(price_offset, jnp.int32) - cfg.neutral_offset
     level = jnp.asarray(price_code, jnp.int32)
-    ref = jnp.asarray(reference, jnp.int32)
-    bid = ref - level + offset
-    ask = ref + level - offset
-    return jnp.maximum(1, jnp.where(side == ob.BID, bid, ask)).astype(jnp.int32)
+    if not cfg.levels:
+        ref = jnp.asarray(reference, jnp.int32)
+        bid = ref - level + offset
+        ask = ref + level - offset
+        return jnp.maximum(1, jnp.where(side == ob.BID, bid, ask)).astype(jnp.int32)
+    bids, asks = levels
+    code = jnp.clip(level, 0, cfg.k_rows - 1)
+    last2 = jnp.asarray(last2, jnp.int32)
+    is_bid = side == ob.BID
+    p = jnp.where(is_bid, jnp.asarray(bids, jnp.int32)[code], jnp.asarray(asks, jnp.int32)[code])
+    ghost = jnp.where(is_bid, last2 - 2 * (level + 1), last2 + 2 * (level + 1))
+    base2 = jnp.where(p > 0, 2 * p, ghost)  # half-ticks: a ghost off a batch price can be a half
+    x2 = base2 + jnp.where(is_bid, 2 * offset, -2 * offset)
+    return ((jnp.maximum(2, x2) + 1) // 2).astype(jnp.int32)
 
 
 def decode(
-    cfg: ActionConfig, category, size_fraction, price_code, price_offset, order_slot, reference
+    cfg: ActionConfig,
+    category,
+    size_fraction,
+    price_code,
+    price_offset,
+    order_slot,
+    reference,
+    levels=None,
+    last2=None,
 ):
-    """Decode actions (any shape) at `reference`, the reference price in ticks."""
+    """Decode actions (any shape) at `reference`, the reference price in ticks; in `levels` mode
+    against `levels` and `last2` too (see `set_price`)."""
     category = jnp.asarray(category, jnp.int32)
     acting = category > 0
     c = jnp.maximum(category - 1, 0)
@@ -121,7 +160,7 @@ def decode(
     price = jnp.where(
         otype == jt.MARKET,
         _MARKET_PRICE,
-        set_price(cfg, side, price_code, price_offset, reference),
+        set_price(cfg, side, price_code, price_offset, reference, levels, last2),
     )
     return Decoded(
         acting=acting,
@@ -167,6 +206,7 @@ def action_mask(
     last_price2,
     allow_multiple,
     liquidation_steps_left=0,
+    levels=None,
 ):
     """Which of the nine categories `me` could place now: gym-CDA's `action_mask_for`.
 
@@ -180,7 +220,7 @@ def action_mask(
     resting = jnp.stack(
         [jnp.sum((book.owner[s] == me) & (book.qty[s] > 0)) for s in (ob.BID, ob.ASK)]
     )
-    cheapest_bid = set_price(cfg, ob.BID, cfg.k_rows - 1, 0, reference)
+    cheapest_bid = set_price(cfg, ob.BID, cfg.k_rows - 1, 0, reference, levels, last_price2)
     ref = jnp.asarray(reference, jnp.int32)
 
     def allowed(category):

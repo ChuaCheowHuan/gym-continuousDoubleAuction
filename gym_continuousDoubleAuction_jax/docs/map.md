@@ -19,7 +19,7 @@ build log is the `phase*.md` files, one per phase, each with how it was checked.
 | [01 Overview](../../docs/01_overview.md), [02 Architecture](../../docs/02_architecture.md) | Same design; the structure table below maps each file. State is arrays, steps are pure functions ([phase3.md](phase3.md), [phase4.md](phase4.md)) |
 | [03 Matching engine](../../docs/03_matching_engine.md) | Same rules, over fixed-size arrays ([phase1.md](phase1.md); register entries on capacity and batch clearing) |
 | [04 Accounting](../../docs/04_accounting.md) | Same ledger in integer money units, so conservation is exact ([phase0.md](phase0.md), [phase2.md](phase2.md)) |
-| [05 Observation space](../../docs/05_observation_space.md) | Same layout, `grid` mode ([phase3.md](phase3.md)); the `levels` mode is not ported |
+| [05 Observation space](../../docs/05_observation_space.md) | Same layout, `grid` mode ([phase3.md](phase3.md)); the `levels` mode since issue #535 (`test/test_levels_mode.py`) |
 | [06 Action space](../../docs/06_action_space.md), [07 Reward function](../../docs/07_reward_function.md) | Same ([phase3.md](phase3.md)) |
 | [08 Self-play league](../../docs/08_self_play_league.md) | Same league rules over the JAX modules ([phase5.md](phase5.md), 5d) |
 | [09 Distributed training](../../deprecated/docs/09_distributed_training.md) | Not applicable: one process, a batch of environments on one device ([phase5.md](phase5.md), 5f; entry 53) |

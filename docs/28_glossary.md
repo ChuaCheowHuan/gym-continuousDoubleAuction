@@ -54,8 +54,8 @@ package's where only it has one. The reference package's version of this page is
 | **`EnvState`, step** | The whole state of a market as arrays (book, accounts, tape, clock, key). `reset` and `step` are pure functions of it, compiled with `jit` and batched with `vmap` | [02](02_architecture.md) |
 | **Batch of markets** | `jax_train.num_envs` markets stepped together; one that ends is reset in place (`step_auto`) | [02](02_architecture.md) |
 | **Step, episode, horizon** | One step: every agent acts once and the book clears. An episode ends at `max_step` (a termination of every agent still in it), or at a horizon drawn per episode when `episode_length_mode` is `random` | [02](02_architecture.md) §2.5 |
-| **Observation** | 233 floats in `grid` mode: four stacked book snapshots plus the agent's 41-float private block. The reference package also has `levels` mode (305 floats), not yet in gym-CDA (#535) | [05](05_observation_space.md) |
-| **Grid / levels mode** | `book_mode`. Grid: book sizes on a fixed window of tick offsets around the reference price. Levels (reference package only): the top levels' prices and sizes | [05](05_observation_space.md) |
+| **Observation** | 233 floats in `grid` mode, 305 in `levels` mode: four stacked book snapshots plus the agent's 41-float private block | [05](05_observation_space.md) |
+| **Grid / levels mode** | `book_mode`. Grid: book sizes on a fixed window of tick offsets around the reference price. Levels: the top levels' prices and sizes | [05](05_observation_space.md) |
 | **Reference price** | The mid snapped to the tick: the origin of the grid, and the price the action's price codes are counted from | [05](05_observation_space.md), [06](06_action_space.md) |
 | **Private block** | The agent's own state in the observation: cash, position, resting orders, the action mask, time left | [05](05_observation_space.md) §1.0 |
 | **Action heads** | The five parts of the `Dict` action: `category`, `size`, `price`, `price_offset`, `order_slot` | [06](06_action_space.md) |

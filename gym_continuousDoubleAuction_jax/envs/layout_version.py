@@ -71,7 +71,7 @@ def layout_stamp(book_mode=None, trade_history=0, overlays=(), research=None) ->
     if research is not None:
         overlays = research.overlays
     mode = config_loader.env_default("book_mode") if book_mode is None else book_mode
-    sh.from_config(book_mode=mode)  # refuses a mode that is not ported
+    sh.from_config(book_mode=mode)  # refuses a mode that is not a book mode
     k_rows = int(config_loader.constant("observation_layout", "k_rows"))
     stamp = {
         "observation_version": OBSERVATION_LAYOUT_VERSION,

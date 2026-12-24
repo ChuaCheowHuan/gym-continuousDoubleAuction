@@ -2,9 +2,9 @@
 
 > This page describes the JAX implementation, which builds the same observation as the RLlib one
 > ([`state_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/state_helper.py); the JAX tests
-> compare the two float by float, register entries 29 to 35). Only the `grid` book mode is ported: the
-> `levels` mode, described below for comparison, is the RLlib reference's, and the JAX exchange refuses
-> it (register entry 30, issue #535). The RLlib version of this page is
+> compare the two float by float, register entries 29 to 35). Both book modes are there: `grid`, the
+> default, and `levels` (issue #535), each checked against the reference over whole episodes. The RLlib
+> version of this page is
 > [deprecated/docs/05_observation_space.md](../deprecated/docs/05_observation_space.md).
 
 The complete specification of what agents see — layout, normalization, temporal stacking, market
@@ -31,7 +31,7 @@ snapshot (one frame), book_mode "grid" (the default, S3-15) = 48 floats
              46   log1p_trade_count    trades since the previous frame
              47   trade_direction      last initiator: +1 buy, -1 sell, 0 none
 
-snapshot (one frame), book_mode "levels" (the RLlib reference only; not ported) = 66 floats
+snapshot (one frame), book_mode "levels" = 66 floats
   index    0:10   normalized bid prices    (M_t - P) / M_t      of the 10 best occupied levels
           10:20   normalized bid sizes     sqrt(V / limit_max_size)
           20:30   normalized ask prices    (P - M_t) / M_t

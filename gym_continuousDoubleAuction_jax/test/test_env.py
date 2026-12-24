@@ -12,7 +12,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 import jax
 
@@ -34,8 +33,6 @@ def test_the_layout_stamp_equals_gym_cdas():
     assert layout_version.layout_stamp() == gym_layout.layout_stamp()
     assert layout_version.layout_stamp(trade_history=3) == gym_layout.layout_stamp(trade_history=3)
     assert "trade_history" not in layout_version.layout_stamp()
-    with pytest.raises(NotImplementedError, match="levels"):
-        layout_version.layout_stamp(book_mode="levels")
 
 
 def test_the_spaces_equal_gym_cdas_and_samples_stay_inside_them():

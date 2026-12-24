@@ -172,8 +172,7 @@ class ObsLayout:
     def from_state_config(cls, state, tape_dim: int = 0) -> "ObsLayout":
         """The layout of a JAX exchange's observation: `state` is its `StateConfig`
         (`exchg_helper.ExchgConfig.state`), `tape_dim` the width of the run's recent-trade block.
-        Only the `grid` book mode is ported (register entry 30), so there is no mode to guess from a
-        width and no ambiguity to refuse."""
+        The config says the book mode, so there is no mode to guess."""
         from ...config_loader import constants
         from ...envs import layout_version
 
@@ -183,12 +182,12 @@ class ObsLayout:
             offset = len(layout_version.BASE_PRIVATE_FIELDS)
         return cls(
             n_hist=int(state.n_hist),
-            book_rows=2,
+            book_rows=len(state.book_rows),
             k_rows=int(state.cells),
             extra_dim=int(state.extra_dim),
             private_dim=private_dim,
             own_book_offset=offset,
-            book_mode="grid",
+            book_mode="levels" if state.levels else "grid",
             levels=int(state.k_rows),
             tape_dim=int(tape_dim),
         )
@@ -197,26 +196,41 @@ class ObsLayout:
     def from_width(cls, flat_dim: int, book_mode=None, tape_dim: int = 0) -> "ObsLayout":
         """The layout for a bare observation width (a Parquet file records no space), read against the
         current config: `n_hist` is whatever whole number of snapshots the width leaves. Raises
-        `ValueError` for a width that is not (a file written under another `k_rows`) or a `book_mode`
-        that is not ported."""
-        from ...config_loader import constants
+        `ValueError` for a width that is not (a file written under another `k_rows`), and
+        `AmbiguousObsLayout` for one that fits both book modes when `book_mode` is not given."""
+        from ...config_loader import constants, env_default
+        from ...envs.exchg import action_helper as ah
         from ...envs.exchg import state_helper as sh
 
-        if book_mode not in (None, "grid"):
-            raise NotImplementedError(
-                f"book_mode {book_mode!r}: only 'grid' is ported (register entry 30)"
-            )
-        base = sh.from_config(book_mode="grid")
         private_dim = int(constants("observation_layout")["private_dim"])
         remainder_dim = int(flat_dim) - private_dim - int(tape_dim)
-        n_hist, remainder = divmod(remainder_dim, base.snapshot_dim)
-        if remainder or n_hist < 1:
+        if book_mode is not None:
+            candidates = [ah.check_book_mode(book_mode)]
+        else:
+            default = env_default("book_mode")
+            candidates = [default] + [m for m in ah.BOOK_MODES if m != default]
+        fits, tried = [], []
+        for mode in candidates:
+            base = sh.from_config(book_mode=mode)
+            n_hist, remainder = divmod(remainder_dim, base.snapshot_dim)
+            tried.append(f"{mode}: {base.snapshot_dim} floats a snapshot")
+            if not remainder and n_hist >= 1:
+                fits.append((mode, n_hist, base))
+        if len(fits) > 1:
+            # never guessed: the two readings differ in n_hist and rows (gym-CDA's R-17, #187)
+            readings = "; ".join(f"{m} with n_hist {n}" for m, n, _ in fits)
+            raise AmbiguousObsLayout(
+                f"An observation of {flat_dim} floats fits more than one book mode ({readings}). "
+                "Pass book_mode - the run's `book_mode` - to say which."
+            )
+        if not fits:
             raise ValueError(
                 f"Observation of {flat_dim} floats, less a {private_dim}-float private block, leaves "
-                f"{remainder_dim} - not a whole number of {base.snapshot_dim}-float snapshots under the "
-                "grid book mode. Either the observation changed without observation_layout in "
+                f"{remainder_dim} - not a whole number of snapshots in any book mode tried "
+                f"({'; '.join(tried)}). Either the observation changed without observation_layout in "
                 "tunable_constants.json following it, or this width did not come from this env."
             )
+        _mode, n_hist, base = fits[0]
         return cls.from_state_config(base._replace(n_hist=n_hist), tape_dim)
 
 
