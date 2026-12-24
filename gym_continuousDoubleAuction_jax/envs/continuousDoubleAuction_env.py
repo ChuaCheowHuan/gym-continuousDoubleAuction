@@ -116,12 +116,15 @@ class continuousDoubleAuctionEnv:
 
     def reset(self, key):
         """Start an episode. Returns (state, observations [n_agents, D], info), `info` holding
-        the drawn `episode_horizon` and the `fundamental` (0 with no background traders)."""
+        the drawn `episode_horizon`, the `fundamental` (0 with no background traders) and, under a
+        `market_variety`, the drawn `market` (an `exchg_helper.Market`, gym-CDA's reset info `market`)."""
         state, obs = xh.reset(self.cfg, key, self.frames)
         info = {
             "episode_horizon": state.horizon,
             "fundamental": self._fundamental(state),
         }
+        if state.market is not None:
+            info["market"] = state.market
         return state, obs, info
 
     def _fundamental(self, state):

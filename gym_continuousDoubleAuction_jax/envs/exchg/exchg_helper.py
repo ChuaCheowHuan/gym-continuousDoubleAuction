@@ -47,6 +47,10 @@ _I = jnp.int32
 _L = jnp.int64
 RULES = {"fifo": ob.FIFO, "pro_rata": ob.PRO_RATA}
 
+#: The keys `market_variety` may redraw at reset, in gym-CDA's `EnvSettings.MARKET_VARIETY_KEYS` order less
+#: `step_clearing`, which is a static branch of the compiled step and stays refused (issue #537, option A).
+VARIETY_KEYS = ("matching_rule", "maker_fee_bps", "taker_fee_bps")
+
 
 class ExchgConfig(NamedTuple):
     n_agents: int
@@ -80,6 +84,9 @@ class ExchgConfig(NamedTuple):
     exogenous: ex.ExoConfig
     research: ro.ResearchConfig = ro.OFF
     maker_fee_bps: float = 0.0
+    #: `market_variety` (issue #538): ((key, values), ...) in `VARIETY_KEYS` order, the rule as `RULES` values and
+    #: the fees in basis points; () for a fixed market.
+    variety: tuple = ()
 
     @property
     def n_traders(self):
@@ -101,12 +108,11 @@ class ExchgConfig(NamedTuple):
 
 def from_config(override=None, book_capacity=None) -> ExchgConfig:
     """The exchange's settings from `config/`, with `override` (an env config dict) laid over.
-    Refuses what is not ported: the `levels` book mode and `market_variety`."""
+    Refuses what is not ported: the `levels` book mode and a `market_variety` of `step_clearing`."""
     ov = dict(override or {})
     get = lambda k: ov.pop(k) if k in ov else config_loader.env_default(k)  # noqa: E731
     n_agents = int(get("num_of_agents"))
-    if get("market_variety"):
-        raise NotImplementedError("market_variety is not ported (register entry 43)")
+    market_variety = get("market_variety")
     exo_over = ov.pop("exogenous", {}) or {}
     research = ro.from_config(ov.pop("research", None))
     max_step_max = int(get("max_step_max"))
@@ -124,6 +130,11 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
                 "research random seats and the exogenous market both add accounts after the agents; use one (register entry 63)"
             )
     maker_bps, taker_bps = get("maker_fee_bps"), get("taker_fee_bps")
+    variety = _variety(market_variety, maker_bps, taker_bps)
+    if variety and research.enabled:
+        raise NotImplementedError(
+            "market_variety with the research overlay: the research layer draws its own fees and matching (register entry 62)"
+        )
     capacity = int(
         config_loader.constant("jax_exchange", "book_capacity")
         if book_capacity is None
@@ -178,6 +189,7 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
         exogenous=exo,
         research=research,
         maker_fee_bps=float(maker_bps),
+        variety=variety,
     )
     if research.seats is not None and cfg.step_clearing == "batch":
         raise NotImplementedError(
@@ -198,6 +210,93 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
     return cfg
 
 
+def _variety(variety, maker_bps, taker_bps) -> tuple:
+    """`market_variety` checked as gym-CDA's `EnvSettings._check_market_variety` checks it, as ((key, values), ...)."""
+    if not isinstance(variety, dict):
+        raise ValueError(
+            f"market_variety must be a dict of lists (or {{}} for off); got {variety!r}."
+        )
+    if "step_clearing" in variety:
+        raise NotImplementedError(
+            "market_variety of step_clearing: the clearing mode is a static branch of the compiled step, so the JAX "
+            "exchange keeps it fixed per run (issue #537, option A; register entry 43)"
+        )
+    unknown = sorted(set(variety) - set(VARIETY_KEYS))
+    if unknown:
+        raise ValueError(
+            f"market_variety may only name {list(VARIETY_KEYS) + ['step_clearing']}, which can change between "
+            f"episodes without changing the spaces; got {unknown}."
+        )
+    for key, values in variety.items():
+        if not isinstance(values, list) or not values:
+            raise ValueError(f"market_variety[{key!r}] must be a non-empty list; got {values!r}.")
+    if not set(variety.get("matching_rule", [])) <= set(RULES):
+        raise ValueError(
+            f"market_variety['matching_rule'] may only hold {list(RULES)}; got {variety['matching_rule']!r}."
+        )
+    for maker in variety.get("maker_fee_bps", [maker_bps]):
+        for taker in variety.get("taker_fee_bps", [taker_bps]):
+            money.validate_fee_rates(maker, taker)
+            (
+                money.rate_to_units(maker),
+                money.rate_to_units(taker),
+            )  # refuses a rate finer than the scale
+    out = []
+    for key in VARIETY_KEYS:
+        if key in variety:
+            values = variety[key]
+            out.append(
+                (
+                    key,
+                    tuple(RULES[v] for v in values)
+                    if key == "matching_rule"
+                    else tuple(map(float, values)),
+                )
+            )
+    return tuple(out)
+
+
+class Market(NamedTuple):
+    """The market an episode drew from `market_variety` (gym-CDA's reset info `market`)."""
+
+    rule: jax.Array  # int32: `ob.FIFO` or `ob.PRO_RATA`
+    maker_bps: jax.Array  # float64
+    taker_bps: jax.Array  # float64
+    maker_rate: jax.Array  # int64: `money.rate_to_units(maker_bps)`
+    taker_rate: jax.Array  # int64
+
+
+def configured_market(cfg: ExchgConfig) -> Market:
+    """The market the config sets, as a `Market`."""
+    return Market(
+        _I(cfg.matching_rule),
+        _F(cfg.maker_fee_bps),
+        _F(cfg.taker_fee_bps),
+        _L(cfg.maker_rate),
+        _L(cfg.taker_rate),
+    )
+
+
+#: Folded into a reset key to make the market draw's key, so the exchange's own draws are the same with a variety on or off.
+VARIETY_SALT = 0x3A7E
+
+
+def draw_market(cfg: ExchgConfig, key) -> Market:
+    """One value per listed `market_variety` key, uniform over its list, as gym-CDA's `_draw_market` draws them;
+    a key not listed keeps its configured value. Each key has its own split, so listing one does not move another's draw."""
+    m = configured_market(cfg)._asdict()
+    keys = jax.random.split(key, len(VARIETY_KEYS))
+    for name, values in cfg.variety:
+        i = jax.random.randint(keys[VARIETY_KEYS.index(name)], (), 0, len(values))
+        if name == "matching_rule":
+            m["rule"] = jnp.asarray(values, _I)[i]
+        else:
+            side = name.split("_")[0]  # maker or taker
+            m[f"{side}_bps"] = jnp.asarray(values, _F)[i]
+            m[f"{side}_rate"] = jnp.asarray([money.rate_to_units(v) for v in values], _L)[i]
+    return Market(**m)
+
+
 class EnvState(NamedTuple):
     book: ob.Book
     accs: ja.Accounts
@@ -215,6 +314,9 @@ class EnvState(NamedTuple):
     step_nav: jax.Array  # int64 [n_agents]: `step_valuation: "liquidation"`'s previous value
     has_step_nav: jax.Array  # bool [n_agents]
     res: object = None  # `research.overlay.ResState`, or None with no research overlay
+    market: object = (
+        None  # `Market` drawn from `market_variety`, or None with no variety (issue #538)
+    )
 
 
 class StepOut(NamedTuple):
@@ -300,13 +402,30 @@ def _observe(cfg, state, public, i, elapsed, extra=None):
 
 
 def reset_from(
-    cfg: ExchgConfig, frames, last_price, horizon, u_row=0.0, res_key=None, res_edit=None
+    cfg: ExchgConfig,
+    frames,
+    last_price,
+    horizon,
+    u_row=0.0,
+    res_key=None,
+    res_edit=None,
+    market=None,
 ):
     """Start an episode from a given opening price and horizon (gym-CDA's `reset`, whose seeded
     draws of those two are `reset`'s). Returns (state, observations [n_agents, D]).
-    `res_edit`, if given, is applied to the research overlay's state as drawn, before anything reads it (the known-truth markets' told seat)."""
+    `res_edit`, if given, is applied to the research overlay's state as drawn, before anything reads it (the known-truth markets' told seat).
+    With a `market_variety`, `market` is the episode's `Market` (`reset` draws it; None runs the configured one), and its fees are every
+    account's, the background traders' too, as gym-CDA's `_draw_market` sets them."""
     book = ob.empty(cfg.book_capacity)
     accs = _accounts(cfg)
+    if cfg.variety:
+        market = configured_market(cfg) if market is None else market
+        accs = accs._replace(
+            maker_rate=jnp.full_like(accs.maker_rate, market.maker_rate),
+            taker_rate=jnp.full_like(accs.taker_rate, market.taker_rate),
+        )
+    else:
+        market = None
     tape = tp.empty(0)
     n = cfg.n_traders
     last_price = jnp.asarray(last_price, _F)
@@ -321,6 +440,7 @@ def reset_from(
     state = EnvState(
         book, accs, lh.reset(n), jnp.zeros(n, bool), obs, exo_state, tape, last_price, _I(0),
         horizon, jnp.zeros(n, _L), jnp.zeros(cfg.n_agents, _L), jnp.zeros(cfg.n_agents, bool),
+        None, market,
     )  # fmt: skip
     extra = None
     if cfg.research.enabled:
@@ -384,7 +504,8 @@ def reset(cfg: ExchgConfig, key, frames=None, res_edit=None, res_key=None):
         cfg.research.enabled and res_key is None
     ):  # the research key is the reset key's own unless one is given (to replay the research market)
         res_key = jax.random.fold_in(key, RESEARCH_SALT)
-    return reset_from(cfg, frames, price.astype(_F), horizon, u_row, res_key, res_edit)
+    market = draw_market(cfg, jax.random.fold_in(key, VARIETY_SALT)) if cfg.variety else None
+    return reset_from(cfg, frames, price.astype(_F), horizon, u_row, res_key, res_edit, market)
 
 
 # --- the step ----------------------------------------------------------------------------------
@@ -485,8 +606,10 @@ def step_core(
         order, _ = ah.exec_sequence(key, valid)
 
     # 3. the orders reach the book
-    rule = ro.matching_rule(
-        cfg.research, state.res, cfg.matching_rule
+    rule = (
+        state.market.rule
+        if state.market is not None
+        else ro.matching_rule(cfg.research, state.res, cfg.matching_rule)
     )  # per episode with a pro-rata range
     if nr:  # each seat's own key, as the research market splits them (split 5 of the step key, once per seat)
         seat_keys = jax.random.split(jax.random.split(res_key, 8)[5], n_a + nr)
@@ -548,7 +671,7 @@ def step_core(
             batch,
             reference_ticks2(ref_ticks),
             True,
-            cfg.matching_rule,
+            rule,
             jt.make_affordable(book, accs),
         )
         accs = jt.settle_batch(accs, batch, cleared)
@@ -596,7 +719,7 @@ def step_core(
     book_navs = None
     if cfg.terminal_valuation == "liquidation" or step_at_book:
         book_navs = tv.terminal_navs(
-            book, ag, cfg.terminal_haircut, cfg.taker_fee_bps, cfg.liquidation_sharing
+            book, ag, cfg.terminal_haircut, _taker_bps(cfg, state), cfg.liquidation_sharing
         )
     nav_over = ag.nav
     has_over = jnp.zeros(n_a, bool)
@@ -681,7 +804,7 @@ def step_core(
     all_done = dh.set_all_done(term, done[:n_a], live0, t_step, state.horizon)
     new = EnvState(
         book, accs, liq, done, obs_state, exo_state, tape, last_price, t_step + 1, state.horizon,
-        drawdown, step_nav, has_sn, res,
+        drawdown, step_nav, has_sn, res, state.market,
     )  # fmt: skip
     fundamental = jnp.asarray(0.0, _F)
     if cfg.exogenous.enabled:
@@ -785,6 +908,11 @@ def _random_seat_turn(cfg, carry, i, ref_ticks, steps_left, rule, res, key):
         o.quantity > 0, go, lambda c: c, (book, accs, tape, rlast)
     )
     return book, accs, tape, (batch, rlast)
+
+
+def _taker_bps(cfg, state):
+    """The episode's taker fee in basis points: the drawn one under a `market_variety`, else the configured one."""
+    return state.market.taker_bps if state.market is not None else cfg.taker_fee_bps
 
 
 def _market(cfg):

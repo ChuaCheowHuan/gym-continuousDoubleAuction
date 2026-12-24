@@ -419,6 +419,10 @@ builds, the clearing mode on every step, and the fees on every account. The draw
 reported as `market` in each agent's reset `infos`; the policy is not shown them. With `{}` nothing
 is drawn, so the generator's stream, and every existing run, is unchanged.
 
+The JAX port (issue #538) draws `matching_rule`, `maker_fee_bps` and `taker_fee_bps` the same way, uniformly per reset, and refuses
+`step_clearing`: its clearing mode is fixed when the step is compiled (issue #537). Its draws come from the reset key, so they are not
+gym-CDA's draws (register entry 43 in `gym_continuousDoubleAuction_jax/docs/parity_divergences.md`).
+
 Only these four keys can vary: none changes the observation or action space, and none needs the
 env rebuilt. Construction refuses an unknown key, an empty list, a matching rule or clearing mode
 the env does not have, and any maker and taker pair the lists can produce that the fee rules of
