@@ -59,8 +59,8 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install "$(grep '^torch==' requirements-lock.txt)" --index-url https://download.pytorch.org/whl/cpu
-          pip install -e .
-          pip install pytest "jax==0.12.1" "optax==0.2.9"
+          pip install -e ".[rllib]"
+          pip install pytest
 
       - name: Tests
         env:
@@ -90,8 +90,8 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install "$(grep '^torch==' requirements-lock.txt)" --index-url https://download.pytorch.org/whl/cpu
-          pip install -e ".[plot]"
-          pip install pytest "jax==0.12.1" "optax==0.2.9"
+          pip install -e ".[plot,rllib]"
+          pip install pytest
 
       - name: Tests (${{ matrix.shard }})
         env:
@@ -192,16 +192,42 @@ jobs:
                   sys.exit(f"{package} is missing config/*.json in the wheel - see docs/15 S3-18")
           PY
 
-      - name: Install into a clean environment and build an env
+      # - name: Install into a clean environment and build an env
+      - name: gym-CDA from the wheel, without extras, needs no Ray or torch
         # Deliberately run from a directory with no checkout in it, so the
         # import resolves to the installed copy rather than the source tree.
+        # The base install is gym-CDA's own requirements (numpy, jax, optax);
+        # the deprecated package's stack is the `rllib` extra (#550).        
         run: |
           python -m venv /tmp/clean
           /tmp/clean/bin/pip install --upgrade pip
           /tmp/clean/bin/pip install dist/*.whl
           mkdir -p /tmp/elsewhere
           cd /tmp/elsewhere
-          /tmp/clean/bin/python - <<'PY'
+          # /tmp/clean/bin/python - <<'PY'
+          if /tmp/clean/bin/pip show ray torch gymnasium; then
+            echo "the wheel without extras installed ray, torch or gymnasium"; exit 1
+          fi
+          JAX_PLATFORMS=cpu /tmp/clean/bin/python -m gym_continuousDoubleAuction_jax.CDA_rand --steps 50 --envs 8
+          JAX_PLATFORMS=cpu /tmp/clean/bin/python - <<'PY'
+          import sys
+          import gym_continuousDoubleAuction_jax.train.trainer  # noqa: F401
+          from gym_continuousDoubleAuction_jax.config_loader import config_dir
+          print("config_dir:", config_dir())
+          loaded = [m for m in ("ray", "torch", "gymnasium") if m in sys.modules]
+          if loaded:
+              sys.exit(f"gym-CDA imported {loaded}")
+          PY
+
+      - name: The deprecated reference from the wheel, with the rllib extra
+        run: |
+          python -m venv /tmp/reference
+          /tmp/reference/bin/pip install --upgrade pip
+          /tmp/reference/bin/pip install "$(grep '^torch==' requirements-lock.txt)" --index-url https://download.pytorch.org/whl/cpu
+          /tmp/reference/bin/pip install "$(ls dist/*.whl)[rllib]"
+          mkdir -p /tmp/elsewhere
+          cd /tmp/elsewhere
+          /tmp/reference/bin/python - <<'PY'          
           import gymnasium, gym_continuousDoubleAuction  # noqa: F401
           from gym_continuousDoubleAuction.config_loader import config_dir
           from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
@@ -214,4 +240,3 @@ jobs:
               env.step({a: env.action_spaces[a].sample() for a in env.agents})
           print("stepped an installed env with", env.num_of_agents, "agents")
           PY
-       
