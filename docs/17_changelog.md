@@ -6147,3 +6147,17 @@ trading, and the observation carried order flow only as per-frame sums.
   before the reference package's. `CONTRIBUTING` installs JAX, runs its suite and adds the divergence-register rule.
 - **Counts.** Unchanged.
 
+## 220. The architecture, the market, the learning problem and the league describe the JAX implementation (2026-12-24)
+
+- **Why.** Step 3b of the deprecation (sections 217 to 219). The RLlib versions were copied into `deprecated/docs/` in step 3a.
+- **What changed.** 02 (architecture), 03 (matching engine) and 08 (the league) are rewritten for the JAX code: state as arrays and a
+  step as a function, the book as fixed slots, the six phases of `step_core`, batching with `vmap`, the training iteration, and the
+  league's parameter stack, its head-to-head gate (#509), matchmaking inside the rollout and the payoff matrix with Elo. 04 to 07 and
+  31 describe behaviour the JAX implementation reproduces unchanged, so their implementation parts are rewritten: integer money and
+  `nav_residual`, the JAX function names, `ObsState`, key-driven draws, the mask in the JAX policy, `RewardConfig`. 04 drops two stale
+  claims (no per-agent termination on bankruptcy, no self-match prevention). The `levels` mode is marked as the RLlib reference's.
+- **Diagrams.** Six new (02: the system, the state, the step, the batch, the iteration; 08: one iteration of the league), two
+  redrawn (03), and the rest kept with their labels changed to the JAX functions. The table is in
+  [deprecated/MOVED.md](../deprecated/MOVED.md).
+- **Counts.** Unchanged.
+

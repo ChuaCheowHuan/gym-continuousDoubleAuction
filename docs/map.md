@@ -7,9 +7,9 @@ is, in depth, starts at [01_overview.md](01_overview.md).
 gym-CDA is the JAX package [`gym_continuousDoubleAuction_jax/`](../gym_continuousDoubleAuction_jax/README.md).
 The RLlib implementation it replaced is deprecated: its code, and its version of every document
 here, are in [`deprecated/`](../deprecated/docs/README.md), and [MOVED.md](../deprecated/MOVED.md)
-records what moved. Documents 00, 01 and this map describe the JAX implementation. Documents
-02–08, 10–14, 18, 23, 26 and 28 still describe the RLlib implementation in places, and are being
-rewritten for JAX ([17](17_changelog.md) section 219). Until then, the JAX package's
+records what moved. Documents 00 to 08, 31 and this map describe the JAX implementation. Documents
+10–14, 18, 23, 26 and 28 still describe the RLlib implementation in places, and are being
+rewritten for JAX ([17](17_changelog.md) sections 219 and 220). Until then, the JAX package's
 [own map](../gym_continuousDoubleAuction_jax/docs/map.md) says where each one applies to it.
 
 The JAX package's own documents are the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md)
