@@ -7,10 +7,11 @@ is, in depth, starts at [01_overview.md](01_overview.md).
 gym-CDA is the JAX package [`gym_continuousDoubleAuction_jax/`](../gym_continuousDoubleAuction_jax/README.md).
 The RLlib implementation it replaced is deprecated: its code, and its version of every document
 here, are in [`deprecated/`](../deprecated/docs/README.md), and [MOVED.md](../deprecated/MOVED.md)
-records what moved. Documents 00 to 08, 31 and this map describe the JAX implementation. Documents
-10–14, 18, 23, 26 and 28 still describe the RLlib implementation in places, and are being
-rewritten for JAX ([17](17_changelog.md) sections 219 and 220). Until then, the JAX package's
-[own map](../gym_continuousDoubleAuction_jax/docs/map.md) says where each one applies to it.
+records what moved. Every current document here describes the JAX implementation
+([17](17_changelog.md) sections 219 to 221); where a document keeps a passage about the RLlib
+implementation, the passage says *reference package only*. The JAX package's
+[own map](../gym_continuousDoubleAuction_jax/docs/map.md) records which phase of the port built each
+piece.
 
 The JAX package's own documents are the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md)
 (every difference from the RLlib implementation, with its reason) and the build log, one page per
@@ -73,7 +74,7 @@ mindmap
 |---|---|---|
 | 0 | [00_getting_started.md](00_getting_started.md) | Minimum and recommended hardware with measured run times, then a clone to a first trained policy in four steps |
 | 1 | [01_overview.md](01_overview.md) | What this project is, the market it models, the research question, what an episode looks like |
-| 26 | [26_runbook.md](26_runbook.md) | Install, check, train, resume, inspect, probe and pretrain, step by step, with what to watch and a troubleshooting table |
+| 26 | [26_runbook.md](26_runbook.md) | Install, check, train, resume, inspect, probe and measure, step by step, with what to watch and a troubleshooting table |
 | 2 | [02_architecture.md](02_architecture.md) | The system at a glance, layer map, package tree, the mixin/MRO chain, the step lifecycle, config keys, data flow, tech stack |
 | 28 | [28_glossary.md](28_glossary.md) | The market, account, learning and project terms the documents use, each linked to the document that owns it |
 
@@ -92,8 +93,8 @@ mindmap
 | # | Document | What it answers |
 |---|---|---|
 | 8 | [08_self_play_league.md](08_self_play_league.md) | League play: champion snapshotting and its four load-bearing ordering constraints, weighted matchmaking, configuration, monitoring, troubleshooting |
-| 10 | [10_testing.md](10_testing.md) | Every test file, what each case pins down, CI, and the gaps |
-| 11 | [11_logging_and_observability.md](11_logging_and_observability.md) | What training records, where it goes, the gap between what is computed and what is surfaced, and (§5) what changes with `num_env_runners > 0` |
+| 10 | [10_testing.md](10_testing.md) | The three suites, how the JAX code is checked against the reference, every JAX test file and repository check, CI, and the gaps |
+| 11 | [11_logging_and_observability.md](11_logging_and_observability.md) | What a run records (the `Info`, `progress.jsonl`, the console, the NAV audit, the capacity guard, checkpoints, the episode record) and what the reference package reduced that a JAX run does not |
 
 ### Analysis
 
@@ -106,7 +107,7 @@ mindmap
 | 29 | [29_fixed_issues.md](29_fixed_issues.md) | Every problem found and fixed, under its original ID: what was wrong, how it was found, what fixed it |
 | 16 | [16_verification_log.md](16_verification_log.md) | Every executed probe and its raw output |
 | 17 | [17_changelog.md](17_changelog.md) | What changed since `original_v1` (2020) and why |
-| 23 | [23_probe_harness.md](23_probe_harness.md) | Scoring an encoder on microstructure targets without the reward, how to read it, why the probe is linear, and the effective rank of a network on a fixed corpus |
+| 23 | [23_probe_harness.md](23_probe_harness.md) | Scoring the `mlp` encoder, untrained or from a checkpoint, on microstructure targets without the reward, how to read it, why the probe is linear, and the effective rank of a network on a fixed corpus |
 | 31 | [31_exogenous_market.md](31_exogenous_market.md) | The `exogenous` key: a hidden fundamental the position settles at, noise and informed traders, inventory-skewed market makers and a replayed order book, all accounts on the ledger |
 | 27 | [27_agent_skills.md](27_agent_skills.md) | Which agent skills this repository would pay for, from the work that was done by hand in the review passes: what each does, its evidence, the scripts it needs, the mistakes it must not repeat, and the order to build them in |
 
@@ -115,7 +116,7 @@ mindmap
 | # | Document | What it answers |
 |---|---|---|
 | 26 | [26_runbook.md](26_runbook.md) | The operator's page: every command in order, which command answers which goal, where each output lands, what to watch during a run, and what to do when it goes wrong |
-| 18 | [18_configuration.md](18_configuration.md) | The five `config/` files and what each owns, the loader's rules, precedence between file and flags, the runtime profiles that pick a hardware set, how to add a knob |
+| 18 | [18_configuration.md](18_configuration.md) | The five `config/` files and which implementation reads each, the loader's rules, precedence between file and flags, the layout keys a run cannot change, every key, how to add one |
 
 ### Contributing
 
@@ -185,7 +186,7 @@ the phase page that built the piece → [10](10_testing.md)
 
 ## Retired and moved numbers
 
-21 (the logging review) is now [11](11_logging_and_observability.md) §5. 22 (JEPA), 24 (offline
+21 (the logging review) became the RLlib version of 11, §5, now in [deprecated/docs/11](../deprecated/docs/11_logging_and_observability.md). 22 (JEPA), 24 (offline
 pretraining) and 25 (Continual Backprop) went with their packages (cda-jepa and cda-cbp), which
 were removed from this repository on 2026-12-21, and their pages here are deleted. 09, 19, 20, 30
 and 32 describe only the RLlib implementation and moved to `deprecated/docs/` with it. Code

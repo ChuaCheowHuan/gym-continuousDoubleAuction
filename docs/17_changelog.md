@@ -6161,3 +6161,16 @@ trading, and the observation carried order flow only as per-frame sums.
   [deprecated/MOVED.md](../deprecated/MOVED.md).
 - **Counts.** Unchanged.
 
+
+## 221. Testing, logging, configuration, the perspectives, the probe, the runbook and the glossary describe the JAX implementation (2026-12-24)
+
+- **Why.** Step 3c, the last of the deprecation (sections 217 to 220). The RLlib versions were copied into `deprecated/docs/` in step 3a.
+- **What changed.** 10, 11, 14 and 26 are rewritten for the JAX code; 12, 13, 18, 23 and 28 have their implementation parts
+  rewritten and their RLlib-only passages marked *reference package only*, with 18's section numbers kept. The JAX package's own 10,
+  11 and 18 are merged into them and left as pointers. The reference package's test inventory stays in
+  `deprecated/docs/10_testing.md`. References to sections of 11 that no longer exist now point at the JAX sections (04, 05, 07) or
+  the RLlib copy (18, 29). The table, with the diagrams, is in [deprecated/MOVED.md](../deprecated/MOVED.md).
+- **Tools.** `cda-doc-sync`'s `claims.py` reads the inventory in `deprecated/docs/10_testing.md` and the keys documented in
+  `deprecated/docs/`; `tools/check_links.py` accepts a history file's anchor into a section left only in an RLlib copy. Each change
+  has tests: 3 in `test_doc_sync_claims.py`, 3 in `test_links.py`.
+- **Counts.** 2,235 unit tests (2,229 before), 140 integration, 2,375 in all; the JAX suite is unchanged at 954.
