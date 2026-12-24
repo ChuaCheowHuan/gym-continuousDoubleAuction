@@ -3,9 +3,10 @@
 Usage: python claims.py <repo_root> <facts.json>      (facts.json comes from facts.py)
 
 Each hit is `category  file:line  claimed -> actual  | line`. History files are skipped.
-Beyond the number categories it checks the per-file inventory table in docs/10 (a wrong
-count, a stale row, a test file with no row), the code size in docs/14, and whether every
-config key and CLI flag in facts.json is mentioned in some doc at all.
+Beyond the number categories it checks the per-file inventory tables in docs/10 and, for the
+deprecated reference package, deprecated/docs/10 (a wrong count, a stale row, a test file with
+no row), the code size in docs/14, and whether every config key and CLI flag in facts.json is
+mentioned in some doc at all (docs/ or deprecated/docs/).
 A hit is a candidate, not a verdict: a historical line ("193 to 216 with the own-book block")
 is left alone, and so is a number that merely sits near a noun (a "1,000-unit drawdown").
 """
@@ -100,8 +101,12 @@ for path in files:
 INVENTORY_ROW = re.compile(r"^\|\s*`(?:integration/)?(test_\w+\.py)`\s*\|\s*(\d+)\s*\|")
 CODE_SIZE = re.compile(r"([\d,]+) lines across (\d+) Python files")
 INVENTORY_DOC = "10_testing.md"
+# docs/10 holds the JAX suite and the repository checks; the deprecated RLlib reference
+# package's rows are in deprecated/docs/10_testing.md. Both count as the inventory.
+REFERENCE_INVENTORY = os.path.join(ROOT, "deprecated", "docs", INVENTORY_DOC)
+inventory_files = files + ([REFERENCE_INVENTORY] if os.path.exists(REFERENCE_INVENTORY) else [])
 mentioned_in_inventory = set()
-for path in files:
+for path in inventory_files:
     base = os.path.basename(path)
     with open(path, encoding="utf-8") as fh:
         for n, line in enumerate(fh, 1):
@@ -120,7 +125,7 @@ for path in files:
                         f"{'inventory':12s} {os.path.relpath(path, ROOT)}:{n}  {name} {claimed} -> {per_file[name]}"
                     )
             m = CODE_SIZE.search(line)
-            if m and "code" in f:
+            if m and "code" in f and path != REFERENCE_INVENTORY:
                 lines, count = int(m.group(1).replace(",", "")), int(m.group(2))
                 if (lines, count) != (f["code"]["lines"], f["code"]["files"]):
                     hits += 1
@@ -133,7 +138,10 @@ for name in sorted(set(per_file) - mentioned_in_inventory):
     hits += 1
     print(f"{'inventory':12s} docs/{INVENTORY_DOC}  {name} ({per_file[name]} tests) has no row")
 
-corpus = "\n".join(Path(p).read_text(encoding="utf-8") for p in files)
+# The keys and flags the reference package alone reads are documented in deprecated/docs/,
+# as test_docs_coverage accepts.
+reference_docs = sorted(glob.glob(os.path.join(ROOT, "deprecated", "docs", "*.md")))
+corpus = "\n".join(Path(p).read_text(encoding="utf-8") for p in files + reference_docs)
 
 
 def leaves(tree, prefix=""):
