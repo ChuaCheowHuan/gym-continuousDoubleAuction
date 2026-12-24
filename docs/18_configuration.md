@@ -6,9 +6,13 @@ The `config/` folder at the repository root holds five JSON files. Python code d
 (what each setting is called, what type it has, what it does) and reads the *value* from these files.
 gym-CDA, the JAX implementation, reads them through
 [`gym_continuousDoubleAuction_jax/config_loader.py`](../gym_continuousDoubleAuction_jax/config_loader.py),
-which re-exports the loader of the deprecated RLlib package
-([`config_loader.py`](../deprecated/gym_continuousDoubleAuction/config_loader.py)). Both implementations
-therefore read the same files the same way, and a default cannot drift between them. No configured
+its own loader. The deprecated RLlib package keeps the loader it was copied from
+([`config_loader.py`](../deprecated/gym_continuousDoubleAuction/config_loader.py)) until it is removed:
+gym-CDA imported that one until 2026-12-24 ([17 §222](17_changelog.md)), and the reference cannot import
+gym-CDA's, because importing gym-CDA turns on JAX's 64-bit mode. The two have the same rules and API,
+and [`test_runtime_independence.py`](../gym_continuousDoubleAuction_jax/test/test_runtime_independence.py)
+checks that they find the same directory and read the same values, so a default cannot drift between
+the implementations. No configured
 value is read with `.get(key, some_default)`, and no function takes one as a literal keyword default
 (an argument left as `None` is read from the file): a default written in Python is the second copy
 this arrangement exists to remove ([AGENTS.md](../AGENTS.md) rule 1).
@@ -43,10 +47,12 @@ flowchart LR
         CL["cli_defaults.json"]
         RP["runtime_profiles.json"]
     end
-    L["config_loader<br/>(one loader, re-exported)"]
-    C --> L
-    L --> J["gym-CDA (JAX)<br/>exchange, RunConfig,<br/>CDA_rand, probe"]
-    L --> R["reference package (deprecated)<br/>env, TrainConfig, CLIs"]
+    LJ["gym-CDA's config_loader"]
+    LR["the reference's config_loader<br/>(same rules, same values)"]
+    C --> LJ
+    C --> LR
+    LJ --> J["gym-CDA (JAX)<br/>exchange, RunConfig,<br/>CDA_rand, probe"]
+    LR --> R["reference package (deprecated)<br/>env, TrainConfig, CLIs"]
     RP -. "RLlib only" .-> R
 ```
 
@@ -72,9 +78,12 @@ Three rules it enforces:
 - **`_`-prefixed keys are documentation** and are stripped recursively.
 - **Files are read once** and cached per directory. `reload()` clears the cache.
 
-`$CDA_CONFIG_DIR` points the loader at a different config tree. Without it, the loader looks at the
-repository root's `config/`, then beside the package, then inside it, so a checkout and an
-installed wheel (which carries `config/*.json`) both work. The reference package's
+`$CDA_CONFIG_DIR` points the loader at a different config tree. Without it, gym-CDA's loader looks
+beside the package (the repository root's `config/`, since the package sits at the root), then inside
+it, so a checkout and an installed wheel both work: `setup.py` stages `config/*.json` into each
+package of the wheel. A directory counts only if it holds `train_config.json`, so another
+distribution's top-level `config/` in `site-packages` is not taken for ours. The reference's loader
+also looks two levels up, because it sits in `deprecated/`. The reference package's
 [`test_config_sources.py`](../deprecated/gym_continuousDoubleAuction/test/test_config_sources.py)
 proves there are no literals left on its side: it copies `config/`, changes a value, and asserts
 the change comes out the far end. On the JAX side, the money check

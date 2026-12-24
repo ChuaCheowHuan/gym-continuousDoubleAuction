@@ -83,9 +83,9 @@ gym_continuousDoubleAuction_jax/
 │   ├── callbk/                    the league, its gate and Elo, activity, NAV audit, capacity counters
 │   ├── checkpoint.py, episode_record.py, progress.py, evaluate.py
 │   └── probe/                     the reward-free probe (23)
-├── visualize/                     the charts (most re-exported from the deprecated package)
+├── visualize/                     the charts (the episode charts copied from the deprecated package)
 ├── bench/                         steps per second, and where a step spends its time
-└── test/                          954 tests (10)
+└── test/                          961 tests (10)
 ```
 
 The tree mirrors the RLlib package's file by file, so a reader of one finds the other. The JAX
@@ -263,4 +263,4 @@ implementations read the same files, so a default cannot differ between them
 | Config | the root `config/*.json`, read through the loader |
 | Records | `progress.jsonl` per iteration, a checkpoint per `chkpt_freq` iterations, the per-step episode record |
 | Charts | matplotlib, through `visualize/` |
-| Tests | pytest, 954 tests, CPU; compared against the deprecated RLlib package step by step where both have the behaviour ([10](10_testing.md)) |
+| Tests | pytest, 961 tests, CPU; compared against the deprecated RLlib package step by step where both have the behaviour ([10](10_testing.md)) |

@@ -44,7 +44,7 @@ Measured on this repository's Windows CPU machine (2026-12-24), JAX on CPU:
 | `CDA_rand.py`, defaults (1,000 steps, 4 random agents, 1 environment) | 10 s, most of it compiling |
 | `CDA_rand.py --agents 4 --steps 200 --envs 64` | 9 s |
 | One training iteration at `--num-envs 16 --max-step 256` (1,024 env steps) | 27 s, most of it compiling |
-| The JAX suite, `pytest gym_continuousDoubleAuction_jax/test` (954 tests) | 1 h 05 min. CI splits it into four shards of 13 to 23 minutes each |
+| The JAX suite, `pytest gym_continuousDoubleAuction_jax/test` (961 tests) | 1 h 05 min. CI splits it into four shards of 13 to 23 minutes each |
 
 On an RTX 4060 (8 GB) the environment alone reaches about 135,000 steps per second at 4,096 environments, against
 1,815 for the deprecated RLlib implementation ([phase4](../gym_continuousDoubleAuction_jax/docs/phase4.md)).
@@ -61,14 +61,13 @@ python -m pip install --upgrade pip setuptools wheel
 pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 
 pip install -r requirements.txt
-pip install -e ".[dev,plot]"
-pip install "jax==0.12.1" "optax==0.2.9"     # CPU; on a GPU box, the CUDA wheel of the same jax
+pip install -e ".[jax,dev,plot]"            # jax==0.12.1, optax==0.2.9 (CPU); on a GPU box, the CUDA wheel of the same jax
 ```
 
-`pip install -e .` installs the deprecated RLlib package, `gym_continuousDoubleAuction`, from `deprecated/`. The JAX
-package needs it for now. It reads the root `config/` through that package's loader, re-exports some of its charts,
-and its tests compare against it step by step ([MOVED.md](../deprecated/MOVED.md)). The JAX package itself is run
-from the checkout: `gym_continuousDoubleAuction_jax` imports from the repository root.
+`pip install -e .` installs gym-CDA, `gym_continuousDoubleAuction_jax`, and the deprecated RLlib package,
+`gym_continuousDoubleAuction`, from `deprecated/`. gym-CDA imports nothing of the deprecated package at run time: it reads
+the root `config/` through its own loader. Its tests compare against it step by step, which is why it is still installed
+([MOVED.md](../deprecated/MOVED.md)).
 
 Importing the JAX package turns JAX's 64-bit mode on for the whole process, because money is `int64`. Do not import it
 in the same process as `packages/cda_selfplay`, which assumes 32-bit defaults.

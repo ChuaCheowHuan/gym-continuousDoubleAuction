@@ -7,8 +7,8 @@ observability, production-level considerations.
 batched over thousands of markets, and the training loop around it is small host-side Python. It is
 checked against the RLlib implementation it replaced, step by step and gradient by gradient, which is
 a stronger test than most research code has. What it lacks for production is the same as before (no
-serving path, no experiment tracking), plus one structural debt of the port: it still imports the
-deprecated package's config loader and charts. This page was first written against the RLlib
+serving path, no experiment tracking). It no longer imports the deprecated package at run time: it
+has its own config loader and charts and is in the wheel, so only its tests need the reference. This page was first written against the RLlib
 implementation; that version, with the mixin and Ray analysis, is
 [deprecated/docs/14_perspective_ai_engineer.md](../deprecated/docs/14_perspective_ai_engineer.md).
 
@@ -18,8 +18,8 @@ implementation; that version, with the mixin and Ray analysis, is
 
 | Signal | Measurement |
 |---|---|
-| Python code | 91,570 lines across 534 Python files, the deprecated reference package, `packages/cda_selfplay` and the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 139 files and 28,178 lines, 13,284 of them tests |
-| Tests | 954 in the JAX suite, 2,235 unit tests of the repository and the reference package, 140 reference integration tests; the inventories are in [10](10_testing.md) |
+| Python code | 92,669 lines across 534 Python files, the deprecated reference package, `packages/cda_selfplay` and the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 139 files and 29,260 lines, 13,407 of them tests |
+| Tests | 961 in the JAX suite, 2,235 unit tests of the repository and the reference package, 140 reference integration tests; the inventories are in [10](10_testing.md) |
 | CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in four shards, `test` (repository checks, the reference suites), `lint`, `packaging`, `selfplay` ([10](10_testing.md) §5) |
 | Equality with the reference | differential tests and 450 golden fixtures; every intended difference is an entry in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
 | Lint, format, types | pyflakes (`test_lint.py`), `ruff format --check` (`test_types.py`); `mypy` runs over the reference package's `envs/` |
@@ -57,11 +57,13 @@ reference package wrote as an early return computes both branches.
 
 ## 5.3 Dependency management
 
-The install is the reference package's (`pip install -e ".[dev,plot]"` with `requirements.txt` and
-the lock file) plus `jax==0.12.1` and `optax==0.2.9`, pinned in the CI workflow. That is heavier than
-gym-CDA needs: Ray and torch are installed because the JAX package imports the deprecated package's
-`config_loader` and some of its charts at run time, and its tests import the reference
-implementation ([MOVED.md](../deprecated/MOVED.md)).
+The install is `pip install -e ".[jax,dev,plot]"` with `requirements.txt` and the lock file; the
+`jax` extra is `jax==0.12.1` and `optax==0.2.9`, the versions the CI workflow installs. gym-CDA
+imports nothing of the deprecated package at run time: it has its own
+[`config_loader`](../gym_continuousDoubleAuction_jax/config_loader.py) and its own copies of the
+episode charts (2026-12-24, [17 §222](17_changelog.md)). Ray and torch are still installed, because
+the distribution's `install_requires` is the reference package's and gym-CDA's tests import the
+reference implementation ([MOVED.md](../deprecated/MOVED.md)).
 
 ### What is done well
 
@@ -74,9 +76,14 @@ implementation ([MOVED.md](../deprecated/MOVED.md)).
 
 ### What is open
 
-- **gym-CDA is not in the wheel.** `setup.py` packages `deprecated/gym_continuousDoubleAuction`;
-  `gym_continuousDoubleAuction_jax` is run from the checkout.
-- **jax and optax are not in `install_requires` or an extra**; the version is the CI workflow's.
+- **The wheel's base requirements are the reference package's.** `setup.py` packages both
+  `gym_continuousDoubleAuction_jax` and `deprecated/gym_continuousDoubleAuction`, so a gym-CDA user
+  installs Ray and torch it does not import. Splitting the distribution, or removing the reference,
+  ends that.
+- **The `packaging` job does not yet step a gym-CDA env from the installed wheel**; it checks the
+  reference package's.
+- **The loader exists twice** (gym-CDA's and the reference's) until the reference is removed;
+  `test_runtime_independence.py` checks that both find the same directory and read the same values.
 
 ---
 
@@ -210,10 +217,12 @@ Low risk overall (a self-contained simulator):
 
 ## 5.11 Prioritised engineering agenda
 
-1. **Stop importing the deprecated package at run time**: give gym-CDA its own config loader (or move
-   the shared one out of `deprecated/`) and its own charts, then package it in the wheel with jax and
-   optax as an extra.
-2. **Port the `levels` observation mode** (#535) so every reference feature has a JAX counterpart.
+1. **Port the `levels` observation mode** (#535) so every reference feature has a JAX counterpart.
+   With gym-CDA no longer importing the deprecated package at run time (done 2026-12-24,
+   [17 §222](17_changelog.md)), that is what the reference package's removal waits on, beside the
+   parity tests that use it.
+2. **Give the wheel gym-CDA's own requirements**, without Ray and torch, and step a gym-CDA env from
+   it in the `packaging` job.
 3. **A container for GPU runs**, replacing the RLlib image.
 4. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
 

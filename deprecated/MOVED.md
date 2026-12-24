@@ -20,8 +20,9 @@ The JAX port's tests check it against the RLlib env, step by step. That makes th
 the reference implementation for about twenty JAX test files, plus `packages/cda_selfplay`'s
 accounting tests. The package therefore keeps its import name, `gym_continuousDoubleAuction`:
 
-- `setup.py` maps it from `deprecated/` (`package_dir={"": "deprecated"}`), so `pip install -e .`
-  and the wheel still provide `import gym_continuousDoubleAuction`.
+- `setup.py` maps it from `deprecated/` (`package_dir={"": "deprecated", ...}`), so `pip install -e .`
+  and the wheel still provide `import gym_continuousDoubleAuction`, beside
+  `gym_continuousDoubleAuction_jax`, which the wheel has carried since 2026-12-24.
 - The root `conftest.py` puts this checkout's `deprecated/` first on `sys.path`, so a test always
   imports the copy beside it, not one an editable install of another checkout points at.
 - `config_loader.config_dir()` looks for `config/` two levels up as well (the repository root,
@@ -29,10 +30,13 @@ accounting tests. The package therefore keeps its import name, `gym_continuousDo
 - `visualize/paths.py` resolves the configured `../runs/...` paths against `deprecated/`, so
   they still reach the repository's `runs/`.
 
-The JAX package still imports two things from it at run time: the config loader
-(`gym_continuousDoubleAuction_jax/config_loader.py`) and the shared visualizers
-(`gym_continuousDoubleAuction_jax/visualize/_shared.py`). Giving the JAX package its own copies
-is separate work.
+The JAX package imports nothing of it at run time (2026-12-24, [17 §222](../docs/17_changelog.md)).
+It used to import two things: the config loader, which `gym_continuousDoubleAuction_jax/config_loader.py`
+re-exported, and seven of the charts, which `visualize/_shared.py` re-exported. Both are now copies
+in the JAX package, with their imports pointed at it; `_shared.py` is gone.
+`test_runtime_independence.py` imports every JAX module in a fresh interpreter and fails if a
+module of this package is loaded. Only the JAX tests import it, as their reference, and
+`bench/env.py --gym` when asked to time the RLlib env.
 
 The package's unit suite still runs on every push, because it guards the reference the parity
 tests compare against.
@@ -180,9 +184,21 @@ inventory in `deprecated/docs/10_testing.md` and counts a key documented only in
 `tools/check_links.py` accepts an anchor from a history file (16, 17) into a section that a rewrite
 left only in the RLlib copy of its document, since history files are not edited.
 
-The deprecation is complete with this step. What still ties gym-CDA to the deprecated package at
-run time (its config loader and some charts) is the agenda's first item in
-[docs/14](../docs/14_perspective_ai_engineer.md) §5.11.
+The deprecation is complete with this step. What still tied gym-CDA to the deprecated package at
+run time (its config loader and some charts) was the agenda's first item in
+[docs/14](../docs/14_perspective_ai_engineer.md) §5.11; the next section records its removal.
+
+## Step 4: gym-CDA runs without the deprecated package
+
+| What | Before | After |
+|---|---|---|
+| `gym_continuousDoubleAuction_jax/config_loader.py` | re-exported `gym_continuousDoubleAuction.config_loader` | its own loader, same rules and API; looks in the repository root, then the wheel's packaged copy |
+| `gym_continuousDoubleAuction_jax/visualize/` `episode_data`, `visualize_nav`, `visualize_orderbook`, `visualize_rewards`, `visualize_execution`, `inspect_latest_episode`, `inspect_latest_episode_json` | re-exported through `_shared.reexport` | copies, imports pointed at the JAX package; `visualize_orderbook` reads the layout from the JAX `state_helper` |
+| `gym_continuousDoubleAuction_jax/bench/env.py`, `bench/profile.py` | stubbed gymnasium for the reference's `__init__` | no stub |
+| `setup.py` | packaged only `deprecated/gym_continuousDoubleAuction` | packages `gym_continuousDoubleAuction_jax` too, with its own staged `config/` and the `jax` extra (`jax==0.12.1`, `optax==0.2.9`) |
+
+Removing this package now waits on the parity tests that use it as their reference, and on the
+`levels` observation mode (#535).
 
 ## Not moved
 
