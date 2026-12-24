@@ -2,9 +2,8 @@
 
 A run's episodes go through the JAX recorder (an evaluated league, one episode per matchup) and a short
 training run writes `progress.jsonl`; `run_all` then draws every chart from them. The per-episode charts
-are gym-CDA's, re-exported: the test shows that they are the same objects, that this package imports no Ray
-or torch, and that a JAX episode and a gym-CDA recorder's rows for the same infos give the same data to
-the charts' loader.
+are copies of gym-CDA's: the test shows that this package's chart modules import neither Ray, torch nor the
+deprecated package, and that a JAX episode reads the same through this package's loader and the reference's.
 """
 
 import json
@@ -23,7 +22,6 @@ pytest.importorskip("pyarrow")
 import jax  # noqa: E402
 
 from gym_continuousDoubleAuction.visualize import episode_data as gym_episode_data  # noqa: E402
-from gym_continuousDoubleAuction.visualize import visualize_nav as gym_nav  # noqa: E402
 from gym_continuousDoubleAuction_jax.train import episode_record as er  # noqa: E402
 from gym_continuousDoubleAuction_jax.train import evaluate, trainer  # noqa: E402
 from gym_continuousDoubleAuction_jax.train import train as tr  # noqa: E402
@@ -33,14 +31,12 @@ from gym_continuousDoubleAuction_jax.visualize import (  # noqa: E402
     paths,
     run_all,
     visualize_modules,
-    visualize_nav,
+    visualize_orderbook,
     visualize_training,
 )
 
 
-def test_the_episode_charts_are_gym_cdas_and_the_package_needs_no_ray_or_torch():
-    assert visualize_nav.visualize_nav is gym_nav.visualize_nav
-    assert episode_data.load_episode is gym_episode_data.load_episode
+def test_the_charts_import_neither_ray_torch_nor_the_deprecated_package():
     code = (
         "import sys, importlib\n"
         "for m in ('episode_data paths visualize_nav visualize_orderbook visualize_rewards "
@@ -48,9 +44,20 @@ def test_the_episode_charts_are_gym_cdas_and_the_package_needs_no_ray_or_torch()
         "inspect_latest_episode_json').split():\n"
         "    importlib.import_module('gym_continuousDoubleAuction_jax.visualize.' + m)\n"
         "assert 'ray' not in sys.modules and 'torch' not in sys.modules, 'ray/torch imported'\n"
+        "ref = [m for m in sys.modules if m.split('.')[0] == 'gym_continuousDoubleAuction']\n"
+        "assert not ref, ref\n"
     )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=".")
     assert out.returncode == 0, out.stderr[-600:]
+
+
+def test_the_orderbook_chart_reads_the_layout_the_reference_reads():
+    from gym_continuousDoubleAuction.envs.exchg import state_helper as gym_sh
+
+    assert visualize_orderbook.SNAPSHOT_DIM == gym_sh.SNAPSHOT_DIM
+    assert visualize_orderbook.PRIVATE_DIM == gym_sh.PRIVATE_DIM
+    for row in ("bid_size", "ask_size"):
+        assert visualize_orderbook.obs_row_slice(row) == gym_sh.obs_row_slice(row, mode="grid")
 
 
 def test_output_paths_resolve_against_the_package_and_out_dir_overrides(tmp_path):
@@ -142,7 +149,10 @@ def test_a_jax_episode_loads_through_the_shared_reader_and_every_chart_draws(run
     frame = episode_data.load_run(ep_dir)
     assert frame["episode_id"].nunique() == 4 and frame["episode_complete"].all()
     assert {"policy_0", "policy_1", "policy_3"} <= set(frame["module_id"])
+    ref = gym_episode_data.load_run(ep_dir)
+    assert list(ref.columns) == list(frame.columns) and ref.equals(frame)
     one = episode_data.load_episode(ep_dir)
+    assert one.equals(gym_episode_data.load_episode(ep_dir))
     assert len(one) == 12 * 4 and abs(one[one["step"] == 11]["nav"].sum() - 4 * 20000) < 1e-6
     out = tmp / "charts"
     run_all.run_all(
