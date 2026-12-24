@@ -6035,3 +6035,18 @@ trading, and the observation carried order flow only as per-frame sums.
   - Settings: `jax_league` in `config/tunable_constants.json`.
 - Six tests (JAX suite 909 to 915), all failing on the previous source. Register entry 51, `docs/08` section 5.1, `docs/18`, the JAX
   logging doc. A league trained with the gate, and whether its Elo rises over a run, is a GPU run.
+
+## 213. The JAX CI suite runs in four shards, balanced by measured time (2026-12-24)
+
+- **What was wrong (#525).** Every PR waited about 25 minutes for the `jax-port (core)` job; on #529's run it was still going after 29.
+  `tools/jax_test_shards.py` put a file in `research` only when its name started with `test_research_`, so the K1 and Stage 2 runners,
+  the told-value market and the instruments sat in `core`.
+- **Measured first (#526).** The whole JAX suite with `--durations=0` on one CPU: 905 tests, 77.7 minutes of test time. With three shards
+  `core` took 29.5 minutes and `research` 29.0, so moving the four files into `research`, as #526 first proposed, would have made it
+  42.8, and the best three-way split is 25.9.
+- **What changed.** A fourth shard, `runners` (the `RUNNERS` list: `test_stage2.py`, `test_k1.py`, `test_known_truth.py`,
+  `test_instruments.py`, `test_research_record.py`, `test_research_value.py`, `test_research_reward.py`). Measured on one CPU: `core` 15.7
+  minutes, `train` 19.2, `research` 20.3, `runners` 22.4. `core` stays the default for a new file.
+- **The workflow.** The matrix in `.github/workflows/tests.yml` becomes `[core, train, research, runners]`. An agent's token cannot push
+  that file, so the owner applies it (the PR gives the line); until then `test_jax_shards` fails on purpose, because the matrix must be
+  the shards. One new test (unit suite 2,227 to 2,228), failing on the previous source.
