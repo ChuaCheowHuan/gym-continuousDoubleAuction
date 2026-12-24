@@ -6194,3 +6194,21 @@ trading, and the observation carried order flow only as per-frame sums.
   objects with one that they import neither Ray, torch nor the reference, adds one for the order book chart's layout, and
   checks that a JAX episode loads identically through both packages' readers. All of them fail on the previous source.
 - **Counts.** The JAX suite is 961 tests (954 before); the unit suite is unchanged at 2,235.
+
+## 223. The `levels` book mode in gym-CDA (2026-12-25)
+
+- **Why.** Issue #535: the JAX exchange refused `book_mode: "levels"`, so a JAX run could not compare the two book layouts as the
+  reference package can, and it was the last reference feature without a JAX counterpart (register entry 30).
+- **What changed.** `state_helper` emits the snapshot's six rows in `levels` mode (prices as their fractional distance from the
+  newest mid, sizes square-rooted and scaled, occupancy as taken), lines the own-book block up with the snapshot's levels, and
+  bounds the six rows from `observation_bounds.book`. `action_helper.set_price` names a level of the start-of-step snapshot, or a
+  ghost price `code + 1` ticks behind the last trade, in half-ticks so a batch price rounds half up as the reference's
+  `_snap_price` does; the mask's cheapest bid follows. The exchange takes `book_mode` from the env config. `ObsLayout` reads a
+  `levels` state, and `from_width` tries both modes and refuses a width that fits both (`AmbiguousObsLayout`), as the reference's
+  `from_obs_space` does. An unknown mode is a `ValueError` naming the two.
+- **Tests.** `test_levels_mode.py` (9): whole episodes against the reference in `levels` mode (sequential with liquidations and
+  bankruptcy, batch clearing, pro rata with the trade tape), the space and bounds, the layout stamp, the widths, and the ghost
+  price by hand. All nine fail on the previous source. The two tests that asserted the refusal are removed.
+- **Docs.** Register entry 30 closed and 55 no longer says `grid` only; 05, 06, 10, 14 (agenda), 23, 28, AGENTS.md and the
+  package map.
+- **Counts.** The JAX suite goes from 961 to 969.

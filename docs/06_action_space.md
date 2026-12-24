@@ -2,8 +2,8 @@
 
 > This page describes the JAX implementation, which decodes the same action as the RLlib one
 > ([`action_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/action_helper.py); register entry
-> 29). The `levels` paths (§2.2, §2.3) are the RLlib reference's: only `grid` is ported (register entry 30,
-> issue #535). The RLlib version of this page is
+> 29). Both book modes are there, the `levels` paths of §2.2 and §2.3 included (issue #535). The RLlib
+> version of this page is
 > [deprecated/docs/06_action_space.md](../deprecated/docs/06_action_space.md).
 
 The current `Dict` action space, its deterministic price anchoring, and the legacy `Tuple` design
@@ -192,8 +192,9 @@ landed it anywhere from 0 to 20 ticks out ([16](16_verification_log.md) §16.24)
 
 ### 2.2 Populated levels (`levels` mode)
 
-If the targeted book level exists, its price is read from the **unnormalized** `agg_LOB_raw`
-([05_observation_space.md](05_observation_space.md) §5), and `price_offset` is applied.
+If the targeted book level exists, its price is read from the **unnormalized** snapshot of the book
+at the start of the step (`ObsState.raw`'s layout, [05_observation_space.md](05_observation_space.md)
+§5; `state_helper.level_ticks`), and `price_offset` is applied.
 
 ### 2.3 Ghost levels (`levels` mode)
 
@@ -202,8 +203,10 @@ If the targeted level is empty, the price is extrapolated deterministically from
 - **Bid:** `Anchor − (level_idx + 1) × min_tick`
 - **Ask:** `Anchor + (level_idx + 1) × min_tick`
 
-So level index 0 targets 1 tick from the anchor and index 9 targets 10 ticks away. A final
-`max(min_tick, set_price)` guard keeps prices strictly positive.
+So level index 0 targets 1 tick from the anchor and index 9 targets 10 ticks away. The anchor is the
+last trade, which under batch clearing can sit on a half tick, so the price is rounded half up to the
+tick after the offset; in the JAX code the arithmetic is in half-ticks (`action_helper.set_price`). A
+final `max(min_tick, set_price)` guard keeps prices strictly positive.
 
 **Why this matters.** "Price level 1" always means "the most aggressive price near the current
 valuation"; "price level 10" always means "a very passive price far from the centre." An agent

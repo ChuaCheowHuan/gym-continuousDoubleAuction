@@ -8,7 +8,7 @@ targets, splits, ridge readout, rank and report, checked against the reference b
 `test/test_probe.py`. What differs: gym-CDA has one encoder, `mlp`, so the score matrix compares
 `raw`, the untrained `mlp` and trained modules from a checkpoint; an encoder the config names that
 gym-CDA does not have (`transformer`, the default list's other entry) is skipped with a log line;
-only the `grid` layout exists; and there is no `--pretrained` flag, since offline pretraining was an
+and there is no `--pretrained` flag, since offline pretraining was an
 RLlib extension. The reference package's version of this page, with every encoder and the
 pretrained-weights path, is [deprecated/docs/23_probe_harness.md](../deprecated/docs/23_probe_harness.md).
 

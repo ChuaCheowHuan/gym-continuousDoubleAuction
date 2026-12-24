@@ -18,8 +18,8 @@ implementation; that version, with the mixin and Ray analysis, is
 
 | Signal | Measurement |
 |---|---|
-| Python code | 92,669 lines across 534 Python files, the deprecated reference package, `packages/cda_selfplay` and the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 139 files and 29,260 lines, 13,407 of them tests |
-| Tests | 961 in the JAX suite, 2,235 unit tests of the repository and the reference package, 140 reference integration tests; the inventories are in [10](10_testing.md) |
+| Python code | 92,895 lines across 535 Python files, the deprecated reference package, `packages/cda_selfplay` and the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 140 files and 29,486 lines, 13,512 of them tests |
+| Tests | 969 in the JAX suite, 2,235 unit tests of the repository and the reference package, 140 reference integration tests; the inventories are in [10](10_testing.md) |
 | CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in four shards, `test` (repository checks, the reference suites), `lint`, `packaging`, `selfplay` ([10](10_testing.md) §5) |
 | Equality with the reference | differential tests and 450 golden fixtures; every intended difference is an entry in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
 | Lint, format, types | pyflakes (`test_lint.py`), `ruff format --check` (`test_types.py`); `mypy` runs over the reference package's `envs/` |
@@ -217,14 +217,15 @@ Low risk overall (a self-contained simulator):
 
 ## 5.11 Prioritised engineering agenda
 
-1. **Port the `levels` observation mode** (#535) so every reference feature has a JAX counterpart.
-   With gym-CDA no longer importing the deprecated package at run time (done 2026-12-24,
-   [17 §222](17_changelog.md)), that is what the reference package's removal waits on, beside the
-   parity tests that use it.
-2. **Give the wheel gym-CDA's own requirements**, without Ray and torch, and step a gym-CDA env from
+Every reference feature now has a JAX counterpart: gym-CDA no longer imports the deprecated package
+at run time ([17 §222](17_changelog.md)), and the `levels` observation mode is ported
+([17 §223](17_changelog.md)). The reference package's removal now waits only on the parity tests
+that use it.
+
+1. **Give the wheel gym-CDA's own requirements**, without Ray and torch, and step a gym-CDA env from
    it in the `packaging` job.
-3. **A container for GPU runs**, replacing the RLlib image.
-4. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
+2. **A container for GPU runs**, replacing the RLlib image.
+3. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
 
 The agenda this document first set for the RLlib code is in
 [29](29_fixed_issues.md#14-511--the-engineering-agenda-as-first-set) and
