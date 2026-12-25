@@ -14,17 +14,15 @@ Python 3.12 is the only version CI tests. One venv holds gym-CDA and every packa
 `packages/`, all editable:
 
 ```bash
-python3.12 tools/dev_env.py                 # .venv, CPU torch as on CI
-python3.12 tools/dev_env.py --torch cu132   # or the CUDA build (Windows: py -3.12 ...)
+python3.12 tools/dev_env.py                 # .venv, as on CI (Windows: py -3.12 ...)
 source .venv/bin/activate                     # Windows: .venv\Scripts\Activate.ps1
 ```
 
-`tools/dev_env.py` checks out the four fork submodules, installs torch, `requirements-lock.txt`,
-gym-CDA with its `dev` and `plot` extras and each package with its own, then checks that every
-package imports from the checkout, `pip check` and cda_rsi's evaluator freeze. Run it again to
-update the venv; `--recreate` starts from an empty one and `--check-only` only checks. On
-Windows, run `git config core.autocrlf false` before checking out: the evaluator's freeze check
-hashes file bytes, so a CRLF checkout refuses to score.
+`tools/dev_env.py` installs `requirements-lock.txt`, gym-CDA with its `dev` and `plot` extras and
+each package with its own, then checks that every package imports from the checkout and runs
+`pip check`. On a GPU box, install the CUDA wheel of the same `jax` over the venv afterwards.
+Run it again to update the venv; `--recreate` starts from an empty one and `--check-only` only
+checks.
 
 For gym-CDA alone:
 
@@ -34,8 +32,6 @@ pip install -r requirements.txt
 pip install -e ".[dev,plot]"               # pytest, pyflakes, hypothesis, pytest-cov, mypy, ruff
 pip install "jax==0.12.1" "optax==0.2.9"   # CPU JAX
 ```
-
-On a CPU-only machine, install the CPU torch wheel first ([00_getting_started.md](00_getting_started.md) §0.3).
 
 ## 2. The rules a change has to follow
 
@@ -103,8 +99,6 @@ tests/test_pins.py`, and change each copy it names.
 
 | Pin | Set in | Also, kept equal by `test_pins.py` |
 |---|---|---|
-| torch (CPU, CI and the lock) | `requirements-lock.txt` | read by every workflow, `tools/local_ci.py` and `tools/dev_env.py --torch cpu` |
-| torch (CUDA, the GPU PC) | `tools/dev_env.py` (`TORCH["cu132"]`) | none |
 | ruff | `setup.py` (`dev`) | the packages' extras, the workflows' lint steps, `tools/local_ci.py` |
 | pyflakes | `packages/cda_cbp/pyproject.toml` (`dev`) | `cda_rsi`'s `dev` extra, the workflows' lint steps, `tools/local_ci.py` |
 | mypy | `setup.py` (`dev`) | `cda_cbp`'s `dev` extra |
