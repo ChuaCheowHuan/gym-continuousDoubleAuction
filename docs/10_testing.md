@@ -16,7 +16,7 @@ Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_ma
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 961 | about an hour (1 h 05 min measured during the deprecation) |
+| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 967 | about an hour (1 h 05 min measured during the deprecation) |
 | Repository checks and the reference package's unit tests | `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q` | 2,235 | a few minutes |
 | The reference package's integration tests | `python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q` | 140 | about four minutes |
 
@@ -57,12 +57,16 @@ and each phase's document (`gym_continuousDoubleAuction_jax/docs/phase*.md`) say
    holds, per call, a digest of the reference's answer: 12 hex digits of the SHA-256 of its
    canonical JSON (`test/frozen.py`), which keeps a 200-step run to a few kilobytes; the JAX answer,
    printed when it differs, says what moved. Quantities the reference keeps as a 28-digit quotient
-   (`entry_vwap`, `realised_pnl`) are stored whole every few calls and held to a bound. Each
+   (`entry_vwap`, `realised_pnl`) are stored whole every few calls and held to a bound. A state the
+   reference reached (a book and every account, at a step of a real env) and an array of floats
+   (an observation, a frame) are stored packed (`frozen.pack`: the array's bytes, deflated, in
+   base64), floats whole, so the test loads the state into JAX and holds the floats to the
+   tolerance the comparison always had. Each
    generator's `FIXTURES` lists its files; `test_golden_fixtures.py` regenerates every one and
    requires it byte for byte while the reference is importable, and skips that check once it is
    not. Regenerating a fixture is a deliberate step, with the reason in the commit message:
    `python gym_continuousDoubleAuction_jax/test/golden/generate_ledger.py` (and the same for
-   `generate.py`, `generate_book.py`, `generate_world.py`). A test asserts that no other file under
+   `generate.py`, `generate_book.py`, `generate_world.py`, `generate_env.py`). A test asserts that no other file under
    `test/` imports the reference; the files not yet converted are listed in it (`PENDING`), and the
    list shrinks to empty as #548 lands. A comparison that could not usefully be frozen became a
    JAX-only invariant, or was dropped where a stored fixture already covers it; the changelog
@@ -81,7 +85,7 @@ yet converted to a fixture still imports the reference from `deprecated/`, which
 job installs the whole repository. Tests that need pyarrow or matplotlib use `importorskip`, or the job
 installs the `plot` extra.
 
-## 2. The JAX suite (961 tests)
+## 2. The JAX suite (967 tests)
 
 Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is the shared harness: a JAX
 world of traders and a book that replays a stored tape of the reference's answers
@@ -92,22 +96,22 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
-| `test/test_golden_fixtures.py` | 456 | stored gym-CDA outputs: order book streams, batch scenarios, fees; every fixture regenerated from the reference while it is importable; no test file but a generator imports the reference |
+| `test/test_golden_fixtures.py` | 465 | stored gym-CDA outputs: order book streams, batch scenarios, fees; every fixture regenerated from the reference while it is importable; no test file but a generator imports the reference |
 | `test/test_money.py` | 33 | the integer money scale, fee rates, limits; the fee schedules gym-CDA refuses (`golden/ledger_cases.json`) |
 | `test/test_runtime_independence.py` | 6 | no run-time module imports the deprecated package; gym-CDA's config loader finds the same `config/` as the reference's and reads the same values; its search order (repository root, then the wheel's packaged copy, the marker file, `$CDA_CONFIG_DIR`) |
 | `test/test_account.py` | 31 | the ledger against gym-CDA's `Account` on stored fill streams (`golden/account_runs.json`); on initial margin, exact and field for field the old ledger at 1.0 |
 | `test/test_place_order.py` | 24 | placing and settling orders, against stored tapes (`golden/world_tapes.json`) |
 | `test/test_orderbook.py`, `test/test_orderbook_batch.py` | 17, 2 | the book against stored streams and cases (`golden/book_cases.json`); batch clearing with no affordability rule equal to one that never refuses |
 | `test/test_trader.py` | 14 | trader decisions on stored books and accounts (`golden/trader_checks.json`); the cash check on margin |
-| `test/test_action_helper.py` | 8 | action decoding |
-| `test/test_state_helper.py` | 14 | the observation: public, private, tape, bounds |
-| `test/test_levels_mode.py` | 9 | the `levels` book mode against gym-CDA's: whole episodes (sequential, batch, pro rata with the trade tape), the space and bounds, the layout stamp, a width read as either mode and an ambiguous one refused, and the ghost price by hand (#535) |
-| `test/test_reward_and_done.py`, `test/test_terminal_value.py` | 9, 18 | reward, bankruptcy, terminal valuation |
-| `test/test_liquidation_helper.py` | 17 | margin, book close-out, ADL, gradual mode; liquidations on initial margin with money conserved exactly |
-| `test/test_info_helper.py`, `test/test_exogenous.py` | 4, 14 | the info record (a full book side's visible rejection), the background market |
-| `test/test_exchg_helper.py`, `test/test_batch_flow.py` | 7, 14 | the step, whole episodes against gym-CDA |
+| `test/test_action_helper.py` | 8 | action decoding and the mask, against `golden/action_cases.json` |
+| `test/test_state_helper.py` | 13 | the observation: public, private, tape, bounds, against recorded `prep_next_state` inputs and outputs (`golden/state_cases.json`) |
+| `test/test_levels_mode.py` | 9 | the `levels` book mode against gym-CDA's: whole stored episodes (sequential, batch, pro rata with the trade tape), the space and bounds, the layout stamp, a width read as either mode and an ambiguous one refused, and the ghost price by hand (#535) |
+| `test/test_reward_and_done.py`, `test/test_terminal_value.py` | 9, 18 | reward, bankruptcy, terminal valuation, on stored states (`golden/reward_cases.json`, `golden/terminal_cases.json`) |
+| `test/test_liquidation_helper.py` | 17 | margin, book close-out, ADL, gradual mode, on stored states (`golden/liquidation_cases.json`); liquidations on initial margin with money conserved exactly |
+| `test/test_info_helper.py`, `test/test_exogenous.py` | 4, 12 | the info record (a full book side's visible rejection), the background market on recorded draws (`golden/info_cases.json`, `golden/exo_cases.json`) |
+| `test/test_exchg_helper.py`, `test/test_batch_flow.py` | 7, 14 | the step, whole episodes against stored gym-CDA episodes (`golden/exchg_episodes.json`, `golden/world_tapes.json`) |
 | `test/test_market_variety.py` | 23 | `market_variety`: gym-CDA's refusals, `step_clearing` refused, the uniform and independent draw on every account, a seeded reset repeating its market, and an episode under a drawn market equal to one configured with it |
-| `test/test_env.py` | 11 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp |
+| `test/test_env.py` | 11 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp; gym-CDA's spaces and stamps from `golden/interface_cases.json` |
 | `test/test_policy.py` | 12 | the network, the action distribution and mask against an RLlib module; the Beta size head against scipy, the log mapping, the size-distribution guard |
 | `test/test_ppo.py` | 8 | GAE, the loss, the gradients and Adam steps against RLlib's learner |
 | `test/test_rollout.py` | 16 | collection, per-episode GAE, the minibatch stream, the horizon as a true end |
