@@ -29,6 +29,8 @@ GENERATORS = (
     "generate_env.py",
     "generate_train.py",
 )
+#: what a generator needs beyond the reference itself
+NEEDS = {"generate_train.py": ("torch", "ray")}
 
 
 def _load(name):
@@ -65,6 +67,8 @@ def test_a_fixture_is_what_gym_cda_produces_now(gen, name):
     pytest.importorskip(
         REFERENCE, reason="the reference is gone: the stored fixtures are the reference"
     )
+    for stack in NEEDS.get(gen, ()):  # the RLlib side of the reference
+        pytest.importorskip(stack, reason=f"{gen} runs gym-CDA's RLlib code, which needs {stack}")
     build, render = _load(gen).FIXTURES[name]
     assert (GOLDEN / name).read_text(encoding="utf-8") == render(build()), (
         f"gym-CDA's output for {name} changed, or the fixture was edited: regenerate it on purpose"
