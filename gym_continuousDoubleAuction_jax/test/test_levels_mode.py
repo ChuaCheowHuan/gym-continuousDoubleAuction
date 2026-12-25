@@ -5,9 +5,10 @@ In `levels` mode the observation's book is the `k_rows` best occupied price leve
 price, and an action's price code names a level of the book as it stood at the start of the step,
 or a "ghost" price stepped off the last trade when that level is empty. Whole episodes are run
 against gym-CDA's env in that mode with the harness of `test_exchg_helper` (book, accounts,
-observations, rewards and info equal after every step), and the pieces the episode does not pin by
-itself (the space, the bounds, the layout stamp, the layout a width is read as) are compared
-directly.
+observations, rewards and info equal after every step; gym-CDA's episodes are in
+`golden/exchg_episodes.json`), and the pieces the episode does not pin by itself (the space, the
+bounds, the layout stamp, the layout a width is read as) are compared with gym-CDA's, stored in
+`golden/interface_cases.json` (`golden/generate_env.py`).
 """
 
 import numpy as np
@@ -15,10 +16,7 @@ import pytest
 
 import jax.numpy as jnp
 
-from gym_continuousDoubleAuction.envs import layout_version as gym_layout
-from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
-    continuousDoubleAuctionEnv as GymEnv,
-)
+from frozen import load, unpack
 from gym_continuousDoubleAuction_jax.envs import layout_version
 from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
     continuousDoubleAuctionEnv,
@@ -30,40 +28,64 @@ from gym_continuousDoubleAuction_jax.train.model.obs_layout import AmbiguousObsL
 from test_exchg_helper import BASE, SHOCKS, _run
 
 LEVELS = {**BASE, "book_mode": "levels"}
+#: key -> (env config, seed, steps, shocks, exo), as `test_exchg_helper.episodes`
+LEVEL_EPISODES = {
+    **{
+        f"levels/sequential/{seed}": (
+            {**LEVELS, "taker_fee_bps": 5, "maker_fee_bps": 1},
+            seed,
+            30,
+            SHOCKS,
+            None,
+        )
+        for seed in (0, 1)
+    },  # fmt: skip
+    "levels/batch/0": ({**LEVELS, "step_clearing": "batch"}, 0, 30, SHOCKS, None),
+    "levels/tape/3": (
+        {**LEVELS, "trade_history": 3, "matching_rule": "pro_rata", "max_step": 20},
+        3,
+        20,
+        SHOCKS,
+        None,
+    ),
+}
+SPACE = {"num_of_agents": 4, "init_cash": 20000, "max_step": 6, "book_mode": "levels"}
+
+
+def _episode(key):
+    env_cfg, _seed, _steps, shocks, _exo = LEVEL_EPISODES[key]
+    return _run(key, env_cfg, shocks=shocks)
 
 
 @pytest.mark.parametrize("seed", [0, 1])
 def test_sequential_steps_in_levels_mode_equal_gym_cdas(seed):
-    seen = _run({**LEVELS, "taker_fee_bps": 5, "maker_fee_bps": 1}, seed, 30, shocks=SHOCKS)
+    seen = _episode(f"levels/sequential/{seed}")
     assert seen["steps"] >= 20 and seen["fills"] > 5, seen
     assert seen["term"] >= 1 and seen["liq"] >= 1, seen
 
 
 def test_batch_clearing_in_levels_mode_equals_gym_cdas():
-    seen = _run({**LEVELS, "step_clearing": "batch"}, 0, 30, shocks=SHOCKS)
+    seen = _episode("levels/batch/0")
     assert seen["steps"] >= 20 and seen["fills"] > 3, seen
 
 
 def test_levels_mode_with_the_trade_tape_and_pro_rata_equals_gym_cdas():
-    cfg = {**LEVELS, "trade_history": 3, "matching_rule": "pro_rata", "max_step": 20}
-    seen = _run(cfg, 3, 20, shocks=SHOCKS)
+    seen = _episode("levels/tape/3")
     assert seen["steps"] >= 15 and seen["fills"] > 3, seen
 
 
 def test_the_space_and_bounds_in_levels_mode_equal_gym_cdas():
-    cfg = {"num_of_agents": 4, "init_cash": 20000, "max_step": 6, "book_mode": "levels"}
-    gym, env = GymEnv(cfg), continuousDoubleAuctionEnv(cfg)
-    space = gym.observation_space
-    assert env.obs_dim == space.shape[0] == 305
+    stored = load("interface_cases.json")["levels_space"]
+    env = continuousDoubleAuctionEnv(SPACE)
+    assert env.obs_dim == stored["dim"] == 305
     low, high = sh.bounds(env.cfg.state)
-    np.testing.assert_array_equal(low, space.low)
-    np.testing.assert_array_equal(high, space.high)
+    np.testing.assert_array_equal(low, unpack(stored["low"]))
+    np.testing.assert_array_equal(high, unpack(stored["high"]))
 
 
 def test_the_layout_stamp_in_levels_mode_equals_gym_cdas():
-    assert layout_version.layout_stamp(book_mode="levels") == gym_layout.layout_stamp(
-        book_mode="levels"
-    )
+    stamp = load("interface_cases.json")["stamps"]["levels"]
+    assert layout_version.layout_stamp(book_mode="levels") == stamp
     assert layout_version.layout_stamp(book_mode="levels") != layout_version.layout_stamp(
         book_mode="grid"
     )

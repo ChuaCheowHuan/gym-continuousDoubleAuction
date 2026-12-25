@@ -1,10 +1,12 @@
 """The JAX exogenous market equals gym-CDA's `ExogenousMarket`, given the same draws.
 
 gym-CDA draws from a numpy generator in an order that depends on the outcome of earlier draws; the
-JAX port takes a step's draws as one record. To compare them the gym-CDA generator is wrapped in a
-recorder, the recorded numbers are turned into the JAX `Draws`, and from there both must agree:
-the fundamental's path, the makers' and the replay trader's quotes (the book, the accounts, the
-escrow), and the takers' orders. Real gym-CDA envs run random steps with the key on.
+JAX port takes a step's draws as one record. To compare them the generator recorded gym-CDA's
+draws around every `reset` and `before_actions` of real envs running random steps with the key
+on, with the book and accounts going in and what came out (`golden/exo_cases.json`, written by
+`golden/generate_env.py`). The recorded numbers are turned into the JAX `Draws`, and from there
+both must agree: the fundamental's path, the makers' and the replay trader's quotes (the book, the
+accounts, the escrow), and the takers' orders.
 """
 
 import csv
@@ -15,33 +17,14 @@ import pytest
 import jax
 import jax.numpy as jnp
 
-from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import continuousDoubleAuctionEnv
+from frozen import digest, load, unpack
 from gym_continuousDoubleAuction_jax.envs.exchg import exogenous as ex
-from worldkit import _round_units, accs_from_gym, book_from_gym
+from worldkit import state_from_packed
 
 F = dict(rtol=1e-12, atol=1e-12)
-
-
-class Rec:
-    """A numpy generator that logs what it is asked for."""
-
-    def __init__(self, rng, log):
-        self.rng, self.log = rng, log
-
-    def standard_normal(self):
-        v = float(self.rng.standard_normal())
-        self.log.append(("n", v))
-        return v
-
-    def random(self):
-        v = float(self.rng.random())
-        self.log.append(("u", v))
-        return v
-
-    def integers(self, low, high=None):
-        v = int(self.rng.integers(low, high))
-        self.log.append(("i", int(low), int(high), v))
-        return v
+CASES = "exo_cases.json"
+WORLD_MONEY = ("cash", "cash_on_hold", "position_val", "cost_basis", "net_position", "nav")
+WORLD_COUNTS = ("num_trades", "order_step_placed", "num_rejected_step", "num_unmatched_step")
 
 
 def _draws(cfg, rng_log, size_log):
@@ -110,42 +93,37 @@ def _orders(book):
     )
 
 
-def _assert_world(env, book, accs, where):
-    assert _orders(book) == _orders(book_from_gym(env.LOB, cap=256)), where
-    assert int(book.clock) == int(env.LOB.time), where
-    for f in ("cash", "cash_on_hold", "position_val", "cost_basis", "net_position", "nav"):
-        want = [
-            int(getattr(t.acc, f)) if f == "net_position" else _round_units(getattr(t.acc, f))
-            for t in env.traders
-        ]
-        assert np.asarray(getattr(accs, f)).tolist() == want, (where, f)
-    for f in ("num_trades", "order_step_placed", "num_rejected_step", "num_unmatched_step"):
-        want = [int(getattr(t.acc, f)) for t in env.traders]
-        assert np.asarray(getattr(accs, f)).tolist() == want, (where, f)
+def world_answer(orders, clock, fields):
+    """The book's orders (side, price, qty, owner), its clock, and the account fields in integer
+    units: what both sides build, and the fixture digests."""
+    return [
+        sorted(list(o) for o in orders),
+        int(clock),
+        {f: list(fields[f]) for f in (*WORLD_MONEY, *WORLD_COUNTS)},
+    ]
 
 
-def _last2(env):
-    return int(float(env.LOB.tape[-1]["price"]) * 2) if env.LOB.tape else 0
+def _world(book, accs):
+    return world_answer(
+        _orders(book),
+        book.clock,
+        {f: np.asarray(getattr(accs, f)).tolist() for f in (*WORLD_MONEY, *WORLD_COUNTS)},
+    )
 
 
 _JITTED = {}  # one compile per configuration, shared by the seeds
 
 
-def _run(tmp_path, seed, steps, exo, agents=4, check_orders=True):
-    """Run a gym-CDA env with the key on, comparing the JAX port around every `reset` and every
+def _run(key, exo):
+    """Replay one stored gym-CDA run through the JAX market around every `reset` and every
     `before_actions`. Returns coverage counters."""
-    env = continuousDoubleAuctionEnv(
-        {"num_of_agents": agents, "exogenous": exo, "init_cash": 20000, "max_step": 40}
-    )
-    m = env.exogenous
-    cfg = ex.from_config(exo, horizon=env.settings.max_step_max, tick=float(env.min_tick))
+    run = load(CASES)[key]
+    cfg = ex.from_config(exo, horizon=run["horizon_max"], tick=run["tick"])
     frames = ex.load_frames(exo["replay"]["path"], cfg.replay_levels) if cfg.has_replay else None
-    multiple = m.traders[0].allow_multiple_orders_per_level
-    first_id = m.traders[0].ID
-    log, size_log = [], []
-    key = (cfg, first_id, multiple, exo["replay"]["path"])
-    if key not in _JITTED:
-        _JITTED[key] = (
+    first_id, multiple = run["first_id"], run["multiple"]
+    jkey = (cfg, first_id, multiple, exo["replay"]["path"])
+    if jkey not in _JITTED:
+        _JITTED[jkey] = (
             jax.jit(
                 lambda book, accs, last2, price, u_row, h: ex.reset(
                     cfg, frames, book, accs, last2, price, u_row, first_id, multiple, h
@@ -157,80 +135,43 @@ def _run(tmp_path, seed, steps, exo, agents=4, check_orders=True):
                 )
             ),
         )
-    jit_reset, jit_before = _JITTED[key]
+    jit_reset, jit_before = _JITTED[jkey]
     seen = dict(steps=0, orders=0, informed=0, noise=0, jumps=0, fills=0, requoted=0)
-    reset_orig, before_orig = m.reset, m.before_actions
-
-    def reset(env_):
-        pre = (
-            book_from_gym(env_.LOB, cap=256),
-            accs_from_gym(env_.traders),
-            float(env_.last_price),
-        )
-        reset_orig(env_)
-        u_row = 0.0
-        if cfg.has_replay and cfg.replay_start == "random":
-            last = max(0, len(m.frames) - int(env_.episode_horizon) - 1)
-            u_row = (m.row0 + 0.5) / (last + 1)
-        state, book, accs, last2, last_price = jit_reset(
-            pre[0], pre[1], 0, pre[2], u_row, env_.episode_horizon
-        )
-        _assert_world(env_, book, accs, "reset")
-        assert abs(float(last_price) - float(env_.last_price)) < 1e-12
-        assert abs(float(state.anchor) - m.anchor) < 1e-12 and int(state.row0) == m.row0
-        np.testing.assert_allclose(np.asarray(state.path[:1]), m.path, **F)
-        m.rng, m.size_rng = Rec(m.rng, log), Rec(m.size_rng, size_log)
-        holder["state"] = state
-
-    def before(env_):
-        pre_book, pre_accs, last2 = (
-            book_from_gym(env_.LOB, cap=256),
-            accs_from_gym(env_.traders),
-            _last2(env_),
-        )
-        log.clear(), size_log.clear()
-        want = before_orig(env_)
-        draws = _draws(cfg, log, size_log)
+    r = run["reset"]
+    book, accs = state_from_packed(r["pre"], cap=256)
+    state, book, accs, last2, last_price = jit_reset(
+        book, accs, 0, r["last"], r["u_row"], r["horizon"]
+    )
+    assert digest(_world(book, accs)) == r["world"], ("reset", _world(book, accs))
+    assert abs(float(last_price) - r["last_after"]) < 1e-12
+    assert abs(float(state.anchor) - r["anchor"]) < 1e-12 and int(state.row0) == r["row0"]
+    np.testing.assert_allclose(np.asarray(state.path[:1]), r["path"], **F)
+    for step in run["steps"]:
+        book, accs = state_from_packed(step["pre"], cap=256)
+        draws = _draws(cfg, step["log"], step["size_log"])
         state, book, accs, last2, orders = jit_before(
-            holder["state"], pre_book, pre_accs, last2, draws, env_.t_step
+            state, book, accs, step["last2"], draws, step["t"]
         )
-        holder["state"] = state
-        where = ("step", env_.t_step)
-        _assert_world(env_, book, accs, where)
-        assert abs(float(ex.value(state)) - m.value) < 1e-12, where
+        where = ("step", step["t"])
+        assert digest(_world(book, accs)) == step["world"], (where, _world(book, accs))
+        assert abs(float(ex.value(state)) - step["value"]) < 1e-12, where
         got = [
-            (
-                int(orders.trader[i]) - 0,
+            [
+                int(orders.trader[i]),
                 "bid" if int(orders.side[i]) == 0 else "ask",
                 int(orders.size[i]),
-            )
+            ]
             for i in range(orders.valid.shape[0])
             if bool(orders.valid[i])
         ]
-        assert got == [(int(o["ID"].split("_")[1]), o["side"], o["size"]) for o in want], (
-            where,
-            got,
-            want,
-        )
-        assert int(last2) == _last2(env_), where
+        want = step["orders"]
+        assert got == want, (where, got, want)
+        assert int(last2) == step["last2_after"], where
         seen["steps"] += 1
         seen["orders"] += len(want)
-        seen["informed"] += sum(
-            1 for o in want if int(o["ID"].split("_")[1]) < first_id + cfg.noise_at
-        )
-        seen["noise"] += sum(
-            1 for o in want if int(o["ID"].split("_")[1]) >= first_id + cfg.noise_at
-        )
-        return want
-
-    holder = {}
-    m.reset, m.before_actions = reset, before
-    env.reset(seed=seed)
-    for space in env.action_spaces.values():
-        space.seed(seed)
-    for _ in range(steps):
-        env.step({a: env.action_spaces[a].sample() for a in env.agents})
-        seen["fills"] += len(env.LOB.tape)
+        seen["informed"] += sum(1 for o in want if o[0] < first_id + cfg.noise_at)
+        seen["noise"] += sum(1 for o in want if o[0] >= first_id + cfg.noise_at)
+        seen["fills"] += step["tape"]
     return seen
 
 
@@ -242,33 +183,60 @@ HOLDERS = dict(
 )
 
 
-@pytest.mark.parametrize("size_mode", ["max", "uniform"])
-@pytest.mark.parametrize("seed", [0, 1, 2])
-def test_the_fundamental_the_quotes_and_the_takers_equal_gym_cdas(tmp_path, seed, size_mode):
+def exo_config(kind, csv_path=None):
+    """The `exogenous` key of each stored run: "max" and "uniform" (the informed size mode),
+    "ou_jump" and "replay" (a replayed book, with the fundamental's process), "limit" (a position
+    limit on the informed traders). `csv_path` is where `_csv` wrote the replay file."""
     exo = _exo(**HOLDERS)
-    exo["informed_traders"] = {**exo["informed_traders"], "size_mode": size_mode}
-    seen = _run(tmp_path, seed, 30, exo)
-    assert seen["steps"] >= 25 and seen["orders"] > 20, seen
+    if kind in ("max", "uniform"):
+        exo["informed_traders"] = {**exo["informed_traders"], "size_mode": kind}
+    elif kind in ("ou_jump", "replay"):
+        exo["replay"] = {
+            "path": csv_path,
+            "levels": 3,
+            "price_scale": 1.0,
+            "size_scale": 1.3,
+            "start": "random" if kind == "ou_jump" else "first",
+            "cash": 10**9,
+        }
+        exo["fundamental"] = {**exo["fundamental"], "process": kind}
+    else:
+        exo["informed_traders"] = {
+            **exo["informed_traders"],
+            "max_position": 20,
+            "max_size": 30,
+            "lag_steps": 0,
+        }
+    return exo
+
+
+#: key -> (kind, seed, steps): the gym-CDA runs `golden/generate_env.py` records
+EXO_RUNS = {
+    **{f"{kind}/{seed}": (kind, seed, 20) for kind in ("max", "uniform") for seed in (0, 1)},
+    "ou_jump/0": ("ou_jump", 0, 22),
+    "replay/0": ("replay", 0, 22),
+    "limit/4": ("limit", 4, 30),
+}
+
+
+def _stored_run(key, tmp_path):
+    kind, _seed, _steps = EXO_RUNS[key]
+    path = _csv(tmp_path / "book.csv") if kind in ("ou_jump", "replay") else None
+    return _run(key, exo_config(kind, path))
+
+
+@pytest.mark.parametrize("key", [k for k in EXO_RUNS if EXO_RUNS[k][0] in ("max", "uniform")])
+def test_the_fundamental_the_quotes_and_the_takers_equal_gym_cdas(tmp_path, key):
+    seen = _stored_run(key, tmp_path)
+    assert seen["steps"] >= 18 and seen["orders"] > 20, seen
     assert seen["fills"] > 10, "nothing traded"
     assert seen["informed"] > 3 and seen["noise"] > 3, seen
 
 
-@pytest.mark.parametrize("process,start", [("ou_jump", "random"), ("replay", "first")])
-def test_a_replayed_book_and_fundamental_equal_gym_cdas(tmp_path, process, start):
-    path = _csv(tmp_path / "book.csv")
-    exo = _exo(**HOLDERS)
-    exo["replay"] = {
-        "path": path,
-        "levels": 3,
-        "price_scale": 1.0,
-        "size_scale": 1.3,
-        "start": start,
-        "cash": 10**9,
-    }
-    exo["fundamental"] = {**exo["fundamental"], "process": process}
-    for seed in range(2):
-        seen = _run(tmp_path, seed, 22, exo)
-        assert seen["steps"] >= 20, seen
+@pytest.mark.parametrize("key", ["ou_jump/0", "replay/0"])
+def test_a_replayed_book_and_fundamental_equal_gym_cdas(tmp_path, key):
+    seen = _stored_run(key, tmp_path)
+    assert seen["steps"] >= 20, seen
 
 
 def test_the_expected_settlement_decays_the_deviation_and_trusts_a_replay():
@@ -303,20 +271,10 @@ def test_draws_have_the_distributions_gym_cdas_generator_gives_them():
     assert counts.min() > 0.8 * counts.mean() and counts.max() < 1.2 * counts.mean()
 
 
-def _gym_market(**holders):
-    env = continuousDoubleAuctionEnv(
-        {"num_of_agents": 4, "exogenous": _exo(**{**HOLDERS, **holders}), "init_cash": 20000}
-    )
-    env.reset(seed=3)
-    return env, env.exogenous
-
-
 def test_the_fundamental_never_falls_below_one_tick():
-    env, m = _gym_market()
-    cfg = ex.from_config(_exo(), horizon=64, tick=float(env.min_tick))
-    m.anchor, m.path = 2.0, [2.0]
-    m.rng = Rec(type("R", (), {"standard_normal": lambda s: -50.0, "random": lambda s: 0.99})(), [])
-    m._advance(env)
+    """gym-CDA's fundamental at 2 ticks, a draw of -50 and no jump: it stops at one tick."""
+    stored = load(CASES)["floor"]
+    cfg = ex.from_config(_exo(), horizon=64, tick=stored["tick"])
     state = ex.ExoState(
         jnp.zeros(66).at[0].set(2.0), jnp.int32(1), jnp.float64(2.0), jnp.int32(0), jnp.int32(40)
     )
@@ -326,75 +284,62 @@ def test_the_fundamental_never_falls_below_one_tick():
         *(jnp.zeros(cfg.n_noise),) * 3,
     )
     got = ex.advance(cfg, state, draws)
-    assert float(ex.value(got)) == m.path[-1] == float(env.min_tick)
+    assert float(ex.value(got)) == stored["value"] == stored["tick"]
+
+
+MAKER_ANCHORS = (-0.5, 0.0, 0.4, 1.0, 1.6, 2.5)
 
 
 def test_makers_near_zero_keep_their_quotes_apart_and_above_zero():
-    env, m = _gym_market()
-    cfg = ex.from_config(_exo(**HOLDERS), horizon=64, tick=float(env.min_tick))
-    maker = m.traders[0]
-    for anchor in (-0.5, 0.0, 0.4, 1.0, 1.6, 2.5):
-        for t in env.traders:
-            t.cancel_all_orders(env.LOB)
-        m.mm_anchor[maker.ID] = anchor
-        book0, accs0 = book_from_gym(env.LOB, cap=256), accs_from_gym(env.traders)
-        m._make(env, maker)
+    stored = load(CASES)["makers"]
+    cfg = ex.from_config(_exo(**HOLDERS), horizon=64, tick=stored["tick"])
+    maker_id = stored["maker"]
+    make = jax.jit(lambda b, a, s: ex.make(cfg, s, b, a, 0, maker_id, False))
+    for anchor, case in zip(MAKER_ANCHORS, stored["cases"], strict=True):
+        book0, accs0 = state_from_packed(case["pre"], cap=256)
         state = ex.ExoState(
             jnp.zeros(66), jnp.int32(1), jnp.float64(anchor), jnp.int32(0), jnp.int32(40)
         )
-        book, accs, _ = jax.jit(lambda b, a, s: ex.make(cfg, s, b, a, 0, maker.ID, False))(
-            book0, accs0, state
-        )
-        _assert_world(env, book, accs, ("anchor", anchor))
-        bids = [o[1] for o in _orders(book) if o[0] == 0 and o[3] == maker.ID]
-        asks = [o[1] for o in _orders(book) if o[0] == 1 and o[3] == maker.ID]
+        book, accs, _ = make(book0, accs0, state)
+        assert digest(_world(book, accs)) == case["world"], ("anchor", anchor)
+        bids = [o[1] for o in _orders(book) if o[0] == 0 and o[3] == maker_id]
+        asks = [o[1] for o in _orders(book) if o[0] == 1 and o[3] == maker_id]
         assert bids and asks and min(bids) >= 1 and min(asks) > max(bids), (anchor, bids, asks)
-        for t in env.traders:
-            t.cancel_all_orders(env.LOB)
 
 
-def test_an_informed_trader_stops_at_its_position_limit():
-    exo = _exo(**HOLDERS)
-    exo["informed_traders"] = {
-        **exo["informed_traders"],
-        "max_position": 20,
-        "max_size": 30,
-        "lag_steps": 0,
-    }
-    seen = _run(None, 4, 30, exo)
+def test_an_informed_trader_stops_at_its_position_limit(tmp_path):
+    seen = _stored_run("limit/4", tmp_path)
     assert seen["informed"] > 3, seen
+
+
+#: overrides of the `exogenous` key that gym-CDA refuses (`exo_cases.json` records that it does)
+BAD = [
+    {"fundamental": {"process": "nope"}},
+    {"fundamental": {"mean_reversion": 2}},
+    {"noise_traders": {"count": -1}},
+    {"noise_traders": {"arrival_prob": 1.5}},
+    {"informed_traders": {"size_mode": "all"}},
+    {"informed_traders": {"max_position": 0}},
+    {"market_makers": {"levels": 0}},
+    {"market_makers": {"cash": 0}},
+    {"replay": {"price_scale": 0, "path": "x"}},
+    {"replay": {"start": "middle"}},
+    {"fundamental": {"process": "replay"}},
+    {"nonsense": 1},
+    {"enabled": "yes"},
+]
 
 
 def test_validation_and_the_replay_reader_equal_gym_cdas(tmp_path):
     """The port reads and validates the `exogenous` key itself (so the package needs none of gym-CDA's
     env modules at run time); every refusal of gym-CDA's must be one of the port's, and the replay
     file must read to the same arrays."""
-    from gym_continuousDoubleAuction.envs.exchg import exogenous as gx
-
-    bad = [
-        {"fundamental": {"process": "nope"}},
-        {"fundamental": {"mean_reversion": 2}},
-        {"noise_traders": {"count": -1}},
-        {"noise_traders": {"arrival_prob": 1.5}},
-        {"informed_traders": {"size_mode": "all"}},
-        {"informed_traders": {"max_position": 0}},
-        {"market_makers": {"levels": 0}},
-        {"market_makers": {"cash": 0}},
-        {"replay": {"price_scale": 0, "path": "x"}},
-        {"replay": {"start": "middle"}},
-        {"fundamental": {"process": "replay"}},
-        {"nonsense": 1},
-        {"enabled": "yes"},
-    ]
-    for over in bad:
-        with pytest.raises(ValueError):
-            gx.validate(
-                gx.merged(ex.config_loader.env_default("exogenous"), {"enabled": True, **over})
-            )
+    stored = load(CASES)["validation"]
+    assert stored["refused"] == [True] * len(BAD)
+    for over in BAD:
         with pytest.raises(ValueError):
             ex.from_config({"enabled": True, **over})
     path = _csv(tmp_path / "book.csv", levels=3)
     mine = ex.read_frames(path, 4)
-    theirs = gx.load_frames(path, 4)
-    for a, b in zip(mine, (theirs.bid_px, theirs.bid_sz, theirs.ask_px, theirs.ask_sz)):
-        np.testing.assert_array_equal(a, b)
+    for a, b in zip(mine, stored["frames"], strict=True):
+        np.testing.assert_array_equal(a, unpack(b))

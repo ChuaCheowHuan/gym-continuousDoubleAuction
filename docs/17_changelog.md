@@ -6287,3 +6287,29 @@ trading, and the observation carried order flow only as per-frame sums.
   `test_golden_fixtures.py` pass, the eight regeneration checks skipped.
 - **Docs.** [10](10_testing.md) sections 1 and 2; the counts in 02. The counts in 00 and 14 (961) wait for #555, which edits both.
 - **Counts.** The JAX suite goes from 969 to 961.
+
+## 227. The env and step tests read frozen reference outputs (2026-12-25)
+
+- **Why.** Issue #548, part 2 (after section 226): the ten env-level JAX test files ran gym-CDA's env beside the JAX
+  code.
+- **What changed.** `test/golden/generate_env.py` runs real gym-CDA envs through each file's seeded scenarios and
+  writes nine fixtures, about 1 MB in all: `action_cases.json`, `state_cases.json`, `exo_cases.json`,
+  `exchg_episodes.json` (the episodes of `test_exchg_helper` and `test_levels_mode`: per step the actions, the
+  shuffled order and the background draws going in, and a digest of the book, the accounts and the done set, the
+  rewards, flags and info coming out, the observations every fourth step), `reward_cases.json`,
+  `terminal_cases.json`, `info_cases.json`, `liquidation_cases.json` (with gym-CDA's `_pro_rata` patched to break
+  exact ties by ID while it generates, as the test used to patch it) and `interface_cases.json` (spaces, stamps,
+  horizons). A state the reference reached is stored packed (`frozen.pack`, `worldkit.state_from_packed`), floats
+  whole and held to the old tolerances. Every scenario that samples random actions seeds the action spaces, so a
+  fixture regenerates byte for byte. `generate_common.py` holds what the generators share. `worldkit`'s
+  `book_from_gym` and `accs_from_gym` are gone; `test_exogenous.Rec` moved to the generator.
+- **Tests.** Fewer seeds and shorter runs, to keep the fixtures small: the state helper's runs 0 and 1 (was 0 to 2);
+  the exogenous runs two seeds of 20 steps per size mode (was three of 30) and one seed per replay process (was two);
+  the episodes' pro rata seeds 2 to 5 (was 2 to 7); the engine's liquidation seeds 0 to 5 and 133 (was 0 to 9 and
+  133); 15 reward trials a seed (was 30); every other step for the mask and the private block. The loss multiplier,
+  flat-trader and exact-margin tests are JAX invariants on states gym-CDA reached. With the reference blocked from
+  import, the ten files pass. `test_golden_fixtures.py` regenerates the nine fixtures too, and `PENDING` drops to
+  the ten training files.
+- **Docs.** [10](10_testing.md) sections 1 and 2; the counts in 02.
+- **Counts.** The JAX suite goes from 961 to 967: nine regeneration checks, less one state-helper seed and two
+  exogenous runs.

@@ -21,28 +21,24 @@ TEST = Path(__file__).resolve().parent
 GOLDEN = TEST / "golden"
 REFERENCE = "gym_continuousDoubleAuction"
 #: the generators of the fixtures that gym-CDA produces; each has `FIXTURES`, file -> (build, render)
-GENERATORS = ("generate.py", "generate_ledger.py", "generate_book.py", "generate_world.py")
+GENERATORS = (
+    "generate.py",
+    "generate_ledger.py",
+    "generate_book.py",
+    "generate_world.py",
+    "generate_env.py",
+)
 #: test files that still run the reference beside the JAX code; issue #548 empties this list
 PENDING = {
-    "test_action_helper.py",
     "test_checkpoint.py",
-    "test_env.py",
     "test_episode_record.py",
-    "test_exchg_helper.py",
-    "test_exogenous.py",
-    "test_info_helper.py",
     "test_league.py",
-    "test_levels_mode.py",
-    "test_liquidation_helper.py",
     "test_policy.py",
     "test_ppo.py",
     "test_probe.py",
     "test_research_signals.py",
-    "test_reward_and_done.py",
     "test_run_driver.py",
     "test_runtime_independence.py",
-    "test_state_helper.py",
-    "test_terminal_value.py",
     "test_visualize.py",
 }
 
