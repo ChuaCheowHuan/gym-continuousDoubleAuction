@@ -1,22 +1,21 @@
 """
 Packaging for gym-continuousDoubleAuction.
 
-Install (editable, for development):
+Install (editable, for development, with the deprecated reference the tests compare against):
     pip install -r requirements.txt
-    pip install -e .
+    pip install -e ".[rllib,plot,dev]"
 
-The env registers itself with gymnasium on import of the top-level package, so
-after installing you can do either of:
+gym-CDA alone (no Ray, torch or gymnasium):
+    pip install .
+
+    from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv)
+
+The deprecated RLlib env, with the `rllib` extra, registers itself with gymnasium on
+import of its top-level package:
 
     import gym_continuousDoubleAuction            # triggers register()
     env = gymnasium.make("continuousDoubleAuction-v0")
-
-    from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
-        continuousDoubleAuctionEnv)
-    env = continuousDoubleAuctionEnv({"num_of_agents": 8, ...})
-
-For RLlib the second form is what you want, registered via tune.register_env -
-see deprecated/gym_continuousDoubleAuction/train/train.py.
 
 ------------------------------------------------------------------------------
 The RLlib implementation is deprecated
@@ -27,10 +26,12 @@ import name: `package_dir` below maps it, so an install still provides
 `import gym_continuousDoubleAuction`. It stays because the JAX port's parity tests
 run it as their reference (deprecated/MOVED.md). The distribution carries both:
 `gym_continuousDoubleAuction_jax` from the repo root, which imports nothing of the
-deprecated package at run time, and needs the `jax` extra (jax and optax, at the
-versions CI pins):
+deprecated package at run time. The base requirements are gym-CDA's own (numpy, jax,
+optax); the deprecated package's stack (Ray, torch, gymnasium, ...) is the `rllib`
+extra (#550):
 
-    pip install -e ".[jax]"
+    pip install gym_continuousDoubleAuction            # gym-CDA, no Ray or torch
+    pip install -e ".[rllib]"                          # plus the deprecated reference
 
 
 ------------------------------------------------------------------------------
@@ -121,44 +122,54 @@ setup(
     # series, which is exactly what broke the old 3.11 CI job. <3.13 until 3.13
     # is tested: a checkpoint does not cross minor versions (#353, #369).
     python_requires=">=3.12,<3.13",
+    # gym-CDA's own requirements: what `gym_continuousDoubleAuction_jax` imports at module level,
+    # outside test/, bench/ and visualize/ (#550). The deprecated reference package's stack
+    # (Ray, torch, gymnasium) is the `rllib` extra, so installing gym-CDA no longer pulls it in.
     install_requires=[
-        # What `import gym_continuousDoubleAuction.envs` actually needs. This
-        # list used to be "deliberately narrow" on the stated reasoning that
-        # the env stays usable without the RL stack - which was not true of the
-        # code: `continuousDoubleAuction_env` subclasses `MultiAgentEnv`, so
-        # ray[rllib] is a hard import. It was reachable only via an extra, so
-        # `pip install gym_continuousDoubleAuction` produced a package that
-        # could not be imported. The list now matches the imports.
-        "gymnasium==1.2.2",
         # See requirements.txt for why the floor is 2.2, not 2.5: numpy has no
         # 3.10 wheels from 2.3.0 onward, and no 3.11 wheels from 2.5.0 onward.
         "numpy>=2.2,<3",
-        "pandas>=3.0,<4",
-        "sortedcontainers>=2.4",
-        # Imported directly by train/episode_record.py and probe/corpus.py.
-        # Transitive through ray[rllib], which is the reasoning that produced
-        # S3-6 - so it is declared rather than relied on.
-        "pyarrow>=15",
-        "tabulate>=0.10",
-        # Base class of the env. Pinned to the same release requirements.txt
-        # pins, because Ray 2.57.x hard-pins gymnasium==1.2.2 and the two
-        # cannot be bumped independently.
-        "ray[rllib]==2.57.2",
+        # CPU wheels from PyPI; the versions the `jax-port` CI job installs. On a GPU box,
+        # install the CUDA wheel of the same jax over them.
+        "jax==0.12.1",
+        "optax==0.2.9",
     ],
     extras_require={
         # pip install -e ".[rllib]"
         #
-        # ray[rllib] moved to install_requires above; this keeps its name and
-        # stays valid to install, and now carries the rest of the *training*
-        # stack - what train/ needs beyond what the env needs.
+        # Everything the deprecated RLlib package (deprecated/gym_continuousDoubleAuction) needs:
+        # its env and its training stack. It stays an extra while deprecated/ remains, because
+        # gym-CDA's parity tests run that package as their reference (deprecated/MOVED.md).
         "rllib": [
+            # Base class of the reference env. Ray 2.57.x hard-pins gymnasium==1.2.2, so
+            # the two are pinned together and cannot be bumped independently.
+            "ray[rllib]==2.57.2",
+            "gymnasium==1.2.2",
+            "pandas>=3.0,<4",
+            "sortedcontainers>=2.4",
+            # Imported directly by the reference's train/episode_record.py and
+            # probe/corpus.py. Transitive through ray[rllib], which is the reasoning that
+            # produced S3-6 - so it is declared rather than relied on.
+            "pyarrow>=15",
+            "tabulate>=0.10",
             "torch>=2.13.0,<3",
             "tensorboardX>=2.6.5",
         ],
-        "plot": ["matplotlib>=3.11,<4", "scipy>=1.18,<2"],
-        # pip install -e ".[jax]": what gym_continuousDoubleAuction_jax needs beyond the
-        # above (CPU wheels; the versions the `jax-port` CI job installs).
-        "jax": ["jax==0.12.1", "optax==0.2.9"],
+        # pip install -e ".[plot]": gym-CDA's charts (visualize/), which read the episode
+        # record's Parquet through pandas.
+        "plot": [
+            "matplotlib>=3.11,<4",
+            "scipy>=1.18,<2",
+            "pandas>=3.0,<4",
+            "pyarrow>=15",
+        ],
+        # pip install -e ".[parquet]": writing and reading the per-step episode record
+        # (train/episode_record.py, train/probe/corpus.py). pyarrow is imported only there,
+        # and only when a file is read or written.
+        "parquet": ["pyarrow>=15"],
+        # jax and optax are base requirements now; the name stays so that
+        # `pip install -e ".[jax]"` in older instructions keeps working.
+        "jax": [],
         # pytest runs the suite; ruff is what `test_lint.py` runs over the
         # package, tools and skill scripts, so lint is enforced by the same CI
         # step as the tests without a workflow change; hypothesis drives the
