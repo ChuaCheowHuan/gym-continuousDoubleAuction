@@ -1,9 +1,9 @@
 """Each pinned version has one value across the repository (CONTRIBUTING §3, "Pins").
 
-torch is read from `requirements-lock.txt` wherever a file can read it; ruff, pyflakes, mypy and
-the gym-CDA refs the packages' CI pins are copied where a file cannot (package extras, workflow
-steps), and these tests make the copies agree, so moving a pin is one edit plus whatever these
-tests name.
+ruff, mypy and the gym-CDA refs the packages' CI pins are copied where a file cannot read them
+(package extras, workflow steps), and these tests make the copies agree, so moving a pin is one
+edit plus whatever these tests name. Ray, torch and gymnasium went with the RLlib implementation
+(#553), and a test here keeps them out of every install.
 """
 
 import importlib.util
@@ -37,11 +37,6 @@ def _load(name):
     return module
 
 
-def _lock_torch():
-    (version,) = re.findall(r"^torch==(\S+)$", _text(ROOT / "requirements-lock.txt"), flags=re.M)
-    return version
-
-
 def _installs(tool):
     """{file: [the requirement as written]} for every install of `tool` in PIN_SOURCES."""
     found = {}
@@ -60,23 +55,23 @@ def _installs(tool):
     return found
 
 
-class TestTorchComesFromTheLockFile:
-    def test_no_workflow_or_tool_writes_its_own_torch_version(self):
-        for path in [*WORKFLOWS, ROOT / "tools" / "local_ci.py", ROOT / "tools" / "dev_env.py"]:
-            assert not re.search(r"torch==\d", _text(path)), path.name
+class TestTheRLlibStackIsGone:
+    """Nothing imports Ray, torch or gymnasium since #553, so nothing installs them."""
 
-    def test_every_workflow_that_installs_torch_reads_the_lock_file(self):
+    STACK = ("ray", "torch", "gymnasium")
+
+    @pytest.mark.parametrize("name", ["requirements.txt", "requirements-lock.txt"])
+    def test_the_requirements_pin_none_of_them(self, name):
+        pins = re.findall(r"^([A-Za-z][\w.-]*)", _text(ROOT / name), flags=re.M)
+        assert not {p.lower() for p in pins} & set(self.STACK), name
+
+    @pytest.mark.parametrize("tool", STACK)
+    def test_no_setup_extra_workflow_or_tool_installs_one(self, tool):
+        assert _installs(tool) == {}, tool
+
+    def test_no_workflow_uses_the_pytorch_index(self):
         for path in WORKFLOWS:
-            text = _text(path)
-            if "download.pytorch.org" in text:
-                assert "grep '^torch==' " in text and "requirements-lock.txt" in text, path.name
-
-    def test_the_local_ci_and_the_dev_env_read_it(self, tmp_path):
-        lock = tmp_path / "requirements-lock.txt"
-        lock.write_text("numpy==1\ntorch==9.9.9\n")
-        assert _load("local_ci").torch_requirement(tmp_path) == "torch==9.9.9"
-        assert "torch==9.9.9" in _load("dev_env").torch_install(Path("py"), "cpu", None, lock)
-        assert _load("local_ci").torch_requirement(ROOT) == f"torch=={_lock_torch()}"
+            assert "download.pytorch.org" not in _text(path), path.name
 
 
 # pyflakes was pinned only by the removed packages' workflows; ruff's F rules replace it here.
@@ -92,13 +87,13 @@ def test_a_lint_tool_is_pinned_to_one_version_everywhere(tool):
 
 def _workflow_pins():
     """{package: the gym-CDA ref its workflow's pinned job installs, or None (tree only)}."""
-    import yaml
-
     out = {}
     # {package: its workflow file}. Empty: the packages that had workflows were removed. Add an
     # entry here, and an Area in tools/local_ci.py, when a package gets a workflow of its own.
     package_workflows: dict[str, str] = {}
     for package, name in package_workflows.items():
+        import yaml  # PyYAML came with Ray; it is needed only once a package has a workflow
+
         jobs = yaml.safe_load(_text(ROOT / ".github" / "workflows" / name))["jobs"]
         refs = [
             r

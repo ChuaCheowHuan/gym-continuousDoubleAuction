@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Build (or update) one venv with gym-CDA and every package under packages/, all editable.
 
-    python3.12 tools/dev_env.py                  # .venv, CPU torch (as the lock file and CI)
-    py -3.12 tools/dev_env.py --torch cu132      # the CUDA build used on the GPU PC
+    python3.12 tools/dev_env.py                  # .venv (as the lock file and CI)
     python tools/dev_env.py --recreate           # start from an empty venv
     python tools/dev_env.py --check-only         # verify an existing venv, install nothing
 
-It creates the venv with this interpreter (Python 3.12), installs torch, the lock file without
-its torch line, then gym-CDA `[dev,plot]` and each package with its extras in one pip call, so
-pip resolves them together. Then it checks that every package imports from this checkout and
-runs `pip check`. There are no packages with extras to add at present (cda_selfplay has no
-pyproject.toml), so PACKAGE_EXTRAS is empty.
+It creates the venv with this interpreter (Python 3.12), then installs the lock file, gym-CDA
+`[dev,plot]` and each package with its extras in one pip call, so pip resolves them together.
+On a GPU box, install the CUDA wheel of the lock's jax over it afterwards. torch went with the
+RLlib implementation (#553), and with it the `--torch` option. Then it checks that every
+package imports from this checkout and runs `pip check`. There are no packages with extras to
+add at present (cda_selfplay has no pyproject.toml), so PACKAGE_EXTRAS is empty.
 
 pip runs with PIP_NO_CACHE_DIR (on Windows pip hung writing its HTTP cache, and only the env var
 reaches the pip that installs build dependencies) and git with core.autocrlf=false. Needs only
@@ -24,7 +24,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import venv
 from pathlib import Path
 from typing import Mapping, Optional
@@ -35,14 +34,6 @@ ROOT = Path(__file__).resolve().parent.parent
 # (test_dev_env checks this matches the folder).
 PACKAGE_EXTRAS: dict[str, str] = {}
 
-# torch build -> (default version, index). cpu takes the version requirements-lock.txt pins (the
-# one place torch is pinned, as on CI); cu132 is the CUDA build verified on the GPU PC
-# (2026-12-17). --torch-version overrides either.
-TORCH = {
-    "cpu": (None, "https://download.pytorch.org/whl/cpu"),
-    "cu132": ("2.15.0", "https://download.pytorch.org/whl/cu132"),
-}
-
 IMPORT_CHECK = """
 import importlib, os, sys
 root = os.path.realpath(sys.argv[1])
@@ -52,33 +43,10 @@ for m in ["gym_continuousDoubleAuction_jax"]:
     print(f"  {m:28s} {os.path.relpath(f, root) if f.startswith(root) else f}")
     if not f.startswith(root):
         bad.append(m)
-import torch
-print(f"  torch {torch.__version__}, CUDA available: {torch.cuda.is_available()}")
+import jax
+print(f"  jax {jax.__version__}, devices: {jax.devices()}")
 sys.exit(f"not from this checkout: {bad}" if bad else 0)
 """
-
-
-def lock_without_torch(text: str) -> str:
-    """requirements-lock.txt without its torch pin (the torch build is chosen separately)."""
-    return "".join(
-        line for line in text.splitlines(keepends=True) if not line.startswith("torch==")
-    )
-
-
-def lock_torch(lock: Path) -> str:
-    """The version requirements-lock.txt pins torch to."""
-    for line in lock.read_text().splitlines():
-        if line.startswith("torch=="):
-            return line.strip().split("==", 1)[1]
-    sys.exit(f"no torch== line in {lock}")
-
-
-def torch_install(
-    py: Path, variant: str, version: Optional[str], lock: Path = ROOT / "requirements-lock.txt"
-) -> list[str]:
-    default, index = TORCH[variant]
-    default = default or lock_torch(lock)
-    return [str(py), "-m", "pip", "install", f"torch=={version or default}", "--index-url", index]
 
 
 def main_install(py: Path, lock: Path) -> list[str]:
@@ -125,10 +93,6 @@ def check(py: Path) -> int:
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--venv", default=str(ROOT / ".venv"), help="the venv to build (default .venv)")
-    ap.add_argument(
-        "--torch", choices=sorted(TORCH), default="cpu", help="torch build (default cpu)"
-    )
-    ap.add_argument("--torch-version", help="override the torch build's default version")
     ap.add_argument("--recreate", action="store_true", help="delete the venv first")
     ap.add_argument("--check-only", action="store_true", help="only verify the venv")
     args = ap.parse_args(argv)
@@ -150,11 +114,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"creating {env_dir}", flush=True)
         venv.create(env_dir, with_pip=True)
     run([str(py), "-m", "pip", "install", "--upgrade", "pip"])
-    run(torch_install(py, args.torch, args.torch_version))
-    with tempfile.TemporaryDirectory() as tmp:
-        lock = Path(tmp) / "requirements-lock-without-torch.txt"
-        lock.write_text(lock_without_torch((ROOT / "requirements-lock.txt").read_text()))
-        run(main_install(py, lock))
+    run(main_install(py, ROOT / "requirements-lock.txt"))
     return check(py)
 
 

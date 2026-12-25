@@ -44,26 +44,11 @@ def test_everything_is_editable_in_one_pip_call(dev_env, tmp_path):
     assert ["-r", str(tmp_path / "lock.txt")] == argv[argv.index("-r") : argv.index("-r") + 2]
 
 
-def test_the_lock_file_is_used_without_its_torch_line(dev_env):
-    text = "numpy==2.5.2\ntorch==2.13.0\nray==2.57.2\n# torch==9 in a comment stays\n"
-    assert (
-        dev_env.lock_without_torch(text)
-        == "numpy==2.5.2\nray==2.57.2\n# torch==9 in a comment stays\n"
-    )
-
-
-@pytest.mark.parametrize(
-    "variant, version, index",
-    [
-        ("cpu", "2.13.0", "https://download.pytorch.org/whl/cpu"),
-        ("cu132", "2.15.0", "https://download.pytorch.org/whl/cu132"),
-    ],
-)
-def test_the_torch_build(dev_env, variant, version, index):
-    """CPU is what the lock file and CI use; cu132 is the build verified on the GPU PC."""
-    argv = dev_env.torch_install(Path("py"), variant, None)
-    assert f"torch=={version}" in argv and argv[argv.index("--index-url") + 1] == index
-    assert "torch==2.14.1" in dev_env.torch_install(Path("py"), variant, "2.14.1")
+def test_the_venv_installs_the_lock_file_as_it_is(dev_env):
+    """No build is chosen apart from the lock any more: torch, which was, went with RLlib (#553)."""
+    assert not hasattr(dev_env, "TORCH") and not hasattr(dev_env, "torch_install")
+    with pytest.raises(SystemExit):
+        dev_env.main(["--torch", "cpu", "--check-only"])
 
 
 def test_pip_never_writes_its_cache_and_git_checks_out_lf(dev_env):

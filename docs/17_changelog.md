@@ -6408,3 +6408,22 @@ trading, and the observation carried order flow only as per-frame sums.
   Huan's to push (the token has no workflow scope).
 - **Counts.** 85 repository checks (the suite's 2,152 unit and 140 integration tests went with the package); the JAX
   suite is 974.
+
+## 231. Ray, torch and gymnasium leave the requirements (2026-12-25)
+
+- **Why.** Nothing imports them since the RLlib implementation was deleted (section 230), but `requirements.txt`, the
+  lock, three CI jobs, `tools/dev_env.py` and `tools/local_ci.py` still installed them (doc 14 section 5.11, item 1).
+- **What changed.**
+  - `requirements.txt` drops `ray[rllib]`, `gymnasium` and `torch`, and `tensorboardX`, `GPUtil`, `sortedcontainers`
+    and `tabulate`, which only Ray or the RLlib order book used. `requirements-lock.txt` keeps the closure of what is
+    left (jax, optax, numpy, pandas, pyarrow, scipy, matplotlib): 21 pins, at the versions the previous lock had.
+  - The `selfplay`, `jax-port` and `test` jobs no longer install a CPU torch wheel from the PyTorch index.
+  - `tools/dev_env.py` loses `--torch` and `--torch-version` and installs the lock as it is; its check prints jax's
+    devices instead of torch's. `tools/local_ci.py` installs no torch and leaves torch out of its cache key.
+  - Tests: `test_pins.py` checks that neither requirements file pins Ray, torch or gymnasium, that no setup extra,
+    workflow or tool installs one and that no workflow uses the PyTorch index, in place of the checks that torch was
+    pinned once; `test_dev_env.py` checks the lock is installed as it is. PyYAML came with Ray, so `test_pins.py`
+    imports it only once a package has a workflow of its own.
+  - Docs: 00, 10, 14, 26, 27 and CONTRIBUTING no longer describe a torch install.
+- **Not in this change.** The CI workflow edit is Huan's to push (the token has no workflow scope).
+- **Counts.** 86 repository checks; the JAX suite is 974.

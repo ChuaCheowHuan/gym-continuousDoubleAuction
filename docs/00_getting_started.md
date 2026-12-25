@@ -32,7 +32,7 @@ device program. JAX has no CUDA build for native Windows, so a GPU run needs Lin
 | **Python** | 3.12 | 3.12, the only version CI tests (`setup.py` says `>=3.12,<3.13`) |
 | **JAX** | `jax==0.12.1`, `optax==0.2.9`, CPU | The CUDA wheel of the same `jax` on a GPU box |
 | **GPU** | None | Optional, NVIDIA under Linux or WSL2 |
-| **Disk** | A few GB: `requirements.txt` still installs Ray and torch, which nothing needs since the RLlib implementation was deleted | 10 GB, with room for run output |
+| **Disk** | About 1 GB for the venv | 10 GB, with room for run output |
 | **Network** | Install time only | None at run time |
 
 ### What to expect
@@ -56,9 +56,6 @@ git clone https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction.git
 cd gym-continuousDoubleAuction
 python3.12 -m venv .venv && source .venv/bin/activate
 python -m pip install --upgrade pip setuptools wheel
-
-# CPU-only machine: take the CPU torch wheel first so the CUDA build is not pulled in.
-pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 
 pip install -r requirements.txt
 pip install -e ".[dev,plot]"                # jax==0.12.1, optax==0.2.9 (CPU); on a GPU box, the CUDA wheel of the same jax
