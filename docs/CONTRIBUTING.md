@@ -66,7 +66,7 @@ The suite also runs:
 - `ruff format --check .`;
 - the link checker, over `README.md` and `docs/`, `AGENTS.md`, `CLAUDE.md` and the skills.
 
-`pytest --cov` fails below the floor set in `pyproject.toml`.
+`python -m pytest gym_continuousDoubleAuction_jax/test --cov` fails below the floor set in `pyproject.toml`.
 
 To see the pyflakes messages directly, run `python -m pyflakes gym_continuousDoubleAuction_jax`
 (pyflakes is in the `dev` extra). The Hypothesis-driven `test_orderbook_properties.py` runs in the

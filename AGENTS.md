@@ -65,7 +65,7 @@ whichever app you are.
 3. **Run `pytest`, never `python test_x.py`.** `python -m pytest tests -q` runs the repository checks;
    `python -m pytest gym_continuousDoubleAuction_jax/test -q` runs gym-CDA's own (about an hour). CI's
    smoke run is `python gym_continuousDoubleAuction_jax/CDA_rand.py` (no arguments);
-   `CDA_rand.py --steps 200 --agents 4 --envs 64` is the manual runbook check. `test_lint` runs pyflakes over the package, `tools/` and the skill scripts, so unused imports fail the suite; `test_types` runs `mypy` over the files `[tool.mypy]` lists (zero errors) and `ruff format --check .`, so run `ruff format .` before committing (dev extra: `pip install -e '.[dev]'`). `pytest --cov` fails below the floor in `pyproject.toml`.
+   `CDA_rand.py --steps 200 --agents 4 --envs 64` is the manual runbook check. `test_lint` runs pyflakes over the package, `tools/` and the skill scripts, so unused imports fail the suite; `test_types` runs `mypy` over the files `[tool.mypy]` lists (zero errors) and `ruff format --check .`, so run `ruff format .` before committing (dev extra: `pip install -e '.[dev]'`). `python -m pytest gym_continuousDoubleAuction_jax/test --cov` fails below the floor in `pyproject.toml` (92%; measured 94.7%).
 4. **Test first, and show it failing.** A fix lands with a regression test that fails on the previous
    source (`git stash push -m <tag> -- gym_continuousDoubleAuction_jax/envs`, run, then `git stash
    apply` that entry and drop it: the stash stack is shared between worktrees).

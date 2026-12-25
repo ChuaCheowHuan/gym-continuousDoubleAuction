@@ -6379,3 +6379,32 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Tests.** `tests/test_tools_without_reference.py` (3): no skill script and nothing in `bench/` imports the
   reference; it fails on the previous sources, naming all five files.
 - **Counts.** 2,238 unit tests (2,235 before), 140 integration, 2,378 in all; the JAX suite is 974.
+
+## 230. The RLlib implementation is deleted (2026-12-25)
+
+- **Why.** Issue #553, the last stage of the removal plan (#547). Nothing needed the package any more: gym-CDA ran
+  without it (section 222), every feature had a JAX counterpart (223), the wheel installed without its stack (225),
+  and the JAX and `cda_selfplay` tests compared against its outputs frozen as fixtures (224, 226 to 228). Huan chose
+  to let the RLlib-only features go (#551).
+- **What changed.**
+  - `deprecated/` is deleted: the package and its 2,292 tests, its documents and its Docker image. Its last state is the
+    tag `rllib-final` (on `4d34236`). `deprecated/MOVED.md` moved to `docs/history/rllib/MOVED.md`, with a step 5.
+  - `setup.py` packages gym-CDA only (no `deprecated` mapping, no `rllib` extra). `conftest.py` is gone.
+    `pyproject.toml` runs `tests/` by default, type-checks gym-CDA's `envs/account`, `envs/agent` and `envs/orderbook`,
+    and measures gym-CDA's coverage: 94.7% line-and-branch over the JAX suite, floor 92%.
+  - Config: `runtime_profiles.json` and the groups and keys only the RLlib implementation read are removed; every
+    note names gym-CDA's modules.
+  - `tools/check_links.py` treats a history file's link into `deprecated/`, or anchor into a document rewritten for
+    JAX, as not a finding. `tools/local_ci.py` and `tools/dev_env.py` check gym-CDA. The skills name gym-CDA's commands.
+  - Tests: the CI-configuration test checks gym-CDA's smoke command and that nothing in gym-CDA loads a pickle;
+    `test_rollout.py` compares GAE with a numpy version of RLlib's `compute_value_targets` and the minibatch count
+    with counts measured from Ray 2.57.2, so it needs no Ray. The fixture generators that ran the reference are kept
+    as the record of each fixture, runnable only from a checkout of the tag.
+  - Docs: links into `deprecated/` became paths at the tag; doc 18's RLlib-only sections are stubs that keep the
+    section numbers; AGENTS.md, README, CONTRIBUTING, the map and docs 00, 10, 14, 23, 26 and 28 describe a
+    repository without it.
+- **Not in this change.** `requirements.txt` and the lock still carry Ray, torch and gymnasium, which nothing imports;
+  the workflows and `tools/` still install a CPU torch wheel (doc 14 section 5.11, item 1). The CI workflow edit is
+  Huan's to push (the token has no workflow scope).
+- **Counts.** 85 repository checks (the suite's 2,152 unit and 140 integration tests went with the package); the JAX
+  suite is 974.

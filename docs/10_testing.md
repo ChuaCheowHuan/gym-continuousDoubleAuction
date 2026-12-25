@@ -178,9 +178,12 @@ Every job has a read-only token, `uses:` pinned to a commit SHA and a `timeout-m
 (`test_ci_configuration.py`). No job calls an AI service: a review by Claude Code or Codex is a
 comment, never a check.
 
-Coverage is not a CI step. `pytest --cov` measures the reference package (`[tool.coverage.run]` in
-`pyproject.toml`) and fails under its floor; the JAX suite is not under coverage, and its
-completeness argument is the mutation checks of section 1.
+Coverage is not a CI step. `python -m pytest gym_continuousDoubleAuction_jax/test --cov` measures
+gym-CDA (`[tool.coverage.run]` in `pyproject.toml`, tests and `bench/` left out) and fails under the
+floor there, 92%. Measured on 2026-12-25 with the RLlib package, Ray, torch and gymnasium blocked
+from import: 94.7% line-and-branch, 950 tests passed and 24 skipped (the fixture regeneration checks
+and the loader comparison), in 95 minutes on one CPU. `pytest --cov` with no path runs only the
+repository checks, which exercise little of the package, so it is under the floor by design.
 
 ### Local CI before a push
 
@@ -199,4 +202,3 @@ does not run the `jax-port` or `selfplay` jobs: run the JAX files you touched be
 | **GPU behaviour is not in CI** | CI is CPU only. GPU speed is measured by `gym_continuousDoubleAuction_jax/bench/` on Huan's PC and reported in [phase4.md](../gym_continuousDoubleAuction_jax/docs/phase4.md); a difference that appears only on a GPU would not be caught |
 | **Only the `mlp` encoder exists** | The RLlib implementation's other encoders were not ported and went with it; the probe skips them ([23](23_probe_harness.md)) |
 | **No second implementation to compare against** | Since the reference was deleted, a JAX change is checked against fixtures frozen from it, not against a fresh run. A behaviour no fixture covers has only the JAX tests' own expectations |
-| **The JAX suite has no coverage figure** | Mutation checks stand in for it, per phase; a new module added outside a phase has no such check until one is written |
