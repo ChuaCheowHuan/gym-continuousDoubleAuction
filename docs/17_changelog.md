@@ -6356,3 +6356,26 @@ trading, and the observation carried order flow only as per-frame sums.
   written with `/`.
 - **Docs.** [10](10_testing.md) sections 1 and 2; the count in 02.
 - **Counts.** The JAX suite goes from 967 to 974: seven regeneration checks.
+
+## 229. The skill scripts and the benchmark run without the RLlib package (2026-12-25)
+
+- **Why.** Issue #552, stage 5 of the removal plan (#547). The tools that must outlive `deprecated/` read the RLlib package
+  to work, so they would break when #553 deletes it.
+- **What changed.**
+  - `cda-doc-sync`'s `facts.py` computes the observation widths, action heads, reward terms, encoders, config keys and CLI
+    flags from gym-CDA (`RunConfig`, the JAX env, `layout_version`, `train.cli`, `train.probe`, `visualize.run_all`,
+    `CDA_rand`). It counts the reference package's unit and integration tests only while that folder exists. The numbers
+    are the same as before (233 and 305 floats, five heads, six reward terms); the encoders are gym-CDA's, `mlp`.
+  - `cda-ledger-invariants`' `scan_ledger.py` plays the same grid on the JAX exchange, every seed of a config at once
+    under `vmap`, and checks `nav_residual` == 0 exactly, no solvent overdraft, no crossed book, and nothing dropped
+    for lack of room (a compiled step cannot raise). Clean at 16 seeds x 40 steps; a fee planted one money unit too
+    high fails every fee row.
+  - `bench/env.py` loses `--gym`, the RLlib env's timing baseline; its numbers stay in `phase4.md`.
+  - The `cda-ledger-invariants` and `cda-verify-finding` skills name gym-CDA's source for the before-and-after stash.
+- **Scope change.** The rest of what #552 listed (the CI job's reference steps, `pytest`'s testpaths, coverage and mypy
+  settings, the config groups only the reference reads, `runtime_profiles.json`, `tools/local_ci.py` and
+  `tools/dev_env.py`'s reference parts, `conftest.py`) serves the package itself, and the fixture generators still run
+  it for the drift checks, so it goes with the package in #553 rather than leaving it present but untested.
+- **Tests.** `tests/test_tools_without_reference.py` (3): no skill script and nothing in `bench/` imports the
+  reference; it fails on the previous sources, naming all five files.
+- **Counts.** 2,238 unit tests (2,235 before), 140 integration, 2,378 in all; the JAX suite is 974.
