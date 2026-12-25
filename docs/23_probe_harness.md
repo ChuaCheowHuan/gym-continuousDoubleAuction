@@ -49,9 +49,9 @@ python -m gym_continuousDoubleAuction_jax.train.probe --parquet runs/episode_dat
 python -m gym_continuousDoubleAuction_jax.train.probe --checkpoint runs/results/<run_id>/checkpoints/iter_00012 --module-id policy_0
 ```
 
-Defaults live in [`config/cli_defaults.json`](../config/cli_defaults.json) under `cda_probe`, shared
-with the reference package's probe; this module holds no literal default, on the same rule as
-`CDA_rand`. The report goes to the logger; `--out` writes it to a file as well.
+Defaults live in [`config/cli_defaults.json`](../config/cli_defaults.json) under `cda_probe`
+(`encoders`, `targets`, `horizons`, `num_episodes`, `max_step`, `num_agents`, `seed`, `module_id`
+and `log_level`); this module holds no literal default, on the same rule as `CDA_rand`. The report goes to the logger; `--out` writes it to a file as well.
 
 | Flag | What it selects |
 |---|---|

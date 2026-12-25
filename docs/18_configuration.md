@@ -499,7 +499,7 @@ invalidates existing checkpoints, whose sidecars name modules with the old prefi
 `episode_parquet_dir` (default `runs/episode_data`) with `episode_parquet_fallback` (`../runs/episode_data`,
 tried when the first does not exist, as when run from the package directory), `training_log_dir`
 (`runs/results`) with `training_log_fallback` (`../runs/results`), and `default_agent_id` (`agent_0`), the agent a chart plots
-when `--agent-id` is not given. Chart PNGs and episode inspection dumps go to `runs/visualize/chart/` and `runs/visualize/json/` at the repository root by default.
+when `--agent-id` is not given. Chart PNGs go to `chart_dir` (`runs/visualize/chart/` at the repository root) and the episode inspectors' dumps to `dump_dir` (`runs/visualize/json/`), each resolved against the package directory unless absolute.
 
 **JAX money scale** (`jax_money`: `decimals`, default `8`). Read only by `gym_continuousDoubleAuction_jax`
 (`envs/account/money.py`), which stores money as `int64` counts of 10^-`decimals` of a tick-contract so that
