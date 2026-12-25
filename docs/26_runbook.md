@@ -50,10 +50,12 @@ Each module runs as `python -m gym_continuousDoubleAuction_jax.<module>`; `CDA_r
 ## 26.1 Install
 
 [00](00_getting_started.md) §0.3 has the commands: a Python 3.12 venv, the CPU torch wheel on a
-CPU-only machine, `pip install -r requirements.txt`, then `pip install -e ".[jax,dev,plot]"`, whose
-`jax` extra is `jax==0.12.1` and `optax==0.2.9` (the CUDA wheel of the same `jax` on a GPU box, under
-Linux or WSL2). The install includes Ray and torch because the distribution still carries the
-deprecated package, which gym-CDA's tests compare against; gym-CDA itself does not import it.
+CPU-only machine, `pip install -r requirements.txt`, then `pip install -e ".[rllib,dev,plot]"`.
+gym-CDA's own requirements are numpy, `jax==0.12.1` and `optax==0.2.9` (the CUDA wheel of the same
+`jax` on a GPU box, under Linux or WSL2). The `rllib` extra adds Ray, torch and gymnasium for the
+deprecated package, which gym-CDA's tests compare against; gym-CDA itself does not import it. To
+train or run gym-CDA without them, `pip install ".[plot]"` is enough, or `pip install .` without
+the charts.
 
 ## 26.2 Check the install
 
