@@ -16,7 +16,7 @@ import numpy as np
 
 import jax
 
-from frozen import canon, digest, load
+from frozen import canon, digest, load, unpack
 from gym_continuousDoubleAuction_jax.envs.account import account as ja
 from gym_continuousDoubleAuction_jax.envs.account import money
 from gym_continuousDoubleAuction_jax.envs.agent import trader as jt
@@ -325,56 +325,15 @@ def accs_from_snapshot(snap):
     return accs._replace(**{f: jnp.array(snap[f], jnp.int64) for f in SNAPSHOT if f in snap})
 
 
-def book_from_gym(lob, cap=64):
-    """A JAX book holding what a gym-CDA book holds."""
-    import jax.numpy as jnp
-
-    book = ob.empty(cap)
-    arrays = {k: np.zeros((2, cap), np.int32) for k in ("price", "qty", "time", "owner", "oid")}
-    for s, tree in ((0, lob.bids), (1, lob.asks)):
-        for i, (oid, o) in enumerate(tree.order_map.items()):
-            arrays["price"][s, i], arrays["qty"][s, i] = int(o.price), int(o.quantity)
-            arrays["time"][s, i], arrays["owner"][s, i] = int(o.timestamp), int(o.trade_id)
-            arrays["oid"][s, i] = int(oid)
-    return book._replace(
-        **{k: jnp.asarray(v) for k, v in arrays.items()},
-        clock=jnp.int32(lob.time),
-        next_oid=jnp.int32(lob.next_order_id),
-    )
+#: the rows of a packed account snapshot: the reset's inputs, then `SNAPSHOT`
+PACKED_ACCS = ("init", "maker", "taker", *SNAPSHOT)
 
 
-def accs_from_gym(traders):
-    """JAX accounts holding what gym-CDA's traders hold."""
-    import jax.numpy as jnp
-
-    accs = ja.reset(
-        [_u(t.acc.init_nav) for t in traders],
-        [money.rate_to_units(t.acc.maker_fee_bps) for t in traders],
-        [money.rate_to_units(t.acc.taker_fee_bps) for t in traders],
-    )
-    vwap = [_round_units(t.acc.entry_vwap) for t in traders]
-
-    def arr(field, conv):
-        return jnp.array([conv(getattr(t.acc, field)) for t in traders], jnp.int64)
-
-    return accs._replace(
-        cash=arr("cash", _u),
-        cash_on_hold=arr("cash_on_hold", _u),
-        position_val=arr("position_val", _u),
-        cost_basis=arr("cost_basis", _u),
-        net_position=arr("net_position", int),
-        nav=arr("nav", _u),
-        max_nav=arr("max_nav", _u),
-        prev_nav=arr("prev_nav", _u),
-        num_trades=arr("num_trades", int),
-        num_rejected_step=arr("num_rejected_step", int),
-        realised_pnl=arr("realised_pnl", _round_units),
-        fill_qty_step=arr("fill_qty_step", int),
-        fill_value_step=arr("fill_value_step", _u),
-        order_step_placed=arr("order_step_placed", int),
-        num_trades_step=arr("num_trades_step", int),
-        num_passive_fills_step=arr("num_passive_fills_step", int),
-        total_profit=arr("total_profit", _u),
-        num_unmatched_step=arr("num_unmatched_step", int),
-        entry_vwap=jnp.array(vwap, jnp.int64),
-    )
+def state_from_packed(state, cap=64):
+    """The JAX book and accounts of a stored state, as `golden/generate_common.packed_state`
+    writes it: {"book": packed rows, "clock", "next_oid", "accs": packed fields x traders}."""
+    rows = unpack(state["book"]).tolist()
+    book = book_from_rows(rows, state["clock"], state["next_oid"], cap)
+    if "accs" not in state:  # a book alone
+        return book, None
+    return book, accs_from_snapshot(dict(zip(PACKED_ACCS, unpack(state["accs"]).tolist())))

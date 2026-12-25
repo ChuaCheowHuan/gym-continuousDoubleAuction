@@ -9,9 +9,11 @@ SHA-256 of its JSON), which keeps a fixture small. The JAX side builds the same 
 from its arrays and must match the digest exactly; the failure message shows the JAX answer.
 """
 
+import base64
 import functools
 import hashlib
 import json
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -58,3 +60,18 @@ def render_cases(cases):
     """A fixture of named cases, one case to a line, so that a change is a readable diff."""
     lines = ",\n".join(f"{json.dumps(k)}:{dumps(v)}" for k, v in sorted(cases.items()))
     return "{\n" + lines + "\n}\n"
+
+
+def pack(array):
+    """An array as one string: its dtype, its shape and its bytes, deflated and in base64.
+    Floats are stored whole, so a test can hold them to a tolerance."""
+    a = np.array(array, copy=True, order="C")
+    shape = "x".join(str(n) for n in a.shape)
+    return f"{a.dtype.str}:{shape}:{base64.b64encode(zlib.compress(a.tobytes(), 9)).decode()}"
+
+
+def unpack(text):
+    """The array `pack` stored."""
+    dtype, shape, data = text.split(":")
+    dims = tuple(int(n) for n in shape.split("x")) if shape else ()
+    return np.frombuffer(zlib.decompress(base64.b64decode(data)), dtype=dtype).reshape(dims)

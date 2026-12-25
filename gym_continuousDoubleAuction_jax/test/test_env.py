@@ -2,9 +2,10 @@
 the end of an episode, auto-reset, batching under `vmap`, and the `CDA_rand` smoke run.
 
 The step itself is compared with gym-CDA in `test_exchg_helper`; here it is the interface around
-it. The action and observation spaces and the stamp are read off a real gym-CDA env and must be
-the same; episodes must end where gym-CDA's end; a batch of environments must equal the
-environments run one by one.
+it. The action and observation spaces and the stamp were read off a real gym-CDA env and stored
+(`golden/interface_cases.json`, written by `golden/generate_env.py`), and must be the same;
+episodes must end where gym-CDA's end; a batch of environments must equal the environments run one
+by one.
 """
 
 import subprocess
@@ -15,10 +16,7 @@ import numpy as np
 
 import jax
 
-from gym_continuousDoubleAuction.envs import layout_version as gym_layout
-from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
-    continuousDoubleAuctionEnv as GymEnv,
-)
+from frozen import load
 from gym_continuousDoubleAuction_jax import CDA_rand
 from gym_continuousDoubleAuction_jax.envs import layout_version
 from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
@@ -27,28 +25,28 @@ from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = {"num_of_agents": 4, "init_cash": 20000, "max_step": 6}
+RANDOM_HORIZON = {**CONFIG, "episode_length_mode": "random", "max_step_min": 3, "max_step_max": 9}
+TRADE_BLOCK = {"num_of_agents": 3, "max_step": 5, "trade_history": 2}
+
+
+def _gym():
+    return load("interface_cases.json")
 
 
 def test_the_layout_stamp_equals_gym_cdas():
-    assert layout_version.layout_stamp() == gym_layout.layout_stamp()
-    assert layout_version.layout_stamp(trade_history=3) == gym_layout.layout_stamp(trade_history=3)
+    stamps = _gym()["stamps"]
+    assert layout_version.layout_stamp() == stamps["default"]
+    assert layout_version.layout_stamp(trade_history=3) == stamps["trade_history=3"]
     assert "trade_history" not in layout_version.layout_stamp()
 
 
 def test_the_spaces_equal_gym_cdas_and_samples_stay_inside_them():
-    gym = GymEnv(CONFIG)
+    gym = _gym()["spaces"]
     env = continuousDoubleAuctionEnv(CONFIG)
-    space = gym.action_spaces["agent_0"]
-    assert env.obs_dim == gym.observation_space.shape[0]
-    assert env.action_heads == {
-        "category": space["category"].n,
-        "order_slot": space["order_slot"].n,
-        "price": space["price"].n,
-        "price_offset": space["price_offset"].n,
-        "size": 1,
-    }
-    assert env.agent_ids == gym.possible_agents
-    low, high = float(space["size"].low[0]), float(space["size"].high[0])
+    assert env.obs_dim == gym["obs_dim"]
+    assert env.action_heads == {**gym["heads"], "size": 1}
+    assert env.agent_ids == gym["agents"]
+    low, high = gym["size"]
     keys = jax.random.split(jax.random.PRNGKey(0), 400)
     acts = jax.vmap(env.sample_action)(keys)
     for head, n in env.action_heads.items():
@@ -61,17 +59,16 @@ def test_the_spaces_equal_gym_cdas_and_samples_stay_inside_them():
 
 
 def test_reset_is_deterministic_in_its_key_and_matches_gym_cdas_shapes_and_start():
-    gym = GymEnv(CONFIG)
-    gym_obs, gym_info = gym.reset(seed=0)
+    gym = _gym()["reset"]
     env = continuousDoubleAuctionEnv(CONFIG)
     reset = jax.jit(env.reset)
     s1, o1, i1 = reset(jax.random.PRNGKey(7))
     s2, o2, _ = reset(jax.random.PRNGKey(7))
     s3, _, _ = reset(jax.random.PRNGKey(8))
-    assert o1.shape == (4, env.obs_dim) == (4, gym_obs["agent_0"].shape[0])
+    assert o1.shape == (4, env.obs_dim) == (4, gym["width"])
     assert np.array_equal(np.asarray(o1), np.asarray(o2))
     assert float(s1.last_price) == float(s2.last_price)
-    assert int(i1["episode_horizon"]) == gym_info["agent_0"]["episode_horizon"] == 6
+    assert int(i1["episode_horizon"]) == gym["horizon"] == 6
     assert np.asarray(s1.accs.cash).tolist() == [20000 * 10**8] * 4
     prices = {float(reset(jax.random.PRNGKey(k))[0].last_price) for k in range(60)}
     assert min(prices) >= 10 and max(prices) <= 100 and len(prices) > 20  # the config's range
@@ -79,29 +76,17 @@ def test_reset_is_deterministic_in_its_key_and_matches_gym_cdas_shapes_and_start
 
 
 def test_a_random_horizon_is_drawn_at_reset_inside_the_configured_range():
-    cfg = {**CONFIG, "episode_length_mode": "random", "max_step_min": 3, "max_step_max": 9}
-    env = continuousDoubleAuctionEnv(cfg)
+    env = continuousDoubleAuctionEnv(RANDOM_HORIZON)
     horizons = {
         int(jax.jit(env.reset)(jax.random.PRNGKey(k))[2]["episode_horizon"]) for k in range(80)
     }
     assert min(horizons) >= 3 and max(horizons) <= 9 and len(horizons) >= 6
-    gym = GymEnv(cfg)
-    drawn = set()
-    for k in range(40):
-        gym.reset(seed=k)
-        drawn.add(int(gym.episode_horizon))
+    drawn = _gym()["random_horizons"]  # gym-CDA's, over 40 seeds
     assert min(drawn) >= 3 and max(drawn) <= 9
 
 
 def test_an_episode_ends_at_the_horizon_as_gym_cdas_does_and_auto_reset_starts_a_new_one():
-    gym = GymEnv(CONFIG)
-    gym.reset(seed=0)
-    gym_steps = 0
-    while True:
-        _, _, term, trunc, _ = gym.step({a: gym.action_spaces[a].sample() for a in gym.agents})
-        gym_steps += 1
-        if term["__all__"] or trunc["__all__"]:
-            break
+    gym_steps = _gym()["episode_steps"]  # where gym-CDA's episode ended
     env = continuousDoubleAuctionEnv(CONFIG)
     state, obs, _ = jax.jit(env.reset)(jax.random.PRNGKey(0))
     step = jax.jit(env.step_auto)
@@ -213,19 +198,11 @@ def test_cda_rand_runs_with_the_configs_defaults_and_from_the_command_line():
 def test_an_episode_with_a_trade_block_resets_to_gym_cdas_width_with_a_zero_block():
     """`reset` left the recent-trade block out of the first observation, so a run with `trade_history` > 0
     failed at its first step (239-wide bounds against a 233-wide row). gym-CDA's reset has the block, all zeros."""
-    from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
-        continuousDoubleAuctionEnv as GymEnv,
-    )
-
-    config = {"num_of_agents": 3, "max_step": 5, "trade_history": 2}
-    theirs, _ = GymEnv(dict(config, is_render=False)).reset(seed=0)
-    env = continuousDoubleAuctionEnv(config)
+    theirs = _gym()["trade_block"]
+    env = continuousDoubleAuctionEnv(TRADE_BLOCK)
     state, obs, _ = env.reset(jax.random.PRNGKey(0))
-    assert obs.shape == (3, 239) == (3, theirs["agent_0"].shape[0])
+    assert obs.shape == (3, 239) == (3, theirs["width"])
     book = 4 * 48
-    assert (
-        not np.asarray(obs[:, book : book + 6]).any()
-        and not theirs["agent_0"][book : book + 6].any()
-    )
+    assert not np.asarray(obs[:, book : book + 6]).any() and theirs["block_zero"]
     state, out = env.step(state, env.sample_action(jax.random.PRNGKey(1)), jax.random.PRNGKey(2))
     assert out.obs.shape == (3, 239)
