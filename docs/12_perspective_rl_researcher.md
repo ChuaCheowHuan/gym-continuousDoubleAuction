@@ -11,7 +11,7 @@ agent's own state, and a reward that made passivity dominant) are fixed ([29](29
 what is open is that no run at scale has yet shown a policy learning (§9). This analysis was first
 written against the RLlib implementation, now deprecated; the learning problem it describes is the
 same in both, and its RLlib version is
-[deprecated/docs/12_perspective_rl_researcher.md](../deprecated/docs/12_perspective_rl_researcher.md).
+`deprecated/docs/12_perspective_rl_researcher.md` (tag `rllib-final`).
 
 ---
 

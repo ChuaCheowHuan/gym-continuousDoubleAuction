@@ -6,7 +6,7 @@ original issue numbers.
 
 import re
 
-from gym_continuousDoubleAuction.envs.layout_version import check_layout_stamp, layout_stamp
+from gym_continuousDoubleAuction_jax.envs.layout_version import check_layout_stamp, layout_stamp
 
 
 def _section_title(doc, number):

@@ -1,8 +1,8 @@
-"""The env package type-checks clean (issue #148, #152).
+"""What mypy checks type-checks clean (issue #148, #152), the coverage floor stays configured, and
+the tree is formatted.
 
-Most of what mypy used to report on `envs/` was one finding: a mixin reading an attribute that
-another class creates. Those are declared now (`SharedState`, `AccountState`), so what is left
-is real, and the package is held at zero.
+mypy's files are `[tool.mypy] files` in pyproject.toml: gym-CDA's ledger, traders and book. Until
+issue #553 they were the deleted RLlib package's `envs/`.
 """
 
 import subprocess
@@ -18,7 +18,7 @@ def test_envs_is_mypy_clean():
         [sys.executable, "-m", "mypy"], cwd=REPO_ROOT, capture_output=True, text=True, timeout=300
     )
     assert result.returncode == 0, (
-        "mypy found problems in deprecated/gym_continuousDoubleAuction/envs "
+        "mypy found problems in the files [tool.mypy] lists in pyproject.toml "
         "(install the dev extra: pip install -e '.[dev]'):\n"
         + result.stdout[-3000:]
         + result.stderr[-500:]

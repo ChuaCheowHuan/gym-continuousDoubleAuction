@@ -5,7 +5,7 @@ JAX implementation. A JAX run is one process: there are no env runners, learner 
 logging to configure, so most of the plumbing the RLlib implementation needed does not exist
 (register entry 53 in [parity_divergences.md](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md)).
 The RLlib version of this page, with its metrics logger, run log and distributed audit, is
-[deprecated/docs/11_logging_and_observability.md](../deprecated/docs/11_logging_and_observability.md).
+`deprecated/docs/11_logging_and_observability.md` (tag `rllib-final`).
 
 Related: [08_self_play_league.md](08_self_play_league.md) (the league whose state is logged),
 [04_accounting.md](04_accounting.md) (the ledger the NAV audit checks),

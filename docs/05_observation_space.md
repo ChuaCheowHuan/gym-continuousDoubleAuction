@@ -5,7 +5,7 @@
 > compare the two float by float, register entries 29 to 35). Both book modes are there: `grid`, the
 > default, and `levels` (issue #535), each checked against the reference over whole episodes. The RLlib
 > version of this page is
-> [deprecated/docs/05_observation_space.md](../deprecated/docs/05_observation_space.md).
+> `deprecated/docs/05_observation_space.md` (tag `rllib-final`).
 
 The complete specification of what agents see — layout, normalization, temporal stacking, market
 scalars, and the raw/normalized split — followed by the measured feature scales and the design

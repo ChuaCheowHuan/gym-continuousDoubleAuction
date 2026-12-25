@@ -14,7 +14,7 @@ left.
 1. **JSON.** Add the key, with a `_note_<key>` saying what it does and why the default is that
    value, to `config/env_defaults.json` **and** `config/train_config.json` (an env key), or to
    `train_config.json` alone (a training-only key). Use the same default in both. Edit the root
-   `config/`, never `deprecated/gym_continuousDoubleAuction/config/` (a gitignored build copy).
+   `config/`, never `gym_continuousDoubleAuction_jax/config/` (a gitignored build copy).
 2. **Env key:** add a field to `envs/settings.py` `EnvSettings` (in the order `env_config`
    lists them). `test_config_refactor.py::TestEnvSettings` holds the fields to `env_defaults.json`
    key for key. If the exchange should not receive it, add it to `ENV_ONLY`. If it is a reward

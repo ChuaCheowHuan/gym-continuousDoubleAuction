@@ -1,9 +1,9 @@
 """The golden fixtures: stored gym-CDA outputs the JAX tests check against.
 
-Two directions, so neither side can drift alone: the JAX code is held to the stored file, and
-the stored file is held to a fresh run of gym-CDA while gym-CDA, the deprecated reference, is
-still importable (`deprecated/`, until stage 6 of issue #547 removes it). And no test file but a
-generator imports the reference (issue #548), so the JAX suite runs without it.
+The JAX code is held to the stored file. Until the RLlib reference was deleted (issue #553) the
+stored file was held to a fresh run of it too; that check now skips, and the stored fixtures are
+the reference. No test file but a generator imports the reference (issue #548), so the JAX suite
+runs without it.
 """
 
 import ast
@@ -20,7 +20,9 @@ from gym_continuousDoubleAuction_jax.envs.account import money
 TEST = Path(__file__).resolve().parent
 GOLDEN = TEST / "golden"
 REFERENCE = "gym_continuousDoubleAuction"
-#: the generators of the fixtures that gym-CDA produces; each has `FIXTURES`, file -> (build, render)
+#: the generators of the fixtures that gym-CDA, the RLlib reference, produced; each has `FIXTURES`,
+#: file -> (build, render). The reference was deleted (issue #553), so the regeneration check below
+#: skips; the generators run only from a checkout of the tag `rllib-final`.
 GENERATORS = (
     "generate.py",
     "generate_ledger.py",

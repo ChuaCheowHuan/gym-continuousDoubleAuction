@@ -1,7 +1,7 @@
 # JAX port documentation map
 
 > This package is gym-CDA now. The repository's [documentation map](../../docs/map.md) is the index, and its numbered documents
-> describe this package (the deprecation's step 3, [MOVED.md](../../deprecated/MOVED.md)). This page is the port's record: where each
+> describe this package (the deprecation's step 3, [MOVED.md](../../docs/history/rllib/MOVED.md)). This page is the port's record: where each
 > document's behavior was ported, and by which phase.
 
 The numbered documents of [gym-CDA's `docs/`](../../docs/map.md) describe behavior, and the JAX package has the same behavior, so
@@ -22,19 +22,19 @@ build log is the `phase*.md` files, one per phase, each with how it was checked.
 | [05 Observation space](../../docs/05_observation_space.md) | Same layout, `grid` mode ([phase3.md](phase3.md)); the `levels` mode since issue #535 (`test/test_levels_mode.py`) |
 | [06 Action space](../../docs/06_action_space.md), [07 Reward function](../../docs/07_reward_function.md) | Same ([phase3.md](phase3.md)) |
 | [08 Self-play league](../../docs/08_self_play_league.md) | Same league rules over the JAX modules ([phase5.md](phase5.md), 5d) |
-| [09 Distributed training](../../deprecated/docs/09_distributed_training.md) | Not applicable: one process, a batch of environments on one device ([phase5.md](phase5.md), 5f; entry 53) |
+| 09 Distributed training (`deprecated/docs/09_distributed_training.md` (tag `rllib-final`)) | Not applicable: one process, a batch of environments on one device ([phase5.md](phase5.md), 5f; entry 53) |
 | [10 Testing](../../docs/10_testing.md) | The JAX suite's inventory and method are there now (merged from this package's 10) |
 | [11 Logging and observability](../../docs/11_logging_and_observability.md) | Describes a JAX run (merged from this package's 11) |
 | [12](../../docs/12_perspective_rl_researcher.md), [13](../../docs/13_perspective_financial_trader.md), [14](../../docs/14_perspective_ai_engineer.md) perspectives | Read against this package; the JAX speed is measured in [phase4.md](phase4.md) |
 | [15 Findings](../../docs/15_findings_and_recommendations.md), [29 Fixed issues](../../docs/29_fixed_issues.md) | One register, gym-CDA's; a fix in the JAX port is a changelog entry |
 | [16 Verification log](../../docs/16_verification_log.md), [17 Changelog](../../docs/17_changelog.md) | The changelog has an entry for each phase (history file: not edited) |
 | [18 Configuration](../../docs/18_configuration.md) | Describes what this package reads (merged from this package's 18) |
-| [19 Docker](../../deprecated/docs/19_docker.md), [20 Colab](../../deprecated/docs/20_colab.md) | Not ported; the package runs wherever JAX does (GPU JAX runs under WSL2) |
+| 19 Docker (`deprecated/docs/19_docker.md` (tag `rllib-final`)), 20 Colab (`deprecated/docs/20_colab.md` (tag `rllib-final`)) | Not ported; the package runs wherever JAX does (GPU JAX runs under WSL2) |
 | [23 Probe harness](../../docs/23_probe_harness.md) | Same method ([phase6.md](phase6.md), 6b; entry 55) |
 | [26 Runbook](../../docs/26_runbook.md), [27 Agent skills](../../docs/27_agent_skills.md) | The runbook is this package's; the skills are the repository's |
 | [28 Glossary](../../docs/28_glossary.md) | Names this package's terms (money units, seats, the champion store's slots) |
 | (no gym-CDA counterpart) the research market of `cda_selfplay` | [phase7.md](phase7.md): optional overlays, off by default |
-| [30 Extensions](../../deprecated/docs/30_extensions.md), [32 Algorithms](../../deprecated/docs/32_algorithms.md) | Not ported: PPO with the `mlp` only (entries 48, 49, 55) |
+| 30 Extensions (`deprecated/docs/30_extensions.md` (tag `rllib-final`)), 32 Algorithms (`deprecated/docs/32_algorithms.md` (tag `rllib-final`)) | Not ported: PPO with the `mlp` only (entries 48, 49, 55) |
 | [31 Exogenous market](../../docs/31_exogenous_market.md) | Same ([phase3.md](phase3.md), 3e) |
 
 ## The structure, file by file

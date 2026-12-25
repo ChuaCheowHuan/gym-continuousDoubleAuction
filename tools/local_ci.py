@@ -79,17 +79,18 @@ if len(shipped) < 5:
 """
 
 CLEAN_ENV_CHECK = """
-import gymnasium, gym_continuousDoubleAuction  # noqa: F401
-from gym_continuousDoubleAuction.config_loader import config_dir
-from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
+import sys
+import gym_continuousDoubleAuction_jax.train.trainer  # noqa: F401
+from gym_continuousDoubleAuction_jax.config_loader import config_dir
+from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
     continuousDoubleAuctionEnv,
 )
 print("config_dir:", config_dir())
 env = continuousDoubleAuctionEnv({})
-env.reset()
-for _ in range(8):
-    env.step({a: env.action_spaces[a].sample() for a in env.agents})
-print("stepped an installed env with", env.num_of_agents, "agents")
+print("built an installed gym-CDA env, observation", env.obs_dim)
+loaded = [m for m in ("ray", "torch", "gymnasium") if m in sys.modules]
+if loaded:
+    sys.exit(f"gym-CDA imported {loaded}")
 """
 
 
@@ -113,9 +114,8 @@ def packaging(area: Area, py: Path, src: Path) -> None:
 # gym-CDA's own code: every package is tested against the gym-CDA beside it, so a change here
 # runs every package, as each package's workflow does.
 GYM_CDA_PATHS = (
-    "deprecated/gym_continuousDoubleAuction/",
+    "gym_continuousDoubleAuction_jax/",
     "tests/",
-    "conftest.py",
     "config/",
     "setup.py",
     "pyproject.toml",
@@ -158,30 +158,10 @@ AREAS: dict[str, Area] = {
                         "CVE-2026-137940",
                     ],
                 ),
-                (
-                    "Repository checks + deprecated RLlib unit tests",
-                    [
-                        "{py}",
-                        "-m",
-                        "pytest",
-                        "tests",
-                        "deprecated/gym_continuousDoubleAuction/test",
-                        "-q",
-                    ],
-                ),
+                ("Repository checks", ["{py}", "-m", "pytest", "tests", "-q"]),
                 (
                     "Random-agent env smoke run",
-                    ["{py}", "deprecated/gym_continuousDoubleAuction/CDA_rand.py"],
-                ),
-                (
-                    "RLlib integration",
-                    [
-                        "{py}",
-                        "-m",
-                        "pytest",
-                        "deprecated/gym_continuousDoubleAuction/test/integration",
-                        "-q",
-                    ],
+                    ["{py}", "gym_continuousDoubleAuction_jax/CDA_rand.py"],
                 ),
                 ("Packaging: the wheel installs into a clean env", packaging),
             ],

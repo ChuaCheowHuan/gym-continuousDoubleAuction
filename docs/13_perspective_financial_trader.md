@@ -16,7 +16,7 @@ written against, with two differences a desk would notice: money is exact intege
 `Decimal` (§2), and `initial_margin` below 1.0 lets gym-CDA lend part of a position (§5). The
 desk statistics of §7 were computed by the reference package's training loop; gym-CDA records
 what they need but does not reduce them. The RLlib version of this page is
-[deprecated/docs/13_perspective_financial_trader.md](../deprecated/docs/13_perspective_financial_trader.md).
+`deprecated/docs/13_perspective_financial_trader.md` (tag `rllib-final`).
 
 ---
 

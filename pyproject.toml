@@ -32,9 +32,15 @@ select = ["F", "E9", "B", "PLE", "SIM115", "RUF012", "RUF013"]
 ignore = ["B905"]
 
 [tool.mypy]
-# The env package is type-checked and `test_types.py` holds it at zero errors. `train/`
-# is not covered yet: it has not been annotated to the same standard (issue #148).
-files = ["deprecated/gym_continuousDoubleAuction/envs"]
+# gym-CDA's ledger, traders and book are type-checked and `test_types.py` holds them at zero
+# errors. The rest of `envs/` (the exchange step, the layout, the research overlays) and `train/`
+# are not covered yet: they were never annotated to that standard (issue #553 moved mypy here from
+# the deleted RLlib package's `envs/`).
+files = [
+    "gym_continuousDoubleAuction_jax/envs/account",
+    "gym_continuousDoubleAuction_jax/envs/agent",
+    "gym_continuousDoubleAuction_jax/envs/orderbook",
+]
 ignore_missing_imports = true
 follow_imports = "silent"
 
@@ -45,16 +51,10 @@ follow_imports = "silent"
 quote-style = "preserve"
 
 [tool.pytest.ini_options]
-# `tests/` holds the repository-wide checks (links, lint, formatting, skills, CI shards);
-# the deprecated RLlib package keeps its own unit suite, because the JAX port's parity
-# tests use it as their reference (deprecated/MOVED.md). The JAX suite
-# (`gym_continuousDoubleAuction_jax/test`) is about an hour and is run by name.
-testpaths = ["tests", "deprecated/gym_continuousDoubleAuction/test"]
-# The integration suite builds real RLlib Algorithms and takes minutes; select
-# it explicitly (`pytest deprecated/gym_continuousDoubleAuction/test/integration`) rather
-# than by default. Without the ignore, CI's unit step collected it too and the
-# integration step then ran it a second time.
-addopts = "-p no:cacheprovider --ignore=deprecated/gym_continuousDoubleAuction/test/integration"
+# `tests/` holds the repository-wide checks (links, lint, formatting, skills, CI shards). The JAX
+# suite (`gym_continuousDoubleAuction_jax/test`) is about an hour and is run by name.
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
 
 [tool.coverage.run]
 source = ["deprecated/gym_continuousDoubleAuction"]

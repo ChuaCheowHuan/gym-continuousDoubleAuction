@@ -4,7 +4,7 @@ The operator's page. Every command in the order you will need it, where each out
 watch while a run is going, and what to do when it goes wrong. gym-CDA is the JAX package
 `gym_continuousDoubleAuction_jax/`, run from the repository root. The RLlib implementation's
 runbook (Ray, notebooks, Docker, `train.evaluate` and `train.export` as commands) is
-[deprecated/docs/26_runbook.md](../deprecated/docs/26_runbook.md).
+`deprecated/docs/26_runbook.md` (tag `rllib-final`).
 
 The detail behind each step lives elsewhere and is linked; this page is the path through it.
 
@@ -50,12 +50,10 @@ Each module runs as `python -m gym_continuousDoubleAuction_jax.<module>`; `CDA_r
 ## 26.1 Install
 
 [00](00_getting_started.md) §0.3 has the commands: a Python 3.12 venv, the CPU torch wheel on a
-CPU-only machine, `pip install -r requirements.txt`, then `pip install -e ".[rllib,dev,plot]"`.
+CPU-only machine, `pip install -r requirements.txt`, then `pip install -e ".[dev,plot]"`.
 gym-CDA's own requirements are numpy, `jax==0.12.1` and `optax==0.2.9` (the CUDA wheel of the same
-`jax` on a GPU box, under Linux or WSL2). The `rllib` extra adds Ray, torch and gymnasium for the
-deprecated package, which gym-CDA's tests compare against; gym-CDA itself does not import it. To
-train or run gym-CDA without them, `pip install ".[plot]"` is enough, or `pip install .` without
-the charts.
+`jax` on a GPU box, under Linux or WSL2). To train or run gym-CDA alone, `pip install ".[plot]"` is
+enough, or `pip install .` without the charts.
 
 ## 26.2 Check the install
 
@@ -153,10 +151,9 @@ network shape changed since the save. Environment states are not saved, so a res
 new episodes.
 
 > **Checkpoints and code.** A JAX checkpoint is arrays in `state.npz` (read by `np.load` without
-> pickle) and JSON, so loading one runs no code. The deprecated reference package's checkpoints are
-> different: RLlib unpickles code from them, so only restore one you produced or trust; its
-> pretrained-encoder path is the exception, loading with `torch.load(..., weights_only=True)`
-> ([18](18_configuration.md) §5.2, [deprecated/docs/26_runbook.md](../deprecated/docs/26_runbook.md)).
+> pickle) and JSON, so loading one runs no code; `tests/test_ci_configuration.py` fails if anything
+> in the package loads a pickle. The deleted RLlib implementation's checkpoints were different: RLlib
+> unpickles code from them, so only open one you produced or trust.
 
 ## 26.8 Inspect a finished run
 

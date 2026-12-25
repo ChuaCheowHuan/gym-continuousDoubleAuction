@@ -12,23 +12,18 @@ from pathlib import Path
 
 _HISTORY = {"16_verification_log.md", "17_changelog.md", "27_agent_skills.md"}
 
+#: gym-CDA's command-line entry points (the RLlib package's went with it, issue #553).
 _ENTRY_POINTS = (
     "CDA_rand.py",
-    "train/train.py",
+    "train/cli.py",
     "train/probe/__main__.py",
-    "train/compare.py",
-    "train/evaluate.py",
-    "train/export.py",
     "visualize/run_all.py",
 )
 
 
 def _docs_text():
-    # deprecated/docs/ documents the RLlib implementation, whose keys and flags are still read.
     paths = ["README.md"] + sorted(
-        p
-        for p in glob.glob("docs/*.md") + glob.glob("deprecated/docs/*.md")
-        if os.path.basename(p) not in _HISTORY
+        p for p in glob.glob("docs/*.md") if os.path.basename(p) not in _HISTORY
     )
     return "\n".join(Path(p).read_text(encoding="utf-8") for p in paths)
 
@@ -62,7 +57,7 @@ class TestEveryConfigKeyAndFlagIsDocumented:
 
     def test_every_cli_flag_is_mentioned_in_some_document(self):
         text = _docs_text()
-        package = "deprecated/gym_continuousDoubleAuction"
+        package = "gym_continuousDoubleAuction_jax"
         missing = []
         for relative in _ENTRY_POINTS:
             source = Path(os.path.join(package, relative)).read_text(encoding="utf-8")
@@ -75,8 +70,8 @@ class TestEveryConfigKeyAndFlagIsDocumented:
 
     def test_the_flag_scan_finds_flags_at_all(self):
         """A regex that silently matched nothing would make the check above vacuous."""
-        source = Path("deprecated/gym_continuousDoubleAuction/train/compare.py").read_text(
+        source = Path("gym_continuousDoubleAuction_jax/train/probe/__main__.py").read_text(
             encoding="utf-8"
         )
         found = re.findall(r"add_argument\(\s*(?:\"-\w\",\s*)?\"(--[a-z][a-z0-9-]*)\"", source)
-        assert "--no-probe" in found and "--probe-seed" in found and len(found) > 10
+        assert "--encoders" in found and "--book-mode" in found and len(found) > 10

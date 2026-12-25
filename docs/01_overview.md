@@ -4,7 +4,7 @@ For how it is built, see [02_architecture.md](02_architecture.md). For what is s
 [15_findings_and_recommendations.md](15_findings_and_recommendations.md); for what was wrong and
 how it was fixed, [29_fixed_issues.md](29_fixed_issues.md). For how it got here, see
 [17_changelog.md](17_changelog.md). The RLlib implementation's version of this page is
-[deprecated/docs/01_overview.md](../deprecated/docs/01_overview.md).
+`deprecated/docs/01_overview.md` (tag `rllib-final`).
 
 ---
 
@@ -36,7 +36,7 @@ on one device. The concrete artefact is four layers (paths inside the package):
    ([`train/`](../gym_continuousDoubleAuction_jax/train/)).
 
 This is version 2 of a 2020 project. Version 2 was first built on Gymnasium and Ray RLlib. That
-implementation is deprecated and kept in [`deprecated/`](../deprecated/MOVED.md), because the JAX
+implementation is deprecated and kept in [`deprecated/` (tag `rllib-final`)](history/rllib/MOVED.md), because the JAX
 tests compare against it step by step. Every way the JAX implementation differs from it is a
 numbered entry, with the reason, in the
 [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md).
@@ -212,4 +212,4 @@ All run from the repository root.
 | `python gym_continuousDoubleAuction_jax/bench/env.py --envs 1 64 4096` | Environment steps per second |
 
 Installation is in [00_getting_started.md](00_getting_started.md) §0.3. The deprecated RLlib
-package's entry points are in [deprecated/docs/01_overview.md](../deprecated/docs/01_overview.md).
+package's entry points are in `deprecated/docs/01_overview.md` (tag `rllib-final`).

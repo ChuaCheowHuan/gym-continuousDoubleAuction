@@ -5,12 +5,12 @@ observability, production-level considerations.
 
 **Headline:** gym-CDA is a JAX program: the market is pure functions over arrays, compiled once and
 batched over thousands of markets, and the training loop around it is small host-side Python. It is
-checked against the RLlib implementation it replaced, step by step and gradient by gradient, which is
-a stronger test than most research code has. What it lacks for production is the same as before (no
-serving path, no experiment tracking). It no longer imports the deprecated package at run time: it
-has its own config loader and charts and is in the wheel, so only its tests need the reference. This page was first written against the RLlib
+checked against the RLlib implementation it replaced, step by step and gradient by gradient (now
+against that implementation's outputs, frozen as fixtures, since it was deleted with issue #553),
+which is a stronger test than most research code has. What it lacks for production is the same as
+before (no serving path, no experiment tracking). This page was first written against the RLlib
 implementation; that version, with the mixin and Ray analysis, is
-[deprecated/docs/14_perspective_ai_engineer.md](../deprecated/docs/14_perspective_ai_engineer.md).
+`deprecated/docs/14_perspective_ai_engineer.md` at the tag `rllib-final`.
 
 ---
 
@@ -18,11 +18,11 @@ implementation; that version, with the mixin and Ray analysis, is
 
 | Signal | Measurement |
 |---|---|
-| Python code | 95,226 lines across 542 Python files, the deprecated reference package, `packages/cda_selfplay` and the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 147 files and 31,808 lines, 15,867 of them tests |
+| Python code | 95,226 lines across 542 Python files, `packages/cda_selfplay` and the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 147 files and 31,808 lines, 15,867 of them tests |
 | Tests | 974 in the JAX suite, 2,238 unit tests of the repository and the reference package, 140 reference integration tests; the inventories are in [10](10_testing.md) |
-| CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in four shards, `test` (repository checks, the reference suites), `lint`, `packaging`, `selfplay` ([10](10_testing.md) §5) |
+| CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in four shards, `test` (repository checks, the smoke run), `lint`, `packaging`, `selfplay` ([10](10_testing.md) §5) |
 | Equality with the reference | differential tests and frozen reference outputs (golden fixtures, [10](10_testing.md) §1); every intended difference is an entry in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
-| Lint, format, types | pyflakes (`test_lint.py`), `ruff format --check` (`test_types.py`); `mypy` runs over the reference package's `envs/` |
+| Lint, format, types | pyflakes (`test_lint.py`), `ruff format --check` (`test_types.py`); `mypy` over gym-CDA's ledger, traders and book (`envs/account`, `envs/agent`, `envs/orderbook`); the rest of `envs/` has 55 findings and is not covered yet |
 | Coverage | the JAX suite has no coverage figure; each port phase ran mutation checks instead ([10](10_testing.md) §1) |
 | Pre-commit hooks | none; `tools/local_ci.py` runs on `git push` |
 
@@ -60,12 +60,8 @@ reference package wrote as an early return computes both branches.
 gym-CDA's wheel requires numpy, `jax==0.12.1` and `optax==0.2.9`, the versions the CI workflow
 installs, and nothing else (2026-12-25, [17 §225](17_changelog.md)). That list is what
 `gym_continuousDoubleAuction_jax` imports at module level outside its tests; the charts and the
-episode record are the `plot` and `parquet` extras. gym-CDA imports nothing of the deprecated package
-at run time: it has its own [`config_loader`](../gym_continuousDoubleAuction_jax/config_loader.py)
-and its own copies of the episode charts ([17 §222](17_changelog.md)). The deprecated package's stack
-(Ray, torch, gymnasium) is the `rllib` extra. The development install is
-`pip install -e ".[rllib,dev,plot]"` with `requirements.txt` and the lock file, because gym-CDA's
-tests import the reference implementation ([MOVED.md](../deprecated/MOVED.md)).
+episode record are the `plot` and `parquet` extras. The development install is
+`pip install -e ".[dev,plot]"` with `requirements.txt` and the lock file.
 
 ### What is done well
 
@@ -81,10 +77,10 @@ tests import the reference implementation ([MOVED.md](../deprecated/MOVED.md)).
 
 ### What is open
 
-- **The wheel still carries the reference package**, `deprecated/gym_continuousDoubleAuction`,
-  which without the `rllib` extra cannot be imported. Removing the reference ends that.
-- **The loader exists twice** (gym-CDA's and the reference's) until the reference is removed;
-  `test_runtime_independence.py` checks that both find the same directory and read the same values.
+- **`requirements.txt` and the lock file still carry the RLlib stack** (Ray, torch, gymnasium and
+  their dependencies), and the CI jobs and `tools/dev_env.py` still install a CPU torch wheel.
+  Nothing imports them since the RLlib implementation was deleted; removing them is its own change,
+  because the torch pin runs through the workflows, `tools/` and `test_pins.py`.
 
 ---
 
@@ -163,11 +159,10 @@ tested, and nothing yet shows that a policy learns ([10](10_testing.md) §6).
 
 ## 5.8 Dead and vestigial code
 
-The RLlib implementation is the largest vestige, by design: it is kept, in `deprecated/`, because it
-is the reference the JAX tests compare against, and CI still runs its suites. What depends on it at
-run time (the config loader and some charts) is the debt to pay before it can go
-([MOVED.md](../deprecated/MOVED.md)). The dead code the original audit listed in the RLlib package is
-deleted ([S4-1 to S4-4 and S4-18](29_fixed_issues.md#s4--minor)).
+The RLlib implementation was the largest vestige; it was deleted with issue #553, once the JAX tests
+compared against its frozen outputs instead of the package ([MOVED.md](history/rllib/MOVED.md)).
+What is left of it is the RLlib stack in `requirements*.txt` (§5.3). The fixture generators under
+`test/golden/` that ran it are kept, as the record of how each fixture was made.
 
 ---
 
@@ -190,7 +185,7 @@ deleted ([S4-1 to S4-4 and S4-18](29_fixed_issues.md#s4--minor)).
 | **No serving path** | `train.evaluate` plays a checkpoint's modules from Python; there is no export to a serving format and no service around it |
 | **No experiment tracking** | No MLflow or W&B; results are `progress.jsonl` and the console |
 | **No sweep tooling** | A sweep is a shell loop over `train.cli` with different flags or config files |
-| **No container for the JAX package** | The Docker image in `deprecated/docker/ml/` is the RLlib implementation's |
+| **No container for the JAX package** | The only training image was the RLlib implementation's, deleted with it (`deprecated/docker/ml/`, tag `rllib-final`) |
 
 ### 5.9.1 Checkpoint/restore: what actually happens
 
@@ -201,7 +196,7 @@ rebuilds the run from the current config, refuses a checkpoint whose layout, age
 shape differ, loads the arrays, and repairs the league's bookkeeping against the champions it finds,
 logging each repair. Environment states are not saved, so a restored run starts new episodes. The
 reference package's restore, and the league-state defect it once had, is
-[deprecated/docs/14](../deprecated/docs/14_perspective_ai_engineer.md) §5.9.1.
+`deprecated/docs/14_perspective_ai_engineer.md` (tag `rllib-final`) §5.9.1.
 
 ---
 
@@ -218,14 +213,17 @@ Low risk overall (a self-contained simulator):
 
 ## 5.11 Prioritised engineering agenda
 
-Every reference feature now has a JAX counterpart: gym-CDA no longer imports the deprecated package
-at run time ([17 §222](17_changelog.md)), the `levels` observation mode is ported
-([17 §223](17_changelog.md)), and the wheel requires only numpy, jax and optax, with Ray, torch and
-gymnasium behind the `rllib` extra ([17 §225](17_changelog.md)). The reference package's removal now
-waits only on the parity tests that use it.
+The RLlib implementation is gone (issue #553, [17 §230](17_changelog.md)), after gym-CDA stopped
+importing it ([17 §222](17_changelog.md)), ported its last feature ([17 §223](17_changelog.md)),
+needed only numpy, jax and optax to install ([17 §225](17_changelog.md)) and compared against its
+frozen outputs ([17 §226 to §228](17_changelog.md)).
 
-1. **A container for GPU runs**, replacing the RLlib image.
-2. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
+1. **Drop the RLlib stack from the requirements**: Ray, torch and gymnasium from `requirements.txt`
+   and the lock, and the torch install from the workflows and `tools/`.
+2. **Type-check the rest of `envs/`**: 55 mypy findings in the exchange step, the layout and the
+   research overlays.
+3. **A container for GPU runs**, replacing the RLlib image.
+4. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
 
 The agenda this document first set for the RLlib code is in
 [29](29_fixed_issues.md#14-511--the-engineering-agenda-as-first-set) and

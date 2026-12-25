@@ -78,11 +78,6 @@ class TestTorchComesFromTheLockFile:
         assert "torch==9.9.9" in _load("dev_env").torch_install(Path("py"), "cpu", None, lock)
         assert _load("local_ci").torch_requirement(ROOT) == f"torch=={_lock_torch()}"
 
-    def test_the_docker_image_pins_the_same_torch(self):
-        assert f"torch=={_lock_torch()}" in _text(
-            ROOT / "deprecated" / "docker" / "ml" / "dockerfile_ray_torch"
-        )
-
 
 # pyflakes was pinned only by the removed packages' workflows; ruff's F rules replace it here.
 @pytest.mark.parametrize("tool", ["ruff"])

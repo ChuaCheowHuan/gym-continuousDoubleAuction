@@ -4,7 +4,7 @@
 > ([`action_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/action_helper.py); register entry
 > 29). Both book modes are there, the `levels` paths of §2.2 and §2.3 included (issue #535). The RLlib
 > version of this page is
-> [deprecated/docs/06_action_space.md](../deprecated/docs/06_action_space.md).
+> `deprecated/docs/06_action_space.md` (tag `rllib-final`).
 
 The current `Dict` action space, its deterministic price anchoring, and the legacy `Tuple` design
 it replaced. The defects of the action path that have been fixed are in

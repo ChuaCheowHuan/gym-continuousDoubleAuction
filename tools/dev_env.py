@@ -47,7 +47,7 @@ IMPORT_CHECK = """
 import importlib, os, sys
 root = os.path.realpath(sys.argv[1])
 bad = []
-for m in ["gym_continuousDoubleAuction"]:
+for m in ["gym_continuousDoubleAuction_jax"]:
     f = os.path.realpath(importlib.import_module(m).__file__)
     print(f"  {m:28s} {os.path.relpath(f, root) if f.startswith(root) else f}")
     if not f.startswith(root):

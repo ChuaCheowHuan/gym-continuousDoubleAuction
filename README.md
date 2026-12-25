@@ -12,9 +12,9 @@ The exchange, the ledger and the league are pure functions over array state, so 
 step and `vmap` runs thousands of markets side by side on one device. Training is league self-play
 with PPO, written in JAX as well.
 
-> **The RLlib implementation is deprecated.** The original Gymnasium / Ray RLlib version is in
-> [`deprecated/`](deprecated/MOVED.md), kept because the JAX tests compare against it step by
-> step. [MOVED.md](deprecated/MOVED.md) lists what moved.
+> **The RLlib implementation was retired.** The original Gymnasium / Ray RLlib version was deprecated and then
+> deleted (issue #553); it is in git history at the tag `rllib-final`. The JAX tests compare against its outputs,
+> frozen as fixtures. [MOVED.md](docs/history/rllib/MOVED.md) lists what moved.
 
 > **Research only.** This repository is not meant for real trading in any form. See the
 > [disclaimer](#disclaimer).
@@ -79,7 +79,7 @@ has no CUDA build for native Windows ([requirements](docs/00_getting_started.md)
 environment:
 
 ```bash
-pip install -r requirements.txt && pip install -e ".[dev,plot]"   # config loader + the reference implementation
+pip install -r requirements.txt && pip install -e ".[dev,plot]"   # the development install
 pip install "jax==0.12.1" "optax==0.2.9"                          # CPU JAX; the CUDA wheel on a GPU box
 
 python gym_continuousDoubleAuction_jax/CDA_rand.py --agents 4 --steps 200 --envs 64   # the exchange, random agents
@@ -87,15 +87,13 @@ python -m gym_continuousDoubleAuction_jax.train.cli --iters 16 --num-envs 256   
 python -m pytest gym_continuousDoubleAuction_jax/test -q                              # the JAX suite (about an hour on CPU)
 ```
 
-The first line installs the deprecated RLlib package too. The JAX package still reads its config
-loader, and the JAX tests compare against it.
 [Getting started](docs/00_getting_started.md) has the details and what to do after the first run.
 
 ## Documentation
 
 All documentation is in [`docs/`](docs/map.md). Its index maps every document and gives
-reading paths for common goals. The RLlib implementation's documents are in
-[`deprecated/docs/`](deprecated/docs/README.md).
+reading paths for common goals. The RLlib implementation's documents were in `deprecated/docs/`,
+and are at the tag `rllib-final`.
 
 | Start with | For |
 |---|---|

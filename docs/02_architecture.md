@@ -5,7 +5,7 @@ actions to the next observation, how a batch of markets runs, and how a training
 Paths are inside [`gym_continuousDoubleAuction_jax/`](../gym_continuousDoubleAuction_jax/README.md).
 
 The RLlib implementation's architecture (its mixin chain, the RLlib env runners, callbacks and
-connectors) is in [deprecated/docs/02_architecture.md](../deprecated/docs/02_architecture.md). Each
+connectors) is in `deprecated/docs/02_architecture.md` (tag `rllib-final`). Each
 place where the two differ is an entry of the
 [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md).
 
