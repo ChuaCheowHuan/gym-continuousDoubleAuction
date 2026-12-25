@@ -1,6 +1,9 @@
 **/*.egg-info
 **/__pycache__
 .pytest_cache
+# pytest's tmp_path root, pytest-of-<user>: on this machine's sandbox it lands in the working
+# directory, so a run from a test folder leaves one there (it once reached a branch, #560)
+pytest-of-*/
 **/*.pyc
 .ipynb_checkpoints
 .cache
