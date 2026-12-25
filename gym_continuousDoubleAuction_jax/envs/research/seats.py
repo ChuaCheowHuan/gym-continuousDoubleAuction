@@ -13,7 +13,7 @@ found it.
 `float32` and `int32` draws, as the research market's. Register entry 63.
 """
 
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 
 import jax
 import jax.numpy as jnp
@@ -36,7 +36,7 @@ WHOLE = ("random_seats", "random_seats_min", "learning_min", "random_max_size", 
 class SeatsConfig(NamedTuple):
     random_seats: int
     random_seats_min: int
-    learning_min: object  # None: every agent takes part
+    learning_min: Optional[int]  # None: every agent takes part
     random_order_prob_max: float
     random_max_size: int
     random_max_offset: int

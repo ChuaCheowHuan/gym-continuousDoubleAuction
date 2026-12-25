@@ -18,7 +18,7 @@ RLlib's agent-ID dictionaries become arrays over agents: row `i` is `agent_i`, a
 whether that agent is still in the episode (gym-CDA stops emitting a terminated agent).
 """
 
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 
 import jax
 import jax.numpy as jnp
@@ -44,7 +44,9 @@ class AutoOut(NamedTuple):
     all_truncated: jax.Array  # bool
     info: object  # `info_helper.Info`, rows over all traders
     fundamental: jax.Array  # float64: the hidden fundamental (0 with no background traders)
-    nav_residual: jax.Array = None  # int64: sum(NAV) + fees - starting cash over every trader (money units) of the step's own state; 0 when money is conserved
+    nav_residual: Optional[jax.Array] = (
+        None  # int64: sum(NAV) + fees - starting cash over every trader (money units) of the step's own state; 0 when money is conserved
+    )
 
 
 def nav_residual(accs):
@@ -76,7 +78,7 @@ class continuousDoubleAuctionEnv:
 
     # --- the spaces -------------------------------------------------------------------------
 
-    def sample_action(self, key) -> xh.Action:
+    def sample_action(self, key) -> xh.AnyAction:
         """One action per agent, uniform over every head of the action space: the category, the
         price level, the price offset and the order slot over their ranges, the size over
         `[size_low, size_high]` (with the three-head action overlay: the target and the two offsets)."""
@@ -92,7 +94,7 @@ class continuousDoubleAuctionEnv:
             order_slot=jax.random.randint(k[4], (n,), 0, a.max_own_orders + 1),
         )
 
-    def noop_action(self) -> xh.Action:
+    def noop_action(self) -> xh.AnyAction:
         """Every agent passes (with the three-head action overlay: heads for a flat position and no quotes)."""
         n = self.cfg.n_agents
         if self.cfg.research.action is not None:

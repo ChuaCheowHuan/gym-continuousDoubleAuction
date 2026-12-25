@@ -15,7 +15,7 @@ both from a key. gym-CDA's own numpy streams cannot be reproduced (register entr
 give both sides the same order and draws.
 """
 
-from typing import NamedTuple
+from typing import Any, NamedTuple, Optional, Union
 
 import jax
 import jax.numpy as jnp
@@ -315,10 +315,8 @@ class EnvState(NamedTuple):
     drawdown: jax.Array  # int64 [n_traders]: the drawdown level the next reward measures from
     step_nav: jax.Array  # int64 [n_agents]: `step_valuation: "liquidation"`'s previous value
     has_step_nav: jax.Array  # bool [n_agents]
-    res: object = None  # `research.overlay.ResState`, or None with no research overlay
-    market: object = (
-        None  # `Market` drawn from `market_variety`, or None with no variety (issue #538)
-    )
+    res: Optional[ro.ResState] = None  # None with no research overlay
+    market: Optional[Market] = None  # drawn from `market_variety`; None with no variety (#538)
 
 
 class StepOut(NamedTuple):
@@ -458,6 +456,7 @@ def reset_from(
             res = res_edit(res)
         state = state._replace(res=res)
         if cfg.research.fees_ranged():  # this episode's fee rates and tiers, from the draw
+            assert res.ep is not None  # ranged fees, so reset drew this episode's settings
             maker, taker = episode.rate_units(
                 cfg.research.base_settings(), res.ep, _market(cfg), money.RATE_DECIMALS
             )
@@ -470,10 +469,11 @@ def reset_from(
         if (
             cfg.research.seats is not None
         ):  # a seat that sits out is out of the episode from the start
+            assert res.active is not None  # drawn at reset whenever seats are on
             out = ~res.active[: cfg.n_agents]
             state = state._replace(done=state.done.at[: cfg.n_agents].set(out))
         reference = sh.reference_price(cfg.state, obs.raw, last_price)
-        extra = ro.observation_block(cfg.research, state.res, reference, 0, horizon, _market(cfg))
+        extra = ro.observation_block(cfg.research, res, reference, 0, horizon, _market(cfg))
     public = sh.stack(cfg.state, obs.frames, obs.prev_mid)
     if (
         cfg.state.trade_history
@@ -498,7 +498,7 @@ def reset(cfg: ExchgConfig, key, frames=None, res_edit=None, res_key=None):
     from it as gym-CDA draws them from its generator."""
     k1, k2, k3 = jax.random.split(key, 3)
     price = jax.random.randint(k1, (), cfg.initial_price_min, cfg.initial_price_max + 1)
-    horizon = cfg.max_step
+    horizon: Union[int, jax.Array] = cfg.max_step
     if cfg.episode_length_mode == "random":
         horizon = jax.random.randint(k2, (), cfg.max_step_min, cfg.max_step_max + 1)
     u_row = jax.random.uniform(k3, (), _F)
@@ -523,6 +523,24 @@ class Action(NamedTuple):
     order_slot: jax.Array
 
 
+#: What `step` takes: gym-CDA's five heads, or the research overlay's three-head action when it is on.
+AnyAction = Union[Action, ra.Action]
+
+
+def _res(state: EnvState) -> ro.ResState:
+    """The research overlay's state, which every step and reset with the overlay on carries."""
+    assert state.res is not None, "the research overlay is on but the state carries none"
+    return state.res
+
+
+def _active(res: ro.ResState) -> jax.Array:
+    """Who takes part this episode, which the overlay draws at reset whenever seats are on."""
+    assert res.active is not None, (
+        "research seats are on but the state has no draw of who takes part"
+    )
+    return res.active
+
+
 def _clear_rows(accs, liq, i):
     """Zero the per-step counters of trader `i` (gym-CDA's `clear_step_counters`)."""
     fields = (
@@ -541,7 +559,7 @@ def _clear_rows(accs, liq, i):
 
 
 def step_core(
-    cfg: ExchgConfig, state: EnvState, action: Action, order, draws, frames=None, key=None,
+    cfg: ExchgConfig, state: EnvState, action: AnyAction, order, draws, frames=None, key=None,
     res_key=None,
 ):  # fmt: skip
     """One step. `order` is the arrival order of the step's orders as indices into the slots
@@ -560,13 +578,15 @@ def step_core(
     if (
         cfg.research.action is not None
     ):  # the three-head action: the turn is built in `place`, below
-        ract = ro.effective(cfg.research, state.res.ep).action  # this episode's settings
+        ract = ro.effective(cfg.research, _res(state).ep).action  # this episode's settings
+        assert ract is not None and isinstance(action, ra.Action)
         rdec = ra.decode(ract, action, accs.net_position[:n_a])
-        ref_ticks = ra.reference_ticks(book, state.res.last)
+        ref_ticks = ra.reference_ticks(book, _res(state).last)
         zeros = jnp.zeros(n_a, _I)
         dec = ah.Decoded(~state.done[:n_a], zeros, zeros, zeros, zeros, zeros)
         pass_agents = ~rdec.acts
     else:
+        assert isinstance(action, Action)
         dec = ah.decode(
             cfg.action, action.category, action.size, action.price, action.price_offset,
             action.order_slot, ref_ticks, sh.level_ticks(cfg.state, raw),
@@ -579,7 +599,7 @@ def step_core(
     # 2. the background traders: the fundamental moves, the makers requote, the takers decide
     exo_state = state.exo
     nr = cfg.n_random  # research random seats: slots after the agents, each its own turn
-    active_random = state.res.active[n_a:] if nr else jnp.zeros(0, bool)
+    active_random = _active(_res(state))[n_a:] if nr else jnp.zeros(0, bool)
     valid = jnp.concatenate([dec.acting, active_random, jnp.zeros(cfg.n_takers, bool)])
     trader = jnp.concatenate(
         [
@@ -655,13 +675,14 @@ def step_core(
         return jax.lax.cond(go, body, lambda c: c, carry)
 
     batch = ob.empty_batch(max(cfg.n_slots, 1))
-    rlast0 = (
+    # the loop's research carry: the last price, and the episode's record with instruments on
+    rlast0: Any = (
         state.res.last
         if state.res is not None and state.res.last is not None
         else jnp.zeros((), _I)
     )
     if cfg.research.instruments:  # the research last price travels with the episode's record
-        rlast0 = (rlast0, state.res.rec)
+        rlast0 = (rlast0, _res(state).rec)
     book, accs, tape, (batch, rlast) = jax.lax.fori_loop(
         0, cfg.n_slots, place, (book, accs, tape, (batch, rlast0))
     )
@@ -682,8 +703,8 @@ def step_core(
 
     # 4. mark, liquidate, record the peak
     accs, last_price = _mark_to_mkt(cfg, book, accs, tape, state.last_price)
-    res = lh.liquidate(cfg.liquidation, book, accs, liq, ~state.done, tape)
-    book, accs, liq, tape = res.book, res.accs, res.liq, res.last_price2
+    closed = lh.liquidate(cfg.liquidation, book, accs, liq, ~state.done, tape)
+    book, accs, liq, tape = closed.book, closed.accs, closed.liq, closed.last_price2
     # each close-out re-marked every account, which moves the last price to the tape's last print
     last_price = jnp.where(tp.last(tape) > 0, tp.last(tape).astype(_F) / 2 * tick, last_price)
     accs = ja.update_peak(accs)
@@ -697,16 +718,18 @@ def step_core(
     if cfg.research.enabled:
         if res_key is None:
             raise ValueError("a research overlay needs res_key (the step key's research split)")
-        res = ro.advance(cfg.research, state.res, res_key)
+        res = ro.advance(cfg.research, _res(state), res_key)
         if res.last is not None:
             res = res._replace(last=rlast)
         if rec is not None:  # the step's closing counters, with the hidden value after the step
             S = n_a + nr
+            prev = _res(state).rec
+            assert prev is not None  # instruments are on, so the episode's record is kept
             on = res.active if res.active is not None else jnp.ones(S, bool)
             rec = rc.end_of_step(
-                rec, state.res.rec.trades, on, state.accs.net_position[:S], accs.net_position[:S],
+                rec, prev.trades, on, state.accs.net_position[:S], accs.net_position[:S],
                 ra.reference_ticks(book, rlast), rc.touch_imbalance(book), res.value.value,
-                state.res.traits, state.t_step, cfg.tick,
+                _res(state).traits, state.t_step, cfg.tick,
             )  # fmt: skip
             res = res._replace(rec=rec)
         reference = sh.reference_price(cfg.state, obs_state.raw, last_price)
@@ -727,12 +750,14 @@ def step_core(
     nav_over = ag.nav
     has_over = jnp.zeros(n_a, bool)
     if cfg.terminal_valuation == "liquidation":
+        assert book_navs is not None
         nav_over, has_over = jnp.where(last_step, book_navs, nav_over), has_over | last_step
     if cfg.terminal_valuation == "settlement":
         settled = tv.settlement_nav(ag, ex.value(exo_state) / tick)
         nav_over, has_over = jnp.where(last_step, settled, nav_over), has_over | last_step
     prev_nav = ag.prev_nav
     if step_at_book:
+        assert book_navs is not None
         step_over = jnp.where(~last_step, book_navs, nav_over)
         nav_over = jnp.where(has_over, nav_over, step_over)
         has_over = has_over | ~last_step
@@ -741,8 +766,13 @@ def step_core(
     if (
         cfg.research.reward is not None
     ):  # the research market's profit: reward_scale x the change in NAV at the value
+        assert res is not None
         nav_value = tv.settlement_nav(ag, res.value.value.astype(_F) / tick)
-        rew = rew._replace(reward=rw.profit(cfg.research.reward, nav_value, state.res.nav))
+        nav_before = _res(state).nav
+        assert (
+            nav_before is not None
+        )  # reward is on, so the state keeps each agent's NAV at the value
+        rew = rew._replace(reward=rw.profit(cfg.research.reward, nav_value, nav_before))
         res = res._replace(nav=nav_value)
     need = ro.reward_terms(cfg.research, res, ag.net_position, t_step + 1)
     if need is not None:  # the research market's order: (x - risk term) - deadline term
@@ -813,6 +843,7 @@ def step_core(
     if cfg.exogenous.enabled:
         fundamental = ex.value(exo_state)
     elif cfg.research.enabled:
+        assert res is not None
         fundamental = res.value.value.astype(_F)
     out = StepOut(
         obs_out, rew.reward, live0, all_done.terminated, all_done.all_terminated, all_done.all_truncated,
@@ -928,7 +959,7 @@ def reference_ticks2(ref_ticks):
     return jnp.asarray(ref_ticks, _I) * 2
 
 
-def step(cfg: ExchgConfig, state: EnvState, action: Action, key, frames=None):
+def step(cfg: ExchgConfig, state: EnvState, action: AnyAction, key, frames=None):
     """One step with its random numbers drawn from `key`: the arrival order of the orders and the
     background traders' draws."""
     k_order, k_draw = jax.random.split(key)
