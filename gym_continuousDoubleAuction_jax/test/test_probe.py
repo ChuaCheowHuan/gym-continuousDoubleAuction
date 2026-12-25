@@ -1,9 +1,12 @@
 """The JAX probe harness against gym-CDA's (Phase 6b).
 
-`targets`, `probe`, `rank` and `report` are gym-CDA's code with their imports changed, so the same arrays go
-through both and every result must be equal. The pieces that are this package's own (the layout, the
-rollout corpus, the latents, the checkpoint restore, the command line) are checked against what they must
-equal: gym-CDA's layout and Parquet reader, an independent forward pass, the checkpoint's own arrays.
+`targets`, `probe`, `rank` and `report` are gym-CDA's code with their imports changed, so the same arrays
+went through gym-CDA's (a small corpus of gym-CDA's own observations, stored in `golden/probe_cases.json`
+with what gym-CDA answered; `golden/generate_train.py`) and go through this package's here, and every result must be equal.
+The pieces that are this package's own (the layout, the rollout corpus, the latents, the checkpoint
+restore, the command line) are checked against what they must equal: gym-CDA's layout, an independent
+forward pass, the checkpoint's own arrays. The test that the Parquet reader gave gym-CDA's corpus from a
+JAX record went with the reference (issue #548); the reader's own behaviour is still checked.
 """
 
 import dataclasses
@@ -15,12 +18,7 @@ import pytest
 
 import jax
 
-from gym_continuousDoubleAuction.train.model.encoders import obs_layout as gym_layout
-from gym_continuousDoubleAuction.train.probe import corpus as gym_corpus
-from gym_continuousDoubleAuction.train.probe import probe as gym_probe
-from gym_continuousDoubleAuction.train.probe import rank as gym_rank
-from gym_continuousDoubleAuction.train.probe import report as gym_report
-from gym_continuousDoubleAuction.train.probe import targets as gym_targets
+from frozen import digest, load, unpack
 from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
     continuousDoubleAuctionEnv,
 )
@@ -34,27 +32,26 @@ from gym_continuousDoubleAuction_jax.train.probe import features, rank, report, 
 from gym_continuousDoubleAuction_jax.train.probe import probe as jprobe
 
 
-def _layout_pair(n_hist, tape_dim=0):
-    import gymnasium as gym
+CASES = "probe_cases.json"
+LAYOUTS = [(n_hist, tape_dim) for n_hist in (1, 2, 4, 11) for tape_dim in (0, 9, 24)]
+#: the stored corpus gym-CDA's probe code ran on: agent 0's rows of 2 gym-CDA episodes of 30 steps
+CORPUS = dict(num_episodes=2, max_step=30, num_agents=4, seed=3)
+HORIZONS = (2, 5)
 
-    from gym_continuousDoubleAuction.config_loader import group
+
+def layout_width(n_hist, tape_dim):
+    from gym_continuousDoubleAuction_jax.config_loader import group
 
     private = group("tunable_constants.json", "observation_layout")["private_dim"]
-    width = n_hist * (2 * 21 + 6) + tape_dim + private
-    theirs = gym_layout.ObsLayout.from_obs_space(
-        gym.spaces.Box(-np.inf, np.inf, shape=(width,), dtype=np.float32),
-        book_mode="grid",
-        tape_dim=tape_dim,
-    )
-    return width, theirs, obs_layout.ObsLayout.from_width(width, "grid", tape_dim)
+    return n_hist * (2 * 21 + 6) + tape_dim + private
 
 
 def test_the_layout_equals_gym_cdas_for_every_history_and_trade_block():
-    for n_hist in (1, 2, 4, 11):
-        for tape_dim in (0, 9, 24):
-            width, theirs, mine = _layout_pair(n_hist, tape_dim)
-            assert dataclasses.asdict(mine) == dataclasses.asdict(theirs), (n_hist, tape_dim)
-            assert mine.flat_dim == width
+    for (n_hist, tape_dim), theirs in zip(LAYOUTS, load(CASES)["layouts"], strict=True):
+        width = layout_width(n_hist, tape_dim)
+        mine = obs_layout.ObsLayout.from_width(width, "grid", tape_dim)
+        assert dataclasses.asdict(mine) == theirs, (n_hist, tape_dim)
+        assert mine.flat_dim == width
     env = continuousDoubleAuctionEnv({"num_of_agents": 3, "max_step": 5})
     from_env = obs_layout.ObsLayout.from_state_config(env.cfg.state)
     assert from_env.flat_dim == env.obs_dim and from_env == obs_layout.ObsLayout.from_width(
@@ -73,42 +70,46 @@ def stream():
     return c
 
 
-def _their_corpus(c):
-    _, theirs, _ = _layout_pair(c.layout.n_hist, c.layout.tape_dim)
-    return gym_corpus.ProbeCorpus(obs=c.obs, episode_index=c.episode_index, layout=theirs)
+def stored_corpus():
+    """The corpus gym-CDA's probe code ran on, as the generator stored it."""
+    stored = load(CASES)["corpus"]
+    obs = unpack(stored["obs"])
+    layout = obs_layout.ObsLayout.from_width(obs.shape[1])
+    return jcorpus.ProbeCorpus(
+        obs=obs, episode_index=unpack(stored["episode_index"]), layout=layout
+    )
 
 
-def test_targets_scores_ranks_and_the_report_equal_gym_cdas_on_the_same_arrays(stream):
-    c, g = stream, _their_corpus(stream)
-    assert [t.name for t in targets.resolve(targets.selectable_targets())] == [
-        t.name for t in gym_targets.resolve(gym_targets.selectable_targets())
-    ]
-    names = targets.selectable_targets()
-    for name in names:
-        for horizon in (2, 5):
-            mine = targets.build(
-                targets.resolve([name])[0], c.snapshots, c.layout, c.episode_index, horizon
-            )
-            want = gym_targets.build(
-                gym_targets.resolve([name])[0], g.snapshots, g.layout, g.episode_index, horizon
-            )
-            np.testing.assert_array_equal(mine[0], want[0])
-            np.testing.assert_array_equal(mine[1], want[1])
+def probe_inputs(c):
+    """The regression and the feature sets of the comparison, drawn as the test draws them."""
     rng = np.random.default_rng(0)
     x = rng.normal(size=(300, 12))
     y = x[:, 0] * 2 + rng.normal(size=300)
     groups = np.repeat(np.arange(6), 50)
+    sets = {"raw": c.obs.astype(np.float64), "rand": rng.normal(size=(len(c), 20))}
+    return x, y, groups, sets
+
+
+def test_targets_scores_ranks_and_the_report_equal_gym_cdas_on_the_same_arrays(stream):
+    stored = load(CASES)
+    c = stored_corpus()
+    names = targets.selectable_targets()
+    assert [t.name for t in targets.resolve(names)] == stored["target_names"]
+    for name in names:
+        for horizon in HORIZONS:
+            mine = targets.build(
+                targets.resolve([name])[0], c.snapshots, c.layout, c.episode_index, horizon
+            )
+            want = stored["targets"][f"{name}/{horizon}"]
+            np.testing.assert_array_equal(mine[0], unpack(want[0]))
+            np.testing.assert_array_equal(mine[1], unpack(want[1]))
+    x, y, groups, sets = probe_inputs(c)
     for kind, v in (("regression", y), ("binary", (y > 0).astype(float))):
         a = jprobe.fit_and_score(x, v, kind, groups=groups)
-        b = gym_probe.fit_and_score(x, v, kind, groups=groups)
-        assert a is not None and dataclasses.asdict(a) == dataclasses.asdict(b)
-    sets = {"raw": c.obs.astype(np.float64), "rand": rng.normal(size=(len(c), 20))}
-    assert rank.render(rank.rank_table(sets), list(sets)) == gym_rank.render(
-        gym_rank.rank_table(sets), list(sets)
-    )
-    rows = report.run(c, sets, names, [2, 5])
-    want = gym_report.run(g, sets, names, [2, 5])
-    assert report.render(rows, list(sets)) == gym_report.render(want, list(sets))
+        assert a is not None and dataclasses.asdict(a) == stored["scores"][kind]
+    assert digest(rank.render(rank.rank_table(sets), list(sets))) == stored["rank"]
+    rows = report.run(c, sets, names, list(HORIZONS))
+    assert digest(report.render(rows, list(sets))) == stored["report"]
     assert len(rows) > 6
     # a per-agent corpus is refused, as in gym-CDA (#188)
     many = dataclasses.replace(c, per_agent=True)
@@ -153,7 +154,7 @@ def test_a_rollout_corpus_is_one_row_per_step_reproducible_and_from_the_exchange
     assert len(short) <= 2 * 301
 
 
-def test_the_parquet_reader_gives_gym_cdas_corpus_from_a_jax_record(tmp_path):
+def test_the_parquet_reader_reads_a_jax_record_into_a_corpus(tmp_path):
     pytest.importorskip("pyarrow")
     from gym_continuousDoubleAuction_jax.train import episode_record as er
     from gym_continuousDoubleAuction_jax.train import evaluate, trainer
@@ -184,11 +185,8 @@ def test_the_parquet_reader_gives_gym_cdas_corpus_from_a_jax_record(tmp_path):
         )
     rec.close()
     mine = jcorpus.from_parquet(str(tmp_path))
-    theirs = gym_corpus.from_parquet(str(tmp_path), book_mode="grid")
     assert mine.num_episodes == 3 and len(mine) == 3 * 8
-    np.testing.assert_array_equal(mine.obs, theirs.obs)
-    np.testing.assert_array_equal(mine.episode_index, theirs.episode_index)
-    assert dataclasses.asdict(mine.layout) == dataclasses.asdict(theirs.layout)
+    assert (np.diff(mine.episode_index) >= 0).all() and mine.layout.flat_dim == mine.obs.shape[1]
     assert len(jcorpus.from_parquet(str(tmp_path), per_agent=True)) == 3 * 8 * 4
     assert len(jcorpus.from_parquet(str(tmp_path), max_rows=5)) == 5
     with pytest.raises(FileNotFoundError):

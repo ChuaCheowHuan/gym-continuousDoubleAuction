@@ -75,3 +75,53 @@ def unpack(text):
     dtype, shape, data = text.split(":")
     dims = tuple(int(n) for n in shape.split("x")) if shape else ()
     return np.frombuffer(zlib.decompress(base64.b64decode(data)), dtype=dtype).reshape(dims)
+
+
+#: arrays up to this many numbers are stored whole; a larger one as its sketch
+SKETCH_ABOVE = 2048
+SKETCH_DIRECTIONS = 16
+
+
+def sketch(array):
+    """A large float array, in a few numbers: its norm and its projections on fixed random unit
+    directions (numpy's PCG64 seeded by the array's size, the same on every platform). Two arrays
+    within `atol + rtol * |x|` of each other elementwise have sketches within
+    `sketch_tolerance(rtol, atol, size, norm)`."""
+    x = np.asarray(array, np.float64).ravel()
+    directions = np.random.default_rng(x.size).standard_normal((SKETCH_DIRECTIONS, x.size))
+    directions /= np.linalg.norm(directions, axis=1, keepdims=True)
+    return [float(np.linalg.norm(x)), *(float(v) for v in directions @ x)]
+
+
+def sketch_tolerance(rtol, atol, size, norm):
+    """How far apart two sketches may be when the arrays are within `atol + rtol * |x|`: the
+    difference's norm is at most `rtol * norm + atol * sqrt(size)`, and so is every projection."""
+    return rtol * norm + atol * float(np.sqrt(size))
+
+
+def freeze_tree(leaves):
+    """A list of arrays as stored: whole (`pack`) up to `SKETCH_ABOVE` numbers, else a sketch."""
+    out = []
+    for leaf in leaves:
+        a = np.asarray(leaf)
+        out.append(
+            {"whole": pack(a)}
+            if a.size <= SKETCH_ABOVE
+            else {"sketch": sketch(a), "size": int(a.size)}
+        )
+    return out
+
+
+def assert_tree_close(leaves, stored, rtol, atol, where=""):
+    """Each array within `atol + rtol * |want|` of the stored one, whole or by its sketch."""
+    assert len(leaves) == len(stored), where
+    for k, (leaf, want) in enumerate(zip(leaves, stored)):
+        a = np.asarray(leaf)
+        if "whole" in want:
+            np.testing.assert_allclose(
+                a, unpack(want["whole"]), rtol=rtol, atol=atol, err_msg=f"{where} {k}"
+            )
+        else:
+            got, ref = np.asarray(sketch(a)), np.asarray(want["sketch"])
+            tol = sketch_tolerance(rtol, atol, want["size"], ref[0])
+            assert np.abs(got - ref).max() <= tol, (where, k, np.abs(got - ref).max(), tol)

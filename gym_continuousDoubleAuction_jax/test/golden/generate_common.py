@@ -90,8 +90,13 @@ def packed_state(lob, traders=None):
     return out
 
 
+def quiet():
+    """Silence the reference's log; importing its train package configures logging again."""
+    logging.getLogger("gym_continuousDoubleAuction").setLevel(logging.CRITICAL)
+
+
 def write(here, fixtures):
-    logging.getLogger("gym_continuousDoubleAuction").setLevel(logging.CRITICAL)  # set on import
+    quiet()
     for name, (build, render) in fixtures.items():
         (here / name).write_text(render(build()), encoding="utf-8", newline="\n")
         print("wrote", here / name)

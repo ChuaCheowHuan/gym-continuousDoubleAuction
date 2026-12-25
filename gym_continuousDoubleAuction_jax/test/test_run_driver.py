@@ -3,7 +3,7 @@ its league, checkpoints and restore, evaluation, and the command line.
 
 The statistics are checked against an independent replay of a real trajectory in plain numpy; the pieces
 with a gym-CDA counterpart (`_json_safe`, the iteration line, the evaluation summary and table) against
-gym-CDA's own functions; the NAV audit against money that really is, and is not, conserved.
+what gym-CDA's own functions answered (`golden/run_cases.json`, written by `golden/generate_train.py`); the NAV audit against money that really is, and is not, conserved.
 """
 
 import functools
@@ -18,8 +18,7 @@ import pytest
 import jax
 import jax.numpy as jnp
 
-from gym_continuousDoubleAuction.train import evaluate as gym_eval
-from gym_continuousDoubleAuction.train import progress as gym_progress
+from frozen import digest, load
 from gym_continuousDoubleAuction_jax.envs import continuousDoubleAuction_env as ce
 from gym_continuousDoubleAuction_jax.envs.account import money
 from gym_continuousDoubleAuction_jax.train import cli, evaluate, ppo, progress, rollout, trainer
@@ -28,7 +27,6 @@ from gym_continuousDoubleAuction_jax.train.callbk import activity, capacity, nav
 from gym_continuousDoubleAuction_jax.train.callbk import league as jl
 from gym_continuousDoubleAuction_jax.train.model import model_handler as mh
 
-logging.getLogger("gym_continuousDoubleAuction").setLevel(logging.CRITICAL)
 logging.getLogger("gym_continuousDoubleAuction_jax").setLevel(logging.CRITICAL)
 
 ENV = {"num_of_agents": 4, "init_cash": 20000, "max_step": 10}
@@ -225,16 +223,30 @@ def test_a_broken_ledger_is_counted_and_a_strict_run_stops(played):
     assert "strict_nav_check is off" in message and "iteration 4" in message
 
 
-def test_json_safe_and_the_iteration_line_equal_gym_cdas(tmp_path, caplog):
-    values = [
+CASES = "run_cases.json"
+
+
+def json_values():
+    """The values of the `_json_safe` test; a type and a slice are converted but not compared."""
+    return [
         1, True, None, "x", 1.5, float("nan"), float("inf"), np.float32(2.5), np.int64(3),
         np.arange(3), np.array([[1.0, np.nan]]), jnp.asarray(2.0), jnp.arange(2), (1, [2, {"a": np.float64(1)}]),
         {1: np.bool_(True)}, {3, 4}, object, slice(1),
     ]  # fmt: skip
-    for v in values:
-        want, got = gym_progress._json_safe(v), progress.json_safe(v)
+
+
+#: the iteration line's inputs: iteration 3 of 9, 4,096 steps, the returns and one explained variance
+ITERATION_RETURNS = {"policy_0": 12.34, "policy_1": float("nan"), "policy_2": None}
+ITERATION_VF = {"policy_0": 3.8e-05}
+
+
+def test_json_safe_and_the_iteration_line_equal_gym_cdas(tmp_path):
+    stored = load(CASES)
+    wants = iter(stored["json_safe"])
+    for v in json_values():
+        got = progress.json_safe(v)
         if not isinstance(v, (type, slice)):
-            assert json.dumps(got) == json.dumps(want), v
+            assert json.dumps(got) == next(wants), v
     path = str(tmp_path / "a" / "progress.jsonl")
     assert progress.append_progress({"i": 1, "x": np.float32(1.5), "n": float("nan")}, path)
     assert progress.append_progress({"i": 2}, path)
@@ -247,32 +259,12 @@ def test_json_safe_and_the_iteration_line_equal_gym_cdas(tmp_path, caplog):
         progress.append_progress({"i": 1}, str(blocker / "sub" / "p.jsonl")) is False
     )  # a warning, not a raise
 
-    from types import SimpleNamespace
-
-    from ray.rllib.utils.metrics import ENV_RUNNER_RESULTS, LEARNER_RESULTS
-
-    result = {
-        ENV_RUNNER_RESULTS: {
-            "module_episode_returns_mean": {
-                "policy_0": 12.34,
-                "policy_1": float("nan"),
-                "policy_2": None,
-            },
-            "num_env_steps_sampled": 4096,
-        },
-        LEARNER_RESULTS: {"policy_0": {gym_progress.VF_EXPLAINED_VAR_KEY: 3.8e-05}},
-    }
-    cfg = SimpleNamespace(num_trained_agents=2, num_env_runners=0)
-    with caplog.at_level(logging.INFO, logger="gym_continuousDoubleAuction.train.train"):
-        gym_progress._log_iteration(3, 9, result, cfg)
-    want = [r.getMessage() for r in caplog.records if r.getMessage().startswith("iter 3/9")][0]
-    got = progress.format_iteration(
-        3, 9, 4096, result[ENV_RUNNER_RESULTS]["module_episode_returns_mean"], {"policy_0": 3.8e-05}
-    )
-    assert got == want
+    got = progress.format_iteration(3, 9, 4096, ITERATION_RETURNS, ITERATION_VF)
+    assert got == stored["iteration_line"]
 
 
-def test_the_evaluation_summary_and_table_equal_gym_cdas():
+def evaluation_episodes():
+    """The five seeded episodes of the evaluation-summary test."""
     rng = np.random.default_rng(0)
     episodes = []
     for _ in range(5):
@@ -288,15 +280,20 @@ def test_the_evaluation_summary_and_table_equal_gym_cdas():
                 }
             )  # fmt: skip
         episodes.append({"steps": 10, "agents": agents})
-    mine, theirs = evaluate.summarise(episodes), gym_eval.summarise(episodes)
+    return episodes
+
+
+def test_the_evaluation_summary_and_table_equal_gym_cdas():
+    stored = load(CASES)["evaluation"]
+    mine = evaluate.summarise(evaluation_episodes())
+    theirs = stored["summary"]  # a digest of each of gym-CDA's values, by module and key
     assert set(mine) == set(theirs)
     for module in theirs:
         for key in mine[module]:
-            assert mine[module][key] == theirs[module][key], (module, key)
+            assert digest(mine[module][key]) == theirs[module][key], (module, key)
     table = evaluate.render(mine).splitlines()
-    gym_table = gym_eval.render(theirs).splitlines()
-    assert len(table) == len(gym_table) == 2 + len(theirs)
-    assert table[2].split("|")[1].strip() == gym_table[2].split("|")[1].strip()
+    assert len(table) == stored["table_lines"] == 2 + len(mine)
+    assert table[2].split("|")[1].strip() == stored["first_cell"]
 
 
 def test_an_episode_is_played_and_its_rows_report_each_seat():
@@ -715,14 +712,12 @@ def test_an_iteration_collects_what_gym_cdas_does_in_either_episode_length_mode(
     """gym-CDA sizes an iteration by the expected episode length (the mean of the range under a random
     horizon); the JAX run driver used `max_step` in both modes, a third more steps per update at the
     default range of 2,048-4,096 (issue #522)."""
-    from gym_continuousDoubleAuction.train.config import TrainConfig
-
-    gym = TrainConfig(episode_length_mode=mode)
+    gym = load(CASES)["train_config"][mode]  # gym-CDA's TrainConfig(episode_length_mode=mode)
     jax_cfg = tr.RunConfig(run_id="x", env_overrides={"episode_length_mode": mode})
-    assert jax_cfg.train_batch_size == gym.train_batch_size
+    assert jax_cfg.train_batch_size == gym["train_batch_size"]
     if mode == "random":
-        lo, hi = gym.max_step_min, gym.max_step_max
-        assert jax_cfg.train_batch_size == (lo + hi) // 2 * gym.num_episodes_per_iter
+        lo, hi = gym["max_step_min"], gym["max_step_max"]
+        assert jax_cfg.train_batch_size == (lo + hi) // 2 * gym["num_episodes_per_iter"]
         narrow = tr.RunConfig(
             run_id="x",
             env_overrides={"episode_length_mode": "random", "max_step_min": 10, "max_step_max": 20},

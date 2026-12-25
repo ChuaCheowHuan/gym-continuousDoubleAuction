@@ -1,9 +1,10 @@
 """The JAX checkpoints against gym-CDA's (Phase 5e).
 
 The directory logic (listing, retention by modification time, the foreign-checkpoint warning, the
-restore candidates, the layout-stamp check) is run on the same directory trees as gym-CDA's
-functions and must give the same answers, with both markers (RLlib's and this package's) in every
-checkpoint directory. The arrays are checked by a round trip, by what a mismatch is refused for, and
+restore candidates, the layout-stamp check) is run on the same directory trees gym-CDA's functions
+were run on and must give the answers they gave, stored in `golden/train_cases.json`
+(`golden/generate_train.py`), with both markers (RLlib's and this package's) in every checkpoint
+directory. The arrays are checked by a round trip, by what a mismatch is refused for, and
 by resuming: an iteration run from restored modules equals the one run from the originals.
 """
 
@@ -11,15 +12,13 @@ import copy
 import json
 import logging
 import os
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 import jax
 
-from gym_continuousDoubleAuction.envs import layout_version as gym_layout
-from gym_continuousDoubleAuction.train import checkpoint as gym_ck
+from frozen import digest, load
 from gym_continuousDoubleAuction_jax.envs import layout_version as layout
 from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
     continuousDoubleAuctionEnv,
@@ -29,7 +28,6 @@ from gym_continuousDoubleAuction_jax.train import ppo, trainer
 from gym_continuousDoubleAuction_jax.train.callbk import league as jl
 from gym_continuousDoubleAuction_jax.train.model import model_handler as mh
 
-logging.getLogger("gym_continuousDoubleAuction").setLevel(logging.CRITICAL)
 logging.getLogger("gym_continuousDoubleAuction_jax").setLevel(logging.CRITICAL)
 
 
@@ -60,8 +58,10 @@ def _rel(pairs, root):
     return [(i, os.path.relpath(p, root)) for i, p in pairs]
 
 
-def test_listing_retention_and_candidates_equal_gym_cdas_on_the_same_trees(tmp_path):
+def listing_trials():
+    """The 30 seeded directory trees: (names, mtimes, extra, staged with a marker, old layout)."""
     rng = np.random.default_rng(0)
+    out = []
     for trial in range(30):
         names = [
             f"iter_{k:05d}"
@@ -69,53 +69,65 @@ def test_listing_retention_and_candidates_equal_gym_cdas_on_the_same_trees(tmp_p
         ]
         mtimes = rng.choice(np.arange(1000, 1006), size=len(names)).tolist()  # ties on purpose
         extra = ["iter_00099.tmp", "iter_abc", "notes", "iter_"] if trial % 2 else []
-        tmp_with_marker = [f"iter_{k:05d}.tmp" for k in (90, 91)] if trial % 3 == 0 else []
-        a, b = str(tmp_path / f"a{trial}"), str(tmp_path / f"b{trial}")
-        for root in (a, b):
-            _tree(root, names, mtimes, extra)
-            _tree(root, tmp_with_marker)  # a staged save that got as far as its marker
-            if trial % 5 == 0:  # the old single-directory layout: the root itself is a checkpoint
-                for marker in (gym_ck_marker(), ck.MARKER_FILE):
-                    _touch(os.path.join(root, marker))
-        assert _rel(gym_ck.list_checkpoints(a), a) == _rel(ck.list_checkpoints(b), b), trial
-        for keep in (0, 1, 2, 5):
-            ra, rb = str(tmp_path / f"ra{trial}{keep}"), str(tmp_path / f"rb{trial}{keep}")
-            for root in (ra, rb):
-                _tree(root, names, mtimes, extra)
-                if trial % 5 == 0:
-                    for marker in (gym_ck_marker(), ck.MARKER_FILE):
-                        _touch(os.path.join(root, marker))
-            gym_ck._prune_checkpoints(ra, keep)
+        staged = [f"iter_{k:05d}.tmp" for k in (90, 91)] if trial % 3 == 0 else []
+        out.append((names, mtimes, extra, staged, trial % 5 == 0))
+    return out
+
+
+KEEPS = (0, 1, 2, 5)
+
+
+def build_tree(root, names, mtimes, extra, staged, old_layout, with_staged=True):
+    _tree(root, names, mtimes, extra)
+    if with_staged:
+        _tree(root, staged)  # a staged save that got as far as its marker
+    if old_layout:  # the old single-directory layout: the root itself is a checkpoint
+        for marker in (gym_ck_marker(), ck.MARKER_FILE):
+            _touch(os.path.join(root, marker))
+
+
+def restore_choices(names):
+    """The restore paths each trial asks for, relative to the root: none, the newest, a missing one."""
+    return [None, names[-1] if names else None, "nope"]
+
+
+def raised(e, root):
+    return ["raises", str(e).split(" - ")[0].replace(root, "ROOT").split("\n")[0][:20]]
+
+
+def test_listing_retention_and_candidates_equal_gym_cdas_on_the_same_trees(tmp_path):
+    stored = load("train_cases.json")["checkpoint_listing"]
+    for trial, (case, want) in enumerate(zip(listing_trials(), stored, strict=True)):
+        b = str(tmp_path / f"b{trial}")
+        build_tree(b, *case)
+        assert [list(x) for x in _rel(ck.list_checkpoints(b), b)] == want["listing"], trial
+        for keep, kept in zip(KEEPS, want["pruned"]):
+            rb = str(tmp_path / f"rb{trial}{keep}")
+            build_tree(rb, *case, with_staged=False)
             ck._prune_checkpoints(rb, keep)
-            assert sorted(os.listdir(ra)) == sorted(os.listdir(rb)), (trial, keep)
-        for is_restore in (True, False):
-            cfg = SimpleNamespace(is_restore=is_restore, checkpoint_dir=a)
+            assert sorted(os.listdir(rb)) == kept, (trial, keep)
+        for is_restore, warned in zip((True, False), want["warned"]):
             got = ck.warn_about_foreign_checkpoints(b, is_restore)
-            want = gym_ck.warn_about_foreign_checkpoints(cfg)
-            assert [os.path.relpath(p, b) for p in got] == [os.path.relpath(p, a) for p in want]
-        newest = names[-1] if names else None
-        for restore_path in (
-            None,
-            os.path.join(b, newest) if newest else None,
-            os.path.join(b, "nope"),
-        ):
+            assert [os.path.relpath(p, b) for p in got] == warned
+        k = 0
+        for choice in restore_choices(case[0]):
+            restore_path = None if choice is None else os.path.join(b, choice)
             for is_restore in (True, False):
-                gcfg = SimpleNamespace(
-                    restore_path=(restore_path or "").replace(b, a) or None,
-                    is_restore=is_restore,
-                    checkpoint_dir=a,
+                expect = want["candidates"][k]
+                k += 1
+                try:
+                    got = [
+                        list(x) for x in _rel(ck.restore_candidates(b, restore_path, is_restore), b)
+                    ]
+                except ValueError as e:
+                    got = raised(e, b)
+                assert (got == expect) or (got[:1] == expect[:1] == ["raises"]), (
+                    trial,
+                    restore_path,
+                    is_restore,
+                    got,
+                    expect,
                 )
-                try:
-                    want = _rel(gym_ck.restore_candidates(gcfg), a)
-                except ValueError as e:
-                    want = ("raises", str(e).split(" - ")[0].replace(a, "ROOT").split("\n")[0][:20])
-                try:
-                    got = _rel(ck.restore_candidates(b, restore_path, is_restore), b)
-                except ValueError as e:
-                    got = ("raises", str(e).split(" - ")[0].replace(b, "ROOT").split("\n")[0][:20])
-                assert (got == want) or (
-                    isinstance(got, tuple) and isinstance(want, tuple) and got[0] == want[0]
-                ), (trial, restore_path, is_restore, got, want)
 
 
 def _state(n_trained=2):
@@ -265,10 +277,14 @@ def test_saves_are_staged_atomic_and_keep_the_good_copy_when_a_save_fails(tmp_pa
     assert ck.load_state(ck.list_checkpoints(root)[-1][1], state) is not None
 
 
-def test_the_layout_stamp_check_equals_gym_cdas_on_random_sidecars():
+STAMP_MODES = ((None, None), ("grid", 0), ("levels", 2))
+
+
+def stamp_sidecars():
+    """The sidecars of the layout-stamp test: none, empty, no stamp, the current one, and 80
+    seeded edits of it."""
     rng = np.random.default_rng(2)
     current = layout.layout_stamp()
-    assert current == gym_layout.layout_stamp()
     cases = [None, {}, {layout.LAYOUT_KEY: None}, {layout.LAYOUT_KEY: current}]
     for _ in range(80):
         stamp = copy.deepcopy(current)
@@ -288,19 +304,30 @@ def test_the_layout_stamp_check_equals_gym_cdas_on_random_sidecars():
                 stamp["trade_history"] = int(rng.integers(0, 4))
                 stamp["book_mode"] = str(rng.choice(["grid", "levels"]))
         cases.append({layout.LAYOUT_KEY: stamp})
-    raised = 0
-    for sidecar in cases:
-        for book_mode, trade_history in ((None, None), ("grid", 0), ("levels", 2)):
-            outcomes = []
-            for fn in (gym_layout.check_layout_stamp, layout.check_layout_stamp):
-                try:
-                    fn(sidecar, "PATH", book_mode, trade_history)
-                    outcomes.append(None)
-                except ValueError as e:
-                    outcomes.append(str(e))
-            assert outcomes[0] == outcomes[1], (sidecar, outcomes)
-            raised += outcomes[0] is not None
-    assert raised > 30
+    return cases
+
+
+def check_outcome(fn, sidecar, book_mode, trade_history):
+    """None if the check passes, else a digest of the message it refused with."""
+    try:
+        fn(sidecar, "PATH", book_mode, trade_history)
+        return None
+    except ValueError as e:
+        return digest(str(e))
+
+
+def test_the_layout_stamp_check_equals_gym_cdas_on_random_sidecars():
+    stored = load("train_cases.json")["layout_check"]
+    assert layout.layout_stamp() == stored["stamp"]
+    want = iter(stored["outcomes"])
+    raised_n = 0
+    for sidecar in stamp_sidecars():
+        for book_mode, trade_history in STAMP_MODES:
+            got = check_outcome(layout.check_layout_stamp, sidecar, book_mode, trade_history)
+            assert got == next(want), (sidecar, got)
+            raised_n += got is not None
+    assert next(want, "end") == "end"
+    assert raised_n > 30
 
 
 def test_the_structural_configuration_check_names_what_differs():
