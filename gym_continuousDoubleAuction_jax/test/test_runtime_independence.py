@@ -18,8 +18,8 @@ import pytest
 from gym_continuousDoubleAuction_jax import config_loader
 
 #: Every module of the package but the tests, imported in a fresh interpreter. `bench/` is a folder of
-#: scripts with no `__init__`; its RLlib comparison (`bench/env.py --gym`) imports the reference
-#: only when asked to time it.
+#: scripts with no `__init__`, and none of them imports the reference since its RLlib comparison
+#: (`bench/env.py --gym`) was removed (issue #552).
 _IMPORT_ALL = """
 import importlib, json, pkgutil, sys
 import gym_continuousDoubleAuction_jax as pkg
