@@ -1,0 +1,31 @@
+Corpus: 123 observations over 3 episode(s), 4x48 book floats + 41 private = 233 each
+Source: random-agent rollouts (JAX exchange)
+
+| target | h | metric | rows | raw | mlp | best |
+|---|---|---|---|---|---|---|
+| mid_return | 2 | r2 | 117 | -0.0933 | -0.0933 | tie |
+| two_sided | 2 | balanced_accuracy | 117 | +0.5667 | +0.5208 | raw |
+
+Targets:
+  mid_return: log change in the L1 midpoint over the horizon
+  two_sided: whether a two-sided market exists at the horizon
+
+r2 is against the test split's own mean; 0 means no better than predicting the average.
+balanced_accuracy is the mean of the per-class recalls; 0.5 is chance.
+Every feature set is fit on identical rows with an identical split and ridge grid.
+A latent is a function of `raw`, so a latent below `raw` has reorganised nothing a linear readout can use.
+`tie` means the top two are within 0.005 - inside this harness's own run-to-run variation.
+`-` in a cell means that set could not be scored at all, not that it scored zero.
+
+Effective rank of each feature set, on this corpus (99% of singular mass)
+feature set     rank   width    used
+raw              105     233     45% *
+mlp               99     256     39% *
+
+  * bounded by the corpus, not the encoder: rank cannot exceed min(rows, width),
+    so this set needs a longer corpus before its number says anything about it.
+
+  Measured on a corpus that does not change while the encoder does, which is what
+  makes it comparable across checkpoints. CBP's `cbp_batch_effective_rank` (cda-cbp)
+  is computed on the training minibatch and moves with the policy's input distribution
+  as well as with the network - see docs/23 and docs/16 §16.16.

@@ -27,20 +27,8 @@ GENERATORS = (
     "generate_book.py",
     "generate_world.py",
     "generate_env.py",
+    "generate_train.py",
 )
-#: test files that still run the reference beside the JAX code; issue #548 empties this list
-PENDING = {
-    "test_checkpoint.py",
-    "test_episode_record.py",
-    "test_league.py",
-    "test_policy.py",
-    "test_ppo.py",
-    "test_probe.py",
-    "test_research_signals.py",
-    "test_run_driver.py",
-    "test_runtime_independence.py",
-    "test_visualize.py",
-}
 
 
 def _load(name):
@@ -123,8 +111,7 @@ def test_no_test_file_but_a_generator_imports_the_reference():
         for p in TEST.rglob("*.py")
         if not (p.parent == GOLDEN and p.name.startswith("generate")) and _imports_reference(p)
     }
-    assert found - PENDING == set(), "these test files import the reference: read a fixture instead"
-    assert PENDING - found == set(), "these no longer import the reference: take them off PENDING"
+    assert found == set(), "these test files import the reference: read a fixture instead"
 
 
 @pytest.mark.parametrize("case", _stored("fees.json"))

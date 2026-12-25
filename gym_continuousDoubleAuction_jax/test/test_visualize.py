@@ -3,7 +3,9 @@
 A run's episodes go through the JAX recorder (an evaluated league, one episode per matchup) and a short
 training run writes `progress.jsonl`; `run_all` then draws every chart from them. The per-episode charts
 are copies of gym-CDA's: the test shows that this package's chart modules import neither Ray, torch nor the
-deprecated package, and that a JAX episode reads the same through this package's loader and the reference's.
+deprecated package. The test that a JAX episode read the same through the reference's loader is gone with the
+reference (issue #548): this package's loader is a copy of it, and the layout it reads is gym-CDA's
+(`golden/train_cases.json`).
 """
 
 import json
@@ -21,7 +23,7 @@ pytest.importorskip("pyarrow")
 
 import jax  # noqa: E402
 
-from gym_continuousDoubleAuction.visualize import episode_data as gym_episode_data  # noqa: E402
+from frozen import load  # noqa: E402
 from gym_continuousDoubleAuction_jax.train import episode_record as er  # noqa: E402
 from gym_continuousDoubleAuction_jax.train import evaluate, trainer  # noqa: E402
 from gym_continuousDoubleAuction_jax.train import train as tr  # noqa: E402
@@ -51,13 +53,15 @@ def test_the_charts_import_neither_ray_torch_nor_the_deprecated_package():
     assert out.returncode == 0, out.stderr[-600:]
 
 
-def test_the_orderbook_chart_reads_the_layout_the_reference_reads():
-    from gym_continuousDoubleAuction.envs.exchg import state_helper as gym_sh
+ORDERBOOK_ROWS = ("bid_size", "ask_size")
 
-    assert visualize_orderbook.SNAPSHOT_DIM == gym_sh.SNAPSHOT_DIM
-    assert visualize_orderbook.PRIVATE_DIM == gym_sh.PRIVATE_DIM
-    for row in ("bid_size", "ask_size"):
-        assert visualize_orderbook.obs_row_slice(row) == gym_sh.obs_row_slice(row, mode="grid")
+
+def test_the_orderbook_chart_reads_the_layout_the_reference_reads():
+    gym = load("train_cases.json")["orderbook_layout"]
+    assert [visualize_orderbook.SNAPSHOT_DIM, visualize_orderbook.PRIVATE_DIM] == gym["dims"]
+    for row in ORDERBOOK_ROWS:
+        got = visualize_orderbook.obs_row_slice(row)
+        assert [got.start, got.stop, got.step] == gym[row]
 
 
 def test_output_paths_resolve_against_the_package_and_out_dir_overrides(tmp_path):
@@ -149,10 +153,7 @@ def test_a_jax_episode_loads_through_the_shared_reader_and_every_chart_draws(run
     frame = episode_data.load_run(ep_dir)
     assert frame["episode_id"].nunique() == 4 and frame["episode_complete"].all()
     assert {"policy_0", "policy_1", "policy_3"} <= set(frame["module_id"])
-    ref = gym_episode_data.load_run(ep_dir)
-    assert list(ref.columns) == list(frame.columns) and ref.equals(frame)
     one = episode_data.load_episode(ep_dir)
-    assert one.equals(gym_episode_data.load_episode(ep_dir))
     assert len(one) == 12 * 4 and abs(one[one["step"] == 11]["nav"].sum() - 4 * 20000) < 1e-6
     out = tmp / "charts"
     run_all.run_all(

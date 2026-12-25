@@ -3,8 +3,9 @@
 The package used to re-export the reference's `config_loader` and most of its `visualize/` charts,
 so `deprecated/gym_continuousDoubleAuction` had to be installed beside it. Its own loader now reads
 the same root `config/` (AGENTS.md rule 1): these tests check that every run-time module imports
-none of the reference, and that the two loaders find the same directory and return the same values.
-Only the tests import the reference.
+none of the reference, and that the loader offers every function the reference's did (its public
+names are in `golden/train_cases.json`). The test that the two loaders read the same values went with
+the reference (issue #548): both read the one root `config/`.
 """
 
 import json
@@ -51,16 +52,15 @@ def test_the_loader_is_this_packages_own():
     assert config_loader.load.__module__ == "gym_continuousDoubleAuction_jax.config_loader"
 
 
-def test_both_loaders_find_the_same_config_and_read_the_same_values():
-    from gym_continuousDoubleAuction import config_loader as ref
+def test_the_loader_offers_every_function_the_references_did():
+    from frozen import load
 
-    assert config_loader.config_dir() == ref.config_dir()
-    public = {n for n in vars(ref) if not n.startswith("_") and callable(getattr(ref, n))}
+    public = set(load("train_cases.json")["loader_api"])
     assert public <= set(vars(config_loader)), public - set(vars(config_loader))
-    for path in sorted(config_loader.config_dir().glob("*.json")):
-        assert config_loader.load(path.name) == ref.load(path.name), path.name
+    for path in sorted(config_loader.config_dir().glob("*.json")):  # every file reads
+        assert isinstance(config_loader.load(path.name), dict), path.name
     for name in ("train_config.json", "env_defaults.json"):  # the files read flat
-        assert config_loader.flat(name) == ref.flat(name), name
+        assert isinstance(config_loader.flat(name), dict), name
 
 
 def _tree(root, with_marker=True):

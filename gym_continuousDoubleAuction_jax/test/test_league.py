@@ -1,19 +1,17 @@
 """The JAX league against gym-CDA's `League` (Phase 5d).
 
-gym-CDA's league is driven through a fake `Algorithm` (which records the modules it is asked to
-add and remove, and can be told to fail), the JAX league through its `ChampionStore`, with the
-same long random sequences of iterations: returns with NaN and None, trade counts, cooldowns,
-eviction, both promotion references, weights of zero, snapshots that fail. After every iteration
-the assessment, the champion history, the pool, the counters and the sidecar must be equal. The
-sidecar reconciliation is compared on random sidecars and present-module lists; the opponent draw
-against the frequencies gym-CDA's mapping function produces.
+gym-CDA's league was driven through a fake `Algorithm` (which records the modules it is asked to
+add and remove, and can be told to fail; `golden/generate_train.py`), the JAX league is driven
+through its `ChampionStore`, with the same long random sequences of iterations: returns with NaN
+and None, trade counts, cooldowns, eviction, both promotion references, weights of zero, snapshots
+that fail. After every iteration the assessment, the champion history, the pool, the counters and
+the sidecar must equal gym-CDA's, stored as a digest per iteration in `golden/league_cases.json`.
+The sidecar reconciliation is compared on random sidecars and present-module lists; the opponent
+draw against the frequencies gym-CDA's mapping function produced.
 """
 
 import functools
 import logging
-import math
-from types import SimpleNamespace
-from unittest import mock
 
 import numpy as np
 import pytest
@@ -21,58 +19,16 @@ import pytest
 import jax
 import jax.numpy as jnp
 
-from ray.rllib.core import COMPONENT_LEARNER, COMPONENT_RL_MODULE
-
-from gym_continuousDoubleAuction.train.callbk import league as gym_league
-from gym_continuousDoubleAuction.train.callbk import league_stats as gym_stats
-from gym_continuousDoubleAuction.train.callbk.activity import MODULE_TRADES_METRIC as GYM_METRIC
-from gym_continuousDoubleAuction.train import returns as gym_returns
-from gym_continuousDoubleAuction.train.policy import policy_handler as gym_ph
+from frozen import digest, load
 from gym_continuousDoubleAuction_jax.train import returns as jreturns
 from gym_continuousDoubleAuction_jax.train import rollout
 from gym_continuousDoubleAuction_jax.train.callbk import league as jl
 from gym_continuousDoubleAuction_jax.train.callbk import league_stats as js
 from gym_continuousDoubleAuction_jax.train.policy import policy_handler as ph
 
-logging.getLogger("gym_continuousDoubleAuction").setLevel(logging.CRITICAL)
 logging.getLogger("gym_continuousDoubleAuction_jax").setLevel(logging.CRITICAL)
-
-
-class FakeAlgorithm:
-    """Just enough of an RLlib `Algorithm` for `League.create_snapshot` and `remove_oldest`."""
-
-    def __init__(self):
-        self.modules = set()
-        self.fail_add = False
-        self.learner_group = SimpleNamespace(get_state=self._get_state)
-        self.env_runner = SimpleNamespace(module=_AnyModule())
-        self.env_runner_group = SimpleNamespace(
-            foreach_env_runner=lambda fn, local_env_runner: fn(
-                SimpleNamespace(set_state=lambda s: None)
-            )
-        )
-        self.eval_env_runner_group = None
-
-    @staticmethod
-    def _get_state(components):
-        pid = components.rsplit("/", 1)[1]
-        return {COMPONENT_LEARNER: {COMPONENT_RL_MODULE: {pid: f"state of {pid}"}}}
-
-    def add_module(self, module_id, module_spec, new_agent_to_module_mapping_fn):
-        if self.fail_add:
-            raise RuntimeError("add_module failed")
-        self.modules.add(module_id)
-
-    def remove_module(self, module_id, new_agent_to_module_mapping_fn):
-        self.modules.discard(module_id)
-
-    def set_state(self, state):
-        pass
-
-
-class _AnyModule(dict):
-    def __getitem__(self, key):
-        return object()
+CASES = "league_cases.json"
+METRIC = jl.MODULE_TRADES_METRIC
 
 
 class Store:
@@ -103,6 +59,8 @@ SETTINGS = [
     dict(std_dev_multiplier=1.0, max_champions=3, min_iterations_between_champions=0, original_opponent_weight=0.0, champion_weight=2.0, min_champion_trades=2.0, promotion_reference="excluding_baselines"),
     dict(std_dev_multiplier=0.3, max_champions=1, min_iterations_between_champions=3, original_opponent_weight=1.0, champion_weight=0.0, min_champion_trades=1.0, promotion_reference="excluding_baselines"),
 ]  # fmt: skip
+SEEDS = (0, 1)
+ITERATIONS = range(1, 160)
 
 
 def _scenario(rng, ids, trainable):
@@ -118,45 +76,42 @@ def _scenario(rng, ids, trainable):
         if rng.random() < 0.3 and returns.get(m) is not None:
             returns[m] = 15.0 + float(rng.random())
     trades = {m: (float(rng.integers(0, 6)) if rng.random() < 0.9 else float("nan")) for m in ids}
-    results = {GYM_METRIC: trades} if rng.random() < 0.9 else {}
+    results = {METRIC: trades} if rng.random() < 0.9 else {}
     return returns, results
 
 
+def league_answer(assessment, league, held):
+    """What one iteration leaves, as both sides build it: the assessment (state, promoted, idle,
+    mean), the league's state and id counter, and the modules held."""
+    summary = None
+    if assessment is not None:
+        mean = assessment.mean
+        summary = [
+            assessment.state,
+            assessment.promoted,
+            assessment.idle,
+            None if mean != mean else mean,
+        ]
+    return [summary, league.state(), league.champion_id_counter, sorted(held)]
+
+
 @pytest.mark.parametrize("settings", range(len(SETTINGS)))
-@pytest.mark.parametrize("seed", [0, 1])
+@pytest.mark.parametrize("seed", SEEDS)
 def test_a_long_run_of_iterations_leaves_both_leagues_in_the_same_state(settings, seed):
+    stored = load(CASES)[f"long/{settings}/{seed}"]
     cfg = SETTINGS[settings]
     nt, nr = 2, 3
-    gym = gym_league.League(nt, nr, **cfg)
     mine = jl.League(nt, nr, **cfg)
-    alg, store = FakeAlgorithm(), Store(cfg["max_champions"] + 1)
+    store = Store(cfg["max_champions"] + 1)
     rng = np.random.default_rng(seed)
-    seen = dict(promoted=0, refused=0, evicted=0, failed=0, cooldown=0, idle=0)
-    with mock.patch.object(
-        gym_league.RLModuleSpec, "from_module", return_value=SimpleNamespace(inference_only=True)
-    ):
-        for it in range(1, 160):
-            ids = list(gym.available_modules)
-            assert ids == mine.available_modules
-            returns, results = _scenario(rng, ids, [ph.policy_id(i) for i in range(nt)])
-            fail = rng.random() < 0.07
-            alg.fail_add, store.fail_add = fail, fail
-            before = len(gym.champion_history)
-            a = gym.assess(alg, dict(returns), results, it)
-            b = mine.assess(store, lambda m: {"w": jnp.ones(3)}, dict(returns), results, it)
-            assert (a is None) == (b is None), it
-            if a is not None:
-                assert a.state == b.state, (it, a.state, b.state)
-                assert a.promoted == b.promoted and a.idle == b.idle
-                assert (a.mean == b.mean) or (math.isnan(a.mean) and math.isnan(b.mean))
-                seen["promoted"] += a.promoted
-                seen["refused"] += a.state["refused_passive"]
-                seen["idle"] += a.state["idle_modules"] > 0
-            assert gym.state() == mine.state(), it
-            assert gym.champion_id_counter == mine.champion_id_counter
-            assert alg.modules == store.held(), it  # the modules held are the champions in history
-            seen["failed"] += fail and a is not None and a.promoted == 0
-            seen["evicted"] += len(gym.champion_history) < before + (a.promoted if a else 0)
+    for it, want in zip(ITERATIONS, stored["iterations"], strict=True):
+        ids = list(mine.available_modules)
+        returns, results = _scenario(rng, ids, [ph.policy_id(i) for i in range(nt)])
+        store.fail_add = rng.random() < 0.07
+        b = mine.assess(store, lambda m: {"w": jnp.ones(3)}, dict(returns), results, it)
+        got = league_answer(b, mine, store.held())
+        assert digest(got) == want, (it, got)
+    seen = stored["seen"]
     assert seen["promoted"] >= 3 and seen["idle"] > 5, seen
     if settings == 0:
         assert seen["evicted"] >= 1, seen
@@ -164,48 +119,41 @@ def test_a_long_run_of_iterations_leaves_both_leagues_in_the_same_state(settings
         assert seen["refused"] >= 1, seen
 
 
+FAIL_RETURNS = {"policy_0": 20.0, "policy_1": 0.0, "policy_2": -1.0, "policy_3": -2.0}
+
+
 def test_a_failed_snapshot_spends_its_id_and_changes_nothing_else():
-    cfg = SETTINGS[0]
-    gym, mine = gym_league.League(2, 2, **cfg), jl.League(2, 2, **cfg)
-    alg, store = FakeAlgorithm(), Store(3)
-    returns = {"policy_0": 20.0, "policy_1": 0.0, "policy_2": -1.0, "policy_3": -2.0}
-    alg.fail_add = store.fail_add = True
-    with mock.patch.object(
-        gym_league.RLModuleSpec, "from_module", return_value=SimpleNamespace(inference_only=True)
-    ):
-        gym.assess(alg, dict(returns), {GYM_METRIC: {"policy_0": 9.0}}, 1)
+    mine, store = jl.League(2, 2, **SETTINGS[0]), Store(3)
+    store.fail_add = True
     mine.assess(
-        store, lambda m: {"w": jnp.ones(3)}, dict(returns), {GYM_METRIC: {"policy_0": 9.0}}, 1
+        store, lambda m: {"w": jnp.ones(3)}, dict(FAIL_RETURNS), {METRIC: {"policy_0": 9.0}}, 1
     )
-    assert gym.state() == mine.state()
+    assert digest(mine.state()) == load(CASES)["failed_snapshot"]
     assert mine.champion_history == [] and mine.champion_id_counter == 1 and store.held() == set()
     assert mine.available_modules == ["policy_0", "policy_1", "policy_2", "policy_3"]
 
 
+FULL_LEAGUE = dict(
+    SETTINGS[0], max_champions=1, min_iterations_between_champions=0, std_dev_multiplier=0.3
+)
+
+
 def test_a_failing_snapshot_into_a_full_league_evicts_nothing():
-    cfg = dict(
-        SETTINGS[0], max_champions=1, min_iterations_between_champions=0, std_dev_multiplier=0.3
-    )
-    gym, mine = gym_league.League(2, 2, **cfg), jl.League(2, 2, **cfg)
-    alg, store = FakeAlgorithm(), Store(2)
-    returns = {"policy_0": 20.0, "policy_1": 0.0, "policy_2": -1.0, "policy_3": -2.0}
-    patch = mock.patch.object(
-        gym_league.RLModuleSpec, "from_module", return_value=SimpleNamespace(inference_only=True)
-    )
-    with patch:
-        for it in (1, 2):  # the first fills the league (one champion), the second fails
-            returns_it = dict(returns, **{c["id"]: 0.0 for c in gym.champion_history})
-            alg.fail_add = store.fail_add = it == 2
-            gym.assess(alg, dict(returns_it), {}, it)
-            mine.assess(store, lambda m: {"w": jnp.ones(3)}, dict(returns_it), {}, it)
-            assert gym.state() == mine.state()
+    mine, store = jl.League(2, 2, **FULL_LEAGUE), Store(2)
+    for it, want in zip((1, 2), load(CASES)["full_league"], strict=True):
+        # the first fills the league (one champion), the second fails
+        returns_it = dict(FAIL_RETURNS, **{c["id"]: 0.0 for c in mine.champion_history})
+        store.fail_add = it == 2
+        mine.assess(store, lambda m: {"w": jnp.ones(3)}, dict(returns_it), {}, it)
+        assert digest(mine.state()) == want
     assert [c["id"] for c in mine.champion_history] == ["champion_1"]
     assert store.held() == {"champion_1"} and mine.champion_id_counter == 2
 
 
-def test_restore_reconciles_the_same_repairs_as_gym_cdas():
+def restore_trials():
+    """The 60 seeded restores: (sidecar, present modules, the league's history, its counter)."""
     rng = np.random.default_rng(3)
-    cfg = SETTINGS[0]
+    out = []
     for trial in range(60):
         history = [
             {"id": f"champion_{k}", "source_policy": "policy_0", "iteration": k, "return": float(k)}
@@ -221,25 +169,39 @@ def test_restore_reconciles_the_same_repairs_as_gym_cdas():
         present = None
         if rng.random() < 0.8:
             present = [f"policy_{i}" for i in range(4)] + [
-                f"champion_{k}"
+                f"champion_{int(k)}"
                 for k in rng.choice(np.arange(1, 11), size=int(rng.integers(0, 5)), replace=False)
             ]
-        gym, mine = gym_league.League(2, 2, **cfg), jl.League(2, 2, **cfg)
-        for lg in (gym, mine):  # a league that disagrees with the sidecar
-            lg.champion_history = (
-                [{"id": "champion_99", "source_policy": "policy_1", "iteration": 1, "return": 1.0}]
-                if trial % 3 == 0
-                else []
-            )
-            lg.champion_count = len(lg.champion_history)
-            lg.champion_id_counter = int(trial % 4)
-        a, b = gym.restore(dict(sidecar), present), mine.restore(dict(sidecar), present)
-        assert a == b, (trial, a, b)
-        assert gym.state() == mine.state(), trial
+        own = (  # a league that disagrees with the sidecar
+            [{"id": "champion_99", "source_policy": "policy_1", "iteration": 1, "return": 1.0}]
+            if trial % 3 == 0
+            else []
+        )
+        out.append((sidecar, present, own, int(trial % 4)))
+    return out
 
 
-def test_the_league_stats_and_the_return_rule_equal_gym_cdas():
+def prepared(league, own, counter):
+    league.champion_history = [dict(c) for c in own]
+    league.champion_count = len(league.champion_history)
+    league.champion_id_counter = counter
+    return league
+
+
+def test_restore_reconciles_the_same_repairs_as_gym_cdas():
+    stored = load(CASES)["restore"]
+    for trial, ((sidecar, present, own, counter), want) in enumerate(
+        zip(restore_trials(), stored, strict=True)
+    ):
+        mine = prepared(jl.League(2, 2, **SETTINGS[0]), own, counter)
+        b = mine.restore(dict(sidecar), present)
+        assert digest([b, mine.state()]) == want, (trial, b)
+
+
+def stats_inputs():
+    """The 200 seeded cases of the league-stats test: (returns, trade results)."""
     rng = np.random.default_rng(5)
+    out = []
     for _ in range(200):
         returns = {
             f"policy_{i}": [None, float("nan"), float(rng.normal()), "x", True][
@@ -247,57 +209,70 @@ def test_the_league_stats_and_the_return_rule_equal_gym_cdas():
             ]
             for i in range(5)
         }
-        a, b = (
-            gym_stats.split_returns({k: v for k, v in returns.items() if not isinstance(v, str)}),
-            js.split_returns({k: v for k, v in returns.items() if not isinstance(v, str)}),
-        )
-        assert a.idle == b.idle and a.valid == b.valid
-        trainable = ["policy_0", "policy_1", "policy_2"]
-        ca, cb = gym_stats.best_trainable(returns, trainable), js.best_trainable(returns, trainable)
-        assert ca == cb
         res = (
-            {GYM_METRIC: {"policy_0": rng.choice([1.0, float("nan"), "bad", None, 3])}}
+            {METRIC: {"policy_0": rng.choice([1.0, float("nan"), "bad", None, 3])}}
             if rng.random() < 0.7
-            else {GYM_METRIC: 5}
+            else {METRIC: 5}
         )
-        got = js.candidate_trades(res, "policy_0", GYM_METRIC)
-        want = gym_stats.candidate_trades(res, "policy_0", GYM_METRIC)
-        assert (got is None and want is None) or got == want
-    for v in (None, float("nan"), 3, "2.5", "x", True, 0.0, [1]):
-        assert jreturns.usable_return(v) == gym_returns.usable_return(v) or (
-            jreturns.usable_return(v) is None and gym_returns.usable_return(v) is None
+        out.append((returns, res))
+    return out
+
+
+TRAINABLE = ["policy_0", "policy_1", "policy_2"]
+RETURN_VALUES = (None, float("nan"), 3, "2.5", "x", True, 0.0, [1])
+
+
+def stats_answer(split, best, trades):
+    return [sorted(split.idle), split.valid, best, trades]
+
+
+def test_the_league_stats_and_the_return_rule_equal_gym_cdas():
+    stored = load(CASES)["stats"]
+    for (returns, res), want in zip(stats_inputs(), stored["cases"], strict=True):
+        b = js.split_returns({k: v for k, v in returns.items() if not isinstance(v, str)})
+        got = stats_answer(
+            b, js.best_trainable(returns, TRAINABLE), js.candidate_trades(res, "policy_0", METRIC)
         )
-        assert jreturns.format_return(v) == gym_returns.format_return(v)
-    assert jl.MODULE_TRADES_METRIC == GYM_METRIC
-    assert (ph.POLICY_PREFIX, ph.CHAMPION_PREFIX) == (gym_ph.POLICY_PREFIX, gym_ph.CHAMPION_PREFIX)
-    assert ph.baseline_policy_ids(8, 2) == gym_ph.baseline_policy_ids(8, 2)
-    assert ph.trainable_policy_ids(2) == gym_ph.trainable_policy_ids(2)
+        assert digest(got) == want, got
+    usable = [jreturns.usable_return(v) for v in RETURN_VALUES]
+    assert digest([None if u != u else u for u in usable]) == stored["usable"]
+    assert [jreturns.format_return(v) for v in RETURN_VALUES] == stored["formatted"]
+    assert METRIC == stored["metric"]
+    assert [ph.POLICY_PREFIX, ph.CHAMPION_PREFIX] == stored["prefixes"]
+    assert ph.baseline_policy_ids(8, 2) == stored["baselines"]
+    assert ph.trainable_policy_ids(2) == stored["trainable"]
+
+
+POOL = dict(SETTINGS[0], champion_weight=3.0, original_opponent_weight=1.0)
 
 
 def test_the_pool_weights_are_the_probabilities_of_gym_cdas_mapping_function():
-    cfg = dict(SETTINGS[0], champion_weight=3.0, original_opponent_weight=1.0)
-    gym, mine = gym_league.League(2, 3, **cfg), jl.League(2, 3, **cfg)
-    for lg in (gym, mine):
-        lg.available_modules += ["champion_1", "champion_2"]
+    stored = load(CASES)["pool"]
+    mine = jl.League(2, 3, **POOL)
+    mine.available_modules += ["champion_1", "champion_2"]
     ids, prob = mine.pool_weights()
-    fn = gym_league.League.get_mapping_fn(gym)
-    n = 12000
-    counts = {m: 0 for m in ids}
-    for i in range(n):
-        counts[fn("agent_5", SimpleNamespace(id_=f"episode-{i}"))] += 1
-    np.testing.assert_allclose([counts[m] / n for m in ids], prob, atol=0.015)
-    assert (
-        fn("agent_1", SimpleNamespace(id_="x")) == "policy_1"
-    )  # a trainable seat keeps its module
-    zero = dict(cfg, champion_weight=0.0, original_opponent_weight=0.0)
+    np.testing.assert_allclose([stored["frequencies"][m] for m in ids], prob, atol=0.015)
+    assert stored["trainable_seat"] == "policy_1"  # a trainable seat keeps its module
+    zero = dict(POOL, champion_weight=0.0, original_opponent_weight=0.0)
     lg = jl.League(2, 3, **zero)
     lg.available_modules += ["champion_1"]
     ids0, prob0 = lg.pool_weights()
     assert np.allclose(prob0, 1 / len(ids0))
-    only = jl.League(2, 3, **dict(cfg, original_opponent_weight=0.0))
+    only = jl.League(2, 3, **dict(POOL, original_opponent_weight=0.0))
     only.available_modules += ["champion_1"]
     assert dict(zip(*only.pool_weights()))["champion_1"] == 1.0
-    assert jl.League(2, 0, **cfg).pool_weights()[0] == []
+    assert jl.League(2, 0, **POOL).pool_weights()[0] == []
+
+
+LEAGUE_KEYS = (
+    "std_dev_multiplier",
+    "max_champions",
+    "min_iterations_between_champions",
+    "original_opponent_weight",
+    "champion_weight",
+    "min_champion_trades",
+    "promotion_reference",
+)
 
 
 def test_validation_and_config_are_gym_cdas():
@@ -307,19 +282,9 @@ def test_validation_and_config_are_gym_cdas():
         with pytest.raises(ValueError, match="champion_weight"):
             jl.League(2, 2, **dict(SETTINGS[0], champion_weight=bad))
     lg = jl.League.from_config(2, 6)
-    from gym_continuousDoubleAuction.train.config import TrainConfig
-
-    cfg = TrainConfig()
-    for k in (
-        "std_dev_multiplier",
-        "max_champions",
-        "min_iterations_between_champions",
-        "original_opponent_weight",
-        "champion_weight",
-        "min_champion_trades",
-        "promotion_reference",
-    ):
-        assert getattr(lg, k) == getattr(cfg, k), k
+    want = load(CASES)["train_config"]  # gym-CDA's TrainConfig()
+    for k in LEAGUE_KEYS:
+        assert getattr(lg, k) == want[k], k
     with pytest.raises(ValueError, match="unknown league settings"):
         jl.League.from_config(2, 6, nonsense=1)
 

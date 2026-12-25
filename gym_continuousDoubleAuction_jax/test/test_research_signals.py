@@ -15,7 +15,7 @@ import pytest
 import jax
 import jax.numpy as jnp
 
-from gym_continuousDoubleAuction.envs import layout_version as gym_layout
+from frozen import load
 from gym_continuousDoubleAuction_jax import config_loader
 from gym_continuousDoubleAuction_jax.envs import layout_version as layout
 from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
@@ -230,7 +230,8 @@ def test_a_batch_resets_qualities_per_episode_and_runs_under_vmap():
 
 
 def test_the_layout_stamp_names_the_overlay_and_a_checkpoint_under_another_is_refused():
-    assert layout.layout_stamp() == gym_layout.layout_stamp()  # no overlay: gym-CDA's stamp exactly
+    # no overlay: gym-CDA's stamp exactly (`golden/interface_cases.json`)
+    assert layout.layout_stamp() == load("interface_cases.json")["stamps"]["default"]
     assert "overlays" not in layout.layout_stamp(overlays=())
     stamp = layout.layout_stamp(overlays=("signals",))
     assert stamp["overlays"] == {"signals": list(sg.CHANNELS)}
