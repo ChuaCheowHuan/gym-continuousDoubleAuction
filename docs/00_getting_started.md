@@ -61,13 +61,23 @@ python -m pip install --upgrade pip setuptools wheel
 pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 
 pip install -r requirements.txt
-pip install -e ".[jax,dev,plot]"            # jax==0.12.1, optax==0.2.9 (CPU); on a GPU box, the CUDA wheel of the same jax
+pip install -e ".[rllib,dev,plot]"          # jax==0.12.1, optax==0.2.9 (CPU); on a GPU box, the CUDA wheel of the same jax
 ```
 
-`pip install -e .` installs gym-CDA, `gym_continuousDoubleAuction_jax`, and the deprecated RLlib package,
-`gym_continuousDoubleAuction`, from `deprecated/`. gym-CDA imports nothing of the deprecated package at run time: it reads
-the root `config/` through its own loader. Its tests compare against it step by step, which is why it is still installed
-([MOVED.md](../deprecated/MOVED.md)).
+That is the development install: gym-CDA, `gym_continuousDoubleAuction_jax`, and the deprecated RLlib package,
+`gym_continuousDoubleAuction`, from `deprecated/`, with everything the tests need. gym-CDA imports nothing of the
+deprecated package at run time: it reads the root `config/` through its own loader. Its tests compare against it step by
+step, which is why the repository still installs it ([MOVED.md](../deprecated/MOVED.md)).
+
+To use gym-CDA without the reference, install the package with no extras. Its requirements are numpy, `jax==0.12.1` and
+`optax==0.2.9`, with no Ray, torch or gymnasium, and no torch wheel to pick first:
+
+```bash
+pip install .                               # gym-CDA: numpy, jax, optax
+pip install ".[plot]"                       # + the charts in visualize/ (matplotlib, pandas, pyarrow)
+pip install ".[parquet]"                    # + the per-step episode record (pyarrow)
+pip install ".[rllib]"                      # + the deprecated RLlib package's stack (Ray, torch, gymnasium, ...)
+```
 
 Importing the JAX package turns JAX's 64-bit mode on for the whole process, because money is `int64`. Do not import it
 in the same process as `packages/cda_selfplay`, which assumes 32-bit defaults.

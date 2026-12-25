@@ -10,7 +10,7 @@ Each setup ran 3 iterations. Marks: (measured) = from these runs; (inferred) = a
 
 ## 1. The env on its own
 
-[`scripts/profile_env.py`](../scripts/profile_env.py) builds the env exactly as training does (`TrainConfig().env_config`) and steps it 2,000 times with random actions under cProfile (measured):
+`scripts/profile_env.py` (removed on 2026-12-25 with the RLlib package it timed, #549; it is in the git history at [`efc4c53`](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/efc4c53/packages/cda_selfplay/scripts/profile_env.py)) built the env exactly as training does (`TrainConfig().env_config`) and stepped it 2,000 times with random actions under cProfile (measured):
 
 - **Speed:** 1,151 env steps per second, or 9,206 agent steps per second.
 - **Share of the env's own time:**
