@@ -204,7 +204,8 @@ python gym_continuousDoubleAuction_jax/bench/profile.py --envs 4096
 ```
 
 `bench/env.py` reports compile time and environment steps per second at each batch size (`--json`
-writes them, `--gym` times the reference package's env one call at a time as the baseline);
+writes them; the deprecated RLlib env's baseline was removed with #552, and its numbers are in
+`phase4.md`);
 `bench/profile.py` times each piece of a batched step on its own. The
 published numbers, from an RTX 4060 in WSL2, are in
 [phase4.md](../gym_continuousDoubleAuction_jax/docs/phase4.md).
