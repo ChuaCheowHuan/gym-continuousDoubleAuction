@@ -1,17 +1,11 @@
 #!/bin/bash
 # Prepare a Claude Code on the web session to actually run this project.
 #
-# Two things make a bare container unable to run the test suite:
-#
-#   1. The default python3 in the image is 3.11, and requirements.txt pins
-#      scipy>=1.18, which ships no 3.11 wheels. `pip install -r requirements.txt`
-#      fails outright. setup.py already declares python_requires=">=3.12"; this
-#      builds the venv with 3.12 to match it and CI.
-#
-#   2. CI installs torch from https://download.pytorch.org/whl/cpu. That host is
-#      not reachable through the web sandbox's egress proxy, so this hook lets
-#      torch resolve from PyPI instead. The only difference is the bundled
-#      nvidia-* runtime packages, which nothing here uses on CPU.
+# A bare container cannot run the test suite: the default python3 in the image
+# is 3.11, and requirements.txt pins scipy>=1.18, which ships no 3.11 wheels, so
+# `pip install -r requirements.txt` fails outright. setup.py already declares
+# python_requires=">=3.12"; this builds the venv with 3.12 to match it and CI.
+# (A second reason, torch's wheel index being unreachable, went with torch, #553.)
 #
 # Idempotent: the venv is reused across sessions, and pip re-runs are no-ops
 # once the container state is cached.
@@ -27,8 +21,7 @@ VENV="$REPO/.venv"   # already covered by .gitignore
 
 cd "$REPO"
 
-# 3.12 specifically: 3.13 is not what CI tests and Ray 2.57.2 does not ship
-# wheels for every 3.13 dependency combination this project pins.
+# 3.12 specifically: it is the only version CI tests (setup.py's python_requires).
 PY=""
 for candidate in python3.12 python3; do
   if command -v "$candidate" >/dev/null 2>&1 &&
