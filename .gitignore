@@ -33,6 +33,10 @@ dist
 # tree is ./config/, which config_dir() finds first when running in-tree.
 deprecated/gym_continuousDoubleAuction/config
 gym_continuousDoubleAuction_jax/config
+# The RLlib package's path before it moved to deprecated/ (deprecated/MOVED.md). A checkout
+# made before the move can still hold its staged config copy there; nothing in the repository
+# lives at that path now.
+/gym_continuousDoubleAuction/
 # Hypothesis example database, written beside the tests it drives
 .hypothesis
 .coverage
