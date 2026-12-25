@@ -59,7 +59,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install "$(grep '^torch==' requirements-lock.txt)" --index-url https://download.pytorch.org/whl/cpu
-          pip install -e ".[rllib]"
+          pip install -e .
           pip install pytest
 
       - name: Tests
@@ -90,7 +90,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install "$(grep '^torch==' requirements-lock.txt)" --index-url https://download.pytorch.org/whl/cpu
-          pip install -e ".[plot,rllib]"
+          pip install -e ".[plot]"
           pip install pytest
 
       - name: Tests (${{ matrix.shard }})
@@ -135,18 +135,11 @@ jobs:
           # nothing to bump to. Remove this flag when Pillow ships a fix (docs/10 section 7).
           pip-audit -r requirements-lock.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
 
-      # tests/ (repository checks) and the deprecated RLlib package's own unit tests
-      # (pyproject.toml testpaths; deprecated/MOVED.md).
-      - name: Repository checks + deprecated RLlib unit tests
-        run: python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q
+      - name: Repository checks
+        run: python -m pytest tests -q
 
       - name: Random-agent env smoke run
-        run: python deprecated/gym_continuousDoubleAuction/CDA_rand.py
-
-      - name: RLlib integration - build, train, and verify self-play wiring
-        # This is the test that would have caught the silently-ignored
-        # RandomPolicy and the champion weights never reaching the EnvRunners.
-        run: python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q
+        run: python gym_continuousDoubleAuction_jax/CDA_rand.py
 
   # Every job above installs the full requirements.txt from a checkout, so none
   # of them can see what a *user* gets from `pip install`. That is why both
@@ -187,17 +180,15 @@ jobs:
           print(f"{wheel}: {len(shipped)} config file(s)")
           for name in shipped:
               print("  ", name)
-          for package in ("gym_continuousDoubleAuction", "gym_continuousDoubleAuction_jax"):
-              if sum(n.startswith(package + "/config/") for n in shipped) < 5:
-                  sys.exit(f"{package} is missing config/*.json in the wheel - see docs/15 S3-18")
+          if sum(n.startswith("gym_continuousDoubleAuction_jax/config/") for n in shipped) < 5:
+              sys.exit("gym_continuousDoubleAuction_jax is missing config/*.json in the wheel - see docs/15 S3-18")
           PY
 
       # - name: Install into a clean environment and build an env
       - name: gym-CDA from the wheel, without extras, needs no Ray or torch
         # Deliberately run from a directory with no checkout in it, so the
         # import resolves to the installed copy rather than the source tree.
-        # The base install is gym-CDA's own requirements (numpy, jax, optax);
-        # the deprecated package's stack is the `rllib` extra (#550).        
+        # The base install is gym-CDA's own requirements (numpy, jax, optax), #550.
         run: |
           python -m venv /tmp/clean
           /tmp/clean/bin/pip install --upgrade pip
@@ -217,26 +208,4 @@ jobs:
           loaded = [m for m in ("ray", "torch", "gymnasium") if m in sys.modules]
           if loaded:
               sys.exit(f"gym-CDA imported {loaded}")
-          PY
-
-      - name: The deprecated reference from the wheel, with the rllib extra
-        run: |
-          python -m venv /tmp/reference
-          /tmp/reference/bin/pip install --upgrade pip
-          /tmp/reference/bin/pip install "$(grep '^torch==' requirements-lock.txt)" --index-url https://download.pytorch.org/whl/cpu
-          /tmp/reference/bin/pip install "$(ls dist/*.whl)[rllib]"
-          mkdir -p /tmp/elsewhere
-          cd /tmp/elsewhere
-          /tmp/reference/bin/python - <<'PY'          
-          import gymnasium, gym_continuousDoubleAuction  # noqa: F401
-          from gym_continuousDoubleAuction.config_loader import config_dir
-          from gym_continuousDoubleAuction.envs.continuousDoubleAuction_env import (
-              continuousDoubleAuctionEnv,
-          )
-          print("config_dir:", config_dir())
-          env = continuousDoubleAuctionEnv({})
-          env.reset()
-          for _ in range(8):
-              env.step({a: env.action_spaces[a].sample() for a in env.agents})
-          print("stepped an installed env with", env.num_of_agents, "agents")
           PY
