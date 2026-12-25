@@ -17,7 +17,7 @@ positives, unreachable, or already tracked. Never rest a fix or an issue on an u
 3. **Run the inverse** (a case that should pass). A repro that cannot distinguish the two is not
    a repro. Example of a bad one: a second bid at the same price *replaces* the first, so it
    shows nothing; use different prices.
-4. **Check the scenario is reachable.** Can the env, the config or RLlib produce that state?
+4. **Check the scenario is reachable.** Can the env, the config or the trainer produce that state?
    Each of these rules out a class of reviewer scenarios: one action per trader per step;
    self-match prevention runs first; the agents share one action-space object; the mark price
    is shared.
@@ -31,7 +31,8 @@ positives, unreachable, or already tracked. Never rest a fix or an issue on an u
    - Already tracked: add a comment to the existing issue, do not file a duplicate.
    - Cannot reproduce: file with the `question` label and say so.
 7. **Confirmed:** if the task is to fix it, write the failing test first and prove it fails on the
-   previous source (`git stash push -- deprecated/gym_continuousDoubleAuction/envs`, run, `git stash pop`).
+   previous source (`git stash push -m <tag> -- gym_continuousDoubleAuction_jax/envs`, run, then
+   `git stash apply` that entry and drop it: the stash stack is shared between worktrees).
    If the task is a review ("do not fix new issues"), file it instead.
 
 ## Filing a confirmed finding

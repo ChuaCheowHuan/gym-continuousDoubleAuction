@@ -12,18 +12,19 @@ that made the next batch raise `KeyError` (`docs/29_fixed_issues.md`). The Hypot
 
 ## Steps
 
-1. **Before** (only when changing the source): `git stash push -- deprecated/gym_continuousDoubleAuction/envs`,
+1. **Before** (only when changing the source): `git stash push -m ledger-before -- gym_continuousDoubleAuction_jax/envs`,
    run step 2, `git stash pop`. Keep the table.
 2. **Run the scan:**
-   `CDA_LOG_LEVEL=WARNING python .agents/skills/cda-ledger-invariants/scripts/scan_ledger.py`
+   `JAX_PLATFORMS=cpu python .agents/skills/cda-ledger-invariants/scripts/scan_ledger.py`
    (defaults: 160 seeds x 80 steps, 4 agents, 3,000 cash, prices 20 to 60; about 2 minutes).
    For a thin-cash stress, add `--seeds 60 --agents 8 --cash 300 --steps 150`.
    It covers `{sequential, batch} x {fees 0, 100 bps} x {liquidation off, market_adl}` and
    checks every step that
-   - `sum(NAV) + env.fees_collected == agents x init_cash`, exactly (Decimal);
+   - `nav_residual` (sum of NAV + fees paid - starting cash) is 0, exactly (integer money units);
    - `cash + cash_on_hold >= 0` for every trader whose NAV is positive;
    - `best_bid < best_ask` whenever both sides rest;
-   - `step` raises nothing.
+   - nothing was dropped for lack of room (book side, batch queue, tape): a compiled step cannot
+     raise, so the JAX exchange counts what it could not hold instead.
    Exit status 1 means some invariant failed; the row names the seeds.
 3. **After:** run it again on the changed source and compare the two tables row by row.
 4. **A hit:** reproduce the first failing seed alone (`--seeds` is a range from 0, so copy
@@ -32,12 +33,16 @@ that made the next batch raise `KeyError` (`docs/29_fixed_issues.md`). The Hypot
 
 ## Guardrails
 
-- Seed every action space (the script does: `seed * 1000 + agent index`). Unseeded
-  `action_space.sample()` makes a failure unrepeatable.
+- Every draw comes from a key: episode `s` resets from `PRNGKey(s)` and step `t` from
+  `fold_in(PRNGKey(s), t + 1)`, so a failing seed repeats exactly, whatever `--seeds` is. The
+  last column of a row names the seeds that hit.
 - Under `market_adl` a trader closed out under water owes the shortfall, so its cash is negative
   by design. The script counts only solvent overdrafts. A first draft that counted every
   negative balance reported 34 to 607 false hits per row.
 - 160 seeds takes minutes, not seconds. It is not in the default suite. Run it when the ledger
   changes, and say in the PR that you did.
-- Last clean run: 2026-12-18, master `9f75577`, every row 0 at the default size (Windows venv);
-  before that 2026-11-08, master `7f35535`, every row 0 at both sizes.
+- The scan runs gym-CDA, the JAX exchange, with every seed of a config stepped together under
+  `vmap` (issue #552). Before that it ran the deprecated RLlib env one seed at a time.
+- Last clean run on the JAX exchange: 2026-12-25, 16 seeds x 40 steps, every row 0; with a fee
+  planted one money unit too high, every fee row fails NAV conservation. On the RLlib env:
+  2026-12-18, master `9f75577`, every row 0 at the default size.
