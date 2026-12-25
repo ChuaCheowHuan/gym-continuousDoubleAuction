@@ -1,59 +1,73 @@
 """Placing an order end to end, in JAX, equals gym-CDA's `Trader.place_order`.
 
-Real gym-CDA traders act on a real book with random market, limit, modify and cancel orders (the
-slot and the multiple-orders-per-level flag both varied, some traders short of cash so that the
-cash check refuses). The same orders go through the JAX `place_order` on mirrored arrays. After
-every order the book (its resting orders, clock and last order id), the trades and what rests, and
-every account field must be equal, and a counter that records a refusal or a missed modify must
-agree. Each step ends with a mark at the last trade, as the exchange does.
+Random market, limit, modify and cancel orders (the slot and the multiple-orders-per-level flag
+both varied, some traders short of cash so that the cash check refuses) go through the JAX
+`place_order`. After every order the book (its resting orders, clock and last order id), the
+trades and what rests, and every account field must equal what real gym-CDA traders on a real
+book answered to the same orders, stored call by call in `golden/world_tapes.json`
+(`golden/generate_world.py` runs each script in `WORLD_CASES` through gym-CDA). Each step ends with
+a mark at the last trade, as the exchange does.
 """
-
-from decimal import Decimal
 
 import numpy as np
 import pytest
 
-from worldkit import N, _World
+from frozen import load
+from worldkit import N, World
 
-from gym_continuousDoubleAuction.envs.account.account import Account
 from gym_continuousDoubleAuction_jax.envs.account import account as ja
 from gym_continuousDoubleAuction_jax.envs.account import money
 
 _u = money.to_units
+RANDOM = [
+    (seed, flag, rule)
+    for rule in ("fifo", "pro_rata")
+    for flag in (False, True)
+    for seed in (0, 1, 2)
+]
+COVERAGE_SEEDS = (0, 1, 2, 3)
 
 
-def _run(seed, allow_multiple, rule, steps):
+def _key(seed, allow_multiple, rule):
+    return f"place_order/{rule}/{seed}/{allow_multiple}"
+
+
+def _play_random(w, seed, steps=200):
     rng = np.random.default_rng(seed)
-    w = _World(allow_multiple, rule)
     stats = dict(trades=0, refused=0, unmatched=0, cancels=0, modifies=0, rested=0)
     for step in range(steps):
         me = int(rng.integers(N))
         otype = ("market", "limit", "limit", "limit", "modify", "cancel")[int(rng.integers(6))]
         side = ("bid", "ask")[int(rng.integers(2))]
         size, price = int(rng.integers(1, 7)), int(rng.integers(97, 104))
-        w.where = f"{rule} seed {seed} flag {allow_multiple} #{step}"
-        trades, in_book = w.step(me, otype, side, size, price, int(rng.integers(0, 4)))
-        stats["trades"] += len(trades)
-        stats["refused"] += w.traders[me].acc.num_rejected_step
-        stats["unmatched"] += w.traders[me].acc.num_unmatched_step
+        w.where = f"{w.key} #{step}"
+        trades, rested = w.step(me, otype, side, size, price, int(rng.integers(0, 4)))
+        stats["trades"] += trades
+        stats["refused"] += w.counter(me, "num_rejected_step")
+        stats["unmatched"] += w.counter(me, "num_unmatched_step")
         stats["cancels"] += otype == "cancel"
-        stats["modifies"] += otype == "modify" and bool(in_book)
-        stats["rested"] += bool(in_book)
+        stats["modifies"] += otype == "modify" and rested
+        stats["rested"] += rested
     return stats
 
 
-@pytest.mark.parametrize("rule", ["fifo", "pro_rata"])
-@pytest.mark.parametrize("allow_multiple", [False, True])
-@pytest.mark.parametrize("seed", [0, 1, 2])
+def _run(seed, allow_multiple, rule):
+    w = World(_key(seed, allow_multiple, rule), allow_multiple, rule)
+    stats = _play_random(w, seed)
+    w.finish()
+    return stats
+
+
+@pytest.mark.parametrize("seed, allow_multiple, rule", RANDOM)
 def test_random_orders_through_place_order_match_gym_cda(seed, allow_multiple, rule):
-    stats = _run(seed, allow_multiple, rule, 200)
+    stats = _run(seed, allow_multiple, rule)
     assert stats["trades"] > 15 and stats["rested"] > 20
 
 
 def test_the_streams_reach_refusals_missed_modifies_cancels_and_modifies_that_rest():
     total = {}
-    for seed in range(4):
-        for k, v in _run(seed, False, "fifo", 200).items():
+    for seed in COVERAGE_SEEDS:
+        for k, v in _run(seed, False, "fifo").items():
             total[k] = total.get(k, 0) + v
     assert total["refused"] > 10, total
     assert total["unmatched"] > 5, total
@@ -105,24 +119,49 @@ SCRIPTS = {
 }
 
 
+def _play_script(name):
+    def play(w):
+        w.where = w.key
+        for step in SCRIPTS[name]:
+            w.step(*step)
+
+    return play
+
+
 @pytest.mark.parametrize("allow_multiple", [False, True])
 @pytest.mark.parametrize("name", sorted(SCRIPTS))
 def test_scripted_sequences_match_gym_cda(name, allow_multiple):
-    w = _World(allow_multiple, "fifo")
-    w.where = f"{name} flag {allow_multiple}"
-    for step in SCRIPTS[name]:
-        w.step(*step)
+    w = World(f"place_order/script/{name}/{allow_multiple}", allow_multiple, "fifo")
+    _play_script(name)(w)
+    w.finish()
+
+
+#: key -> (world settings, script): what `golden/generate_world.py` plays through gym-CDA
+WORLD_CASES = {
+    **{
+        _key(seed, flag, rule): (
+            {"allow_multiple": flag, "rule": rule},
+            lambda w, seed=seed: _play_random(w, seed),
+        )
+        for seed, flag, rule in RANDOM + [(s, False, "fifo") for s in COVERAGE_SEEDS]
+    },
+    **{
+        f"place_order/script/{name}/{flag}": (
+            {"allow_multiple": flag, "rule": "fifo"},
+            _play_script(name),
+        )
+        for name in SCRIPTS
+        for flag in (False, True)
+    },
+}
 
 
 def test_a_fill_against_ones_own_order_only_returns_its_reserve():
     """Self-match prevention stops this from happening through `place_order`; the branch is
-    gym-CDA's `init_is_counter_cash_transfer` and is checked on its own."""
-
-    g = Account(0, cash=Decimal(1000), maker_fee_bps=Decimal(0), taker_fee_bps=Decimal(0))
-    g.cash -= 300
-    g.cash_on_hold += 300
-    g.init_is_counter_cash_transfer(Decimal(300))
+    gym-CDA's `init_is_counter_cash_transfer` and is checked on its own: 1,000 of cash, 300 of it
+    escrowed for an order the trader then fills itself (`ledger_cases.json`)."""
+    want = load("ledger_cases.json")["self_trade"]
     accs = ja.reset([_u(1000)], [0], [0])
     accs = ja.escrow(accs, 0, 100, 3)
     accs = ja.self_trade(accs, 0, 300 * money.UNIT)
-    assert int(accs.cash[0]) == _u(g.cash) and int(accs.cash_on_hold[0]) == _u(g.cash_on_hold)
+    assert [int(accs.cash[0]), int(accs.cash_on_hold[0])] == want

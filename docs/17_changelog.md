@@ -6256,3 +6256,34 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Docs.** [00](00_getting_started.md) §0.3, [14](14_perspective_ai_engineer.md) §5.3 and §5.11,
   [26](26_runbook.md) §26.1.
 - **Counts.** Unchanged.
+
+## 226. The ledger, book, trader and world tests read frozen reference outputs (2026-12-25)
+
+- **Why.** Issue #548, stage 1 of removing the RLlib reference (#547): 27 JAX test files ran
+  `gym_continuousDoubleAuction` beside the JAX code, so they could not outlive `deprecated/`. This is the
+  first part: the order book, the ledger, the trader and the world of traders (seven files and `worldkit.py`).
+- **What changed.** Four generators under `test/golden/` run the reference and write the fixtures:
+  `generate_ledger.py` (`account_runs.json`: 11 stored fill streams of 160 steps, the events and a digest of
+  every exact account field per step; `ledger_cases.json`: half-tick fees, the self-fill, the settlement
+  order, the refused fee schedules), `generate_book.py` (`book_cases.json`: four 500-operation streams and the
+  small book cases; `trader_checks.json`: stored books and accounts at checkpoints of six cash-check runs, five
+  self-match worlds and the short-cover scenario, with each trader's candidate orders and a digest of the
+  reference's answers), and `generate_world.py` (`world_tapes.json`: a digest per call of 41 scripted worlds,
+  the place-order and batch-flow runs). A stream or world is written once, as a script over an interface both
+  sides implement (`worldkit.World`, `generate_world.GymWorld`; `test_orderbook.JaxBook`,
+  `generate_book.GymBook`; `test_trader.JaxQueries`, `generate_book.GymQueries`). `test/frozen.py` reads
+  fixtures and computes the digests (12 hex digits of the SHA-256 of an answer's canonical JSON).
+  `generate.py`'s batch scenarios no longer import `test_orderbook_batch.py`; their bytes are unchanged. The
+  new fixtures are about 360 KB.
+- **Tests.** `test_golden_fixtures.py` regenerates every generator's fixtures (eight, was three) and skips that
+  check when the reference cannot be imported, and asserts that no file under `test/` but a generator imports
+  the reference; the 20 files still to convert are listed in it (`PENDING`). Dropped as covered by a stored
+  fixture already: `test_money`'s 300-case integer fee comparison (`fees.json`, 400 cases) and
+  `test_orderbook_batch`'s 240 random auctions against the reference (`batch_scenarios.json`, 40 auctions);
+  the auctions with no affordability rule became a JAX-only invariant (no rule clears exactly as a rule that
+  never refuses). Fewer seeds: the ledger runs 0 to 2 (was 0 to 3), the book streams 0 and 1 (was 0 to 3),
+  the cash check 0 to 2 (was 0 to 3). A planted one-unit change to the peak NAV, and one to a fill's new book
+  quantity, each fail the converted tests. With the reference blocked from import, the seven files and
+  `test_golden_fixtures.py` pass, the eight regeneration checks skipped.
+- **Docs.** [10](10_testing.md) sections 1 and 2; the counts in 02. The counts in 00 and 14 (961) wait for #555, which edits both.
+- **Counts.** The JAX suite goes from 969 to 961.

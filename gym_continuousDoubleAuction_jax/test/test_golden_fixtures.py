@@ -1,11 +1,15 @@
 """The golden fixtures: stored gym-CDA outputs the JAX tests check against.
 
 Two directions, so neither side can drift alone: the JAX code is held to the stored file, and
-the stored file is held to a fresh run of gym-CDA.
+the stored file is held to a fresh run of gym-CDA while gym-CDA, the deprecated reference, is
+still importable (`deprecated/`, until stage 6 of issue #547 removes it). And no test file but a
+generator imports the reference (issue #548), so the JAX suite runs without it.
 """
 
+import ast
 import importlib.util
 import json
+import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -13,26 +17,118 @@ import pytest
 
 from gym_continuousDoubleAuction_jax.envs.account import money
 
-GOLDEN = Path(__file__).resolve().parent / "golden"
+TEST = Path(__file__).resolve().parent
+GOLDEN = TEST / "golden"
+REFERENCE = "gym_continuousDoubleAuction"
+#: the generators of the fixtures that gym-CDA produces; each has `FIXTURES`, file -> (build, render)
+GENERATORS = ("generate.py", "generate_ledger.py", "generate_book.py", "generate_world.py")
+#: test files that still run the reference beside the JAX code; issue #548 empties this list
+PENDING = {
+    "test_action_helper.py",
+    "test_checkpoint.py",
+    "test_env.py",
+    "test_episode_record.py",
+    "test_exchg_helper.py",
+    "test_exogenous.py",
+    "test_info_helper.py",
+    "test_league.py",
+    "test_levels_mode.py",
+    "test_liquidation_helper.py",
+    "test_policy.py",
+    "test_ppo.py",
+    "test_probe.py",
+    "test_research_signals.py",
+    "test_reward_and_done.py",
+    "test_run_driver.py",
+    "test_runtime_independence.py",
+    "test_state_helper.py",
+    "test_terminal_value.py",
+    "test_visualize.py",
+}
 
 
-def _generate():
-    spec = importlib.util.spec_from_file_location("golden_generate", GOLDEN / "generate.py")
+def _load(name):
+    spec = importlib.util.spec_from_file_location(f"golden_{name[:-3]}", GOLDEN / name)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _generate():
+    return _load("generate.py")
 
 
 def _stored(name):
     return json.loads((GOLDEN / name).read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("name", ["fees.json", "orderbook_streams.json", "batch_scenarios.json"])
-def test_a_fixture_is_what_gym_cda_produces_now(name):
-    build, render = _generate().FIXTURES[name]
+def _fixture_names():
+    """(generator, fixture) for every fixture a generator writes, read without running it."""
+    out = []
+    for gen in GENERATORS:
+        tree = ast.parse((GOLDEN / gen).read_text(encoding="utf-8"))
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == "FIXTURES" for t in node.targets
+            ):
+                for key in node.value.keys:
+                    out.append((gen, key.value))
+    return out
+
+
+@pytest.mark.parametrize("gen, name", _fixture_names(), ids=lambda x: x)
+def test_a_fixture_is_what_gym_cda_produces_now(gen, name):
+    pytest.importorskip(
+        REFERENCE, reason="the reference is gone: the stored fixtures are the reference"
+    )
+    build, render = _load(gen).FIXTURES[name]
     assert (GOLDEN / name).read_text(encoding="utf-8") == render(build()), (
         f"gym-CDA's output for {name} changed, or the fixture was edited: regenerate it on purpose"
     )
+
+
+def _imports_reference(path):
+    """Whether a file imports the reference: an import statement, code in a string that does (a
+    subprocess script), or `import_module` / `__import__` of it. `pytest.importorskip` is not
+    counted: a test that skips without the reference does not stop the suite from running."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    code = re.compile(rf"\b(?:from|import)\s+{REFERENCE}\b")
+
+    def is_reference(name):
+        return isinstance(name, str) and name.split(".")[0] == REFERENCE
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import) and any(is_reference(a.name) for a in node.names):
+            return True
+        if isinstance(node, ast.ImportFrom) and is_reference(node.module or ""):
+            return True
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and code.search(node.value)
+        ):
+            return True
+        if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+            func = (
+                node.func.attr
+                if isinstance(node.func, ast.Attribute)
+                else getattr(node.func, "id", "")
+            )
+            if func in ("import_module", "__import__") and is_reference(node.args[0].value):
+                return True
+    return False
+
+
+def test_no_test_file_but_a_generator_imports_the_reference():
+    """Issue #548: the JAX suite must run once `deprecated/gym_continuousDoubleAuction` is gone.
+    Only the fixture generators, `golden/generate*.py`, may import it."""
+    found = {
+        p.relative_to(TEST).as_posix()
+        for p in TEST.rglob("*.py")
+        if not (p.parent == GOLDEN and p.name.startswith("generate")) and _imports_reference(p)
+    }
+    assert found - PENDING == set(), "these test files import the reference: read a fixture instead"
+    assert PENDING - found == set(), "these no longer import the reference: take them off PENDING"
 
 
 @pytest.mark.parametrize("case", _stored("fees.json"))
