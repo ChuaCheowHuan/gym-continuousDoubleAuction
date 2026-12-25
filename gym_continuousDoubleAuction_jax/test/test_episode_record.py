@@ -1,9 +1,10 @@
 """The JAX episode record against gym-CDA's recorder (Phase 5e).
 
 The same synthetic episodes (infos with None and missing fields, extra keys, strings for NAV,
-actions of every shape, observations) go through gym-CDA's `EpisodeRecorder` (through a stand-in
-for the RLlib episode it reads) and the JAX one; the Parquet files they write must hold the same
-rows, with the same schema, the same sampling decisions, the same eviction of episodes that never
+actions of every shape, observations) went through gym-CDA's `EpisodeRecorder` (through a stand-in
+for the RLlib episode it reads; `golden/generate_train.py`), and what it wrote is stored in
+`golden/record_cases.json`: a digest of its rows and its schema. They go through the JAX one here;
+the Parquet files it writes must hold the same rows, with the same schema, the same sampling decisions, the same eviction of episodes that never
 end, the same `episode_complete` flags and the same size cap. The `Info` record of the exchange is
 turned into the info dicts and checked to carry every column.
 """
@@ -20,13 +21,12 @@ import pyarrow.parquet as pq  # noqa: E402
 
 import jax  # noqa: E402
 
-from gym_continuousDoubleAuction.train import episode_record as gym_er  # noqa: E402
+from frozen import digest, load, unpack  # noqa: E402
 from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
     continuousDoubleAuctionEnv,
 )  # noqa: E402
 from gym_continuousDoubleAuction_jax.train import episode_record as er  # noqa: E402
 
-logging.getLogger("gym_continuousDoubleAuction").setLevel(logging.CRITICAL)
 logging.getLogger("gym_continuousDoubleAuction_jax").setLevel(logging.CRITICAL)
 
 
@@ -107,15 +107,32 @@ def _rows(table):
     return sorted(data, key=lambda r: (r["episode_id"], r["step"], r["agent_id"]))
 
 
-def _run_both(tmp_path, episodes, tail="finish", **kw):
-    """Play `episodes` (a list of (id, n_steps, finish?)) through both recorders; return their rows."""
+CASES = "record_cases.json"
+FILE_SETTINGS = [dict(), dict(rows_per_file=40), dict(sample_every=3, run_id="x")]
+FILE_EPISODES = [(f"ep-{i}", 4 + i, i % 3 != 2) for i in range(7)]  # every third never ends
+EVICT_EPISODES = [(f"e{i}", 3, i % 2 == 0) for i in range(8)]
+SAMPLE_EVERY = (1, 3, 7)
+CAP_EPISODES = [(f"ep-{i}", 6, True) for i in range(6)]
+
+
+def schema_bytes(schema):
+    """A schema as text: its IPC bytes, in base64."""
+    import base64
+
+    return base64.b64encode(schema.serialize().to_pybytes()).decode()
+
+
+def rows_digest(table):
+    return digest(_rows(table))
+
+
+def play(make, tmp_path, episodes, tail="finish", gym=False, **kw):
+    """Play `episodes` (a list of (id, n_steps, finish?)) through one recorder; return its table.
+    `gym` feeds gym-CDA's recorder the stand-in episode it reads (the generator's case)."""
     out = {}
-    for name, make in (
-        ("gym", lambda d: gym_er.EpisodeRecorder(d, **kw)),
-        ("jax", lambda d: er.EpisodeRecorder(d, **kw)),
-    ):
+    for name in ("gym" if gym else "jax",):
         directory = str(tmp_path / name)
-        rec = make(directory)
+        rec = make(directory, **kw)
         rng = np.random.default_rng(7)
         modules = {"agent_0": "policy_0", "agent_1": "champion_2", "agent_2": None}
         live = {}
@@ -137,15 +154,14 @@ def _run_both(tmp_path, episodes, tail="finish", **kw):
         if tail == "finish":
             rec.flush_finished(wait=5.0)
         rec.close()
-        out[name] = _table(directory)
+        out = _table(directory)
     return out
 
 
-def test_the_columns_the_schema_and_the_row_builder_equal_gym_cdas():
-    assert er.INFO_COLUMNS == gym_er.INFO_COLUMNS and er.REWARD_TERMS == gym_er.REWARD_TERMS
-    assert er._schema().equals(gym_er._schema())
-    assert er._HANDLED_KEYS == gym_er._HANDLED_KEYS
+def row_inputs():
+    """The 200 seeded rows of the row-builder test: (info, obs, action, reward)."""
     rng = np.random.default_rng(1)
+    out = []
     for _ in range(200):
         info = _info(rng, "agent_0")
         obs = (
@@ -155,22 +171,19 @@ def test_the_columns_the_schema_and_the_row_builder_equal_gym_cdas():
         )
         act = [np.int32(1), np.array([0.25], np.float32)] if rng.random() < 0.7 else None
         reward = float(rng.normal()) if rng.random() < 0.8 else None
-        g = gym_er.EpisodeRecorder.__new__(gym_er.EpisodeRecorder)
-        g.run_id = "r"
+        out.append((info, obs, act, reward))
+    return out
+
+
+def test_the_columns_the_schema_and_the_row_builder_equal_gym_cdas():
+    stored = load(CASES)["columns"]
+    assert [list(c) for c in er.INFO_COLUMNS] == stored["info_columns"]
+    assert list(er.REWARD_TERMS) == stored["reward_terms"]
+    assert schema_bytes(er._schema()) == stored["schema"]
+    assert sorted(er._HANDLED_KEYS) == stored["handled_keys"]
+    for (info, obs, act, reward), want in zip(row_inputs(), stored["rows"], strict=True):
         j = er.EpisodeRecorder.__new__(er.EpisodeRecorder)
         j.run_id = "r"
-        want = g._row(
-            episode=FakeEpisode("e", {}, {}, {}, {}, {"agent_0": "policy_3"}),
-            episode_id="e",
-            step_index=4,
-            agent_id="agent_0",
-            info=info,
-            obs=obs,
-            action=act,
-            reward=reward,
-            iteration=2,
-            now=1.0,
-        )
         got = j._row(
             module_id="policy_3",
             episode_id="e",
@@ -183,44 +196,38 @@ def test_the_columns_the_schema_and_the_row_builder_equal_gym_cdas():
             iteration=2,
             now=1.0,
         )
-        assert got == want
+        assert digest(got) == want
 
 
-@pytest.mark.parametrize("kw", [dict(), dict(rows_per_file=40), dict(sample_every=3, run_id="x")])
-def test_the_files_hold_the_same_rows_complete_and_in_flight(tmp_path, kw):
-    episodes = [(f"ep-{i}", 4 + i, i % 3 != 2) for i in range(7)]  # every third never ends
-    out = _run_both(tmp_path, episodes, tail="close", **kw)
-    assert out["gym"] is not None and out["jax"] is not None
-    assert out["gym"].schema.equals(out["jax"].schema)
-    rows_g, rows_j = _rows(out["gym"]), _rows(out["jax"])
-    assert rows_g == rows_j
-    flags = {r["episode_complete"] for r in rows_j}
+@pytest.mark.parametrize("k", range(len(FILE_SETTINGS)))
+def test_the_files_hold_the_same_rows_complete_and_in_flight(tmp_path, k):
+    kw = FILE_SETTINGS[k]
+    stored = load(CASES)[f"files/{k}"]
+    table = play(er.EpisodeRecorder, tmp_path, FILE_EPISODES, tail="close", **kw)
+    assert table is not None
+    assert schema_bytes(table.schema) == stored["schema"]
+    assert rows_digest(table) == stored["rows"]
+    flags = {r["episode_complete"] for r in _rows(table)}
     if not kw.get("sample_every"):
         assert flags == {True, False}  # the ones that never ended are written, marked
 
 
 def test_sampling_decisions_and_the_eviction_of_episodes_that_never_end_equal_gym_cdas(tmp_path):
-    for n in (1, 3, 7):
-        g, j = (
-            gym_er.EpisodeRecorder(str(tmp_path / "g"), sample_every=n),
-            er.EpisodeRecorder(str(tmp_path / "j"), sample_every=n),
-        )
-        assert [g.wants(f"episode-{i}") for i in range(400)] == [
-            j.wants(f"episode-{i}") for i in range(400)
-        ]
-        g.close()
+    stored = load(CASES)["sampling"]
+    for n in SAMPLE_EVERY:
+        j = er.EpisodeRecorder(str(tmp_path / "j"), sample_every=n)
+        assert [j.wants(f"episode-{i}") for i in range(400)] == unpack(stored[str(n)]).tolist()
         j.close()
-    episodes = [(f"e{i}", 3, i % 2 == 0) for i in range(8)]
-    out = _run_both(tmp_path / "evict", episodes, tail="finish", max_live_episodes=2)
-    assert _rows(out["gym"]) == _rows(out["jax"])
-    ids = {r["episode_id"] for r in _rows(out["jax"])}
+    table = play(er.EpisodeRecorder, tmp_path / "evict", EVICT_EPISODES, max_live_episodes=2)
+    assert rows_digest(table) == load(CASES)["evicted"]
+    ids = {r["episode_id"] for r in _rows(table)}
     assert ids and ids < {f"e{i}" for i in range(8)}  # some episodes were evicted and never written
 
 
 def test_the_size_cap_keeps_the_newest_file_and_deletes_the_oldest_of_its_own(tmp_path):
-    episodes = [(f"ep-{i}", 6, True) for i in range(6)]
+    episodes = CAP_EPISODES
     out_dirs = {}
-    for name, make in (("gym", gym_er.EpisodeRecorder), ("jax", er.EpisodeRecorder)):
+    for name, make in (("jax", er.EpisodeRecorder),):
         directory = str(tmp_path / name)
         rec = make(directory, rows_per_file=1, max_bytes=9000)
         rng = np.random.default_rng(7)
@@ -234,7 +241,7 @@ def test_the_size_cap_keeps_the_newest_file_and_deletes_the_oldest_of_its_own(tm
             rec.flush_finished(wait=5.0)
         rec.close()
         out_dirs[name] = sorted(os.listdir(directory))
-    assert len(out_dirs["gym"]) == len(out_dirs["jax"]) >= 1
+    assert len(out_dirs["jax"]) == load(CASES)["capped_files"] >= 1
     total = sum(os.path.getsize(os.path.join(tmp_path / "jax", f)) for f in out_dirs["jax"])
     assert total <= 9000 + max(
         os.path.getsize(os.path.join(tmp_path / "jax", f)) for f in out_dirs["jax"]

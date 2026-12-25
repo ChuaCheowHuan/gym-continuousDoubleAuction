@@ -6313,3 +6313,46 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Docs.** [10](10_testing.md) sections 1 and 2; the counts in 02.
 - **Counts.** The JAX suite goes from 961 to 967: nine regeneration checks, less one state-helper seed and two
   exogenous runs.
+
+## 228. The training tests read frozen reference outputs; no JAX test imports the reference (2026-12-25)
+
+- **Why.** Issue #548, part 3 (after section 227): the ten training-side JAX test files ran gym-CDA's RLlib code
+  beside the JAX code. With them converted, no file under `gym_continuousDoubleAuction_jax/test/` but a generator
+  imports `gym_continuousDoubleAuction`, which closes #548.
+- **What changed.** `test/golden/generate_train.py` writes seven fixtures, about 200 KB:
+  - `train_cases.json`: checkpoint listing, retention and restore candidates on the same trees; layout-stamp
+    refusals as digests; the order book chart's layout; the reference loader's public functions.
+  - `record_cases.json`: the recorder's schema, and digests of its rows.
+  - `league_cases.json`: a digest of each iteration's assessment and league state; restores; stats;
+    the mapping function's frequencies.
+  - `probe_cases.json`: a corpus of gym-CDA's own observations, with its targets, scores, rank table and
+    report.
+  - `run_cases.json`: `_json_safe`, the iteration line, the evaluation summary.
+  - `policy_cases.json` and `ppo_cases.json`: gym-CDA's RLlib module and `CDAPPOTorchLearner`, given this
+    network's initial weights (`generate_train.into_torch`), with the observations, batches, losses, gradients,
+    six Adam steps, GAE targets and schedules.
+
+  A gradient or weight array of more than 2,048 numbers is stored as a sketch (`frozen.sketch`): its norm and
+  its projections on 16 fixed random unit directions, held to the old elementwise tolerance through a bound
+  (`frozen.sketch_tolerance`). A 5% scale of any sketched gradient, and a single large element, fail it. The
+  RLlib stand-ins (`FakeAlgorithm`, the `RLModuleSpec` patch) and the Ray and torch imports moved into the
+  generator. `test_golden_fixtures.py` regenerates the seven too. `PENDING` is gone: the guard asserts that no
+  test file imports the reference.
+- **Tests.**
+  - **Changed reference:** the policy and PPO comparisons now start from this network's initial weights,
+    copied into torch, instead of torch's seeded ones.
+  - **Fixed inputs:** the masked-loss invariant uses the stored batch of seed 0 (was its own batch of seed 3).
+  - **Dropped:** the tests that gym-CDA's readers loaded a JAX episode and a JAX record the same as this
+    package's do, because both read this package's own output and the readers are copies. The test that the two
+    config loaders read the same values went for the same reason: both read the one root `config/`. It is now a
+    check that the loader offers every function the reference's did and reads every file.
+  - **Counts:** every file keeps its test count.
+- **Across platforms.** On Linux CI, four regeneration checks (`state_cases`, `policy_cases`, `ppo_cases`,
+  `train_cases`) failed against fixtures written on Windows, though every comparison of the JAX code with them
+  passed. The floats from libm, BLAS and torch differ in their last bits, and the checkpoint test's error
+  messages held the platform's path separator. The check now falls back, when the bytes differ, to comparing
+  number by number: integers, strings, digests, dtypes and shapes exactly, float64 to round-off, float32 and the
+  sketches to the PPO test's tolerance (`test_golden_fixtures._differences`). The checkpoint test's paths are
+  written with `/`.
+- **Docs.** [10](10_testing.md) sections 1 and 2; the count in 02.
+- **Counts.** The JAX suite goes from 967 to 974: seven regeneration checks.

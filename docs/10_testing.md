@@ -16,7 +16,7 @@ Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_ma
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 967 | about an hour (1 h 05 min measured during the deprecation) |
+| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 974 | about an hour (1 h 05 min measured during the deprecation) |
 | Repository checks and the reference package's unit tests | `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q` | 2,235 | a few minutes |
 | The reference package's integration tests | `python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q` | 140 | about four minutes |
 
@@ -61,16 +61,24 @@ and each phase's document (`gym_continuousDoubleAuction_jax/docs/phase*.md`) say
    reference reached (a book and every account, at a step of a real env) and an array of floats
    (an observation, a frame) are stored packed (`frozen.pack`: the array's bytes, deflated, in
    base64), floats whole, so the test loads the state into JAX and holds the floats to the
-   tolerance the comparison always had. Each
+   tolerance the comparison always had. A gradient or weight tree too large to store whole (the PPO
+   test's) is stored as a sketch (`frozen.sketch`): each large array's norm and its projections on 16
+   fixed random unit directions, which must agree to the elementwise tolerance scaled to the array
+   (`frozen.sketch_tolerance`, a bound, so a sketch never fails an array that passes elementwise).
+   Inputs that came from this package itself (the probe's corpus) are taken from gym-CDA instead
+   and stored, so the generator gives the same bytes on any platform. Each
    generator's `FIXTURES` lists its files; `test_golden_fixtures.py` regenerates every one and
-   requires it byte for byte while the reference is importable, and skips that check once it is
-   not. Regenerating a fixture is a deliberate step, with the reason in the commit message:
+   requires it to match while the reference is importable, and skips that check once it is not.
+   It matches byte for byte on the platform that wrote it. Elsewhere the floats from libm, BLAS
+   and torch can differ in their last bits, so the check falls back to comparing number by number:
+   integers, strings, digests, dtypes and shapes exactly, float64 to round-off, float32 and the
+   sketches to the PPO test's tolerance. Regenerating a fixture is a deliberate step, with the reason in the commit message:
    `python gym_continuousDoubleAuction_jax/test/golden/generate_ledger.py` (and the same for
-   `generate.py`, `generate_book.py`, `generate_world.py`, `generate_env.py`). A test asserts that no other file under
-   `test/` imports the reference; the files not yet converted are listed in it (`PENDING`), and the
-   list shrinks to empty as #548 lands. A comparison that could not usefully be frozen became a
-   JAX-only invariant, or was dropped where a stored fixture already covers it; the changelog
-   ([17](17_changelog.md) section 226) lists which.
+   `generate.py`, `generate_book.py`, `generate_world.py`, `generate_env.py`, `generate_train.py`). A test asserts that no other file under
+   `test/` imports the reference, so the JAX suite runs without it. A comparison that could not
+   usefully be frozen became a JAX-only invariant, or was dropped where a stored fixture already
+   covers it or where both sides only read this package's own output; the changelog
+   ([17](17_changelog.md) sections 226 to 228) lists which.
 3. **Mutation checks.** After the tests pass, bugs are planted one at a time (a dropped term, an
    off-by-one, a swapped sign) and the tests must fail. A survivor is either an equivalent change,
    documented in the phase's text, or a missing test, which is then added.
@@ -80,12 +88,12 @@ and each phase's document (`gym_continuousDoubleAuction_jax/docs/phase*.md`) say
 
 Where the JAX code deliberately behaves differently, the test pins the JAX behaviour and the
 difference is an entry in the
-[divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md). A test not
-yet converted to a fixture still imports the reference from `deprecated/`, which is why the JAX CI
-job installs the whole repository. Tests that need pyarrow or matplotlib use `importorskip`, or the job
+[divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md). No JAX test imports the
+reference; the JAX CI job still installs the whole repository so that the regeneration checks run,
+until stage 6 of #547 deletes `deprecated/`. Tests that need pyarrow or matplotlib use `importorskip`, or the job
 installs the `plot` extra.
 
-## 2. The JAX suite (967 tests)
+## 2. The JAX suite (974 tests)
 
 Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is the shared harness: a JAX
 world of traders and a book that replays a stored tape of the reference's answers
@@ -96,9 +104,9 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
-| `test/test_golden_fixtures.py` | 465 | stored gym-CDA outputs: order book streams, batch scenarios, fees; every fixture regenerated from the reference while it is importable; no test file but a generator imports the reference |
+| `test/test_golden_fixtures.py` | 472 | stored gym-CDA outputs: order book streams, batch scenarios, fees; every fixture regenerated from the reference while it is importable; no test file but a generator imports the reference |
 | `test/test_money.py` | 33 | the integer money scale, fee rates, limits; the fee schedules gym-CDA refuses (`golden/ledger_cases.json`) |
-| `test/test_runtime_independence.py` | 6 | no run-time module imports the deprecated package; gym-CDA's config loader finds the same `config/` as the reference's and reads the same values; its search order (repository root, then the wheel's packaged copy, the marker file, `$CDA_CONFIG_DIR`) |
+| `test/test_runtime_independence.py` | 6 | no run-time module imports the deprecated package; the config loader offers every function the reference's did (`golden/train_cases.json`) and reads every file; its search order (repository root, then the wheel's packaged copy, the marker file, `$CDA_CONFIG_DIR`) |
 | `test/test_account.py` | 31 | the ledger against gym-CDA's `Account` on stored fill streams (`golden/account_runs.json`); on initial margin, exact and field for field the old ledger at 1.0 |
 | `test/test_place_order.py` | 24 | placing and settling orders, against stored tapes (`golden/world_tapes.json`) |
 | `test/test_orderbook.py`, `test/test_orderbook_batch.py` | 17, 2 | the book against stored streams and cases (`golden/book_cases.json`); batch clearing with no affordability rule equal to one that never refuses |
@@ -112,15 +120,15 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 | `test/test_exchg_helper.py`, `test/test_batch_flow.py` | 7, 14 | the step, whole episodes against stored gym-CDA episodes (`golden/exchg_episodes.json`, `golden/world_tapes.json`) |
 | `test/test_market_variety.py` | 23 | `market_variety`: gym-CDA's refusals, `step_clearing` refused, the uniform and independent draw on every account, a seeded reset repeating its market, and an episode under a drawn market equal to one configured with it |
 | `test/test_env.py` | 11 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp; gym-CDA's spaces and stamps from `golden/interface_cases.json` |
-| `test/test_policy.py` | 12 | the network, the action distribution and mask against an RLlib module; the Beta size head against scipy, the log mapping, the size-distribution guard |
-| `test/test_ppo.py` | 8 | GAE, the loss, the gradients and Adam steps against RLlib's learner |
+| `test/test_policy.py` | 12 | the network, the action distribution and mask against an RLlib module given this network's weights (`golden/policy_cases.json`); the Beta size head against scipy, the log mapping, the size-distribution guard |
+| `test/test_ppo.py` | 8 | GAE, the loss, the gradients and Adam steps against RLlib's learner, stored (`golden/ppo_cases.json`; large arrays as sketches) |
 | `test/test_rollout.py` | 16 | collection, per-episode GAE, the minibatch stream, the horizon as a true end |
-| `test/test_league.py` | 19 | promotion, eviction, the sidecar, the opponent pool; the head-to-head gate, fixed-seat evaluation, the payoff matrix and Elo |
-| `test/test_checkpoint.py` | 7 | saves, retention, restore checks, the layout stamp |
-| `test/test_episode_record.py` | 7 | the recorder against gym-CDA's Parquet output |
-| `test/test_run_driver.py` | 30 | statistics, the NAV audit and the capacity guard, the run loop, restore, evaluation, the CLI, the market presets, the staggered start, the league's gate and measures, the batch under a random horizon |
-| `test/test_visualize.py` | 6 | every chart from a JAX run's own files; the charts import neither Ray, torch nor the deprecated package; a JAX episode reads the same through both packages' loaders |
-| `test/test_probe.py` | 8 | the probe against gym-CDA's |
+| `test/test_league.py` | 19 | promotion, eviction, the sidecar, the opponent pool; the head-to-head gate, fixed-seat evaluation, the payoff matrix and Elo; the league against gym-CDA's, a digest per iteration (`golden/league_cases.json`) |
+| `test/test_checkpoint.py` | 7 | saves, retention, restore checks, the layout stamp, against gym-CDA's answers on the same trees (`golden/train_cases.json`) |
+| `test/test_episode_record.py` | 7 | the recorder against gym-CDA's Parquet output, stored as digests (`golden/record_cases.json`) |
+| `test/test_run_driver.py` | 30 | statistics, the NAV audit and the capacity guard, the run loop, restore, evaluation, the CLI, the market presets, the staggered start, the league's gate and measures, the batch under a random horizon; `_json_safe`, the iteration line and the evaluation summary against `golden/run_cases.json` |
+| `test/test_visualize.py` | 6 | every chart from a JAX run's own files; the charts import neither Ray, torch nor the deprecated package; the order book chart reads gym-CDA's layout |
+| `test/test_probe.py` | 8 | the probe against gym-CDA's, on a stored corpus of gym-CDA observations (`golden/probe_cases.json`) |
 | `test/test_instruments.py` | 9 | the research instruments that read arrays (7g-i): stylized facts and their bands, ridge probes, lean-move and position gap, plasticity monitors and alarms, the census pass and attribution alarms, against `cda_selfplay.instruments` on recorded inputs (`golden/instruments.json`), and by hand |
 | `test/test_research_record.py`, `test/test_known_truth.py` | 6, 6 | the exchange's record of an episode and the census, accounting and attribution over it, and the told-value market of K1, against recorded `cda_selfplay` episodes (`golden/research_record.json`), the alarms by hand, a batch snapshot and the refusals |
 | `test/test_k1.py` | 6 | the K1 runner (7h-i): the research PPO settings on the trainer, the told overlay at every reset, the verdict by hand and a two-iteration run end to end |
