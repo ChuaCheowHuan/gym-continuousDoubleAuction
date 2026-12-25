@@ -70,9 +70,83 @@ def test_a_fixture_is_what_gym_cda_produces_now(gen, name):
     for stack in NEEDS.get(gen, ()):  # the RLlib side of the reference
         pytest.importorskip(stack, reason=f"{gen} runs gym-CDA's RLlib code, which needs {stack}")
     build, render = _load(gen).FIXTURES[name]
-    assert (GOLDEN / name).read_text(encoding="utf-8") == render(build()), (
-        f"gym-CDA's output for {name} changed, or the fixture was edited: regenerate it on purpose"
-    )
+    stored, fresh = (GOLDEN / name).read_text(encoding="utf-8"), render(build())
+    if stored != fresh:  # floats from libm, BLAS or torch may differ in their last bits by platform
+        differences = _differences(json.loads(stored), json.loads(fresh), name)
+        assert not differences, (
+            f"gym-CDA's output for {name} changed, or the fixture was edited: regenerate it on "
+            f"purpose. First differences: {differences[:5]}"
+        )
+
+
+#: a fixture regenerated on another platform must agree to these, number by number: float64 to
+#: round-off, float32 (torch's work) to the loosest tolerance a test holds JAX to (`test_ppo`)
+FLOAT_TOL = {"float32": dict(rtol=2e-3, atol=2e-5), "float64": dict(rtol=1e-9, atol=1e-9)}
+_PACKED = re.compile(r"^[<>|=][a-z]\d+:[\dx]*:")
+
+
+def _differences(stored, fresh, where):
+    """Where a regenerated fixture differs from the stored one beyond float round-off: every other
+    value (integers, strings, digests, the arrays' dtypes and shapes) must be equal."""
+    import math
+
+    import numpy as np
+
+    from frozen import sketch_tolerance, unpack
+
+    if (
+        isinstance(stored, dict)
+        and isinstance(fresh, dict)
+        and "sketch" in stored
+        and "sketch" in fresh
+    ):
+        a, b = np.asarray(stored["sketch"]), np.asarray(fresh["sketch"])
+        tol = sketch_tolerance(
+            FLOAT_TOL["float32"]["rtol"], FLOAT_TOL["float32"]["atol"], stored["size"], a[0]
+        )
+        ok = stored["size"] == fresh["size"] and len(a) == len(b) and np.abs(a - b).max() <= tol
+        return [] if ok else [(where, "sketch")]
+    if isinstance(stored, dict) and isinstance(fresh, dict):
+        if stored.keys() != fresh.keys():
+            return [(where, "keys", sorted(set(stored) ^ set(fresh)))]
+        return [d for k in stored for d in _differences(stored[k], fresh[k], f"{where}/{k}")]
+    if isinstance(stored, list) and isinstance(fresh, list):
+        if len(stored) != len(fresh):
+            return [(where, "length", len(stored), len(fresh))]
+        return [
+            d
+            for i, (a, b) in enumerate(zip(stored, fresh))
+            for d in _differences(a, b, f"{where}[{i}]")
+        ]
+    if (
+        isinstance(stored, str)
+        and isinstance(fresh, str)
+        and _PACKED.match(stored)
+        and _PACKED.match(fresh)
+    ):
+        a, b = unpack(stored), unpack(fresh)
+        if a.dtype != b.dtype or a.shape != b.shape:
+            return [(where, "array", a.dtype, a.shape, b.dtype, b.shape)]
+        if a.dtype.kind == "f":
+            tol = FLOAT_TOL["float32" if a.dtype.itemsize <= 4 else "float64"]
+            ok = np.allclose(a, b, equal_nan=True, **tol)
+        else:
+            ok = np.array_equal(a, b)
+        return [] if ok else [(where, "array values")]
+    if (
+        isinstance(stored, float)
+        and isinstance(fresh, (int, float))
+        and not isinstance(fresh, bool)
+    ):
+        tol = FLOAT_TOL["float32"]  # a JSON float may come from float32 work (torch)
+        if math.isnan(stored) and math.isnan(fresh):
+            return []
+        return (
+            []
+            if math.isclose(stored, fresh, rel_tol=tol["rtol"], abs_tol=tol["atol"])
+            else [(where, stored, fresh)]
+        )
+    return [] if stored == fresh else [(where, stored, fresh)]
 
 
 def _imports_reference(path):

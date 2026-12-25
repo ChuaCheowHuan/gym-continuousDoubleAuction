@@ -43,7 +43,7 @@ def _checkpoint_listing(t):
                 gym_ck._prune_checkpoints(ra, keep)
                 want["pruned"].append(sorted(os.listdir(ra)))
             want["warned"] = [
-                [os.path.relpath(p, a) for p in gym_ck.warn_about_foreign_checkpoints(
+                [t._relpath(p, a) for p in gym_ck.warn_about_foreign_checkpoints(
                     SimpleNamespace(is_restore=is_restore, checkpoint_dir=a))]
                 for is_restore in (True, False)
             ]  # fmt: skip

@@ -54,8 +54,13 @@ def gym_ck_marker():
     return "rllib_checkpoint.json"
 
 
+def _relpath(path, root):
+    """A path relative to `root`, with `/` whatever the platform, so a stored answer is portable."""
+    return os.path.relpath(path, root).replace(os.sep, "/")
+
+
 def _rel(pairs, root):
-    return [(i, os.path.relpath(p, root)) for i, p in pairs]
+    return [(i, _relpath(p, root)) for i, p in pairs]
 
 
 def listing_trials():
@@ -92,7 +97,8 @@ def restore_choices(names):
 
 
 def raised(e, root):
-    return ["raises", str(e).split(" - ")[0].replace(root, "ROOT").split("\n")[0][:20]]
+    message = str(e).split(" - ")[0].replace(root, "ROOT").replace(os.sep, "/")
+    return ["raises", message.split("\n")[0][:20]]
 
 
 def test_listing_retention_and_candidates_equal_gym_cdas_on_the_same_trees(tmp_path):
@@ -108,7 +114,7 @@ def test_listing_retention_and_candidates_equal_gym_cdas_on_the_same_trees(tmp_p
             assert sorted(os.listdir(rb)) == kept, (trial, keep)
         for is_restore, warned in zip((True, False), want["warned"]):
             got = ck.warn_about_foreign_checkpoints(b, is_restore)
-            assert [os.path.relpath(p, b) for p in got] == warned
+            assert [_relpath(p, b) for p in got] == warned
         k = 0
         for choice in restore_choices(case[0]):
             restore_path = None if choice is None else os.path.join(b, choice)
