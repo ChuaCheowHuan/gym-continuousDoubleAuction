@@ -180,8 +180,11 @@ jobs:
           print(f"{wheel}: {len(shipped)} config file(s)")
           for name in shipped:
               print("  ", name)
-          if sum(n.startswith("gym_continuousDoubleAuction_jax/config/") for n in shipped) < 5:
-              sys.exit("gym_continuousDoubleAuction_jax is missing config/*.json in the wheel - see docs/15 S3-18")
+          expected = len(glob.glob("config/*.json"))
+          if not expected:
+              sys.exit("no config/*.json in the current directory: run from the repository root")
+          if sum(n.startswith("gym_continuousDoubleAuction_jax/config/") for n in shipped) < expected:
+              sys.exit(f"gym_continuousDoubleAuction_jax ships fewer than the {expected} config/*.json files - see docs/15 S3-18")
           PY
 
       # - name: Install into a clean environment and build an env

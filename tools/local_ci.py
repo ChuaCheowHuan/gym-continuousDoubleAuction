@@ -74,8 +74,11 @@ shipped = sorted(
 print(wheel + ": " + str(len(shipped)) + " config file(s)")
 for name in shipped:
     print("  ", name)
-if len(shipped) < 5:
-    sys.exit("the wheel is missing config/*.json - see docs/15 S3-18")
+expected = len(glob.glob("config/*.json"))
+if not expected:
+    sys.exit("no config/*.json in the current directory: run from the repository root")
+if len(shipped) < expected:
+    sys.exit("the wheel ships fewer than the " + str(expected) + " config/*.json files - see docs/15 S3-18")
 """
 
 CLEAN_ENV_CHECK = """
