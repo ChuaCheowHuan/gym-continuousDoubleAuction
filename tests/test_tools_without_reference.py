@@ -1,13 +1,11 @@
-"""The skill scripts and gym-CDA's benchmarks run without the deprecated RLlib package (issue #552).
+"""The skill scripts and gym-CDA's benchmarks run without the RLlib package (issues #552, #553).
 
-The RLlib implementation is to be deleted from `deprecated/` (issue #553). What must outlive it
-is checked here: no skill script under `.agents/skills/*/scripts/` (or its `.claude/skills/`
-copy) and nothing in `gym_continuousDoubleAuction_jax/bench/` imports `gym_continuousDoubleAuction`,
-by an import statement or by code in a string run elsewhere. A path that merely names the
-package's folder (`facts.py` counts its tests while it exists) is not an import.
-
-The repository's own tools that still serve the package (`tools/local_ci.py`, `tools/dev_env.py`)
-go with it in #553 and are not checked here.
+The RLlib implementation was deleted from `deprecated/` (issue #553). This keeps the tools that
+outlived it from picking it up again: no skill script under `.agents/skills/*/scripts/` (or its
+`.claude/skills/` copy) and nothing in `gym_continuousDoubleAuction_jax/bench/` imports
+`gym_continuousDoubleAuction`, by an import statement or by code in a string run elsewhere. A path
+that merely names the package's old folder (`facts.py` counts its tests if it ever exists) is not
+an import.
 """
 
 import ast
@@ -46,7 +44,7 @@ def _checked():
 
 def test_no_skill_script_or_benchmark_imports_the_reference():
     found = [p.relative_to(ROOT).as_posix() for p in _checked() if _imports_reference(p)]
-    assert found == [], f"these import the deprecated package, which is to be deleted: {found}"
+    assert found == [], f"these import the deleted RLlib package: {found}"
 
 
 def test_the_check_reaches_the_scripts_it_claims_to():

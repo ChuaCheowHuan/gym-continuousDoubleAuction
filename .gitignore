@@ -19,14 +19,8 @@ venv
 # Legacy output paths and explicit overrides; the shipped defaults use runs/.
 /episode_data/
 /results/
-/deprecated/gym_continuousDoubleAuction/episode_data/
-/deprecated/gym_continuousDoubleAuction/results/
-deprecated/gym_continuousDoubleAuction/*.txt
-deprecated/gym_continuousDoubleAuction/*.json
-deprecated/gym_continuousDoubleAuction/visualize/json/latest_episode_data.json
-deprecated/gym_continuousDoubleAuction/visualize/json/latest_episode_data.txt
 # Generated chart output; earlier tracked PNG snapshots are under docs/history.
-/deprecated/gym_continuousDoubleAuction/visualize/chart/*.png
+/gym_continuousDoubleAuction_jax/visualize/chart/*.png
 # Build artefacts. `python setup.py bdist_wheel` / `pip install .` stage into
 # build/ and drop the result in dist/; neither is source.
 build
@@ -34,12 +28,12 @@ dist
 # Staged copy of the root config/ tree, written into the package by setup.py's
 # build_py so the wheel carries it. Generated, never edited - the canonical
 # tree is ./config/, which config_dir() finds first when running in-tree.
-deprecated/gym_continuousDoubleAuction/config
 gym_continuousDoubleAuction_jax/config
-# The RLlib package's path before it moved to deprecated/ (deprecated/MOVED.md). A checkout
-# made before the move can still hold its staged config copy there; nothing in the repository
-# lives at that path now.
+# The deleted RLlib package's two old paths (docs/history/rllib/MOVED.md): a checkout made before
+# the move or the deletion can still hold its staged config copy and caches there; nothing in the
+# repository lives at either path now.
 /gym_continuousDoubleAuction/
+/deprecated/
 # Hypothesis example database, written beside the tests it drives
 .hypothesis
 .coverage

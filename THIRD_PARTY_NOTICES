@@ -6,9 +6,12 @@ in place; this file lists them in one place.
 
 1. OrderBook (Ash Booth; maintained at https://github.com/dyn4mik3/OrderBook)
    Licence: MIT. Copyright (c) 2012 Ash Booth.
-   Used in: deprecated/gym_continuousDoubleAuction/envs/orderbook/ (order.py, orderlist.py,
-   ordertree.py, orderbook.py), adapted. The licence text is reproduced at the end
-   of this file because the repository has no other copy of it.
+   Used in: the RLlib implementation's envs/orderbook/ (order.py, orderlist.py, ordertree.py,
+   orderbook.py), adapted; deleted with issue #553 and at the tag `rllib-final`
+   (deprecated/gym_continuousDoubleAuction/envs/orderbook/). gym-CDA's book
+   (gym_continuousDoubleAuction_jax/envs/orderbook/) is a JAX rewrite that was checked
+   against that code. The licence text is reproduced at the end of this file because the
+   repository has no other copy of it.
 
 2. I-JEPA (Meta Platforms, Inc. and affiliates)
    Upstream: https://github.com/facebookresearch/ijepa

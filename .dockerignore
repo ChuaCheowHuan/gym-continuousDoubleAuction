@@ -1,6 +1,5 @@
-# Keep the build context small and the image reproducible. Without this,
-# `COPY . /workspace/code` in deprecated/docker/ml/dockerfile_ray_torch pulls in git
-# history and every training artefact ever written to the working tree.
+# Keep the build context small and the image reproducible. Without this, a `COPY .` of the
+# repository pulls in git history and every training artefact ever written to the working tree.
 
 .git
 .github
