@@ -6347,5 +6347,12 @@ trading, and the observation carried order flow only as per-frame sums.
     config loaders read the same values went for the same reason: both read the one root `config/`. It is now a
     check that the loader offers every function the reference's did and reads every file.
   - **Counts:** every file keeps its test count.
+- **Across platforms.** On Linux CI, four regeneration checks (`state_cases`, `policy_cases`, `ppo_cases`,
+  `train_cases`) failed against fixtures written on Windows, though every comparison of the JAX code with them
+  passed. The floats from libm, BLAS and torch differ in their last bits, and the checkpoint test's error
+  messages held the platform's path separator. The check now falls back, when the bytes differ, to comparing
+  number by number: integers, strings, digests, dtypes and shapes exactly, float64 to round-off, float32 and the
+  sketches to the PPO test's tolerance (`test_golden_fixtures._differences`). The checkpoint test's paths are
+  written with `/`.
 - **Docs.** [10](10_testing.md) sections 1 and 2; the count in 02.
 - **Counts.** The JAX suite goes from 967 to 974: seven regeneration checks.

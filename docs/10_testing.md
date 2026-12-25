@@ -68,8 +68,11 @@ and each phase's document (`gym_continuousDoubleAuction_jax/docs/phase*.md`) say
    Inputs that came from this package itself (the probe's corpus) are taken from gym-CDA instead
    and stored, so the generator gives the same bytes on any platform. Each
    generator's `FIXTURES` lists its files; `test_golden_fixtures.py` regenerates every one and
-   requires it byte for byte while the reference is importable, and skips that check once it is
-   not. Regenerating a fixture is a deliberate step, with the reason in the commit message:
+   requires it to match while the reference is importable, and skips that check once it is not.
+   It matches byte for byte on the platform that wrote it. Elsewhere the floats from libm, BLAS
+   and torch can differ in their last bits, so the check falls back to comparing number by number:
+   integers, strings, digests, dtypes and shapes exactly, float64 to round-off, float32 and the
+   sketches to the PPO test's tolerance. Regenerating a fixture is a deliberate step, with the reason in the commit message:
    `python gym_continuousDoubleAuction_jax/test/golden/generate_ledger.py` (and the same for
    `generate.py`, `generate_book.py`, `generate_world.py`, `generate_env.py`, `generate_train.py`). A test asserts that no other file under
    `test/` imports the reference, so the JAX suite runs without it. A comparison that could not
