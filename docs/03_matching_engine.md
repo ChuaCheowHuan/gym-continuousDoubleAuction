@@ -7,7 +7,7 @@ Related: [02_architecture.md](02_architecture.md) §2.3 (where the book sits in 
 [04_accounting.md](04_accounting.md) (what happens to cash when a fill occurs),
 [10_testing.md](10_testing.md) (the tests that pin this behaviour down). The RLlib implementation's
 version, built from `dyn4mik3/OrderBook`'s sorted trees and linked lists, is
-[deprecated/docs/03_matching_engine.md](../deprecated/docs/03_matching_engine.md).
+`deprecated/docs/03_matching_engine.md` (tag `rllib-final`).
 
 The code is [`envs/orderbook/orderbook.py`](../gym_continuousDoubleAuction_jax/envs/orderbook/orderbook.py)
 (the book) and [`envs/agent/trader.py`](../gym_continuousDoubleAuction_jax/envs/agent/trader.py)

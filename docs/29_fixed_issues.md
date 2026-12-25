@@ -461,7 +461,7 @@ pid in the format and the level exported to worker processes; a violation raises
 emits `nav_conservation_error` either way. `test_logging_setup.py` fails the build if a `print`
 comes back.
 
-Still open, tracked in [11 §4](../deprecated/docs/11_logging_and_observability.md#4-recommended-additions): only
+Still open, tracked in 11 §4 (`deprecated/docs/11_logging_and_observability.md`): only
 three custom values reach TensorBoard, and no per-iteration history is written to disk.
 
 ### S2-9 · The JEPA anti-collapse hinge contributes zero gradient **[verified, fixed]**
@@ -675,7 +675,7 @@ marked down by the same amount, so the ledger was right and the reward was payin
 
 **Fixed, behind a key.** `terminal_valuation: "liquidation"` values the open position on the
 episode's last step at what the final book would pay
-([`terminal_value.py`](../deprecated/gym_continuousDoubleAuction/envs/exchg/terminal_value.py)): a long sells
+(`deprecated/gym_continuousDoubleAuction/envs/exchg/terminal_value.py`): a long sells
 into the bids and a short buys from the asks, best first, its own orders skipped, the taker fee
 paid, and what the book cannot take at the deepest price reached moved `terminal_haircut` (0.5)
 against the holder. Only that step's `nav_term` changes; no trade is made, so conservation is
@@ -692,7 +692,7 @@ _Found by the cda_rsi Phase 1 noise-floor run (cda_rsi docs/phase1.md)._
 With `exogenous.enabled` the agents trade with background accounts ([31](31_exogenous_market.md)
 §2), so cash moves between the league and those accounts and only the sum over every account is
 conserved. The env kept that sum (its own tests check it on every step), but the training
-callback's audit ([`nav_audit.py`](../deprecated/gym_continuousDoubleAuction/train/callbk/nav_audit.py))
+callback's audit (`deprecated/gym_continuousDoubleAuction/train/callbk/nav_audit.py`)
 summed the agents' NAVs against `init_cash × agents`, and refused to read the env's accounts at
 all when the trader count was not the agent count. Every episode read as a violation: a 4-agent
 training run with the market on stopped on iteration 1 with `NavConservationError`, and with fees
@@ -1919,13 +1919,13 @@ migration.
 
 ### From 09 · Distributed Training: `num_env_runners` and `num_learners`
 
-Source: [09_distributed_training.md](../deprecated/docs/09_distributed_training.md).
-Bare section numbers (§) and "this document" in this group refer to [09](../deprecated/docs/09_distributed_training.md).
+Source: `deprecated/docs/09_distributed_training.md`.
+Bare section numbers (§) and "this document" in this group refer to 09 (`deprecated/docs/09_distributed_training.md`).
 
 #### 09 §4 · Bugs that only existed at non-default values
 
 Register: none; [08 §5.2](#08-52--the-ordering-constraints-as-bugs) has the snapshot-side detail.
-§3.1 below means [09](../deprecated/docs/09_distributed_training.md) §3.1.
+§3.1 below means 09 (`deprecated/docs/09_distributed_training.md`) §3.1.
 
 Every bug in this section has been fixed in the current tree — the commit is named inline, and
 each has regression coverage that runs at the non-default value. They are documented because the
@@ -1956,7 +1956,7 @@ all, since that actor's callback copy is never updated after construction. Fixed
 `env_runner.config.policy_mapping_fn` instead, which `add_module` *does* keep current.
 
 Regression coverage: `TestLeagueWiringRemoteEnvRunners` in
-[`test_league_wiring.py`](../deprecated/gym_continuousDoubleAuction/test/integration/test_league_wiring.py),
+`deprecated/gym_continuousDoubleAuction/test/integration/test_league_wiring.py`,
 added in `d53c9fd`. It probes the remote actor directly (module presence, weight equality, and
 `config.policy_mapping_fn` draw distribution), with a premise-guard test
 (`test_sampling_actually_happens_remotely`) asserting the actor really is remote — without it, a
@@ -3178,8 +3178,8 @@ by row count (R-14, #184).
 
 ### From 30 · Extensions
 
-Source: [30_extensions.md](../deprecated/docs/30_extensions.md).
-Bare section numbers (§) and "this document" in this group refer to [30](../deprecated/docs/30_extensions.md).
+Source: `deprecated/docs/30_extensions.md`.
+Bare section numbers (§) and "this document" in this group refer to 30 (`deprecated/docs/30_extensions.md`).
 Found by the 2026-10-22 review of gym-CDA, cda-cbp and cda-discorl; each was reproduced before it
 was filed.
 

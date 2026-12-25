@@ -32,9 +32,15 @@ select = ["F", "E9", "B", "PLE", "SIM115", "RUF012", "RUF013"]
 ignore = ["B905"]
 
 [tool.mypy]
-# The env package is type-checked and `test_types.py` holds it at zero errors. `train/`
-# is not covered yet: it has not been annotated to the same standard (issue #148).
-files = ["deprecated/gym_continuousDoubleAuction/envs"]
+# gym-CDA's ledger, traders and book are type-checked and `test_types.py` holds them at zero
+# errors. The rest of `envs/` (the exchange step, the layout, the research overlays) and `train/`
+# are not covered yet: they were never annotated to that standard (issue #553 moved mypy here from
+# the deleted RLlib package's `envs/`).
+files = [
+    "gym_continuousDoubleAuction_jax/envs/account",
+    "gym_continuousDoubleAuction_jax/envs/agent",
+    "gym_continuousDoubleAuction_jax/envs/orderbook",
+]
 ignore_missing_imports = true
 follow_imports = "silent"
 
@@ -45,21 +51,16 @@ follow_imports = "silent"
 quote-style = "preserve"
 
 [tool.pytest.ini_options]
-# `tests/` holds the repository-wide checks (links, lint, formatting, skills, CI shards);
-# the deprecated RLlib package keeps its own unit suite, because the JAX port's parity
-# tests use it as their reference (deprecated/MOVED.md). The JAX suite
-# (`gym_continuousDoubleAuction_jax/test`) is about an hour and is run by name.
-testpaths = ["tests", "deprecated/gym_continuousDoubleAuction/test"]
-# The integration suite builds real RLlib Algorithms and takes minutes; select
-# it explicitly (`pytest deprecated/gym_continuousDoubleAuction/test/integration`) rather
-# than by default. Without the ignore, CI's unit step collected it too and the
-# integration step then ran it a second time.
-addopts = "-p no:cacheprovider --ignore=deprecated/gym_continuousDoubleAuction/test/integration"
+# `tests/` holds the repository-wide checks (links, lint, formatting, skills, CI shards). The JAX
+# suite (`gym_continuousDoubleAuction_jax/test`) is about an hour and is run by name.
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
 
 [tool.coverage.run]
-source = ["deprecated/gym_continuousDoubleAuction"]
+source = ["gym_continuousDoubleAuction_jax"]
 omit = [
-    "deprecated/gym_continuousDoubleAuction/test/*",
+    "gym_continuousDoubleAuction_jax/test/*",
+    "gym_continuousDoubleAuction_jax/bench/*",
 ]
 branch = true
 
@@ -67,11 +68,12 @@ branch = true
 skip_covered = false
 show_missing = false
 precision = 1
-# Measured on the unit suite (`pytest deprecated/gym_continuousDoubleAuction/test --ignore=.../integration
-# --cov`): 86.4% line-and-branch. The floor sits two points under it so an ordinary change
-# does not trip it and a real loss of coverage does. The integration suite is not under
-# coverage, so the CLI mains and the RLlib-bound modules are the least covered; raise this
-# as they are tested (issue #148).
-fail_under = 84
+# Measured on the JAX suite (`pytest gym_continuousDoubleAuction_jax/test --cov`, about 95 minutes
+# on one CPU) on 2026-12-25, with the RLlib package, Ray, torch and gymnasium blocked from import:
+# 94.7% line-and-branch. The floor sits about two points under it so an ordinary change does not trip
+# it and a real loss of coverage does. It applies to that run: `pytest --cov` with no path runs only
+# the repository checks in tests/, which exercise little of the package. Until issue #553 this
+# measured the deleted RLlib package's unit suite (86.4%, floor 84).
+fail_under = 92
 # A command-line entry point is run by hand or by CI's smoke step, not by the unit suite.
 exclude_also = ["if __name__ == .__main__.:"]

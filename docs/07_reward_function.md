@@ -3,7 +3,7 @@
 > This page describes the JAX implementation, which computes the same six terms as the RLlib one
 > ([`reward_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/reward_helper.py); register
 > entry 37). The RLlib version of this page is
-> [deprecated/docs/07_reward_function.md](../deprecated/docs/07_reward_function.md).
+> `deprecated/docs/07_reward_function.md` (tag `rllib-final`).
 
 The six-term formula (five that shape trading and a sixth, shipped at zero, that can charge dead order-management actions), the account plumbing that feeds it, its measured decomposition, and how to
 tune it.

@@ -9,7 +9,7 @@ Related: [03_matching_engine.md](03_matching_engine.md) (what produces the fills
 [`envs/account/`](../gym_continuousDoubleAuction_jax/envs/account/) (the ledger and the money scale) and
 [`envs/agent/trader.py`](../gym_continuousDoubleAuction_jax/envs/agent/trader.py) (approval and settling). The rules are the RLlib
 implementation's, ported exactly: the JAX tests compare the two ledgers fill by fill, to the money
-unit. The RLlib version of this page is [deprecated/docs/04_accounting.md](../deprecated/docs/04_accounting.md).
+unit. The RLlib version of this page is `deprecated/docs/04_accounting.md` (tag `rllib-final`).
 
 ---
 

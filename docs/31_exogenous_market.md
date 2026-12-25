@@ -19,7 +19,7 @@ that does not enable it is the run it was before. The code is
 [`envs/exchg/exogenous.py`](../gym_continuousDoubleAuction_jax/envs/exchg/exogenous.py), the tests
 [`test_exogenous.py`](../gym_continuousDoubleAuction_jax/test/test_exogenous.py), which check the
 JAX background market against the RLlib reference's given the same draws. The RLlib version of
-this page is [deprecated/docs/31_exogenous_market.md](../deprecated/docs/31_exogenous_market.md).
+this page is `deprecated/docs/31_exogenous_market.md` (tag `rllib-final`).
 
 ```mermaid
 flowchart LR

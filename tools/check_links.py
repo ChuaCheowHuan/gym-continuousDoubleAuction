@@ -1,6 +1,5 @@
 """Check relative links and heading anchors in README.md, docs/*.md (CONTRIBUTING.md included),
-deprecated/*.md and deprecated/docs/*.md, AGENTS.md, CLAUDE.md and .agents/skills/*/SKILL.md
-(.claude/skills is a copy of those).
+AGENTS.md, CLAUDE.md and .agents/skills/*/SKILL.md (.claude/skills is a copy of those).
 
 Usage: python tools/check_links.py [repo_root]   (default: the repository root)
 Prints one `file:line problem target` per broken link; exits 1 if any.
@@ -20,11 +19,13 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 # History files record what was true when written (AGENTS.md rule 2), so they are not edited when a
 # package or a document is removed: a link from them into packages/, or to one of the documents
 # removed with those packages, that no longer exists is not a finding. Nor is a link into
-# `gym_continuousDoubleAuction/`: the RLlib package moved to `deprecated/` (deprecated/MOVED.md).
-# Nor is an anchor into a section that a rewrite for JAX left only in the RLlib copy of its document.
+# `gym_continuousDoubleAuction/` or `deprecated/`: the RLlib package moved to `deprecated/`, and
+# was deleted from there (issue #553; docs/history/rllib/MOVED.md, and the tag `rllib-final`). Nor
+# is an anchor into a document that was rewritten for JAX: the section it named was in the RLlib
+# version, which is at that tag.
 HISTORY = ("docs/16_verification_log.md", "docs/17_changelog.md")
 REMOVED_DOCS = ("docs/22_jepa_integration.md", "docs/25_continual_backprop.md", "docs/packages.md")
-# The RLlib-only documents moved to deprecated/docs/ (deprecated/MOVED.md, step 2).
+# The RLlib-only documents moved to deprecated/docs/ (docs/history/rllib/MOVED.md, step 2).
 MOVED_DOCS = tuple(
     f"docs/{name}.md"
     for name in (
@@ -37,14 +38,19 @@ MOVED_DOCS = tuple(
 )
 
 
-def reference_copy(dest):
-    """The RLlib version of a document in docs/ that was rewritten for the JAX implementation:
-    deprecated/docs/ under the same name (deprecated/MOVED.md). A history file's anchor into a
-    section that is only there now is not a finding."""
-    path = Path(os.path.relpath(dest, ROOT)).as_posix()
-    if not path.startswith("docs/"):
-        return dest
-    return os.path.join(ROOT, "deprecated", path)
+#: The documents rewritten for the JAX implementation (docs/history/rllib/MOVED.md, steps 3a to 3c):
+#: their RLlib versions, with the sections history files link to, are at the tag `rllib-final`.
+REWRITTEN_DOCS = tuple(
+    f"docs/{name}.md"
+    for name in (
+        "00_getting_started", "01_overview", "02_architecture", "03_matching_engine",
+        "04_accounting", "05_observation_space", "06_action_space", "07_reward_function",
+        "08_self_play_league", "10_testing", "11_logging_and_observability",
+        "12_perspective_rl_researcher", "13_perspective_financial_trader",
+        "14_perspective_ai_engineer", "18_configuration", "23_probe_harness", "26_runbook",
+        "28_glossary", "31_exogenous_market", "map",
+    )
+)  # fmt: skip
 
 
 def slug(heading):
@@ -73,13 +79,6 @@ def main():
     files = [os.path.join(ROOT, "README.md")] + [
         os.path.join(docs, f) for f in sorted(os.listdir(docs)) if f.endswith(".md")
     ]
-    # The deprecated RLlib implementation's own documents (deprecated/MOVED.md).
-    for sub in ("deprecated", os.path.join("deprecated", "docs")):
-        folder = os.path.join(ROOT, sub)
-        if os.path.isdir(folder):
-            files += [
-                os.path.join(folder, f) for f in sorted(os.listdir(folder)) if f.endswith(".md")
-            ]
     # The project's instruction files and the skills link into docs/ too (issue #268);
     # each is optional, so a tree without them (a test fixture) is not an error.
     for name in ("AGENTS.md", "CLAUDE.md"):
@@ -113,14 +112,16 @@ def main():
                     if not os.path.exists(dest):
                         gone = Path(os.path.relpath(dest, ROOT)).as_posix()
                         if rel in HISTORY and (
-                            gone.startswith(("packages/", "gym_continuousDoubleAuction/"))
+                            gone.startswith(
+                                ("packages/", "gym_continuousDoubleAuction/", "deprecated/")
+                            )
                             or gone in REMOVED_DOCS + MOVED_DOCS
                         ):
                             continue
                         broken.append(f"{rel}:{i} missing {target}")
                     elif frag and dest.endswith(".md") and frag not in anchors(dest):
-                        copy = reference_copy(dest)
-                        if rel in HISTORY and os.path.exists(copy) and frag in anchors(copy):
+                        doc = Path(os.path.relpath(dest, ROOT)).as_posix()
+                        if rel in HISTORY and doc in REWRITTEN_DOCS:
                             continue
                         broken.append(f"{rel}:{i} anchor {target}")
     print("\n".join(broken))

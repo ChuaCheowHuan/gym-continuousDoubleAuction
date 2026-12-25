@@ -16,7 +16,7 @@ The rules are the RLlib implementation's: the same threshold, guard, spacing, po
 `test_league.py` checks the JAX league against the RLlib one decision by decision. What the RLlib
 version needed to make them work (module specs, a dynamic mapping function, weights force-pushed to
 remote env runners, a pickled callback) is in
-[deprecated/docs/08_self_play_league.md](../deprecated/docs/08_self_play_league.md). The JAX league
+`deprecated/docs/08_self_play_league.md` (tag `rllib-final`). The JAX league
 has none of that machinery, because the league is host-side Python that changes arrays (register
 entry 51). The gate and the Elo ratings are new in the JAX league.
 

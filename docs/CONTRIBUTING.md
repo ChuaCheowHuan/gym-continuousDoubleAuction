@@ -26,8 +26,7 @@ update the venv; `--recreate` starts from an empty one and `--check-only` only c
 Windows, run `git config core.autocrlf false` before checking out: the evaluator's freeze check
 hashes file bytes, so a CRLF checkout refuses to score.
 
-For gym-CDA alone (the JAX package, with the deprecated RLlib package it still reads its config
-loader from and its tests compare against):
+For gym-CDA alone:
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate
@@ -42,9 +41,9 @@ On a CPU-only machine, install the CPU torch wheel first ([00_getting_started.md
 
 | Rule | What it means in practice | Details |
 |---|---|---|
-| **Config is the only source of values** | Values live in `config/*.json` and are read through `config_loader`. No literal defaults in Python. A new key goes in both `env_defaults.json` and `train_config.json`. Never edit `deprecated/gym_continuousDoubleAuction/config/`: it is a gitignored build copy | [18_configuration.md](18_configuration.md) |
+| **Config is the only source of values** | Values live in `config/*.json` and are read through `config_loader`. No literal defaults in Python. A new key goes in both `env_defaults.json` and `train_config.json`. Never edit `gym_continuousDoubleAuction_jax/config/`: it is a gitignored build copy | [18_configuration.md](18_configuration.md) |
 | **Test first, and show it failing** | A fix lands with a regression test that fails on the previous source: `git stash push -- gym_continuousDoubleAuction_jax/envs`, run the test, `git stash pop` | [10_testing.md](10_testing.md) |
-| **A JAX change keeps the register honest** | A change that makes the JAX implementation behave differently from the RLlib reference adds or updates an entry, with its reason, in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) | |
+| **A JAX change keeps the register honest** | A change that makes the JAX implementation behave differently from the RLlib implementation (its frozen outputs) adds or updates an entry, with its reason, in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) | |
 | **Atomic commits** | One fix per commit, in the order code, then tests, then docs | |
 | **Reproduce before you fix** | A claim from a review, a linter or a bot is reproduced on the current source before anything is built on it | [`cda-verify-finding`](../.agents/skills/cda-verify-finding/SKILL.md) |
 | **History is append-only** | [16_verification_log.md](16_verification_log.md) and [17_changelog.md](17_changelog.md) record what was true when they were written. New facts get a new section; old ones are not edited to match the code | |
@@ -56,22 +55,20 @@ On a CPU-only machine, install the CPU torch wheel first ([00_getting_started.md
 ruff format .                                                      # the suite fails on unformatted code
 python -m pytest gym_continuousDoubleAuction_jax/test -q           # gym-CDA's suite, ~1 hour on one CPU: run the files you touched
 python gym_continuousDoubleAuction_jax/CDA_rand.py --envs 64       # the JAX smoke run
-python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q               # repository checks + the reference package, ~3 minutes
-python deprecated/gym_continuousDoubleAuction/CDA_rand.py                      # CI's random-agent smoke run
-python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q   # real RLlib builds, ~3.5 minutes
+python -m pytest tests -q                                          # the repository checks, under a minute
 python tools/check_links.py                            # must report 0 broken links
 ```
 
 The suite also runs:
 
 - `pyflakes` over the package, `tools/` and the skill scripts, so an unused import fails;
-- `mypy` over `envs/`, which must have zero errors;
+- `mypy` over the files `[tool.mypy]` lists in `pyproject.toml`, which must have zero errors;
 - `ruff format --check .`;
 - the link checker, over `README.md` and `docs/`, `AGENTS.md`, `CLAUDE.md` and the skills.
 
-`pytest --cov` fails below the floor set in `pyproject.toml`.
+`python -m pytest gym_continuousDoubleAuction_jax/test --cov` fails below the floor set in `pyproject.toml`.
 
-To see the pyflakes messages directly, run `python -m pyflakes deprecated/gym_continuousDoubleAuction`
+To see the pyflakes messages directly, run `python -m pyflakes gym_continuousDoubleAuction_jax`
 (pyflakes is in the `dev` extra). The Hypothesis-driven `test_orderbook_properties.py` runs in the
 unit step; if it fails, the shrunk failing example it prints is the bug report.
 
@@ -106,7 +103,7 @@ tests/test_pins.py`, and change each copy it names.
 
 | Pin | Set in | Also, kept equal by `test_pins.py` |
 |---|---|---|
-| torch (CPU, CI and the lock) | `requirements-lock.txt` | read by every workflow, `tools/local_ci.py` and `tools/dev_env.py --torch cpu`; copied in `deprecated/docker/ml/dockerfile_ray_torch` |
+| torch (CPU, CI and the lock) | `requirements-lock.txt` | read by every workflow, `tools/local_ci.py` and `tools/dev_env.py --torch cpu` |
 | torch (CUDA, the GPU PC) | `tools/dev_env.py` (`TORCH["cu132"]`) | none |
 | ruff | `setup.py` (`dev`) | the packages' extras, the workflows' lint steps, `tools/local_ci.py` |
 | pyflakes | `packages/cda_cbp/pyproject.toml` (`dev`) | `cda_rsi`'s `dev` extra, the workflows' lint steps, `tools/local_ci.py` |
@@ -131,9 +128,6 @@ A change to behaviour is recorded in three places by convention: the finding or 
 measurement in [16](16_verification_log.md), and the narrative in [17](17_changelog.md). A change
 to the test inventory updates the file inventory and its totals in [10](10_testing.md), the one
 place they are stated, and the code size in [14](14_perspective_ai_engineer.md).
-
-An extension package documents itself in its own `docs/` under `packages/<name>/`; gym-CDA's
-`docs/` documents only the contract and the steps on this side, in [30](../deprecated/docs/30_extensions.md).
 
 ## 5. Reviews and issues
 

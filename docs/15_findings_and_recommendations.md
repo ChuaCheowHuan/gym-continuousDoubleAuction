@@ -75,7 +75,7 @@ R-12 (Continual Backprop with `num_learners > 1`, refused rather than synchronis
 Continual Backprop: CBP is now the cda-cbp package,
 whose own validation refuses that combination, and synchronising the choice across learners is
 work for that package ([#182](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/182))
-([30](../deprecated/docs/30_extensions.md) §8, [17](17_changelog.md) §100).
+(30 (`deprecated/docs/30_extensions.md` (tag `rllib-final`)) §8, [17](17_changelog.md) §100).
 
 ---
 

@@ -2,9 +2,9 @@
 
 The terms the other documents use, in one place. Each entry says what the word means **in this
 repository** and links to the document that owns it. Where the code has a name for the thing, it
-is given in `code`: gym-CDA's name (the JAX implementation), and the deprecated reference
-package's where only it has one. The reference package's version of this page is
-[deprecated/docs/28_glossary.md](../deprecated/docs/28_glossary.md).
+is given in `code`: gym-CDA's name (the JAX implementation), and the RLlib implementation's where
+only it had one. That implementation's version of this page is `deprecated/docs/28_glossary.md`
+at the tag `rllib-final`.
 
 ---
 
@@ -66,7 +66,7 @@ package's where only it has one. The reference package's version of this page is
 | **Reward terms** | Six signed terms, in units of starting capital: `nav_term`, `order_penalty`, `trade_penalty`, `drawdown_penalty`, `passive_bonus`, `dead_action_penalty` | [07](07_reward_function.md) |
 | **Drawdown** | Distance below the agent's peak NAV. The reward charges its *change*, not its level | [07](07_reward_function.md) |
 | **Passive fill** | A fill in which the agent's order was the resting one | [07](07_reward_function.md) |
-| **Mark-out** | How a fill looks `h` steps later, measured against the mid then. A reference-package metric, not ported (register entry 53) | [deprecated/docs/11](../deprecated/docs/11_logging_and_observability.md) |
+| **Mark-out** | How a fill looks `h` steps later, measured against the mid then. A reference-package metric, not ported (register entry 53) | `deprecated/docs/11_logging_and_observability.md` (tag `rllib-final`) |
 
 ## Training
 
@@ -79,13 +79,13 @@ package's where only it has one. The reference package's version of this page is
 | **Payoff matrix, Elo** | Every `payoff_every` iterations, each champion's mean NAV change against each other one, and a rating per champion from it | [08](08_self_play_league.md), [11](11_logging_and_observability.md) §1.2 |
 | **Matchmaking** | The mapping function that assigns each non-trainable agent a module from the pool, weighted by `champion_weight` and `original_opponent_weight` | [08](08_self_play_league.md) |
 | **Idle module** | A module drawn into no episode this iteration. It is left out of the league statistics | [08](08_self_play_league.md) |
-| **Env runner, learner** | Reference package only: RLlib's sampling processes (`num_env_runners`) and update processes (`num_learners`). A gym-CDA run is one process | [09](../deprecated/docs/09_distributed_training.md) |
+| **Env runner, learner** | Reference package only: RLlib's sampling processes (`num_env_runners`) and update processes (`num_learners`). A gym-CDA run is one process | 09 (`deprecated/docs/09_distributed_training.md` (tag `rllib-final`)) |
 | **Iteration** | Collect `train_batch_size` steps from the batch of markets, run PPO's update epochs, check the league (the reference package: one `algo.train()` call) | [02](02_architecture.md), [26](26_runbook.md) |
 | **Encoder** | The network that turns the observation into features for the policy and value heads. gym-CDA has one, `mlp`, shaped by `fcnet_hiddens`. The reference package has four (`mlp`, `transformer`, `lstm`, `moe_transformer`), selected by `encoder_type`, and an extension could add more (`jepa`) | [18](18_configuration.md) §5.4 |
-| **JEPA** (reference package) | Joint-embedding predictive architecture: a self-supervised objective that predicts masked observation latents from visible ones | [30](../deprecated/docs/30_extensions.md) §9; the encoder is the cda-jepa package |
+| **JEPA** (reference package) | Joint-embedding predictive architecture: a self-supervised objective that predicts masked observation latents from visible ones | 30 (`deprecated/docs/30_extensions.md` (tag `rllib-final`)) §9; the encoder is the cda-jepa package |
 | **Probe** | A linear model scoring an encoder's features on future market quantities, with no reward involved | [23](23_probe_harness.md) |
-| **CBP (Continual Backprop)** (reference package) | Re-initialising low-utility hidden units during training to keep the network plastic. The `cbp` extension in the cda-cbp package | [30](../deprecated/docs/30_extensions.md) §8 |
-| **Extension** (reference package) | A separately installed package that adds to the learning stack (a Learner or module mixin, an env wrapper, an encoder), found through an entry point and used only by a run that lists it in `extensions_enabled`: `cbp`, `discorl`, `jepa` | [30](../deprecated/docs/30_extensions.md) |
+| **CBP (Continual Backprop)** (reference package) | Re-initialising low-utility hidden units during training to keep the network plastic. The `cbp` extension in the cda-cbp package | 30 (`deprecated/docs/30_extensions.md` (tag `rllib-final`)) §8 |
+| **Extension** (reference package) | A separately installed package that adds to the learning stack (a Learner or module mixin, an env wrapper, an encoder), found through an entry point and used only by a run that lists it in `extensions_enabled`: `cbp`, `discorl`, `jepa` | 30 (`deprecated/docs/30_extensions.md` (tag `rllib-final`)) |
 | **Episode record** | The Parquet file with one row per (episode, step, agent), in one schema for both implementations. gym-CDA writes it from evaluation episodes | [11](11_logging_and_observability.md) §1.7 |
 | **`progress.jsonl`** | One JSON line per training iteration | [11](11_logging_and_observability.md) §1.2 |
 
@@ -95,6 +95,6 @@ package's where only it has one. The reference package's version of this page is
 |---|---|---|
 | **Finding, S1–S4** | A confirmed defect or gap, ranked from blocking (S1) to minor (S4). Open ones are in 15; fixed ones move, under the same ID, to 29 | [15](15_findings_and_recommendations.md), [29](29_fixed_issues.md) |
 | **R-n** | An item from the 2026-10-07 review. The fixed ones are in 29; the ones documented or guarded instead are open decisions in 15 | [15](15_findings_and_recommendations.md), [29](29_fixed_issues.md) |
-| **Reference package** | The deprecated RLlib implementation in `deprecated/gym_continuousDoubleAuction/`, kept because the JAX tests compare against it | [MOVED.md](../deprecated/MOVED.md), [10](10_testing.md) |
+| **Reference package** | The RLlib implementation gym-CDA replaced: deprecated into `deprecated/gym_continuousDoubleAuction/`, then deleted (issue #553). It is at the tag `rllib-final`; the JAX tests compare against its outputs, frozen as fixtures | [MOVED.md](history/rllib/MOVED.md), [10](10_testing.md) |
 | **Divergence register** | Every place gym-CDA behaves differently from the reference package, with the reason | [parity_divergences.md](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
 | **Layout version** | The observation and action layout stamped beside a checkpoint, so weights are never read against a different layout | [05](05_observation_space.md) |

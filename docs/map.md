@@ -5,11 +5,11 @@ for a given goal. The project itself is introduced in the top-level [README](../
 is, in depth, starts at [01_overview.md](01_overview.md).
 
 gym-CDA is the JAX package [`gym_continuousDoubleAuction_jax/`](../gym_continuousDoubleAuction_jax/README.md).
-The RLlib implementation it replaced is deprecated: its code, and its version of every document
-here, are in [`deprecated/`](../deprecated/docs/README.md), and [MOVED.md](../deprecated/MOVED.md)
-records what moved. Every current document here describes the JAX implementation
-([17](17_changelog.md) sections 219 to 221); where a document keeps a passage about the RLlib
-implementation, the passage says *reference package only*. The JAX package's
+The RLlib implementation it replaced was deprecated into `deprecated/` and then deleted (issue
+#553). Its code, and its version of every document here, are in git history at the tag
+`rllib-final`: every `deprecated/...` path these documents name is at that tag.
+[MOVED.md](history/rllib/MOVED.md) records what moved. Every document here describes the JAX
+implementation ([17](17_changelog.md) sections 219 to 221, and 230). The JAX package's
 [own map](../gym_continuousDoubleAuction_jax/docs/map.md) records which phase of the port built each
 piece.
 
@@ -60,7 +60,7 @@ mindmap
     JAX package
       Divergence register
       Build log, phases 0 to 7
-    Deprecated RLlib
+    Retired with RLlib, at the tag
       09 Distributed training
       19 Docker
       20 Colab
@@ -124,18 +124,18 @@ mindmap
 |---|---|
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to set up for development, the rules every change follows, the checks to run before pushing, how reviews file issues |
 
-### Deprecated: the RLlib implementation only
+### Retired: the RLlib implementation only
 
-These describe parts of the RLlib implementation that the JAX implementation does not have
-([index](../deprecated/docs/README.md)).
+These described parts of the RLlib implementation that the JAX implementation does not have. They
+were deleted with it, and are at the tag `rllib-final` (index: `deprecated/docs/README.md`).
 
 | # | Document | What it answered |
 |---|---|---|
-| 19 | [19_docker.md](../deprecated/docs/19_docker.md) | The GPU training image: build and run, what each flag is for, GPU prerequisites, where artefacts land in an ephemeral container, troubleshooting |
-| 20 | [20_colab.md](../deprecated/docs/20_colab.md) | Running the notebook on a free Colab VM: setup, the forced restart, what the free tier gives you, where output goes, resuming after a disconnect |
-| 30 | [30_extensions.md](../deprecated/docs/30_extensions.md) | The three extension packages (Continual Backprop, DiscoRL, JEPA) and the forks they build on, and the extensions cda_rsi's research loops and training arms enable; what a package declares, how a run enables it, where its pieces are composed, how resumes are guarded, and what stayed here when CBP and JEPA moved out |
-| 32 | [32_algorithms.md](../deprecated/docs/32_algorithms.md) | The `algorithm` key: PPO (default), APPO with its replay buffer, IMPALA and hybrid-action SAC, what each keeps of gym-CDA's mask, MoE term and extension seam, what is refused, and mixing algorithms in one market |
-| 9 | [09_distributed_training.md](../deprecated/docs/09_distributed_training.md) | `num_env_runners` and `num_learners`: what each distributes, worked examples, and what goes stale across a process boundary with the guard and test for each |
+| 19 | `deprecated/docs/19_docker.md` (tag `rllib-final`) | The GPU training image: build and run, what each flag is for, GPU prerequisites, where artefacts land in an ephemeral container, troubleshooting |
+| 20 | `deprecated/docs/20_colab.md` (tag `rllib-final`) | Running the notebook on a free Colab VM: setup, the forced restart, what the free tier gives you, where output goes, resuming after a disconnect |
+| 30 | `deprecated/docs/30_extensions.md` (tag `rllib-final`) | The three extension packages (Continual Backprop, DiscoRL, JEPA) and the forks they build on, and the extensions cda_rsi's research loops and training arms enable; what a package declares, how a run enables it, where its pieces are composed, how resumes are guarded, and what stayed here when CBP and JEPA moved out |
+| 32 | `deprecated/docs/32_algorithms.md` (tag `rllib-final`) | The `algorithm` key: PPO (default), APPO with its replay buffer, IMPALA and hybrid-action SAC, what each keeps of gym-CDA's mask, MoE term and extension seam, what is refused, and mixing algorithms in one market |
+| 9 | `deprecated/docs/09_distributed_training.md` (tag `rllib-final`) | `num_env_runners` and `num_learners`: what each distributes, worked examples, and what goes stale across a process boundary with the guard and test for each |
 
 ### Version 1
 
@@ -186,8 +186,9 @@ the phase page that built the piece → [10](10_testing.md)
 
 ## Retired and moved numbers
 
-21 (the logging review) became the RLlib version of 11, §5, now in [deprecated/docs/11](../deprecated/docs/11_logging_and_observability.md). 22 (JEPA), 24 (offline
+21 (the logging review) became the RLlib version of 11, §5 (`deprecated/docs/11_logging_and_observability.md` at the tag `rllib-final`). 22 (JEPA), 24 (offline
 pretraining) and 25 (Continual Backprop) went with their packages (cda-jepa and cda-cbp), which
 were removed from this repository on 2026-12-21, and their pages here are deleted. 09, 19, 20, 30
-and 32 describe only the RLlib implementation and moved to `deprecated/docs/` with it. Code
-comments and the history files still cite them. The numbers are not reused.
+and 32 describe only the RLlib implementation; they moved to `deprecated/docs/` with it and were
+deleted with it (tag `rllib-final`). The history files still cite them. The numbers are not
+reused.

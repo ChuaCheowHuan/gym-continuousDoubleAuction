@@ -5,8 +5,8 @@ full detail. Once this works, the [runbook](26_runbook.md) is the operator's ref
 everything after it.
 
 gym-CDA is the JAX package `gym_continuousDoubleAuction_jax/`. Everything is run from the repository root. The RLlib
-implementation it replaced is in `deprecated/`, and its version of this page is
-[deprecated/docs/00_getting_started.md](../deprecated/docs/00_getting_started.md).
+implementation it replaced was deleted (issue #553); it, and its version of this page
+(`deprecated/docs/00_getting_started.md`), are at the tag `rllib-final`.
 
 ---
 
@@ -32,7 +32,7 @@ device program. JAX has no CUDA build for native Windows, so a GPU run needs Lin
 | **Python** | 3.12 | 3.12, the only version CI tests (`setup.py` says `>=3.12,<3.13`) |
 | **JAX** | `jax==0.12.1`, `optax==0.2.9`, CPU | The CUDA wheel of the same `jax` on a GPU box |
 | **GPU** | None | Optional, NVIDIA under Linux or WSL2 |
-| **Disk** | A few GB: the install includes Ray and torch, which the deprecated reference implementation needs | 10 GB, with room for run output |
+| **Disk** | A few GB: `requirements.txt` still installs Ray and torch, which nothing needs since the RLlib implementation was deleted | 10 GB, with room for run output |
 | **Network** | Install time only | None at run time |
 
 ### What to expect
@@ -61,22 +61,20 @@ python -m pip install --upgrade pip setuptools wheel
 pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
 
 pip install -r requirements.txt
-pip install -e ".[rllib,dev,plot]"          # jax==0.12.1, optax==0.2.9 (CPU); on a GPU box, the CUDA wheel of the same jax
+pip install -e ".[dev,plot]"                # jax==0.12.1, optax==0.2.9 (CPU); on a GPU box, the CUDA wheel of the same jax
 ```
 
-That is the development install: gym-CDA, `gym_continuousDoubleAuction_jax`, and the deprecated RLlib package,
-`gym_continuousDoubleAuction`, from `deprecated/`, with everything the tests need. gym-CDA imports nothing of the
-deprecated package at run time: it reads the root `config/` through its own loader. Its tests compare against it step by
-step, which is why the repository still installs it ([MOVED.md](../deprecated/MOVED.md)).
+That is the development install, with everything the tests need. `requirements.txt` still lists the RLlib
+implementation's stack (Ray, torch, gymnasium); nothing in the repository imports it since that implementation was
+deleted ([MOVED.md](history/rllib/MOVED.md)), and removing it is a separate change.
 
-To use gym-CDA without the reference, install the package with no extras. Its requirements are numpy, `jax==0.12.1` and
+To use gym-CDA alone, install the package with no extras. Its requirements are numpy, `jax==0.12.1` and
 `optax==0.2.9`, with no Ray, torch or gymnasium, and no torch wheel to pick first:
 
 ```bash
 pip install .                               # gym-CDA: numpy, jax, optax
 pip install ".[plot]"                       # + the charts in visualize/ (matplotlib, pandas, pyarrow)
 pip install ".[parquet]"                    # + the per-step episode record (pyarrow)
-pip install ".[rllib]"                      # + the deprecated RLlib package's stack (Ray, torch, gymnasium, ...)
 ```
 
 Importing the JAX package turns JAX's 64-bit mode on for the whole process, because money is `int64`. Do not import it
@@ -92,8 +90,8 @@ python gym_continuousDoubleAuction_jax/CDA_rand.py --agents 4 --steps 200 --envs
 python -m pytest gym_continuousDoubleAuction_jax/test -q
 python -m pytest gym_continuousDoubleAuction_jax/test/test_orderbook.py -q
 
-# the repository checks, and the deprecated reference package's own tests (about 3 minutes)
-python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q
+# the repository checks (under a minute)
+python -m pytest tests -q
 ```
 
 The first command ends with `completed 200 steps with 4 random agents in 64 environment(s).`. Use `pytest` to run

@@ -10,7 +10,7 @@ targets, splits, ridge readout, rank and report, checked against the reference b
 gym-CDA does not have (`transformer`, the default list's other entry) is skipped with a log line;
 and there is no `--pretrained` flag, since offline pretraining was an
 RLlib extension. The reference package's version of this page, with every encoder and the
-pretrained-weights path, is [deprecated/docs/23_probe_harness.md](../deprecated/docs/23_probe_harness.md).
+pretrained-weights path, is `deprecated/docs/23_probe_harness.md` (tag `rllib-final`).
 
 Related: [10_testing.md](10_testing.md) §6 (the gap this narrows),
 [05_observation_space.md](05_observation_space.md) (what the targets are read out of),
@@ -49,9 +49,9 @@ python -m gym_continuousDoubleAuction_jax.train.probe --parquet runs/episode_dat
 python -m gym_continuousDoubleAuction_jax.train.probe --checkpoint runs/results/<run_id>/checkpoints/iter_00012 --module-id policy_0
 ```
 
-Defaults live in [`config/cli_defaults.json`](../config/cli_defaults.json) under `cda_probe`, shared
-with the reference package's probe; this module holds no literal default, on the same rule as
-`CDA_rand`. The report goes to the logger; `--out` writes it to a file as well.
+Defaults live in [`config/cli_defaults.json`](../config/cli_defaults.json) under `cda_probe`
+(`encoders`, `targets`, `horizons`, `num_episodes`, `max_step`, `num_agents`, `seed`, `module_id`
+and `log_level`); this module holds no literal default, on the same rule as `CDA_rand`. The report goes to the logger; `--out` writes it to a file as well.
 
 | Flag | What it selects |
 |---|---|
@@ -277,7 +277,7 @@ win on random-agent books.
 The modules are in `gym_continuousDoubleAuction_jax/train/probe/`. Tests:
 `gym_continuousDoubleAuction_jax/test/test_probe.py` (8, the targets, scores and report against the
 reference package's probe on the same corpus). The reference package's own probe tests are listed in
-[deprecated/docs/10_testing.md](../deprecated/docs/10_testing.md).
+`deprecated/docs/10_testing.md` (tag `rllib-final`).
 
 ---
 
@@ -328,7 +328,7 @@ and it did not move. The Learner-side metric is kept — "what the network is do
 is actually training on" is a real thing to want — but it is named `cbp_batch_effective_rank` so
 that what it is measured on is visible before it is interpreted.
 
-The practical consequence for Continual Backprop's open question ([30](../deprecated/docs/30_extensions.md) §8): a plasticity
+The practical consequence for Continual Backprop's open question (30 (`deprecated/docs/30_extensions.md` (tag `rllib-final`)) §8): a plasticity
 measurement that wants to say something about the *network* must read this table across
 checkpoints (`--checkpoint`), not the training-time metric across a run.
 

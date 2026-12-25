@@ -3,6 +3,11 @@ accounts written as `worldkit.book_from_rows` and `worldkit.accs_from_snapshot` 
 
 Not a generator itself (it has no `FIXTURES`); named `generate_*` because only the generators,
 and this, may import the reference (issue #548).
+
+The reference, the RLlib package, was deleted with issue #553: these generators (`generate.py` and
+`generate_{ledger,book,world,env,train}.py`) now run only from a checkout of the tag `rllib-final`,
+where `deprecated/` still holds it. They are kept as the exact record of what each fixture holds
+and how it was produced; the stored fixtures are the reference now.
 """
 
 import importlib.util

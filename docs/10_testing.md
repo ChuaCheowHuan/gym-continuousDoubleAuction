@@ -1,10 +1,10 @@
 # 10. Testing
 
-How gym-CDA is shown to work: the three suites, what each file checks, what CI runs and what is not
+How gym-CDA is shown to work: the two suites, what each file checks, what CI runs and what is not
 covered. gym-CDA is the JAX implementation in `gym_continuousDoubleAuction_jax/`. The RLlib
-implementation it replaced is kept in `deprecated/` as the reference the JAX tests compare against
-([MOVED.md](../deprecated/MOVED.md)); its own suite, file by file, is in
-[deprecated/docs/10_testing.md](../deprecated/docs/10_testing.md).
+implementation it replaced was deleted (issue #553); the JAX tests compare against its outputs,
+frozen as fixtures, and its own suite, file by file, is in `deprecated/docs/10_testing.md` at the
+tag `rllib-final` ([MOVED.md](history/rllib/MOVED.md)).
 
 Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_matching_engine.md),
 [04_accounting.md](04_accounting.md), [08_self_play_league.md](08_self_play_league.md),
@@ -17,8 +17,7 @@ Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_ma
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
 | gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 974 | about an hour (1 h 05 min measured during the deprecation) |
-| Repository checks and the reference package's unit tests | `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q` | 2,238 | a few minutes |
-| The reference package's integration tests | `python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q` | 140 | about four minutes |
+| The repository checks | `python -m pytest tests -q` | 85 | under a minute |
 
 ```bash
 # one JAX file, or one CI shard of the JAX suite
@@ -26,9 +25,7 @@ python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 python -m pytest $(python tools/jax_test_shards.py research) -q
 ```
 
-`pytest` with no path runs the second row (`pyproject.toml` `testpaths`); `addopts` leaves
-`test/integration/` out until it is named, so the 2,378 tests of the two reference rows are never
-run together by accident. Run the JAX suite and `packages/cda_selfplay/tests` in separate `pytest`
+`pytest` with no path runs the second row (`pyproject.toml` `testpaths`). Run the JAX suite and `packages/cda_selfplay/tests` in separate `pytest`
 calls: their test files share basenames. Every suite is plain pytest (no `unittest.TestCase`), so
 `python test_x.py` defines the tests and runs none ([AGENTS.md](../AGENTS.md) rule 3). There is no
 xfail. No test needs a GPU.
@@ -89,9 +86,10 @@ and each phase's document (`gym_continuousDoubleAuction_jax/docs/phase*.md`) say
 Where the JAX code deliberately behaves differently, the test pins the JAX behaviour and the
 difference is an entry in the
 [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md). No JAX test imports the
-reference; the JAX CI job still installs the whole repository so that the regeneration checks run,
-until stage 6 of #547 deletes `deprecated/`. Tests that need pyarrow or matplotlib use `importorskip`, or the job
-installs the `plot` extra.
+reference, which was deleted with issue #553: the fixtures are the reference now, and the check
+that regenerated them from it skips. Its generators stay in `test/golden/` as the record of how
+each fixture was made, runnable only from a checkout of the tag `rllib-final`. Tests that need
+pyarrow or matplotlib use `importorskip`, or the job installs the `plot` extra.
 
 ## 2. The JAX suite (974 tests)
 
@@ -136,37 +134,32 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 | `test/test_research_value.py`, `test/test_research_signals.py`, `test/test_research_need.py`, `test/test_research_reward.py`, `test/test_research_action.py`, `test/test_research_ranges.py`, `test/test_research_fees.py`, `test/test_research_seats.py` | 7, 8, 7, 10, 8, 10, 7, 7 | the research layer's hidden value, signals, need traits, settlement, three-head action, per-episode ranges, fees, matching, random seats and sitting out against `cda_selfplay` (golden fixture, regenerated and compared), and the overlay's wiring |
 
 
-## 3. The repository checks (86 tests)
+## 3. The repository checks (85 tests)
 
-The twelve files in `tests/` check the repository rather than either implementation: the CI
-configuration, the documents and links, lint and formatting, the pins, the skills and the local CI.
-They run with the reference package's unit suite (the second row of section 0).
+The files in `tests/` check the repository rather than gym-CDA's behaviour: the CI configuration,
+the documents and links, lint and formatting, the pins, the skills and the local CI.
 
 | File | Tests | What it checks |
 | --- | ---: | --- |
-| `test_ci_configuration.py` | 13 | The CI smoke command, the integration suite collected once, and the 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/` (one case each; the packages' suites no longer repeat them, #433), Dependabot, the lockfile audit, loopback Jupyter, the Docker-socket warning and the checkpoint code warning (#266, #363-#365, #357/#362); `python_requires` admitting only the minor CI tests (#398); the Docker images running unprivileged from digest-pinned bases with versioned tools (#378); a package under `packages/` with a `pyproject.toml` has a workflow of its own (none does now, §5) |
+| `test_ci_configuration.py` | 12 | The CI smoke command (gym-CDA's `CDA_rand.py`) and that AGENTS.md quotes it, and the 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/`, Dependabot, the lockfile audit and its ignored IDs mirrored by the local CI, the Docker-socket warning and the image running unprivileged from a digest-pinned base (#266, #363-#365, #357/#362, #378, #433); nothing in gym-CDA loads a pickle (#553); `python_requires` admitting only the minor CI tests (#398); a package under `packages/` with a `pyproject.toml` has a workflow of its own |
 | `test_dev_env.py` | 6 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): every package under `packages/` is installed, all editable in one pip call with the lock file, the lock file's torch line left out, the CPU and CUDA torch builds, and pip's cache off with git checking out LF |
-| `test_doc_sync_claims.py` | 16 | `cda-doc-sync`'s `claims.py` checking the inventory table, the code size and that every config key and CLI flag is mentioned in some doc, each in both directions (#264); the reference package's rows in `deprecated/docs/10_testing.md` and keys documented only in `deprecated/docs/` count |
+| `test_doc_sync_claims.py` | 16 | `cda-doc-sync`'s `claims.py` checking the inventory table, the code size and that every config key and CLI flag is mentioned in some doc, each in both directions (#264); the reference package's rows in `deprecated/docs/10_testing.md` (tag `rllib-final`) and keys documented only in `deprecated/docs/` (tag `rllib-final`) count |
 | `test_docs_coverage.py` | 3 | Every config key and CLI flag is mentioned in some document (#249, #250) |
 | `test_docs_pointers.py` | 4 | The layout-version pointer and doc 27's built skills (#273, #267) |
 | `test_jax_shards.py` | 3 | The `jax-port` CI job runs the JAX suite in shards (`tools/jax_test_shards.py`): every test file is in exactly one shard, and the workflow's matrix is the shards; four shards balanced by measured time, the runners in their own (#526) |
-| `test_links.py` | 12 | `tools/check_links.py` reports no broken link in the docs, `AGENTS.md`, `CLAUDE.md`, the skills and the repo files they name (#250); a history file's anchor into a section a rewrite left only in the `deprecated/docs/` copy is accepted, from history files only |
+| `test_links.py` | 13 | `tools/check_links.py` reports no broken link in the docs, `AGENTS.md`, `CLAUDE.md`, the skills and the repo files they name (#250); from a history file, a link into the deleted `deprecated/` or an anchor into a document rewritten for JAX is accepted, and from anywhere else it is not (#553) |
 | `test_tools_without_reference.py` | 3 | No skill script (in `.agents/skills/` or its `.claude/skills/` copy) and nothing in `gym_continuousDoubleAuction_jax/bench/` imports the deprecated RLlib package, by an import or by code in a string; a path naming its folder does not count (#552) |
 | `test_lint.py` | 4 | The package, `tools/` and the skill scripts are ruff-clean under the `pyproject.toml` rule set (`F`, `E9`, `B`, `PLE`, `SIM115`, `RUF012`, `RUF013`), and the lint reaches the directories it claims to; any message fails the suite (S4-6, #249, #360); no test puts a working-directory-relative path on `sys.path` (#341) |
 | `test_local_ci.py` | 7 | `tools/local_ci.py`, the pre-push local CI (§5): gym-CDA's checks run on every push (the only area), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, a branch deleted from the checkout is pruned from the test clone, and untracked leftovers (a removed package's submodule checkouts included) are cleaned from it; a worktree is cloned and fetched from its own git dir, through `/mnt/<drive>` in WSL (#437) |
-| `test_pins.py` | 6 | Each pin has one value (CONTRIBUTING §3): torch read from `requirements-lock.txt` by the workflows and `tools/` (and the same in the Docker image), ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
+| `test_pins.py` | 5 | Each pin has one value (CONTRIBUTING §3): torch read from `requirements-lock.txt` by the workflows and `tools/`, ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
 | `test_sync_skills.py` | 6 | `CLAUDE.md` only imports `AGENTS.md`; `.claude/skills` is in step with `.agents/skills` (`tools/sync_skills.py --check`); an edited skill is reported, then copied; a skill, a file or a newer edit only in `.claude/skills` stops the sync before anything is copied |
-| `test_types.py` | 3 | `mypy` finds nothing in `envs/`, `ruff format --check` finds nothing to change, and the coverage floor stays configured (#148) |
-| **repository checks total** | **86** | |
+| `test_types.py` | 3 | `mypy` finds nothing in the files `[tool.mypy]` lists (gym-CDA's ledger, traders and book), `ruff format --check` finds nothing to change, and the coverage floor stays configured (#148) |
+| **repository checks total** | **85** | |
 
 ## 4. The reference package's suite
 
-`deprecated/gym_continuousDoubleAuction/test/` holds the RLlib implementation's tests: 2,152 in its unit
-half and 140 in `integration/`. They stay in CI because the JAX tests use that package as their reference: a
-change that broke it would break the comparison. Its inventory and its per-area descriptions are in
-[deprecated/docs/10_testing.md](../deprecated/docs/10_testing.md), which `cda-doc-sync` checks like
-the tables above. The second row of section 0 is the 86 repository checks plus that unit half:
-2,238 unit tests.
+The RLlib implementation's own suite (2,152 tests in its unit half and 140 in `integration/`) was deleted with it
+(issue #553). Their inventory is in `deprecated/docs/10_testing.md` at the tag `rllib-final`.
 
 ## 5. Continuous integration
 
@@ -176,19 +169,21 @@ the tables above. The second row of section 0 is the 86 repository checks plus t
 | Job | What it runs |
 | --- | --- |
 | `jax-port` | the JAX suite with `JAX_PLATFORMS=cpu`, in four shards of at most 60 minutes each, split by measured time (issue #526): `core` (every file not listed in another shard, so a new file cannot be left out), `train` (`TRAIN` in `tools/jax_test_shards.py`), `research` (the `test_research_*.py` files not in `RUNNERS`) and `runners` (the K1 and Stage 2 runners, the told-value market, the instruments and three of the slower research files). `test_jax_shards.py` checks that the shards partition the files and that the matrix is the shards |
-| `test` | after a lockfile audit (`pip-audit` on `requirements-lock.txt`), three steps: the repository checks and the reference unit tests, the reference package's random-agent smoke run (`python deprecated/gym_continuousDoubleAuction/CDA_rand.py`), and the reference integration suite |
+| `test` | after a lockfile audit (`pip-audit` on `requirements-lock.txt`), the repository checks and the random-agent smoke run (`python gym_continuousDoubleAuction_jax/CDA_rand.py`) |
 | `lint` | `ruff format --check .` and the two `ruff check` commands, in under a minute |
-| `packaging` | builds the wheel, checks that it carries `config/*.json`, installs it into a clean venv and, from a directory with no checkout, builds an env and steps it |
+| `packaging` | builds the wheel, checks that it carries `config/*.json`, installs it into a clean venv with no extras and, from a directory with no checkout, checks that Ray, torch and gymnasium are absent, runs `CDA_rand` and imports the trainer |
 | `selfplay` | `packages/cda_selfplay/tests` on CPU JAX |
 
 Every job has a read-only token, `uses:` pinned to a commit SHA and a `timeout-minutes`
 (`test_ci_configuration.py`). No job calls an AI service: a review by Claude Code or Codex is a
-comment, never a check. `python gym_continuousDoubleAuction_jax/CDA_rand.py --envs 64` is the JAX
-smoke run; CI covers the same path through `test_env.py`.
+comment, never a check.
 
-Coverage is not a CI step. `pytest --cov` measures the reference package (`[tool.coverage.run]` in
-`pyproject.toml`) and fails under its floor; the JAX suite is not under coverage, and its
-completeness argument is the mutation checks of section 1.
+Coverage is not a CI step. `python -m pytest gym_continuousDoubleAuction_jax/test --cov` measures
+gym-CDA (`[tool.coverage.run]` in `pyproject.toml`, tests and `bench/` left out) and fails under the
+floor there, 92%. Measured on 2026-12-25 with the RLlib package, Ray, torch and gymnasium blocked
+from import: 94.7% line-and-branch, 950 tests passed and 24 skipped (the fixture regeneration checks
+and the loader comparison), in 95 minutes on one CPU. `pytest --cov` with no path runs only the
+repository checks, which exercise little of the package, so it is under the floor by design.
 
 ### Local CI before a push
 
@@ -205,5 +200,5 @@ does not run the `jax-port` or `selfplay` jobs: run the JAX files you touched be
 | --- | --- |
 | **No encoder or policy is shown to learn** ([#206](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/206)) | The suites prove that the market, the ledger and the training step are right, and that PPO's loss and gradients equal RLlib's. They do not show that a policy improves: that takes training runs at scale, on a GPU, which are Huan's and are paused (the research plan is in [docs/research/](research/README.md)) |
 | **GPU behaviour is not in CI** | CI is CPU only. GPU speed is measured by `gym_continuousDoubleAuction_jax/bench/` on Huan's PC and reported in [phase4.md](../gym_continuousDoubleAuction_jax/docs/phase4.md); a difference that appears only on a GPU would not be caught |
-| **Only the `mlp` encoder exists in JAX** | The reference package's other encoders and their tests have no JAX counterpart; the probe skips them ([23](23_probe_harness.md)) |
-| **The JAX suite has no coverage figure** | Mutation checks stand in for it, per phase; a new module added outside a phase has no such check until one is written |
+| **Only the `mlp` encoder exists** | The RLlib implementation's other encoders were not ported and went with it; the probe skips them ([23](23_probe_harness.md)) |
+| **No second implementation to compare against** | Since the reference was deleted, a JAX change is checked against fixtures frozen from it, not against a fresh run. A behaviour no fixture covers has only the JAX tests' own expectations |

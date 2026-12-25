@@ -15,9 +15,10 @@ import pathlib
 import subprocess
 import sys
 
-import gym_continuousDoubleAuction
+import gym_continuousDoubleAuction_jax
 
-PACKAGE_DIR = pathlib.Path(gym_continuousDoubleAuction.__file__).resolve().parent
+#: gym-CDA, the JAX package (the RLlib package this pointed at was deleted with issue #553).
+PACKAGE_DIR = pathlib.Path(gym_continuousDoubleAuction_jax.__file__).resolve().parent
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 

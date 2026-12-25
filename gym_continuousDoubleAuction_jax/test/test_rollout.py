@@ -4,8 +4,10 @@ The rollout is checked against the things it is made of: the stored log-probabil
 values are what the policies give on the stored observations; replaying the stored actions through
 the environment with the same keys gives the stored rewards and observations; the bootstrap values
 and flags at an episode's end are right; the random baseline's draw follows `RandomRLModule`; and
-the value targets of collected episodes equal RLlib's `compute_value_targets` episode by episode.
-The minibatch stream is compared with RLlib's `MiniBatchCyclicIterator`, and the update loop with
+the value targets of collected episodes equal RLlib's `compute_value_targets` episode by episode
+(its definition, written here in numpy, so no Ray is needed: issue #553). The minibatch stream gives
+as many minibatches as RLlib's `MiniBatchCyclicIterator` (counts measured from Ray 2.57.2), and the
+update loop is checked against
 what it is meant to do (every sample covered `num_epochs` times, padding never drawn, the
 coefficients' hooks).
 """
@@ -16,9 +18,6 @@ import pytest
 import jax
 import jax.numpy as jnp
 
-from ray.rllib.utils.minibatch_utils import MiniBatchCyclicIterator
-from ray.rllib.utils.postprocessing.value_predictions import compute_value_targets
-from ray.rllib.policy.sample_batch import MultiAgentBatch, SampleBatch
 
 from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
     continuousDoubleAuctionEnv,
@@ -160,6 +159,23 @@ def test_the_flags_cut_the_recursion_where_an_episode_ends(run):
     assert not (term & trunc).any()
 
 
+def _value_targets_reference(values, rewards, terminateds, truncateds, gamma, lambda_):
+    """GAE value targets as RLlib 2.57's `compute_value_targets` defines them, in numpy, written
+    here so the comparison needs no Ray (issue #553). `values` carries one more entry than the
+    rewards at the end of a chunk: the bootstrap value. A terminal step does not bootstrap; a
+    truncated one does, but no advantage crosses it."""
+    non_terminal = 1.0 - terminateds
+    propagate = non_terminal * (1.0 - truncateds)
+    next_values = np.append(values[1:], 0.0)
+    delta = rewards + gamma * non_terminal * next_values - values
+    adv = np.zeros_like(rewards, dtype=np.float32)
+    running = 0.0
+    for t in reversed(range(len(delta))):
+        running = delta[t] + gamma * lambda_ * propagate[t] * running
+        adv[t] = running
+    return (adv + values).astype(np.float32)
+
+
 def test_gae_on_collected_episodes_equals_rllibs_value_targets_episode_by_episode(run):
     env, mcfg, stack, _, (_, _, _, traj) = run
     cfg = ppo.from_config(T * N_ENVS, gamma=0.97, lambda_=0.9)
@@ -184,7 +200,7 @@ def test_gae_on_collected_episodes_equals_rllibs_value_targets_episode_by_episod
             r = np.append(rew[sl, n], 0.0)
             tm, tr = np.zeros(ln + 1), np.zeros(ln + 1)
             (tm if terminated else tr)[ln - 1] = 1.0
-            want = compute_value_targets(
+            want = _value_targets_reference(
                 values=v, rewards=r, terminateds=tm, truncateds=tr, gamma=0.97, lambda_=0.9
             )[:ln]
             np.testing.assert_allclose(targets[sl, n], want, rtol=1e-3, atol=1e-4)
@@ -263,19 +279,13 @@ def test_the_reseat_hook_changes_the_opponents_only_where_an_episode_ended(run):
     )
 
 
-def _cyclic_stream(n, m, epochs, mask=None):
-    """RLlib's minibatches, as lists of ids, over `n` samples (the first pass in order)."""
-    ids = np.arange(n if mask is None else int(mask.sum()))
-    batch = MultiAgentBatch({"p": SampleBatch({"id": ids})}, env_steps=len(ids))
-    it = MiniBatchCyclicIterator(
-        batch, num_epochs=epochs, minibatch_size=m, shuffle_batch_per_epoch=True
-    )
-    return [np.asarray(mb.policy_batches["p"]["id"]) for mb in it]
+#: How many minibatches RLlib 2.57.2's `MiniBatchCyclicIterator` gives for (samples, minibatch size,
+#: epochs), each of the full size: measured with Ray installed, before it was dropped (issue #553).
+RLLIB_MINIBATCHES = {(256, 128, 4): 8, (200, 64, 3): 10, (96, 128, 2): 2, (300, 128, 5): 12}
 
 
 @pytest.mark.parametrize("n,m,epochs", [(256, 128, 4), (200, 64, 3), (96, 128, 2), (300, 128, 5)])
 def test_the_minibatch_stream_has_rllibs_length_and_covers_every_sample_each_epoch(n, m, epochs):
-    want = _cyclic_stream(n, m, epochs)
     rng = np.random.default_rng(n)
     valid = np.ones(n, bool)
     pad = 37
@@ -284,7 +294,7 @@ def test_the_minibatch_stream_has_rllibs_length_and_covers_every_sample_each_epo
     mask = mask[perm]
     where_valid = np.flatnonzero(mask)
     k = int(update.n_minibatches(jnp.asarray(n), m, epochs))
-    assert k == len(want)
+    assert k == RLLIB_MINIBATCHES[(n, m, epochs)]
     stream = np.concatenate(
         [
             np.asarray(update.minibatch_indices(jax.random.PRNGKey(0), jnp.asarray(mask), j, m))
@@ -293,15 +303,12 @@ def test_the_minibatch_stream_has_rllibs_length_and_covers_every_sample_each_epo
     )
     assert set(stream) <= set(where_valid)  # padding is never drawn
     assert np.array_equal(stream[:n], where_valid)  # the first pass is in order
-    flat = np.concatenate(want)
     for e in range(epochs):  # every window of `n` stream positions is a permutation of the samples
         window = stream[e * n : (e + 1) * n]
         if len(window) == n:
             assert sorted(window) == sorted(where_valid)
-            assert sorted(flat[e * n : (e + 1) * n]) == list(range(n))
     counts = np.bincount(np.searchsorted(where_valid, stream), minlength=n)
-    ref = np.bincount(flat, minlength=n)
-    assert counts.sum() == ref.sum() == k * m
+    assert counts.sum() == k * m
     assert counts.min() >= epochs - 1 and counts.max() <= epochs + 1
 
 

@@ -36,36 +36,11 @@ class TestCiSmokeRunIsDescribedAsCiRunsIt:
         return next(l.split("run:", 1)[1].strip() for l in lines[at:] if "run:" in l)
 
     def test_the_workflow_runs_the_defaults(self):
-        assert self._ci_command() == "python deprecated/gym_continuousDoubleAuction/CDA_rand.py"
+        # gym-CDA's since the RLlib package was deleted (issue #553)
+        assert self._ci_command() == "python gym_continuousDoubleAuction_jax/CDA_rand.py"
 
     def test_agents_md_quotes_the_command_ci_runs(self):
         assert self._ci_command() in Path("AGENTS.md").read_text(encoding="utf-8")
-
-
-class TestCiRunsTheIntegrationSuiteOnce:
-    """CI's first step runs `pytest deprecated/gym_continuousDoubleAuction/test` and its third runs
-    `pytest deprecated/gym_continuousDoubleAuction/test/integration`. Without a default ignore the first
-    step collected the integration suite as well, so CI built every real Algorithm twice."""
-
-    INTEGRATION = "deprecated/gym_continuousDoubleAuction/test/integration"
-
-    @staticmethod
-    def _collected(*args):
-        import subprocess
-        import sys
-
-        out = subprocess.run(
-            [sys.executable, "-m", "pytest", "--collect-only", "-q", *args],
-            capture_output=True,
-            text=True,
-            timeout=300,
-        ).stdout
-        return [line for line in out.splitlines() if "::" in line]
-
-    def test_the_default_run_leaves_the_integration_suite_out(self):
-        collected = self._collected("deprecated/gym_continuousDoubleAuction/test")
-        assert collected, "nothing collected"
-        assert not [t for t in collected if t.startswith(self.INTEGRATION)]
 
 
 class TestThe20261108ReviewHardening:
@@ -129,18 +104,14 @@ class TestThe20261108ReviewHardening:
         local = Path("tools/local_ci.py").read_text(encoding="utf-8")
         assert re.findall(r'"--ignore-vuln",\s*"(\S+?)"', local) == ids
 
-    def test_the_docker_usage_keeps_jupyter_local_and_warns_about_the_socket(self):
-        ml = Path("deprecated/docker/ml/dockerfile_ray_torch").read_text(encoding="utf-8")
-        assert "-p 127.0.0.1:8888:8888" in ml
-        assert "root-equivalent" in ml or "loopback" in ml
+    def test_the_docker_usage_warns_about_the_socket(self):
+        # the RLlib training image and its Jupyter checks went with deprecated/ (issue #553)
         gemini = Path("docker/gemini/dockerfile").read_text(encoding="utf-8")
         assert "root-equivalent" in gemini
-        docs = Path("deprecated/docs/19_docker.md").read_text(encoding="utf-8")
-        assert "-p 127.0.0.1:8888:8888" in docs
 
     def test_the_docker_images_run_unprivileged_from_pinned_bases(self):
         # #377/#378: no root, no world-writable tree, bases by digest, tools by version.
-        for path in ("deprecated/docker/ml/dockerfile_ray_torch", "docker/gemini/dockerfile"):
+        for path in ("docker/gemini/dockerfile",):
             text = Path(path).read_text(encoding="utf-8")
             users = re.findall(r"^USER\s+(\S+)", text, re.M)
             assert users and users[-1] not in ("root", "0"), path
@@ -148,27 +119,21 @@ class TestThe20261108ReviewHardening:
             bases = re.findall(r"^FROM\s+(\S+)", text, re.M)
             assert bases and all("@sha256:" in b for b in bases), path
             assert "--extra-index-url" not in text, path
-        ml = Path("deprecated/docker/ml/dockerfile_ray_torch").read_text(encoding="utf-8")
-        assert re.search(r"jupyterlab==\S+ notebook==\S", ml)
-        # The CUDA minor of the base names the wheel index (19_docker.md §19.3).
-        cuda = re.search(r"nvidia/cuda:(\d+)\.(\d+)\.\d+-cudnn-runtime", ml)
-        assert cuda and f"/whl/cu{cuda[1]}{cuda[2]}" in ml
         gemini = Path("docker/gemini/dockerfile").read_text(encoding="utf-8")
         assert re.search(r"@google/gemini-cli@\d", gemini)
         assert "# node:22-bookworm" in gemini
 
-    def test_every_checkpoint_loader_warns_that_it_unpickles_code(self):
-        for relative in (
-            "deprecated/gym_continuousDoubleAuction/train/cli.py",
-            "deprecated/gym_continuousDoubleAuction/train/evaluate.py",
-            "deprecated/gym_continuousDoubleAuction/train/export.py",
-            "deprecated/gym_continuousDoubleAuction/train/probe/__main__.py",
-        ):
-            source = Path(relative).read_text(encoding="utf-8")
-            assert "produced or trust" in source, relative
-        for relative in ("docs/18_configuration.md", "docs/26_runbook.md"):
-            text = Path(relative).read_text(encoding="utf-8")
-            assert "weights_only=True" in text, relative
+    def test_no_loader_in_gym_cda_unpickles(self):
+        """#357/#362 warned that an RLlib checkpoint unpickles code on load. gym-CDA's checkpoints
+        and records are arrays and JSON: nothing in the package may load a pickle (issue #553)."""
+        found = []
+        for path in sorted(Path("gym_continuousDoubleAuction_jax").rglob("*.py")):
+            if "test" in path.parts:
+                continue
+            text = path.read_text(encoding="utf-8")
+            if re.search(r"\bpickle\.loads?\(|allow_pickle\s*=\s*True|torch\.load\(", text):
+                found.append(path.as_posix())
+        assert found == [], found
 
 
 class TestPythonVersionIsPinnedToWhatCiTests:

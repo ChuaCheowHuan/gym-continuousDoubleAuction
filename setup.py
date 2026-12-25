@@ -1,38 +1,18 @@
 """
-Packaging for gym-continuousDoubleAuction.
+Packaging for gym-continuousDoubleAuction: gym-CDA, the JAX package `gym_continuousDoubleAuction_jax`.
 
-Install (editable, for development, with the deprecated reference the tests compare against):
+Install (editable, for development):
     pip install -r requirements.txt
-    pip install -e ".[rllib,plot,dev]"
+    pip install -e ".[plot,dev]"
 
-gym-CDA alone (no Ray, torch or gymnasium):
+gym-CDA alone:
     pip install .
 
     from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
         continuousDoubleAuctionEnv)
 
-The deprecated RLlib env, with the `rllib` extra, registers itself with gymnasium on
-import of its top-level package:
-
-    import gym_continuousDoubleAuction            # triggers register()
-    env = gymnasium.make("continuousDoubleAuction-v0")
-
-------------------------------------------------------------------------------
-The RLlib implementation is deprecated
-------------------------------------------------------------------------------
-The JAX port (`gym_continuousDoubleAuction_jax/`, at the repo root) is gym-CDA now.
-The RLlib package moved to `deprecated/gym_continuousDoubleAuction/` and keeps its
-import name: `package_dir` below maps it, so an install still provides
-`import gym_continuousDoubleAuction`. It stays because the JAX port's parity tests
-run it as their reference (deprecated/MOVED.md). The distribution carries both:
-`gym_continuousDoubleAuction_jax` from the repo root, which imports nothing of the
-deprecated package at run time. The base requirements are gym-CDA's own (numpy, jax,
-optax); the deprecated package's stack (Ray, torch, gymnasium, ...) is the `rllib`
-extra (#550):
-
-    pip install gym_continuousDoubleAuction            # gym-CDA, no Ray or torch
-    pip install -e ".[rllib]"                          # plus the deprecated reference
-
+The RLlib implementation it replaced was deprecated into `deprecated/` and deleted with issue #553;
+its code is in git history at the tag `rllib-final` (docs/history/rllib/MOVED.md).
 
 ------------------------------------------------------------------------------
 The config tree ships inside the wheel
@@ -45,12 +25,11 @@ default arguments evaluated at class-definition time (`Exchg_Helper`,
 `Reward_Helper`, `Action_Helper`, `State_Helper`, `Trader`, `Account`), an
 installed copy raised `FileNotFoundError` on *import* rather than on use.
 
-`_BuildPyWithConfig` stages the root `config/*.json` into
-`deprecated/gym_continuousDoubleAuction/config/` and `gym_continuousDoubleAuction_jax/config/`
-at build time, and `package_data` puts both in the distribution - which is where each
-package's `config_dir()` looks after the repository root. Nothing moves and no path in the docs
-changes. The staged copies are build artefacts, are git-ignored, and is never
-preferred in-tree because `config_dir()` checks the repo root first.
+`_BuildPyWithConfig` stages the root `config/*.json` into `gym_continuousDoubleAuction_jax/config/`
+at build time, and `package_data` puts it in the distribution - which is where the package's
+`config_dir()` looks after the repository root. Nothing moves and no path in the docs changes. The
+staged copy is a build artefact, is git-ignored, and is never preferred in-tree because
+`config_dir()` checks the repo root first.
 """
 
 import os
@@ -60,19 +39,13 @@ from setuptools import setup, find_packages
 from setuptools.command.build_py import build_py as _build_py
 
 _HERE = os.path.abspath(os.path.dirname(__file__))
-_PACKAGE = "gym_continuousDoubleAuction"
-#: The folder the package sits in (deprecated/MOVED.md).
-_SRC = "deprecated"
 #: gym-CDA, at the repository root.
 _JAX_PACKAGE = "gym_continuousDoubleAuction_jax"
 _TEST_DIRS = ["*test", "*test.*", "test.*", "test"]
 
-#: Canonical config tree (repo root) and the in-package copies built from it.
+#: Canonical config tree (repo root) and the in-package copy built from it.
 _CONFIG_SRC = os.path.join(_HERE, "config")
-_CONFIG_DSTS = (
-    os.path.join(_HERE, _SRC, _PACKAGE, "config"),
-    os.path.join(_HERE, _JAX_PACKAGE, "config"),
-)
+_CONFIG_DSTS = (os.path.join(_HERE, _JAX_PACKAGE, "config"),)
 
 
 def _stage_config():
@@ -109,13 +82,10 @@ setup(
     version="2.8.0",
     description=(
         "Multi-agent continuous double auction (limit order book) environment with "
-        "league-based self-play, in JAX (gym_continuousDoubleAuction_jax), with the "
-        "deprecated RLlib implementation it replaced kept as its reference."
+        "league-based self-play, in JAX (gym_continuousDoubleAuction_jax)."
     ),
-    package_dir={"": _SRC, _JAX_PACKAGE: _JAX_PACKAGE},
-    packages=find_packages(where=_SRC, exclude=_TEST_DIRS)
-    + find_packages(include=[_JAX_PACKAGE, _JAX_PACKAGE + ".*"], exclude=_TEST_DIRS),
-    package_data={_PACKAGE: ["config/*.json"], _JAX_PACKAGE: ["config/*.json"]},
+    packages=find_packages(include=[_JAX_PACKAGE, _JAX_PACKAGE + ".*"], exclude=_TEST_DIRS),
+    package_data={_JAX_PACKAGE: ["config/*.json"]},
     cmdclass={"build_py": _BuildPyWithConfig},
     # Only 3.12 is CI-tested (see .github/workflows/tests.yml). >=3.10 is not
     # claimed: numpy stopped shipping 3.10/3.11 wheels partway through its 2.x
@@ -123,8 +93,7 @@ setup(
     # is tested: a checkpoint does not cross minor versions (#353, #369).
     python_requires=">=3.12,<3.13",
     # gym-CDA's own requirements: what `gym_continuousDoubleAuction_jax` imports at module level,
-    # outside test/, bench/ and visualize/ (#550). The deprecated reference package's stack
-    # (Ray, torch, gymnasium) is the `rllib` extra, so installing gym-CDA no longer pulls it in.
+    # outside test/, bench/ and visualize/ (#550).
     install_requires=[
         # See requirements.txt for why the floor is 2.2, not 2.5: numpy has no
         # 3.10 wheels from 2.3.0 onward, and no 3.11 wheels from 2.5.0 onward.
@@ -135,26 +104,6 @@ setup(
         "optax==0.2.9",
     ],
     extras_require={
-        # pip install -e ".[rllib]"
-        #
-        # Everything the deprecated RLlib package (deprecated/gym_continuousDoubleAuction) needs:
-        # its env and its training stack. It stays an extra while deprecated/ remains, because
-        # gym-CDA's parity tests run that package as their reference (deprecated/MOVED.md).
-        "rllib": [
-            # Base class of the reference env. Ray 2.57.x hard-pins gymnasium==1.2.2, so
-            # the two are pinned together and cannot be bumped independently.
-            "ray[rllib]==2.57.2",
-            "gymnasium==1.2.2",
-            "pandas>=3.0,<4",
-            "sortedcontainers>=2.4",
-            # Imported directly by the reference's train/episode_record.py and
-            # probe/corpus.py. Transitive through ray[rllib], which is the reasoning that
-            # produced S3-6 - so it is declared rather than relied on.
-            "pyarrow>=15",
-            "tabulate>=0.10",
-            "torch>=2.13.0,<3",
-            "tensorboardX>=2.6.5",
-        ],
         # pip install -e ".[plot]": gym-CDA's charts (visualize/), which read the episode
         # record's Parquet through pandas.
         "plot": [

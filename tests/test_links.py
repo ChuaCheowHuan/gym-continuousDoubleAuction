@@ -82,30 +82,38 @@ class TestTheCheckerItself:
         assert _run(self._tree(tmp_path, "ok\n")).returncode == 0
 
 
-class TestAnAnchorTheRewriteMovedToTheReferenceCopy:
-    """A document rewritten for the JAX implementation keeps its RLlib version in deprecated/docs/
-    under the same name (deprecated/MOVED.md). A history file's anchor into a section that is now
-    only in that copy is not a finding (AGENTS.md rule 2); anywhere else it still is."""
+class TestAHistoryLinkIntoWhatTheDeletionRemoved:
+    """The RLlib package and its documents were deleted from `deprecated/` (issue #553); their last
+    versions are at the tag `rllib-final`. History files are not edited (AGENTS.md rule 2), so from
+    them a link into `deprecated/`, or an anchor into a document that was rewritten for JAX, is not
+    a finding; anywhere else it still is."""
 
     @staticmethod
     def _tree(tmp_path, source, text):
         (tmp_path / "docs").mkdir()
-        (tmp_path / "deprecated" / "docs").mkdir(parents=True)
         (tmp_path / "README.md").write_text("ok\n")
-        (tmp_path / "docs" / "11_x.md").write_text("# New\n")
-        (tmp_path / "deprecated" / "docs" / "11_x.md").write_text("# New\n\n## 5. Old section\n")
+        (tmp_path / "docs" / "11_logging_and_observability.md").write_text("# New\n")
+        (tmp_path / "docs" / "b_other.md").write_text("# Other\n")
         (tmp_path / "docs" / source).write_text(text)
         return tmp_path
 
-    def test_from_a_history_file_it_passes(self, tmp_path):
-        root = self._tree(tmp_path, "17_changelog.md", "[x](11_x.md#5-old-section)\n")
+    def test_from_a_history_file_an_old_anchor_of_a_rewritten_doc_passes(self, tmp_path):
+        root = self._tree(
+            tmp_path, "17_changelog.md", "[x](11_logging_and_observability.md#5-old)\n"
+        )
         assert _run(root).returncode == 0
 
-    def test_from_a_current_doc_it_is_reported(self, tmp_path):
-        root = self._tree(tmp_path, "b.md", "[x](11_x.md#5-old-section)\n")
-        out = _run(root)
-        assert out.returncode == 1 and "anchor 11_x.md#5-old-section" in out.stdout
+    def test_from_a_history_file_a_link_into_deprecated_passes(self, tmp_path):
+        root = self._tree(tmp_path, "17_changelog.md", "[x](../deprecated/docs/19_docker.md)\n")
+        assert _run(root).returncode == 0
 
-    def test_an_anchor_in_neither_copy_is_reported(self, tmp_path):
-        root = self._tree(tmp_path, "17_changelog.md", "[x](11_x.md#never-was)\n")
+    def test_from_a_current_doc_both_are_reported(self, tmp_path):
+        text = "[x](11_logging_and_observability.md#5-old) [y](../deprecated/docs/19_docker.md)\n"
+        out = _run(self._tree(tmp_path, "c.md", text))
+        assert out.returncode == 1
+        assert "anchor 11_logging_and_observability.md#5-old" in out.stdout
+        assert "missing ../deprecated/docs/19_docker.md" in out.stdout
+
+    def test_from_a_history_file_an_anchor_into_a_doc_never_rewritten_is_reported(self, tmp_path):
+        root = self._tree(tmp_path, "17_changelog.md", "[x](b_other.md#never-was)\n")
         assert _run(root).returncode == 1

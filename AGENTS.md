@@ -2,8 +2,9 @@
 
 Multi-agent continuous double auction with league self-play PPO, written in JAX
 (`gym_continuousDoubleAuction_jax/`: pure functions over array state, `jit` and `vmap`). The RLlib
-implementation (Gymnasium / RLlib `MultiAgentEnv`, Ray 2.57) is deprecated and kept in
-`deprecated/` as the reference the JAX tests compare against (`deprecated/MOVED.md`). Documentation is in `docs/` (start at `docs/map.md`; research starts at `docs/research/README.md`); the findings
+implementation it replaced (Gymnasium / RLlib `MultiAgentEnv`, Ray 2.57) was deprecated and then
+deleted (issue #553); it is in git history at the tag `rllib-final`, and the JAX tests compare against
+its outputs, frozen as fixtures (`docs/history/rllib/MOVED.md`). Documentation is in `docs/` (start at `docs/map.md`; research starts at `docs/research/README.md`); the findings
 register is `docs/15_findings_and_recommendations.md` (open items only); every fixed problem is in
 `docs/29_fixed_issues.md`, under its original ID. A fix moves its finding from 15 to 29; the other
 docs describe the current code and link to 29 for a defect's history.
@@ -47,8 +48,8 @@ whichever app you are.
 
 - `ruff format --check .`, then the two `ruff check` commands of the `lint` job in
   `.github/workflows/tests.yml`.
-- `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q` (the repository checks and the
-  reference package), and the tests of each package you changed: `gym_continuousDoubleAuction_jax/test`
+- `python -m pytest tests -q` (the repository checks), and the tests of each package you changed:
+  `gym_continuousDoubleAuction_jax/test`
   for gym-CDA itself (about an hour on one CPU; run the files you touched, and CI runs it all in four shards).
 - CI is CPU only, and no test needs a GPU. GPU training and benchmarks run on Huan's PC in WSL2:
   say in the PR if one is needed.
@@ -57,20 +58,17 @@ whichever app you are.
 
 1. **Config is the only source of values.** Values live in `config/*.json` and are read through
    `config_loader`; no literal defaults in Python (`docs/18_configuration.md`). A new key goes in
-   both `env_defaults.json` and `train_config.json`. `deprecated/gym_continuousDoubleAuction/config/` is a
+   both `env_defaults.json` and `train_config.json`. `gym_continuousDoubleAuction_jax/config/` is a
    gitignored build copy: never edit it.
 2. **History files are not edited to match the code.** `docs/16_verification_log.md` and
    `docs/17_changelog.md` record what was true when written. New facts get a new section.
-3. **Run `pytest`, never `python test_x.py`.** `python -m pytest tests deprecated/gym_continuousDoubleAuction/test -q`
-   runs the repository checks and the deprecated reference package's unit tests;
-   `python -m pytest gym_continuousDoubleAuction_jax/test -q` runs gym-CDA's own. The reference package's `test/integration/` is ignored by default (`pyproject.toml` addopts) and
-   runs only when named: `python -m pytest deprecated/gym_continuousDoubleAuction/test/integration -q`
-   (about four minutes for both). CI's smoke run is
-   `python deprecated/gym_continuousDoubleAuction/CDA_rand.py` (no arguments); `CDA_rand --steps 200 --agents 4`
-   is the manual runbook check, and `python gym_continuousDoubleAuction_jax/CDA_rand.py --envs 64` is gym-CDA's. `test_lint` runs pyflakes over the package, `tools/` and the skill scripts, so unused imports fail the suite; `test_types` runs `mypy` over `envs/` (zero errors) and `ruff format --check .`, so run `ruff format .` before committing (dev extra: `pip install -e '.[dev]'`). `pytest --cov` fails below the floor in `pyproject.toml`.
+3. **Run `pytest`, never `python test_x.py`.** `python -m pytest tests -q` runs the repository checks;
+   `python -m pytest gym_continuousDoubleAuction_jax/test -q` runs gym-CDA's own (about an hour). CI's
+   smoke run is `python gym_continuousDoubleAuction_jax/CDA_rand.py` (no arguments);
+   `CDA_rand.py --steps 200 --agents 4 --envs 64` is the manual runbook check. `test_lint` runs pyflakes over the package, `tools/` and the skill scripts, so unused imports fail the suite; `test_types` runs `mypy` over the files `[tool.mypy]` lists (zero errors) and `ruff format --check .`, so run `ruff format .` before committing (dev extra: `pip install -e '.[dev]'`). `python -m pytest gym_continuousDoubleAuction_jax/test --cov` fails below the floor in `pyproject.toml` (92%; measured 94.7%).
 4. **Test first, and show it failing.** A fix lands with a regression test that fails on the previous
-   source (`git stash push -- gym_continuousDoubleAuction_jax/envs`, or the reference package's
-   `deprecated/gym_continuousDoubleAuction/envs`, run, `git stash pop`).
+   source (`git stash push -m <tag> -- gym_continuousDoubleAuction_jax/envs`, run, then `git stash
+   apply` that entry and drop it: the stash stack is shared between worktrees).
 5. **Atomic commits**, one fix per commit: code, then tests, then docs. After a PR merges, restart
    the working branch from `origin/master`.
 6. **Do not rest a claim on a review.** Reproduce it first (skill `cda-verify-finding`).
@@ -95,16 +93,6 @@ whichever app you are.
   six reward terms, the `mlp` encoder only. Every difference from the RLlib implementation is an
   entry in `gym_continuousDoubleAuction_jax/docs/parity_divergences.md`.
 - NAV conservation, JAX: `nav_residual` (sum of NAV + fees - starting cash, integer units) is exactly 0.
-
-The deprecated RLlib reference package:
-
-- The env is `Exchg_Helper -> State_Helper -> Action_Helper` (two mixins; `SharedState` declares what they share)
-  plus four composed components on `Exchg_Helper`: `reward_model`, `episode_status`, `info_builder`,
-  `liquidation_engine`. Accounts: `cash`, `cash_on_hold`, `position_val`, `cost_basis`.
-- Observation: 233 floats in `grid` mode (4 x 48 + 41), 305 in `levels` mode; the private block is
-  41. `trade_history` N (default 0) adds 3N floats of recent prints before the private block.
-  Five action heads, six reward terms, four encoders (`jepa` is the cda-jepa package). Skill `cda-doc-sync` recomputes these.
-- NAV conservation, RLlib: `sum(NAV) + env.fees_collected == starting cash`.
 
 ## GitHub in this environment
 
@@ -140,8 +128,9 @@ The consolidated directory roles are:
 - `gym_continuousDoubleAuction_jax/`: gym-CDA, in JAX, built to the plan in
   `packages/cda_selfplay/docs/parity_plan.md`, with its tests and a register of every difference from
   the RLlib implementation (`docs/parity_divergences.md`). It reads the root `config/`, with no copy.
-- `deprecated/`: the RLlib implementation (`gym_continuousDoubleAuction/`, still importable under that
-  name), its documents (`docs/`) and its Docker image (`docker/ml/`). `MOVED.md` records every move.
+- The RLlib implementation, its documents and its Docker image were in `deprecated/` and were deleted
+  with issue #553; they are at the tag `rllib-final`, and `docs/history/rllib/MOVED.md` records every
+  move.
 - `packages/`: `cda_selfplay`, the JAX simulator, with its tests and documentation. The RLlib
   extension packages (`cda_jepa`, `cda_cbp`, `cda_disco_rl`) and the RSI judge and runner (`cda_rsi`)
   were removed on 2026-12-21; they stay in the git history.

@@ -200,6 +200,23 @@ run time (its config loader and some charts) was the agenda's first item in
 Removing this package now waits on the parity tests that use it as their reference, and on the
 `levels` observation mode (#535).
 
+## Step 5: the deletion (issue #553)
+
+The RLlib implementation was deleted once nothing needed it: gym-CDA ran without it (step 4), every
+feature had a JAX counterpart (#546), the wheel installed without its stack (#555), and the JAX
+tests and `cda_selfplay`'s compared against its outputs frozen as fixtures (#554, #556, #558, #559).
+Its last state is the tag `rllib-final`, on `4d34236`; every `deprecated/...` path in the documents
+is there.
+
+| What | What happened |
+|---|---|
+| `deprecated/gym_continuousDoubleAuction/` (the package and its tests), `deprecated/docs/`, `deprecated/docker/ml/`, `deprecated/README.md` | deleted |
+| `deprecated/MOVED.md` | moved here, `docs/history/rllib/MOVED.md` |
+| `config/runtime_profiles.json`, and the `train_config.json` groups `rollouts`, `learner`, `algorithm`, `extensions`, `encoder`, the `tunable_constants.json` groups `runtime_env_vars`, `logging`, the `cli_defaults.json` groups `cda_compare`, `cda_export`, `cda_evaluate`, and the keys only RLlib read | deleted |
+| `setup.py`'s `deprecated` mapping and `rllib` extra, `conftest.py`, the `pyproject.toml` testpaths and mypy files | gym-CDA only |
+| `docs/18_configuration.md`'s RLlib-only sections | one-line stubs, keeping the section numbers |
+| `test/golden/generate*.py` that ran the reference | kept, as the record of each fixture; they run only from a checkout of the tag |
+
 ## Not moved
 
 | Path | Why it stays |
