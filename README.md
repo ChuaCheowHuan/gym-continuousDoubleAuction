@@ -22,7 +22,7 @@ No run at scale has shown a profitable policy yet. [Findings](docs/15_findings_a
 ## How it fits together
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph E["Environment (envs/)"]
         A["Actions of<br/>all agents"] --> B["Order book<br/>matches orders"]
         B --> C["Accounts<br/>cash, position, risk"]

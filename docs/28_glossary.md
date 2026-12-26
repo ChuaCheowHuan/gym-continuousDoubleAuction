@@ -3,7 +3,7 @@
 What each term means **in this repository**, with the page that explains it.
 
 ```mermaid
-flowchart LR
+flowchart TB
     AG["Agent"] -->|sends| O["Order"]
     O -->|rests in| B["Order book"]
     O -->|or trades: a| F["Fill"]
