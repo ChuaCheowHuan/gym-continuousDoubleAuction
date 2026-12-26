@@ -16,15 +16,17 @@ whichever app you are.
 
 ## Roles
 
-- Either Claude Code or Codex may build a task; the other reviews it. Huan picks per task. If only
-  one app is available, a separate session of it reviews, started from the PR and not from the
-  build chat.
-- **Builder:** work only on your own branch, `claude/<topic>` or `codex/<topic>`, started from
-  `origin/master`. Never push to `master`. Start the PR description with `Builder: Claude Code` or
-  `Builder: Codex`, then what changed, how it was tested, and what still needs a GPU run.
-- **Reviewer:** only comment. Report findings in the chat or on the PR; never commit or push to the
-  builder's branch. Rule 8 says what becomes an issue.
-- **Handing over:** to pass unfinished work to the other app, either way, use the skill `handoff`. It
+- Work has two seats, **Lead** (plans, reviews, analyses runs) and **Maker** (builds, tests, runs).
+  Any agent harness may sit in either, and two sessions of one app may fill both. Huan picks per
+  task. The loop, the experiment protocol and the session prompts are in skill `cda-seats`; an app
+  that does not load skills reads `.agents/skills/cda-seats/SKILL.md`.
+- **Maker:** work only on your own branch, `<app>/<topic>` (`claude/`, `codex/`, `antigravity/`,
+  `deepseek/`, or your harness's short name), started from `origin/master`. Never push to `master`.
+  Start the PR description with `Builder: <app>`, then what changed, how it was tested, and what
+  still needs a GPU run.
+- **Lead:** when reviewing, only comment. Report findings in the chat or on the PR; never commit or
+  push to the Maker's branch. Rule 8 says what becomes an issue.
+- **Handing over:** to pass unfinished work to another session or app, use the skill `handoff`. It
   puts a note in `.handoff/<topic>.md` on the branch; the receiver then owns that branch, whatever
   its prefix, and the giver stops committing to it. The note is deleted before the merge.
 - **Huan merges.** No agent merges or turns on auto-merge. An AI review is optional and is never a
@@ -32,7 +34,7 @@ whichever app you are.
 
 ## Skills, plugins and MCP servers
 
-- **Never install one without asking Huan first**, in either app and at any level (user, project or
+- **Never install one without asking Huan first**, in any app and at any level (user, project or
   repository). That includes enabling, updating or importing one, and adding a marketplace. Say what
   it is, who publishes it and why the task needs it, then wait for a yes.
 - Writing or changing a project skill in `.agents/skills/` is ordinary work, reviewed in the PR.

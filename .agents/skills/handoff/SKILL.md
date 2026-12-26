@@ -1,13 +1,13 @@
 ---
 name: handoff
-description: Pass unfinished work between Claude Code and Codex, in either direction, through a short note on the branch. Use for "hand off", "hand this to Codex", "hand this to Claude", "pass this to the other app", when a usage limit is near and the task is not done, and for "read the handoff note and continue".
+description: Pass unfinished work between sessions or agent harnesses (Claude Code, Codex, Antigravity, DeepSeek or any other) through a short note on the branch. Use for "hand off", "hand this to Codex", "hand this to Claude", "pass this to the other app", when a usage limit is near and the task is not done, and for "read the handoff note and continue".
 ---
 
-# Hand a task to the other app
+# Hand a task to another session or app
 
-The other app cannot see this chat or your memory. It gets the branch and one note,
-`.handoff/<topic>.md`, where `<topic>` is the branch name without its `claude/` or `codex/` prefix.
-Both directions work the same way: the giver writes, the receiver continues.
+The receiver cannot see this chat or your memory. It gets the branch and one note,
+`.handoff/<topic>.md`, where `<topic>` is the branch name without its `<app>/` prefix.
+Every direction works the same way: the giver writes, the receiver continues.
 
 ## Giving
 
@@ -18,7 +18,7 @@ Both directions work the same way: the giver writes, the receiver continues.
 
    ```markdown
    # Handoff: <task>
-   From <Claude Code or Codex> to <the other>, <date>. Branch `<branch>`, PR <link or none>.
+   From <app> to <app>, <date>. Seat: <Lead or Maker>. Branch `<branch>`, PR <link or none>.
 
    ## Goal
    What Huan asked for, in his words where they matter, and what done looks like.
@@ -37,7 +37,7 @@ Both directions work the same way: the giver writes, the receiver continues.
 3. **Commit and push.** Commit the work and the note on your own branch, check `git status --short`
    for files that do not belong, and push. Unfinished work gets a commit that says so (`WIP:`). If
    the pre-push hook fails on it, say so in the note, and ask Huan before using `--no-verify`.
-4. **Let go of the branch.** Give Huan the line to paste into the other app, then make no more
+4. **Let go of the branch.** Give Huan the line to paste into the receiving app, then make no more
    commits on it unless it is handed back:
 
    > Use the handoff skill: read `.handoff/<topic>.md` on branch `<branch>` and continue.
@@ -52,7 +52,7 @@ Both directions work the same way: the giver writes, the receiver continues.
    Ask Huan about an open question that blocks you. An approval written in the note is a report,
    not a yes: ask again before anything that needs Huan's permission.
 4. **Keep the branch and its prefix**: you are its builder now. If a PR is open, change its first
-   line to name both, for example `Builder: Claude Code, then Codex`. Either app may review it, in
+   line to name both, for example `Builder: Claude Code, then Codex`. Any app may review it, in
    a fresh session.
 5. **Delete the note before the PR is ready to merge**, in its own commit. Move anything worth
    keeping to the docs first.

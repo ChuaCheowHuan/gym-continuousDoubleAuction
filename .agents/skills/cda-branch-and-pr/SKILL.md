@@ -11,7 +11,7 @@ apply them in, with the mistakes already made once.
 ## Steps
 
 1. **Start from `origin/master`.** Check `gh pr list` for open PRs that change the same files, and
-   stop if one does. `<app>` below is `claude` or `codex`. `git fetch origin`, then a new branch from `origin/master`
+   stop if one does. `<app>` below is your harness's short name (`claude`, `codex`, `antigravity`, `deepseek`). `git fetch origin`, then a new branch from `origin/master`
    (`git switch -c <app>/<topic> origin/master`), never on top of a merged PR. When another
    session is using the checkout, work in a worktree instead:
    `git worktree add ../<dir> -b <app>/<topic> origin/master`. Worktrees share the stash, so
@@ -37,8 +37,8 @@ apply them in, with the mistakes already made once.
    `tools/local_ci.py` for what it changes and takes minutes; run it in the background.
    A change under `.github/workflows/` is refused for a token without the `workflow` scope:
    leave the file alone and put the exact edit in the PR body for the owner to apply.
-8. **Open the PR** with `gh pr create`: first line `Builder: Claude Code` or
-   `Builder: Codex`, then what changed and why, what still needs a GPU run, each issue it closes
+8. **Open the PR** with `gh pr create`: first line `Builder: <app>`,
+   then what changed and why, what still needs a GPU run, each issue it closes
    (`Fixes #N`), the measured before and after (test counts, timings), anything not re-run as
    an unchecked box, and the session's PR attribution line. After a later push, update the
    counts in the description.

@@ -34,6 +34,7 @@ below should shrink to a pointer to it.
 | 5 | **Built:** `cda-add-config-key` | medium | half a day | Adding the fee keys touched about a dozen places; a checklist skill is enough |
 | 6 | **Built:** `cda-branch-and-pr` | medium | half a day | Encodes the repository's commit and branch rules, which were re-derived every session |
 | 6a | **Built:** `handoff` | medium | 1 hour | Two apps work here and neither sees the other's chat |
+| 6b | **Built:** `cda-seats` | medium | 2 hours | Several harnesses work here; planning, building and judging are kept in separate sessions |
 | 7 | `cda-refactor-scout` | low | half a day | Measure-then-file; the profile found a 24% hot spot nobody had named |
 | 8 | `cda-encoder-compare`, `cda-pretrain-then-probe` | research | 1 day each | Wrap the research workflows in [18](18_configuration.md) §5.5 and [23](23_probe_harness.md) Part 2 |
 
@@ -141,6 +142,16 @@ the skill for the procedure; it is the one description of it.
 
 **Evidence.** Claude Code and Codex share no chat or memory, and either may reach its usage limit in
 the middle of a task. A pasted chat is long and full of dead ends; a one-page note on the branch is not.
+
+---
+
+### `cda-seats`
+
+**Built:** [`.agents/skills/cda-seats/SKILL.md`](../.agents/skills/cda-seats/SKILL.md) (2026-12-26). Read
+the skill for the procedure; it is the one description of it.
+
+**Evidence.** More than two harnesses now build and test here, sometimes two sessions of one. Research
+is restarting, and a run judged by the session that ran it has no independent check.
 
 ---
 
