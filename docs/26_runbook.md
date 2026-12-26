@@ -44,6 +44,7 @@ Each module runs as `python -m gym_continuousDoubleAuction_jax.<module>`; `CDA_r
 | Draw every chart | `python -m gym_continuousDoubleAuction_jax.visualize.run_all` | 26.8 |
 | Score the encoder without the reward | `python -m gym_continuousDoubleAuction_jax.train.probe` | 26.9 |
 | Measure speed on a GPU | `python gym_continuousDoubleAuction_jax/bench/env.py --envs 1 16 256 1024 4096` | 26.9.2 |
+| Train in the GPU container | `docker build -f docker/gpu/Dockerfile -t gym-cda-gpu .`, then `docker run --gpus all ...` | 26.1.1 |
 
 ---
 
@@ -54,6 +55,27 @@ Each module runs as `python -m gym_continuousDoubleAuction_jax.<module>`; `CDA_r
 gym-CDA's own requirements are numpy, `jax==0.12.1` and `optax==0.2.9` (the CUDA wheel of the same
 `jax` on a GPU box, under Linux or WSL2). To train or run gym-CDA alone, `pip install ".[plot]"` is
 enough, or `pip install .` without the charts.
+
+### 26.1.1 The GPU container
+
+`docker/gpu/Dockerfile` is gym-CDA in an image: Python 3.12, the lock file, the CUDA wheel of the lock's own
+`jax` (read from the lock at build time, so the image has no pin of its own; `test_pins.py` checks it), and the
+package installed editable at `/workspace/code`. The CUDA libraries come with the wheel, so the host needs only
+the NVIDIA driver and the NVIDIA Container Toolkit; under WSL2 the driver is Windows'. From the repository root:
+
+```bash
+docker build -f docker/gpu/Dockerfile -t gym-cda-gpu .         # about 8 minutes the first time; 7.6 GB
+docker run --gpus all --rm gym-cda-gpu                         # smoke check: CDA_rand, then the devices JAX sees
+docker run --gpus all --rm -v "$PWD/runs:/workspace/code/runs" gym-cda-gpu \
+    python -m gym_continuousDoubleAuction_jax.train.cli --iters 4
+```
+
+PowerShell writes the mount as `-v "${PWD}/runs:/workspace/code/runs"`. A run writes `runs/` (26.5), so mount
+it to keep the output; the container runs as uid 1000, so the host folder must be writable by it (it is when your
+own uid is 1000, the usual first user). Mount the repository root over `/workspace/code` instead to run a live
+tree. Measured on an RTX 4060 in WSL2 (2026-12-26): the smoke check ran 1,000 steps on `CudaDevice(id=0)`, and two
+iterations of `--num-envs 16 --max-step 256` wrote their checkpoints and `progress.jsonl` to the host in 2 minutes,
+most of it compiling.
 
 ## 26.2 Check the install
 

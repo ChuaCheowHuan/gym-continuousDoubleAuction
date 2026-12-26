@@ -17,7 +17,7 @@ Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_ma
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
 | gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 858 | under an hour (1 h 05 min measured for 974 tests during the deprecation) |
-| The repository checks | `python -m pytest tests -q` | 88 | under a minute |
+| The repository checks | `python -m pytest tests -q` | 89 | under a minute |
 
 ```bash
 # one JAX file, or one CI shard of the JAX suite
@@ -129,7 +129,7 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 | `test/test_probe.py` | 8 | the probe against gym-CDA's, on a stored corpus of gym-CDA observations (`golden/probe_cases.json`) |
 
 
-## 3. The repository checks (88 tests)
+## 3. The repository checks (89 tests)
 
 The files in `tests/` check the repository rather than gym-CDA's behaviour: the CI configuration,
 the documents and links, lint and formatting, the pins, the skills and the local CI.
@@ -146,10 +146,10 @@ the documents and links, lint and formatting, the pins, the skills and the local
 | `test_tools_without_reference.py` | 3 | No skill script (in `.agents/skills/` or its `.claude/skills/` copy) and nothing in `gym_continuousDoubleAuction_jax/bench/` imports the deprecated RLlib package, by an import or by code in a string; a path naming its folder does not count (#552) |
 | `test_lint.py` | 4 | The package, `tools/` and the skill scripts are ruff-clean under the `pyproject.toml` rule set (`F`, `E9`, `B`, `PLE`, `SIM115`, `RUF012`, `RUF013`), and the lint reaches the directories it claims to; any message fails the suite (S4-6, #249, #360); no test puts a working-directory-relative path on `sys.path` (#341) |
 | `test_local_ci.py` | 7 | `tools/local_ci.py`, the pre-push local CI (§5): gym-CDA's checks run on every push (the only area), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, a branch deleted from the checkout is pruned from the test clone, and untracked leftovers (a removed package's submodule checkouts included) are cleaned from it; a worktree is cloned and fetched from its own git dir, through `/mnt/<drive>` in WSL (#437) |
-| `test_pins.py` | 8 | Each pin has one value (CONTRIBUTING §3): no requirements file, setup extra, workflow or tool installs Ray, torch or gymnasium and no workflow uses the PyTorch index (#553), ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
+| `test_pins.py` | 9 | Each pin has one value (CONTRIBUTING §3): no requirements file, setup extra, workflow or tool installs Ray, torch or gymnasium and no workflow uses the PyTorch index (#553), the GPU image reads its jax version from the lock and pins its base by digest, ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
 | `test_sync_skills.py` | 6 | `CLAUDE.md` only imports `AGENTS.md`; `.claude/skills` is in step with `.agents/skills` (`tools/sync_skills.py --check`); an edited skill is reported, then copied; a skill, a file or a newer edit only in `.claude/skills` stops the sync before anything is copied |
 | `test_types.py` | 5 | `mypy` finds nothing in the files `[tool.mypy]` lists (gym-CDA's whole `envs/` and `train/`), and they stay all of both; `ruff format --check` finds nothing to change, and the coverage floor stays configured (#148) |
-| **repository checks total** | **88** | |
+| **repository checks total** | **89** | |
 
 ## 4. The reference package's suite
 

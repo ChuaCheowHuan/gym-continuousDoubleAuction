@@ -74,6 +74,24 @@ class TestTheRLlibStackIsGone:
             assert "download.pytorch.org" not in _text(path), path.name
 
 
+def test_the_gpu_image_takes_its_versions_from_the_lock():
+    """`docker/gpu/Dockerfile` installs the lock, then the CUDA wheel of the lock's own jax, read from
+    the lock at build time, so the image has no second copy of a pin; its base is pinned by digest, and it
+    installs none of the RLlib stack."""
+    text = _text(ROOT / "docker" / "gpu" / "Dockerfile")
+    steps = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    assert re.search(r"^FROM [\w./-]+@sha256:[0-9a-f]{64}\s*$", steps, flags=re.M), (
+        "base not pinned by digest"
+    )
+    assert "pip install -r /tmp/requirements-lock.txt" in steps
+    assert "s/^jax==//p" in steps and 'jax[cuda12]==${JAX_VERSION}' in steps
+    assert not re.search(r"==\d", steps), (
+        "a version written into the image instead of read from the lock"
+    )
+    for name in TestTheRLlibStackIsGone.STACK:
+        assert not re.search(rf"\b{name}\b", steps), name
+
+
 # pyflakes was pinned only by the removed packages' workflows; ruff's F rules replace it here.
 @pytest.mark.parametrize("tool", ["ruff"])
 def test_a_lint_tool_is_pinned_to_one_version_everywhere(tool):

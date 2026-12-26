@@ -29,7 +29,7 @@ build log is the `phase*.md` files, one per phase, each with how it was checked.
 | [15 Findings](../../docs/15_findings_and_recommendations.md), [29 Fixed issues](../../docs/29_fixed_issues.md) | One register, gym-CDA's; a fix in the JAX port is a changelog entry |
 | [16 Verification log](../../docs/16_verification_log.md), [17 Changelog](../../docs/17_changelog.md) | The changelog has an entry for each phase (history file: not edited) |
 | [18 Configuration](../../docs/18_configuration.md) | Describes what this package reads (merged from this package's 18) |
-| 19 Docker (`deprecated/docs/19_docker.md` (tag `rllib-final`)), 20 Colab (`deprecated/docs/20_colab.md` (tag `rllib-final`)) | Not ported; the package runs wherever JAX does (GPU JAX runs under WSL2) |
+| 19 Docker (`deprecated/docs/19_docker.md` (tag `rllib-final`)), 20 Colab (`deprecated/docs/20_colab.md` (tag `rllib-final`)) | Not ported: the package runs wherever JAX does (GPU JAX runs under WSL2), and its GPU image is `docker/gpu/Dockerfile` ([26](../../docs/26_runbook.md) §26.1.1) |
 | [23 Probe harness](../../docs/23_probe_harness.md) | Same method ([phase6.md](phase6.md), 6b; entry 55) |
 | [26 Runbook](../../docs/26_runbook.md), [27 Agent skills](../../docs/27_agent_skills.md) | The runbook is this package's; the skills are the repository's |
 | [28 Glossary](../../docs/28_glossary.md) | Names this package's terms (money units, seats, the champion store's slots) |

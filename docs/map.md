@@ -131,7 +131,7 @@ were deleted with it, and are at the tag `rllib-final` (index: `deprecated/docs/
 
 | # | Document | What it answered |
 |---|---|---|
-| 19 | `deprecated/docs/19_docker.md` (tag `rllib-final`) | The GPU training image: build and run, what each flag is for, GPU prerequisites, where artefacts land in an ephemeral container, troubleshooting |
+| 19 | `deprecated/docs/19_docker.md` (tag `rllib-final`) | The RLlib implementation's GPU training image. The JAX package's image is `docker/gpu/Dockerfile`, in [26](26_runbook.md) §26.1.1 |
 | 20 | `deprecated/docs/20_colab.md` (tag `rllib-final`) | Running the notebook on a free Colab VM: setup, the forced restart, what the free tier gives you, where output goes, resuming after a disconnect |
 | 30 | `deprecated/docs/30_extensions.md` (tag `rllib-final`) | The three extension packages (Continual Backprop, DiscoRL, JEPA) and the forks they build on, and the extensions cda_rsi's research loops and training arms enable; what a package declares, how a run enables it, where its pieces are composed, how resumes are guarded, and what stayed here when CBP and JEPA moved out |
 | 32 | `deprecated/docs/32_algorithms.md` (tag `rllib-final`) | The `algorithm` key: PPO (default), APPO with its replay buffer, IMPALA and hybrid-action SAC, what each keeps of gym-CDA's mask, MoE term and extension seam, what is refused, and mixing algorithms in one market |

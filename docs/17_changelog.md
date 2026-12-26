@@ -6503,3 +6503,22 @@ trading, and the observation carried order flow only as per-frame sums.
   - Kept, as decided: `docs/research/`, `packages/cda_selfplay`, `runs/archive/` and `.worktree/wt-option-b`.
     `phase7.md`, the package README and the divergence register's entries 56 to 65 say what was removed.
 - **Counts.** The JAX suite is 858 (921 before); 88 repository checks.
+
+## 236. A GPU container for the JAX package (2026-12-26)
+
+- **Why.** Doc 14's agenda (section 5.11): the only training image was the RLlib implementation's, deleted with it.
+- **What changed.**
+  - `docker/gpu/Dockerfile`: a digest-pinned `python:3.12-slim-bookworm`, a venv with the lock file, then the CUDA
+    wheel of the lock's own `jax` (`jax[cuda12]`, its version read from the lock at build time), and gym-CDA installed
+    editable at `/workspace/code`, run as uid 1000. The default command is the smoke check (`CDA_rand.py`, then the
+    devices JAX sees). The CUDA libraries come with the wheel, so the host needs only the driver and the NVIDIA
+    Container Toolkit.
+  - `.dockerignore` leaves out `.claude` (a session's worktrees are whole checkouts), `.codex`, `.agents`,
+    `.handoff` and `packages`.
+  - `test_pins.py` checks that the image reads its jax version from the lock, installs the lock, pins its base by
+    digest and installs none of Ray, torch or gymnasium.
+  - Runbook section 26.1.1 says how to build and run it.
+- **Measured** on an RTX 4060 in WSL2: the build took 8 minutes (7.6 GB); the smoke check ran 1,000 steps on
+  `CudaDevice(id=0)`; two training iterations (`--num-envs 16 --max-step 256`) wrote their checkpoints and
+  `progress.jsonl` to a host mount in 2 minutes.
+- **Counts.** 89 repository checks; the JAX suite is 858.
