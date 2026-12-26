@@ -84,7 +84,7 @@ gym_continuousDoubleAuction_jax/
 │   └── probe/                     the reward-free probe (23)
 ├── visualize/                     the charts (the episode charts copied from the deprecated package)
 ├── bench/                         steps per second, and where a step spends its time
-└── test/                          858 tests (10)
+└── test/                          833 tests (10)
 ```
 
 The tree mirrors the RLlib package's file by file, so a reader of one finds the other. The JAX
@@ -262,4 +262,4 @@ implementations read the same files, so a default cannot differ between them
 | Config | the root `config/*.json`, read through the loader |
 | Records | `progress.jsonl` per iteration, a checkpoint per `chkpt_freq` iterations, the per-step episode record |
 | Charts | matplotlib, through `visualize/` |
-| Tests | pytest, 858 tests, CPU; compared against the deprecated RLlib package step by step where both have the behaviour ([10](10_testing.md)) |
+| Tests | pytest, 833 tests, CPU; compared against the deprecated RLlib package step by step where both have the behaviour ([10](10_testing.md)) |

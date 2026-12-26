@@ -16,7 +16,7 @@ Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_ma
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 858 | under an hour (1 h 05 min measured for 974 tests during the deprecation) |
+| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 833 | under an hour (1 h 05 min measured for 974 tests during the deprecation) |
 | The repository checks | `python -m pytest tests -q` | 89 | under a minute |
 
 ```bash
@@ -41,10 +41,11 @@ and each phase's document (`gym_continuousDoubleAuction_jax/docs/phase*.md`) say
    loss and every gradient against RLlib's own learner, the league against the reference `League`,
    the checkpoint and recorder functions on identical trees, the probe's targets, scores and report.
    Money is integer, so "equal" means equal.
-2. **Frozen reference outputs** (`test/golden/`). The RLlib reference is being removed (issue #547),
-   so a differential test reads the reference's answers from a stored fixture instead of running it
-   (issue #548). A generator, `test/golden/generate*.py`, runs the reference on the test's seeded
-   inputs and writes the fixture; the test runs only the JAX side and compares. Where the reference
+2. **Frozen reference outputs** (`test/golden/`). The RLlib reference is removed (issue #553), so a
+   differential test reads the reference's answers from a stored fixture instead of running it
+   (issue #548). A generator, `test/golden/generate*.py` (kept at the tag `rllib-final`, where the
+   reference is, and removed from master, [17 §238](17_changelog.md)), ran the reference on the test's
+   seeded inputs and wrote the fixture; the test runs only the JAX side and compares. Where the reference
    only answers and the inputs are known (fees, the batch auctions, a trader's queries on a stored
    book and accounts), the fixture holds the inputs and the answers. Where the run itself depends
    on the reference's answers (an order stream that cancels one of the book's own orders, a world
@@ -62,16 +63,11 @@ and each phase's document (`gym_continuousDoubleAuction_jax/docs/phase*.md`) say
    fixed random unit directions, which must agree to the elementwise tolerance scaled to the array
    (`frozen.sketch_tolerance`, a bound, so a sketch never fails an array that passes elementwise).
    Inputs that came from this package itself (the probe's corpus) are taken from gym-CDA instead
-   and stored, so the generator gives the same bytes on any platform. Each
-   generator's `FIXTURES` lists its files; `test_golden_fixtures.py` regenerates every one and
-   requires it to match while the reference is importable, and skips that check once it is not.
-   It matches byte for byte on the platform that wrote it. Elsewhere the floats from libm, BLAS
-   and torch can differ in their last bits, so the check falls back to comparing number by number:
-   integers, strings, digests, dtypes and shapes exactly, float64 to round-off, float32 and the
-   sketches to the PPO test's tolerance. Regenerating a fixture is a deliberate step, with the reason in the commit message:
-   `python gym_continuousDoubleAuction_jax/test/golden/generate_ledger.py` (and the same for
-   `generate.py`, `generate_book.py`, `generate_world.py`, `generate_env.py`, `generate_train.py`). A test asserts that no other file under
-   `test/` imports the reference, so the JAX suite runs without it. A comparison that could not
+   and stored, so the generator gives the same bytes on any platform. The
+   stored fixtures are now the reference: nothing on master can regenerate them, and the check that
+   held each one to a fresh run of the generators, which could only skip once the reference was
+   gone, went with them. A fixture for new behaviour is written with `frozen.py`'s writing side
+   (`pack`, `freeze_tree`, `render_cases`). A comparison that could not
    usefully be frozen became a JAX-only invariant, or was dropped where a stored fixture already
    covers it or where both sides only read this package's own output; the changelog
    ([17](17_changelog.md) sections 226 to 228) lists which.
@@ -90,7 +86,7 @@ that regenerated them from it skips. Its generators stay in `test/golden/` as th
 each fixture was made, runnable only from a checkout of the tag `rllib-final`. Tests that need
 pyarrow or matplotlib use `importorskip`, or the job installs the `plot` extra.
 
-## 2. The JAX suite (858 tests)
+## 2. The JAX suite (833 tests)
 
 Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is the shared harness: a JAX
 world of traders and a book that replays a stored tape of the reference's answers
@@ -101,7 +97,7 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
-| `test/test_golden_fixtures.py` | 472 | stored gym-CDA outputs: order book streams, batch scenarios, fees; every fixture regenerated from the reference while it is importable; no test file but a generator imports the reference |
+| `test/test_golden_fixtures.py` | 447 | stored gym-CDA outputs: order book streams, batch scenarios, fees, replayed by the JAX book and ledger; the generators that wrote them are at the tag `rllib-final` |
 | `test/test_money.py` | 33 | the integer money scale, fee rates, limits; the fee schedules gym-CDA refuses (`golden/ledger_cases.json`) |
 | `test/test_runtime_independence.py` | 6 | no run-time module imports the deprecated package; the config loader offers every function the reference's did (`golden/train_cases.json`) and reads every file; its search order (repository root, then the wheel's packaged copy, the marker file, `$CDA_CONFIG_DIR`) |
 | `test/test_account.py` | 31 | the ledger against gym-CDA's `Account` on stored fill streams (`golden/account_runs.json`); on initial margin, exact and field for field the old ledger at 1.0 |

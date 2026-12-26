@@ -6544,3 +6544,21 @@ trading, and the observation carried order flow only as per-frame sums.
   `~/venvs/jaxbench` the reproduction used. On GitHub the branches `codex/stage2-option-h` and
   `revert-532-claude/ci-shard-rebalance` were deleted; the first's last commit is at the tag `stage2-option-h-final`.
 - **Counts.** 89 repository checks; the JAX suite is 858.
+
+## 238. The RLlib fixture generators and their skipped check are removed (2026-12-26)
+
+- **Why.** The seven generators under `gym_continuousDoubleAuction_jax/test/golden/` ran the RLlib implementation to
+  write the frozen fixtures, and `test_golden_fixtures.py` held each stored fixture to a fresh run of them. With that
+  implementation deleted (#553) none of them could run on master: the check skipped all 24 of its cases on every run.
+  Huan asked for them to go.
+- **What changed.**
+  - Removed `golden/generate.py`, `generate_book.py`, `generate_common.py`, `generate_env.py`, `generate_ledger.py`,
+    `generate_train.py` and `generate_world.py` (all at the tag `rllib-final`, six of them byte for byte; the seventh,
+    `generate_common.py`, as it stood before the research layer's removal changed it).
+  - `test_golden_fixtures.py` loses the regeneration check (24 skipped cases), the guard that no test but a generator
+    imported the reference, and their helpers; its fixture replays stay (447 tests). The suite's other tests keep
+    every comparison with the stored fixtures; their docstrings now say the generator they name is at the tag.
+  - `frozen.py`'s writing side (`pack`, `freeze_tree`, `render_cases`) stays, for a fixture added later.
+  - `test_runtime_independence.py` stays: besides finding no RLlib import, it imports every module of the package in a
+    fresh interpreter, the only test that does.
+- **Counts.** The JAX suite is 833 (858 before, 24 of them always skipped); 89 repository checks.
