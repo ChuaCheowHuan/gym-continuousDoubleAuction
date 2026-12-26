@@ -111,7 +111,7 @@ that could drift from it. Value targets are O(1), the clamp no longer binds, and
 `vf_explained_var` assertion in `integration/test_progress_and_vf.py` — which was a *strict xfail*
 pinning this finding — XPASSed on the first real run after the change and is now a live regression
 guard. The same change also closed S2-3 and made S2-1's fix expressible.
-→ [12 §4](12_perspective_rl_researcher.md#4-the-critic),
+→ [12 §4](12_perspective_rl_researcher.md),
 [07 §2.1](07_reward_function.md)
 
 ### S1-2 · Observation contains no private state **[verified, fixed]**
@@ -155,7 +155,7 @@ Three consequences worth knowing:
 been in the block since S3-24 (the own-book rows, [05](05_observation_space.md) §1.0.1), so
 `modify` and `cancel` are no longer blind; agent identity is still absent and is listed as open in
 [15](15_findings_and_recommendations.md).
-→ [12 §2](12_perspective_rl_researcher.md#2-the-observation-and-the-agents-private-state),
+→ [12 §2](12_perspective_rl_researcher.md),
 [05 §1.0](05_observation_space.md)
 
 ### S1-3 · Doing nothing is a dominant strategy **[verified, fixed]**
@@ -185,7 +185,7 @@ Passing still scores exactly zero, which is correct rather than residual: in a z
 reward can make trading positive-sum *on average*. What changed is that the friction is now ~0.5%
 of a typical NAV move instead of dominating it, so trading is no longer dominated for an agent with
 any edge. Measured over 1,000 steps, `nav_term` sums to **exactly 0.000000** across agents.
-→ [12 §3.3](12_perspective_rl_researcher.md#33-doing-nothing-is-not-dominant-and-cannot-be-beaten-on-average),
+→ [12 §3.3](12_perspective_rl_researcher.md),
 [07 §4.3](07_reward_function.md)
 
 ### S1-4 · The default standalone env could not trade **[verified, fixed]**
@@ -282,7 +282,7 @@ which would have left S1-3 half-open while looking like a fix for this. What shi
 **signed** change, `(current_drawdown - previous_drawdown) / init_nav`, whose per-step charges
 telescope to `-drawdown_penalty × final_drawdown` over an episode regardless of path. A round trip
 is free, ending in drawdown is still penalised, and the term cannot be farmed.
-→ [12 §3.4](12_perspective_rl_researcher.md#34-the-drawdown-term-charges-a-change-not-a-level),
+→ [12 §3.4](12_perspective_rl_researcher.md),
 [07 §4.1](07_reward_function.md)
 
 ### S2-2 · Unnormalised observation scales saturate the `tanh` MLP **[verified, fixed]**
@@ -340,7 +340,7 @@ counts the fees. The cash check reserves the largest fee so a fill cannot overdr
 at 0, so nothing changes for a run that does not set them; turning them on changes the game
 ([04](04_accounting.md) §9, [18](18_configuration.md) §3.0.4, `test_fees.py`). Borrow cost and
 funding remain absent.
-→ [13 §4](13_perspective_financial_trader.md#4-transaction-costs-are-opt-in),
+→ [13 §4](13_perspective_financial_trader.md),
 [07 §4.2](07_reward_function.md)
 
 ### S2-4 · Bankrupt agents are never terminated **[verified, fixed]**
@@ -401,7 +401,7 @@ the mid in one means posting a better quote somebody else can lift — a price s
 other side of, which is the whole difference. The source is a `mark_price_source` config key ("mid"
 or "last") because the change moves NAV dynamics and a run should be able to reproduce the old
 behaviour.
-→ [13 §3.1](13_perspective_financial_trader.md#31-self-matching-is-prevented)
+→ [13 §3.1](13_perspective_financial_trader.md)
 
 ### S2-6 · Every frame in the observation stack has a different normalizer **[verified, fixed]**
 
@@ -421,7 +421,7 @@ stack once, by `M_t`. Concretely: a bid resting at 90 while the midpoint moved 1
 0.0625 in both, `log_mid` still differs across them (0.0 → −0.0408) because each frame keeps its own
 midpoint, and a new `mid_return` scalar records the move as −0.04. Nothing is lost; it is no longer
 smeared through every price in the book.
-→ [05 §2.2](05_observation_space.md#22-prices--fractional-distance-from-m)
+→ [05 §2.2](05_observation_space.md)
 
 ### S2-7 · No trade-flow information — the tape loop is dead code **[verified, fixed]**
 
@@ -889,9 +889,9 @@ holding the restored champion pool — and `None`, loudly, if the restored algor
 `SelfPlayCallback` at all. Four adjacent checkpoint defects went with it: the single overwritten
 checkpoint directory, config edits silently discarded on restore, the driver's iteration counter
 restarting at zero, and champion metadata existing only inside the cloudpickled callback. See
-[18 §5.2–5.3](18_configuration.md#52-the-run-group), [16 §16.8](16_verification_log.md), and
+[18 §5.2–5.3](18_configuration.md), [16 §16.8](16_verification_log.md), and
 `test_checkpointing.py`.
-→ [14 §5.9.1](14_perspective_ai_engineer.md#591-checkpointrestore-what-actually-happens)
+→ [14 §5.9.1](14_perspective_ai_engineer.md)
 
 ### S3-9 · No risk-adjusted performance metrics **[fixed]**
 

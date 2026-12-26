@@ -42,7 +42,7 @@ jobs:
           ruff format --check .
           ruff check .
 
-  # gym_continuousDoubleAuction_jax is the JAX port of gym-CDA (gym_continuousDoubleAuction_jax/docs/parity_plan.md).
+  # gym_continuousDoubleAuction_jax is the JAX port of gym-CDA (docs/34_port_build_record.md).
   # Its tests compare against gym-CDA, so gym-CDA is installed beside it.
   jax-port:
     runs-on: ubuntu-latest
@@ -108,7 +108,7 @@ jobs:
         # one is present, which is the part Dependabot does not do. `--no-deps`
         # audits exactly the pins in the lockfile; a finding with no fix yet
         # gets an explicit `--ignore-vuln <ID>` with the reason beside it, not a
-        # loosened check (docs/15 #365, docs/10 section 7).
+        # loosened check (docs/15 #365, docs/10 section 5).
         run: |
           python -m pip install pip-audit
           # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), pillow 13.0.0: `ImageMath` integer divide
@@ -116,7 +116,7 @@ jobs:
           # divide or modulo on a crafted TIFF. Pillow is here as matplotlib's dependency,
           # which does not use ImageMath, and nothing in this repository imports PIL.
           # Published 2026-12-22 with no fixed version (13.0.0 is the newest on PyPI), so
-          # nothing to bump to. Remove this flag when Pillow ships a fix (docs/10 section 7).
+          # nothing to bump to. Remove this flag when Pillow ships a fix (docs/10 section 5).
           pip-audit -r requirements-lock.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
 
       - name: Repository checks

@@ -5,7 +5,7 @@ The counterpart of `deprecated/gym_continuousDoubleAuction/envs/orderbook/orderb
 `capacity` slots, an empty slot has quantity 0, and priority is not a pointer chain but an order
 computed from price and time stamp. Prices are integer ticks, quantities integer contracts.
 
-What is reproduced, operation by operation (docs/parity_divergences.md lists what is not):
+What is reproduced, operation by operation (docs/33_divergence_register.md lists what is not):
 
 * `process_order`: the clock advances by one and a new order id is taken, for a market order as
   for a limit order. A limit order first fills every resting opposite order it crosses, best price

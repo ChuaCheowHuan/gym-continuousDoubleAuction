@@ -66,7 +66,7 @@ INFO_COLUMNS = (
     ("liquidated_adl_qty_step", "int64"),
     ("adl_qty_step", "int64"),
     ("liquidation_steps_left", "int64"),
-    # The P&L split and this step's signed fills (issue #286; docs/11 §2). With the
+    # The P&L split and this step's signed fills (issue #286; docs/11 §1.7). With the
     # mark, `nav - init_nav == realised + unrealised - fees`; `fill_value_step` and
     # `fill_qty_step` give a mark-out at any horizon: qty x later_mid - value.
     ("realised_pnl", "float64"),
@@ -217,8 +217,7 @@ class EpisodeRecorder:
     Args:
         output_dir: Where the files go. Absolute by the time it reaches here;
             the callback is pickled into every env runner, and a relative path
-            would be resolved against whatever cwd that worker happened to have
-            (docs/11 §5.2.3).
+            would be resolved against whatever cwd that worker happened to have.
         run_id: Written into every row, so files from two runs sharing a
             directory can still be told apart.
         sample_every: Record one episode in N, chosen by a hash of the episode
@@ -239,7 +238,7 @@ class EpisodeRecorder:
             aggregate a two-file join.
         max_live_episodes: How many unfinished episodes to buffer. An episode
             that is discarded without ending - which happens on any force-reset
-            (docs/11 §5.3.2) - never reaches `finish_episode`, so without this the
+            - never reaches `finish_episode`, so without this the
             buffer keeps up to `max_step` rows per lost episode for the life of
             the process.
         queue_size: Depth of the hand-off to the writer thread. When it is full
@@ -471,8 +470,8 @@ class EpisodeRecorder:
     def _evict_stale(self) -> None:
         """Drop the oldest live episode once too many are open at once.
 
-        `on_episode_end` is not called for episodes a force-reset throws away
-        (docs/11 §5.3.2), so without a cap those rows are held until the process
+        `on_episode_end` is not called for episodes a force-reset throws away,
+        so without a cap those rows are held until the process
         dies. Evicting rather than writing them: a partial episode with no end
         is not a record anyone would trust, and writing it would make the file's
         episode boundaries a lie.

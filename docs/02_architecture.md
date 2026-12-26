@@ -1,117 +1,80 @@
 # 2. Architecture
 
-How gym-CDA is built: the layers, the package tree, the state a market carries, one step from the
-actions to the next observation, how a batch of markets runs, and how a training iteration uses it.
-Paths are inside [`gym_continuousDoubleAuction_jax/`](../gym_continuousDoubleAuction_jax/README.md).
-
-The RLlib implementation's architecture (its mixin chain, the RLlib env runners, callbacks and
-connectors) is in `deprecated/docs/02_architecture.md` (tag `rllib-final`). Each
-place where the two differ is an entry of the
-[divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md).
-
----
+How the code is put together: the package, the state of one market, one step, many markets at once, and one training iteration. Paths are inside [`gym_continuousDoubleAuction_jax/`](../gym_continuousDoubleAuction_jax/).
 
 ## 2.1 The system at a glance
 
 Two ideas shape the code.
 
-1. **State is arrays, a step is a function.** Nothing in the environment holds mutable Python
-   objects. A market is an `EnvState`, a tree of arrays (the book, the accounts, the liquidation
-   state, the tape, the observation history, the counters), and `step(cfg, state, action, ...)`
-   returns a new one. So `jax.jit` compiles a step into one device program, and `jax.vmap` runs a
-   batch of independent markets in lockstep.
-2. **Every random draw is an argument.** A step takes a key, and splits it for the arrival order
-   and the background traders. The same key and the same state give the same
-   step, on any device.
+1. **State is arrays and a step is a function.** A market is an `EnvState`, a tree of arrays. A step takes one and returns a new one. So `jax.jit` can compile the step and `jax.vmap` can run many markets together.
+2. **Every random draw is an argument.** A step takes a key and splits it for the arrival order and the background traders. The same state, actions and key always give the same step.
 
 ```mermaid
 flowchart LR
-    CFG["config/*.json"] --> XC["ExchgConfig<br/>(static: shapes, modes)"]
-    XC --> ENV["continuousDoubleAuctionEnv<br/>reset · step · step_batch"]
-    K["PRNG key"] --> ENV
-    ENV <--> ST["EnvState<br/>book · accs · liq · tape · obs · counters"]
-    ENV --> OUT["StepOut<br/>obs · reward · terminated · info"]
-    OUT --> RO["train/rollout.py<br/>a batch of markets"]
-    RO --> UP["train/update.py · ppo.py · gae.py<br/>PPO in JAX"]
-    UP --> LG["train/callbk/league.py<br/>champions · matchmaking · gate"]
-    LG -->|"opponents (arrays)"| RO
-
-    classDef cfg fill:#49515F,stroke:#2F353F,color:#fff
-    classDef env fill:#0E6F58,stroke:#0A5242,color:#fff
-    classDef learn fill:#2E4986,stroke:#1F3366,color:#fff
-    class CFG,XC,K cfg
-    class ENV,ST,OUT env
-    class RO,UP,LG learn
+    CFG["config/*.json"] --> XC["ExchgConfig<br/>shapes and modes"]
+    XC --> ENV["Environment<br/>reset, step, step_batch"]
+    ENV <--> ST["EnvState<br/>the market as arrays"]
+    ENV --> RO["Rollout<br/>many markets"]
+    RO --> UP["PPO update"]
+    UP --> LG["League<br/>champions and opponents"]
+    LG -->|"opponents for the next rollout"| RO
 ```
 
-`ExchgConfig` is read from `config/` once and is static: it fixes every array shape (the number of
-agents and background traders, the book's capacity, the observation width) and every mode (the
-clearing mode, the terminal valuation). Changing it means compiling again. What varies between
-episodes (the price anchor, the horizon, a drawn matching rule and fees under `market_variety`) is
-in the state, so it is traced and costs no recompilation.
+`ExchgConfig` is read once. It fixes every array shape (agents, book capacity, observation width) and every mode (such as the clearing mode), so changing it compiles the step again. What differs between episodes, such as the opening price, the horizon, or fees drawn by `market_variety`, is in the state and costs no compilation.
 
 ## 2.2 The package tree
 
 ```text
 gym_continuousDoubleAuction_jax/
-├── CDA_rand.py                    random agents, no learning; --envs N runs a batch
-├── config_loader.py               reads the root config/ (through the deprecated package's loader, for now)
+├── CDA_rand.py                  random agents, no learning
+├── config_loader.py             finds and reads the config folder
 ├── envs/
-│   ├── continuousDoubleAuction_env.py   the environment: reset, step, step_auto, step_batch, rollout
-│   ├── layout_version.py          the observation and action layout stamp a checkpoint carries
-│   ├── orderbook/orderbook.py     the book as arrays: matching, cancel, modify, batch clearing
-│   ├── account/                   Accounts (arrays, one entry per trader), integer money (money.py)
-│   ├── agent/trader.py            order approval, escrow, self-match prevention, settling fills
-│   ├── exchg/
-│   │   ├── exchg_helper.py        ExchgConfig, EnvState, reset, step_core: the step itself
-│   │   ├── action_helper.py       decoding the five heads, the arrival order, the action mask
-│   │   ├── state_helper.py        the observation: grid snapshot, market scalars, stacking, private block
-│   │   ├── reward_helper.py       the six-term reward
-│   │   ├── done_helper.py         bankruptcy and the horizon
-│   │   ├── liquidation_helper.py  margin, book close-out, ADL, gradual liquidation
-│   │   ├── terminal_value.py      the terminal valuation (liquidation or settlement)
-│   │   ├── info_helper.py         the info record
-│   │   ├── exogenous.py           the background market (31)
-│   │   └── tape.py                the recent trades, as a fixed buffer
+│   ├── continuousDoubleAuction_env.py   reset, step, step_auto, step_batch, rollout
+│   ├── layout_version.py        the layout stamp a checkpoint carries
+│   ├── orderbook/orderbook.py   matching, cancel, modify, batch clearing
+│   ├── account/                 the accounts, and money as integers
+│   ├── agent/trader.py          cash check, escrow, self-match prevention, settling
+│   └── exchg/
+│       ├── exchg_helper.py      ExchgConfig, EnvState, reset and the step itself
+│       ├── action_helper.py     decoding actions, the arrival order, the action mask
+│       ├── state_helper.py      the observation
+│       ├── reward_helper.py     the reward
+│       ├── done_helper.py       bankruptcy and the horizon
+│       ├── liquidation_helper.py    margin, close-out, auto-deleveraging
+│       ├── terminal_value.py    what an open position is worth at the end
+│       ├── info_helper.py       the info record
+│       ├── exogenous.py         the background market
+│       └── tape.py              recent trades, in a fixed buffer
 ├── train/
-│   ├── cli.py, train.py           the run driver: build, restore, iterate, checkpoint
-│   ├── trainer.py                 one iteration: collect, then update every trainable module
-│   ├── rollout.py                 a batch of markets played by trainable, frozen and random modules
-│   ├── gae.py, ppo.py, update.py  advantages, the PPO loss, minibatches and Adam (optax)
-│   ├── model/                     the mlp policy, the action distribution and mask, the obs layout
-│   ├── callbk/                    the league, its gate and Elo, activity, NAV audit, capacity counters
+│   ├── cli.py, train.py         the command and the run loop
+│   ├── trainer.py, rollout.py   one iteration; playing a batch of markets
+│   ├── gae.py, ppo.py, update.py    advantages, the loss, minibatches
+│   ├── model/, policy/          the network, the action distribution, who plays which seat
+│   ├── callbk/                  the league, its gate and ratings, activity, the NAV audit
 │   ├── checkpoint.py, episode_record.py, progress.py, evaluate.py
-│   └── probe/                     the reward-free probe (23)
-├── visualize/                     the charts (the episode charts copied from the deprecated package)
-├── bench/                         steps per second, and where a step spends its time
-└── test/                          833 tests (10)
+│   └── probe/                   what has a network learned about the market?
+├── visualize/                   charts
+├── bench/                       speed measurements
+└── test/                        the JAX tests
 ```
 
-The tree mirrors the RLlib package's file by file, so a reader of one finds the other. The JAX
-package's [map](../gym_continuousDoubleAuction_jax/docs/map.md) has the correspondence.
+The config folder is `$CDA_CONFIG_DIR` if set, else the repository's `config/`, else the copy packed with an installed package. A folder counts only if it holds `train_config.json`.
 
 ## 2.3 The state of one market
 
 ```mermaid
 classDiagram
     class EnvState {
-        book: Book
-        accs: Accounts
-        liq: Liq
-        tape: Tape
-        obs: ObsState
-        last_price
-        t_step
-        horizon
-        done
-        drawdown
+        book, accs, liq, tape
+        obs: observation history
+        exo: background market
+        market: drawn rule and fees
+        last_price, t_step, horizon
+        done, drawdown
         step_nav, has_step_nav
-        exo: ExoState
-        res: research state
-        market: Market
     }
     class Book {
-        price, qty, owner, oid, time [2, C]
+        price, qty, owner, oid, time
         clock, next_oid
         overflow, batch_sign
     }
@@ -127,139 +90,93 @@ classDiagram
         steps_left
         step counters
     }
-    class Market {
-        rule
-        maker_bps, taker_bps
-        maker_rate, taker_rate
+    class Tape {
+        last print
+        trades since the last frame
     }
     EnvState --> Book
     EnvState --> Accounts
     EnvState --> Liq
-    EnvState --> Market
+    EnvState --> Tape
 ```
 
-- **The book** is two arrays of `C` slots (`jax_exchange.book_capacity`, 64 by default), one row
-  per side. A slot holds a price in integer ticks, a quantity in integer contracts, its owner, an
-  order id and a time stamp. An empty slot has quantity 0. Matching orders by price, then stamp,
-  gives price-time priority ([03](03_matching_engine.md)).
-- **The accounts** are one `Accounts` with an entry per trader: the agents first, then any
-  background traders. Money is `int64` in units of 10^-8 (`envs/account/money.py`), so every
-  credit has a matching debit and conservation is exact ([04](04_accounting.md)).
-- **`overflow`** counts orders dropped because their side of the book was full, and `batch_sign`
-  is the tick rule's state for batch clearing.
-- **The tape** is a fixed buffer of the step's prints, read by the mark, the last price and the
-  trade-flow features, then consumed.
-- **`market`** is present only under `market_variety`: the matching rule and fees drawn at reset.
-  Otherwise it is `None` and the configured values are used.
+- **Book.** Each side is a row of slots. A slot holds a price in ticks, a quantity in contracts, an owner, an order number and a time stamp; quantity 0 means empty. Sorting by price, then stamp, gives the matching order ([03](03_matching_engine.md)).
+- **Accounts.** One entry per trader, agents first and background traders after them. Money is `int64` in units of 10^-8, so conservation is exact ([04](04_accounting.md)).
+- **Tape.** The step's trades, read by the mark price and the trade-flow features, then cleared.
+- **Market.** Present only under `market_variety`: the matching rule and fees drawn at reset.
 
 ## 2.4 One step
 
-`step_core` in [`exchg_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/exchg_helper.py)
-runs six phases. Each is a function of arrays. The loop over orders is a `jax.lax.fori_loop`,
-and every branch that depends on data is a `jnp.where` or a `jax.lax.cond`.
+`step_core` in [`exchg_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/exchg_helper.py) does this, in this order:
 
 ```mermaid
 flowchart TD
-    A["1 · Decode<br/>each agent's five heads against the book as it stands:<br/>order type, side, size, price, slot (action_helper.decode)"] --> B
-    B["2 · Background traders<br/>the fundamental moves, the makers requote,<br/>the takers decide (exogenous, if on)"] --> C
-    C["3 · Orders reach the book<br/>in a random permutation of the acting traders (exec_sequence):<br/>sequential: match each at once · batch: queue, then clear at one price"] --> D
-    D["4 · Mark, liquidate<br/>mark every account, close out any below maintenance margin,<br/>record the NAV peak"] --> E
-    E["5 · Next frame<br/>the grid snapshot and market scalars, pushed onto the history"] --> F
-    F["6 · Per agent<br/>observation, reward, bankruptcy (orders pulled), info;<br/>terminal valuation on the horizon step"]
-
-    classDef p fill:#2E4986,stroke:#1F3366,color:#fff
-    class A,B,C,D,E,F p
+    A["1. Decode<br/>every action, against the book before any order"] --> B
+    B["2. Background traders<br/>value moves, makers requote, takers decide<br/>(only if switched on)"] --> C{"3. Clearing mode"}
+    C -->|sequential| C1["Orders match one by one,<br/>in a random order"]
+    C -->|batch| C2["Orders queue, then<br/>all clear at one price"]
+    C1 --> D
+    C2 --> D["4. Mark and liquidate<br/>mark all accounts, close out those below margin,<br/>mark again, record NAV peaks"]
+    D --> E["5. Next frame<br/>snapshot of the book joins the history"]
+    E --> F["6. Results<br/>reward, observation, bankruptcy, info"]
 ```
 
-The order of phases matters, and matches the RLlib implementation:
+- **Nobody reacts within a step.** All actions are decoded against the same book, before the first order.
+- **The arrival order stands in for latency.** It is a fresh random permutation of the traders that act.
+- **The reward comes after liquidation.** On the last step the terminal valuation replaces the NAV ([07](07_reward_function.md)).
+- **Money is checked.** Each step reports `nav_residual`: all NAVs plus fees minus the starting cash. It must be 0.
 
-- Actions are decoded against the book **before** any order of the step reaches it. Every agent
-  sees the same snapshot, so nobody reacts within the step to another's order.
-- The arrival order is a permutation drawn from the step's key, over the traders that act this
-  step. It stands in for latency: who gets there first is random.
-- Marking happens once, after every order. Liquidation reads the marked accounts, and a close-out
-  re-marks them.
-- The reward reads the accounts after liquidation, and the terminal valuation replaces the NAV on
-  the horizon step ([07](07_reward_function.md)).
-- After every step the exchange computes `nav_residual`: the sum of NAVs, plus fees, minus the
-  starting cash, in integer units. It is 0 when money is conserved, and the trainer's audit stops
-  a run on any other value.
+## 2.5 The end of an episode
 
-## 2.5 Episode end
-
-An agent whose NAV reaches 0 is terminated on that step: its resting orders are pulled and it stops
-acting. The episode ends when every agent is bankrupt, or on the horizon step, where every agent
-still in the episode is terminated (#506). The horizon is `max_step`, or a length drawn at reset
-when `episode_length_mode` is `random`. Nothing is truncated by the environment
-([`done_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/done_helper.py)).
+An agent whose NAV reaches 0 is terminated on that step, its orders are pulled, and the others continue. The episode ends when all agents are bankrupt or at the horizon, where every remaining agent is terminated. The environment never truncates.
 
 ## 2.6 Many markets at once
 
 ```mermaid
 flowchart LR
-    K["keys [B]"] --> RB["reset_batch<br/>vmap(reset)"]
-    RB --> S["states [B]"]
-    S --> SB["step_batch<br/>vmap(step_auto)"]
-    A["actions [B, agents]"] --> SB
-    SB --> O["obs, reward, terminated, info [B, ...]"]
-    SB -->|"an ended market resets at once"| S
+    S["B states"] --> SB["step_batch"]
+    A["B sets of actions"] --> SB
+    SB --> O["B sets of observations,<br/>rewards and info"]
+    SB --> Q{"Ended?"}
+    Q -->|no| S
+    Q -->|"yes: reset at once"| S
 ```
 
-`step_auto` steps one market and, if the episode ended, resets it with the next key, so a batch
-never waits for its slowest member. `step_batch` is `vmap` of it. The trainer collects
-`train_batch_size` steps over `num_envs` markets (`jax_train.num_envs`, 64 by default), and staggers
-their clocks at the start of a run so their episodes do not all end on the same step (#503).
+`step_auto` steps one market and resets it if it ended; `step_batch` applies that to a batch, so no market waits for another. Training starts the markets at different points of their episodes, so that they do not all end together.
 
-Measured on an RTX 4060: about 135,000 environment steps per second at 4,096 markets, against 1,815
-for the RLlib implementation ([phase4](../gym_continuousDoubleAuction_jax/docs/phase4.md)). The
-cost of a step grows with the book's capacity: at 4,096 markets it is 157 ms at 256 slots, 49 ms at
-64 and 32 ms at 32.
+Speed grows with the batch and falls with the book's capacity; the figures are in [34](34_port_build_record.md#speed).
 
-## 2.7 A training iteration
+## 2.7 One training iteration
 
 ```mermaid
 sequenceDiagram
-    participant D as train.py (host)
-    participant T as trainer.iteration
-    participant R as rollout (device)
-    participant U as update (device)
-    participant L as League (host)
-    D->>T: params, opponents, states
-    T->>R: play train_batch_size steps over num_envs markets
-    R-->>T: trajectories per seat
-    T->>U: GAE, standardised advantages, num_epochs of minibatches, Adam
-    U-->>T: new parameters of each trainable module
-    T-->>D: returns, activity, NAV residuals
-    D->>L: assess: promote a candidate? (threshold, then the head-to-head gate)
-    L-->>D: new opponent pool (arrays)
-    D->>D: checkpoint every chkpt_freq iterations
+    participant D as Run loop (train.py)
+    participant T as Trainer
+    participant E as Markets
+    participant L as League
+    D->>T: networks, opponents, market states
+    T->>E: play train_batch_size steps
+    E-->>T: what each seat saw, did and earned
+    T->>T: advantages, then PPO epochs per trainable network
+    T-->>D: new networks, returns, checks
+    D->>L: is a network good enough to freeze?
+    L-->>D: opponents for the next iteration
+    D->>D: log, check money, save a checkpoint
 ```
 
-Every agent seat is played by a module: a trainable network (the first `num_trained_agents` seats),
-a frozen champion, or the uniform random baseline. The league is plain Python between iterations,
-but what it changes in the rollout is arrays (a pool of parameter sets and an index per seat), so a
-promotion recompiles nothing ([08](08_self_play_league.md)). The policy is an `mlp` actor and critic,
-with a categorical head for each of the four discrete actions (the category masked to what is
-possible) and a Beta size head
-([`model_handler.py`](../gym_continuousDoubleAuction_jax/train/model/model_handler.py)).
+Every seat is played by a **module**: a network in training, a frozen champion, or a random baseline. The league runs in plain Python between iterations, but it only changes arrays, so a promotion compiles nothing ([08](08_self_play_league.md)).
+
+The network is an `mlp` actor and critic. It has one categorical output for each of the four discrete action parts, with impossible categories masked, and a Beta distribution for the size.
 
 ## 2.8 Where values come from
 
-Every value is read from `config/` by `config_loader` (AGENTS.md rule 1): the environment from
-`env_defaults.json` and the `environment` group of `train_config.json`, the structure (observation
-and action layout) from `tunable_constants.json`, and the JAX-only settings from its `jax_*` groups
-(`jax_exchange`, `jax_train`, `jax_policy`, `jax_league`, `jax_market_presets`). Both
-implementations read the same files, so a default cannot differ between them
-([18](18_configuration.md)).
+Every value is in `config/` and read by `config_loader`: the environment's defaults in `env_defaults.json`, the training run's in `train_config.json`, and layouts, network and JAX settings in `tunable_constants.json` ([18](18_configuration.md)).
 
-## 2.9 Tech stack
+## 2.9 Main dependencies
 
 | Piece | What |
-|---|---|
-| Arrays, compilation, batching | `jax==0.12.1` (`jit`, `vmap`, `lax.fori_loop`, `lax.cond`), 64-bit mode on at import |
-| Optimiser | `optax==0.2.9` (Adam, gradient clipping) |
-| Money | `int64` units of 10^-8; prices in integer ticks, quantities in integer contracts |
-| Config | the root `config/*.json`, read through the loader |
-| Records | `progress.jsonl` per iteration, a checkpoint per `chkpt_freq` iterations, the per-step episode record |
-| Charts | matplotlib, through `visualize/` |
-| Tests | pytest, 833 tests, CPU; compared against the deprecated RLlib package step by step where both have the behaviour ([10](10_testing.md)) |
+| --- | --- |
+| Arrays and compilation | `jax==0.12.1`, 64-bit mode on |
+| Optimiser | `optax==0.2.9` (Adam) |
+| Charts and records | matplotlib, pandas, pyarrow (optional) |
+| Tests | pytest |

@@ -1,53 +1,41 @@
-# 0. Getting Started
+# 0. Getting started
 
-What a machine needs, then a fresh clone to a first training run in four steps. Each step links to the page with the
-full detail. Once this works, the [runbook](26_runbook.md) is the operator's reference for
-everything after it.
+From a fresh clone to a first training run in four steps. The [runbook](26_runbook.md) covers everything after that: resuming, inspecting, probing and fixing runs.
 
-gym-CDA is the JAX package `gym_continuousDoubleAuction_jax/`. Everything is run from the repository root. The RLlib
-implementation it replaced was deleted (issue #553); it, and its version of this page
-(`deprecated/docs/00_getting_started.md`), are at the tag `rllib-final`.
-
----
+Run every command from the repository root.
 
 ## 0.1 The path
 
 ```mermaid
 flowchart LR
-    A["1 · Install<br/>Python 3.12 venv,<br/>pip install -e .[dev,plot]<br/>+ jax, optax"] --> B["2 · Check<br/>CDA_rand + pytest"]
-    B --> C["3 · Train<br/>train.cli"]
-    C --> D["4 · Look<br/>visualize.run_all,<br/>train.probe"]
-    D --> E["Next: configure,<br/>resume, probe<br/>(runbook)"]
+    A["1. Install<br/>Python 3.12 venv<br/>pip install -e .[dev,plot]"] --> B["2. Check<br/>CDA_rand.py, pytest"]
+    B --> C["3. Train<br/>train.cli"]
+    C --> D["4. Look<br/>visualize.run_all<br/>train.probe"]
+    D --> E["Next<br/>the runbook"]
 ```
 
 ## 0.2 What you need
 
-**The short answer:** a 64-bit machine with Python 3.12, 2 CPU cores, 8 GB of RAM and 10 GB of free disk runs
-everything on the CPU. A GPU makes training much faster, because a step of thousands of environments compiles to one
-device program. JAX has no CUDA build for native Windows, so a GPU run needs Linux or WSL2.
+A 64-bit machine with Python 3.12, 2 CPU cores, 8 GB of RAM and 10 GB of free disk runs everything on the CPU. A GPU makes training much faster, because thousands of markets step together in one compiled program.
 
 | | Minimum | Recommended |
-|---|---|---|
-| **OS** | 64-bit Linux, or Windows (CPU) | Linux (CI uses GitHub's `ubuntu-latest`), or Windows with WSL2 for a GPU. macOS is not tested |
-| **Python** | 3.12 | 3.12, the only version CI tests (`setup.py` says `>=3.12,<3.13`) |
-| **JAX** | `jax==0.12.1`, `optax==0.2.9`, CPU | The CUDA wheel of the same `jax` on a GPU box |
-| **GPU** | None | Optional, NVIDIA under Linux or WSL2 |
-| **Disk** | About 1 GB for the venv | 10 GB, with room for run output |
-| **Network** | Install time only | None at run time |
+| --- | --- | --- |
+| **OS** | 64-bit Linux, or Windows (CPU only) | Linux, or WSL2 on Windows for a GPU: JAX has no CUDA build for native Windows. macOS is not tested |
+| **Python** | 3.12 | 3.12 (`setup.py` accepts no other version) |
+| **GPU** | none | NVIDIA |
+| **Disk** | about 1 GB for the venv | 10 GB, with room for runs |
+| **Network** | to install | none at run time |
 
-### What to expect
+What to expect on a Windows machine without a GPU (measured 2026-12-24):
 
-Measured on this repository's Windows CPU machine (2026-12-24), JAX on CPU:
-
-| Task | Wall time |
-|---|---|
-| `CDA_rand.py`, defaults (1,000 steps, 4 random agents, 1 environment) | 10 s, most of it compiling |
+| Task | Time |
+| --- | --- |
+| `CDA_rand.py` with its defaults (1,000 steps, 4 agents, 1 market) | 10 s, mostly compiling |
 | `CDA_rand.py --agents 4 --steps 200 --envs 64` | 9 s |
-| One training iteration at `--num-envs 16 --max-step 256` (1,024 env steps) | 27 s, most of it compiling |
-| The JAX suite, `pytest gym_continuousDoubleAuction_jax/test` (833 tests) | under an hour (1 h 05 min for 974 tests, before the research layer was removed). CI splits it into three shards, `core`, `train` and `runs`, that run at the same time and keep JAX's compiled programs between runs |
+| One training iteration at `--num-envs 16 --max-step 256` | 27 s, mostly compiling |
+| All JAX tests (830) | under an hour; CI runs them as three shards at once |
 
-On an RTX 4060 (8 GB) the environment alone reaches about 135,000 steps per second at 4,096 environments, against
-1,815 for the deprecated RLlib implementation ([phase4](../gym_continuousDoubleAuction_jax/docs/phase4.md)).
+An RTX 4060 steps about 135,000 environments per second with 4,096 markets at once ([34](34_port_build_record.md#speed)).
 
 ## 0.3 Install
 
@@ -56,25 +44,20 @@ git clone https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction.git
 cd gym-continuousDoubleAuction
 python3.12 -m venv .venv && source .venv/bin/activate
 python -m pip install --upgrade pip setuptools wheel
-
-pip install -e ".[dev,plot]"                # jax==0.12.1, optax==0.2.9 (CPU); on a GPU box, the CUDA wheel of the same jax
+pip install -e ".[dev,plot]"
 ```
 
-That is the development install, with everything the tests need. `setup.py` is the one list of direct
-requirements, and `requirements-lock.txt` is the resolved set that CI audits; there is no `requirements.txt`
-([17 §241](17_changelog.md)).
+This brings `jax==0.12.1` for the CPU. On a GPU machine, also install the CUDA wheel of the same version ([runbook](26_runbook.md) §26.1).
 
-To use gym-CDA alone, install the package with no extras. Its requirements are numpy, `jax==0.12.1` and
-`optax==0.2.9`, with no Ray, torch or gymnasium, and no torch wheel to pick first:
+`setup.py` is the one list of requirements, and `requirements-lock.txt` is the resolved set that CI audits. To use the package without developing it, leave out `dev`:
 
 ```bash
-pip install .                               # gym-CDA: numpy, jax, optax
-pip install ".[plot]"                       # + the charts in visualize/ (matplotlib, pandas, pyarrow)
-pip install ".[parquet]"                    # + the per-step episode record (pyarrow)
+pip install .                # numpy, jax, optax
+pip install ".[plot]"        # and the charts (matplotlib, pandas, pyarrow)
+pip install ".[parquet]"     # and the per-step episode record (pyarrow)
 ```
 
-Importing the JAX package turns JAX's 64-bit mode on for the whole process, because money is `int64`. Do not import it
-in the same process as code that assumes 32-bit defaults.
+Importing the package turns on JAX's 64-bit mode for the whole process, because money is stored as `int64`. Do not import it beside code that relies on 32-bit defaults.
 
 ## 0.4 Check that it works
 
@@ -82,16 +65,12 @@ in the same process as code that assumes 32-bit defaults.
 # the exchange alone, random agents, no learning
 python gym_continuousDoubleAuction_jax/CDA_rand.py --agents 4 --steps 200 --envs 64
 
-# the JAX suite (about an hour on one CPU; a single file is quicker)
-python -m pytest gym_continuousDoubleAuction_jax/test -q
+# one file of the JAX tests, then the repository checks (under a minute)
 python -m pytest gym_continuousDoubleAuction_jax/test/test_orderbook.py -q
-
-# the repository checks (under a minute)
 python -m pytest tests -q
 ```
 
-The first command ends with `completed 200 steps with 4 random agents in 64 environment(s).`. Use `pytest` to run
-tests. Running a test file directly with `python test_x.py` does nothing.
+The first command ends with `completed 200 steps with 4 random agents in 64 environment(s).`. Always run tests through `pytest`; running a test file with `python` does nothing.
 
 From Python:
 
@@ -104,10 +83,10 @@ from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
 env = continuousDoubleAuctionEnv({"num_of_agents": 4, "init_cash": 20000, "max_step": 100})
 state, obs, info = env.reset(jax.random.PRNGKey(0))
 state, out = env.step(state, env.sample_action(jax.random.PRNGKey(1)), jax.random.PRNGKey(2))
-# out.obs, out.reward, out.terminated, out.info ...: arrays with one row per agent
+# out.obs, out.reward, out.terminated, out.info: arrays with one row per agent
 ```
 
-`env.step_batch` steps a batch of environments at once, with auto-reset ([phase4](../gym_continuousDoubleAuction_jax/docs/phase4.md)).
+`env.step_batch` steps many markets at once and restarts each one that ends.
 
 ## 0.5 Train
 
@@ -115,17 +94,14 @@ state, out = env.step(state, env.sample_action(jax.random.PRNGKey(1)), jax.rando
 python -m gym_continuousDoubleAuction_jax.train.cli --iters 16 --num-envs 256
 ```
 
-This runs league self-play with PPO, with every value from `config/train_config.json` and the `jax_*` groups of
-`config/tunable_constants.json` (`num_envs` defaults to 64). A flag overrides one value for one run: `--iters 2` for a
-short run, `--seed 1` to pin randomness, `--market-preset realistic` for a fine tick and a background market.
-`--help` lists every flag. The run writes:
+This trains by self-play with PPO. Every value comes from `config/`; a flag changes one value for one run, for example `--seed 1` or `--market-preset realistic`. `--help` lists them all.
 
-| What | Where |
-|---|---|
-| Per-iteration metrics | `runs/results/<run_id>/progress.jsonl` |
+| Output | Where |
+| --- | --- |
+| Metrics of each iteration | `runs/results/<run_id>/progress.jsonl` |
 | Checkpoints | `runs/results/<run_id>/checkpoints/iter_<n>/` |
 
-`--restore --run-id <run_id>` resumes a run from its last checkpoint. `--log-base-dir` moves the output.
+`--restore --run-id <run_id>` continues a run from its last checkpoint. `--log-base-dir` moves the output.
 
 ## 0.6 Look at the result
 
@@ -134,16 +110,16 @@ python -m gym_continuousDoubleAuction_jax.visualize.run_all --run-dir <episode r
 python -m gym_continuousDoubleAuction_jax.train.probe --checkpoint runs/results/<run_id>/checkpoints/iter_00016 --module-id policy_0
 ```
 
-`train.evaluate` plays and records episodes from Python (`roll_episode`); it has no command line yet.
+Episodes are played and recorded from Python, with `train.evaluate.roll_episode`; there is no command for it yet.
 
 ## 0.7 Where to go next
 
 | You want to | Read |
-|---|---|
-| Understand what the market and the agents are | [01_overview.md](01_overview.md), then [02_architecture.md](02_architecture.md) |
-| Know how the JAX implementation differs from the RLlib one | the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
-| Change a value: agents, cash, reward, network | [18_configuration.md](18_configuration.md) |
-| Resume, inspect, probe, troubleshoot | [26_runbook.md](26_runbook.md) |
-| Know where the project stands | [15_findings_and_recommendations.md](15_findings_and_recommendations.md) (open), [29_fixed_issues.md](29_fixed_issues.md) (fixed) |
-| Look up a term (NAV, mark, ADL, champion…) | [28_glossary.md](28_glossary.md) |
-| Contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| --- | --- |
+| Understand the market and the agents | [01](01_overview.md), then [02](02_architecture.md) |
+| Change a value | [18](18_configuration.md) |
+| Resume, inspect or troubleshoot a run | [26](26_runbook.md) |
+| See what is still open | [15](15_findings_and_recommendations.md) |
+| Look up a term | [28](28_glossary.md) |
+| Find the page for a file | [map](map.md) |
+| Contribute | [CONTRIBUTING](CONTRIBUTING.md) |

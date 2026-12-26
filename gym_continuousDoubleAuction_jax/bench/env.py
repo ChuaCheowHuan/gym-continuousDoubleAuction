@@ -5,7 +5,7 @@ whatever device JAX has (`JAX_PLATFORMS=cpu` forces the CPU). Reported: compile 
 of `--repeats` timed runs, in environment steps per second (environments x steps / seconds).
 
 The deprecated RLlib env's baseline (`--gym`, one Python call a step) is gone with that package's
-run-time role (issue #552); its measured numbers stay in `docs/phase4.md`.
+run-time role (issue #552); its measured numbers stay in `docs/34_port_build_record.md`.
 
     python gym_continuousDoubleAuction_jax/bench/env.py --envs 1 64 1024
     JAX_PLATFORMS=cpu python gym_continuousDoubleAuction_jax/bench/env.py --envs 1 64

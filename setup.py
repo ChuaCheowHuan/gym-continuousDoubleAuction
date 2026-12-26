@@ -125,7 +125,7 @@ setup(
         # pytest runs the suite; ruff is the version CI's `lint` job installs; hypothesis drives the
         # order-book invariant tests. pytest-cov for `pytest --cov` (the
         # [tool.coverage] tables in pyproject.toml scope it); the measured
-        # number is in docs/10 section 7.
+        # number is in docs/10 section 5.
         "dev": [
             "pytest>=8",
             "hypothesis>=6.100",

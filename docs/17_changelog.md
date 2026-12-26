@@ -6644,3 +6644,17 @@ trading, and the observation carried order flow only as per-frame sums.
     and keeps the three config directory tests.
   - `claims.py` no longer reads `deprecated/`, which does not exist.
 - **Counts.** 62 repository checks; the JAX suite is 830.
+
+## 245. One documentation folder, rewritten (2026-12-27)
+
+- **Why.** There were two folders. `gym_continuousDoubleAuction_jax/docs/` was left from the time when the JAX code
+  was a port beside the RLlib package. Most pages also mixed what the code does now with how it came to be.
+- **What moved.** The package's folder is gone. `parity_divergences.md` is now `docs/33_divergence_register.md`, with
+  the same entry numbers. The port's plan and its phase pages are condensed into `docs/34_port_build_record.md`; the
+  full text is in git history before this section. The package's guides had already become links to `docs/`.
+- **What was rewritten.** Docs 00 to 08, 10 to 14, 18, 23, 26 to 28, 31, `CONTRIBUTING.md`, `map.md` and the README, in
+  shorter and plainer words, with new diagrams. They describe the current code only. Doc 15 had small corrections.
+- **What was not.** Docs 16 and 17, and the text of 29, are records. Nine links in 29 lost the name of a heading that
+  no longer exists. Older sections here cite section numbers as they were then.
+- **Code.** Only comments and docstrings that named a moved page or section changed.
+- **Counts.** Unchanged: 62 repository checks, 830 JAX tests.

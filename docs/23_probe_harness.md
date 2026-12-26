@@ -1,45 +1,22 @@
-# 23. Reward-Free Tools: the Probe Harness
+# 23. The probe: what has a network learned about the market?
 
-`gym_continuousDoubleAuction_jax/train/probe/` scores what an observation encoder has learned to
-represent, **without going through the reward**, and §10 measures a network's effective rank on a
-fixed corpus. It is a port of the reference package's probe (register entry 55 in
-[parity_divergences.md](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md)): the same
-targets, splits, ridge readout, rank and report, checked against the reference by
-`test/test_probe.py`. What differs: gym-CDA has one encoder, `mlp`, so the score matrix compares
-`raw`, the untrained `mlp` and trained modules from a checkpoint; an encoder the config names that
-gym-CDA does not have (`transformer`, the default list's other entry) is skipped with a log line;
-and there is no `--pretrained` flag, since offline pretraining was an
-RLlib extension. The reference package's version of this page, with every encoder and the
-pretrained-weights path, is `deprecated/docs/23_probe_harness.md` (tag `rllib-final`).
+The probe takes a network, freezes it, and tests how much about the market can be read from its internal numbers. It never uses the reward, so it works before any agent trades well. The code is in [`train/probe/`](../gym_continuousDoubleAuction_jax/train/probe/).
 
-Related: [10_testing.md](10_testing.md) §6 (the gap this narrows),
-[05_observation_space.md](05_observation_space.md) (what the targets are read out of),
-[29_fixed_issues.md](29_fixed_issues.md) (S1-1, S1-2, S1-3).
+## 1. The question
 
----
+> How much about the market does the network make **easy to read**?
 
-## 1. The question it answers
+```mermaid
+flowchart LR
+    C["Observations from<br/>recorded or random play"] --> E["Frozen network"]
+    E --> Z["Its internal numbers"]
+    C --> RAW["The observation itself"]
+    Z --> F["Fit a linear model to<br/>something a few steps ahead"]
+    RAW --> F
+    F --> S["Score on episodes<br/>it was not fitted on"]
+```
 
-[10](10_testing.md) §6 states the gap: no encoder or policy is shown to learn. The suites prove
-mechanics, not merit. When the probe was written the question was whether the reference package's
-transformer or LSTM beat its MLP; in gym-CDA, with one encoder, it is whether training made the
-`mlp`'s latent carry more of the market than it did at initialisation.
-
-The obvious way to close it — train each architecture, compare returns — could not work when this
-was written: S1-1 left the critic flat and S1-3 made passivity the joint optimum, so the winner
-would have been whichever architecture descended fastest to doing nothing. Both are fixed
-([S1-1](29_fixed_issues.md#s1-1--ppos-critic-receives-zero-gradient-verified-fixed), [S1-3](29_fixed_issues.md#s1-3--doing-nothing-is-a-dominant-strategy-verified-fixed); how they blocked a comparison is in [29](29_fixed_issues.md#23-1--the-two-blockers-to-a-returns-based-comparison)), so the strong form of the question
-is open; what remains is that no multi-seed comparison has actually been run. The harness is still
-the cheaper way in, because it does not need one. It asks a narrower question that does not touch
-the reward:
-
-> **How much microstructure does the latent make linearly available?**
-
-Freeze an encoder, fit a ridge readout from its latents to a public quantity a few steps in the
-future, score it held out. No policy, no reward, no value function — so the answer does not depend
-on the reward.
-
----
+Comparing the trained network with the same network before training shows what training added.
 
 ## 2. Running it
 
@@ -49,293 +26,109 @@ python -m gym_continuousDoubleAuction_jax.train.probe --parquet runs/episode_dat
 python -m gym_continuousDoubleAuction_jax.train.probe --checkpoint runs/results/<run_id>/checkpoints/iter_00012 --module-id policy_0
 ```
 
-Defaults live in [`config/cli_defaults.json`](../config/cli_defaults.json) under `cda_probe`
-(`encoders`, `targets`, `horizons`, `num_episodes`, `max_step`, `num_agents`, `seed`, `module_id`
-and `log_level`); this module holds no literal default, on the same rule as `CDA_rand`. The report goes to the logger; `--out` writes it to a file as well.
+| Flag | Meaning |
+| --- | --- |
+| `--encoders` | untrained networks to include; only `mlp` exists, others are skipped with a message |
+| `--checkpoint`, `--module-id`, `--trained-agents` | a trained network to include; its shape is read from the current config |
+| `--targets`, `--horizons` | what to predict, and how many steps ahead |
+| `--episodes`, `--steps`, `--agents`, `--seed` | size of the random play |
+| `--parquet`, `--max-rows`, `--book-mode`, `--per-agent` | use an episode record instead |
+| `--out` | also write the report to a file |
+| `--log-level` | how much to log |
 
-| Flag | What it selects |
-|---|---|
-| `--encoders` | Architectures scored **untrained**, the inductive-bias baseline; only `mlp` exists, others are skipped |
-| `--checkpoint` / `--module-id` / `--trained-agents` | A trained module from a JAX checkpoint, scored alongside them; the network's shape is read from the current config, since the arrays do not carry it |
-| `--targets` / `--horizons` | Which microstructure quantities, how far ahead |
-| `--episodes` / `--steps` / `--agents` / `--seed` | The random-agent rollout corpus (`--episodes` defaults to `cda_probe.num_episodes`, 3), in the default env layout |
-| `--parquet` / `--max-rows` / `--book-mode` / `--per-agent` | Use episode-record output instead of rollouts |
-| `--log-level` | The probe's logging level |
+Defaults are in the `cda_probe` group of [`cli_defaults.json`](../config/cli_defaults.json): `num_episodes` 3, `max_step` 512, `num_agents` 4, `horizons` 1, 5 and 20, `module_id` `policy_0`, and `log_level` null, which keeps the program's own level.
 
----
+## 3. Reading the report
 
-## 3. How to read the output
+The numbers below only show the layout.
 
-```
-| target        | h | metric | rows | raw     | mlp     | transformer | best        |
-|---------------|---|--------|------|---------|---------|-------------|-------------|
-| mid_return    | 1 | r2     | 2400 | -0.0013 | -0.0013 | -0.0013     | tie         |
-| spread_change | 1 | r2     | 2400 | +0.0071 | +0.0775 | +0.1457     | transformer |
-| two_sided     | 1 | bal.ac | 2400 | +0.4994 | +0.9987 | +0.9981     | tie         |
+```text
+| target        | h | metric | rows | raw     | mlp     | policy_0@ckpt | best          |
+|---------------|---|--------|------|---------|---------|---------------|---------------|
+| spread_change | 1 | r2     | 2400 | +0.0071 | +0.0775 | +0.1457       | policy_0@ckpt |
+| two_sided     | 1 | bal.ac | 2400 | +0.4994 | +0.9987 | +0.9981       | tie           |
 ```
 
-**Read a row, never a cell.** Scores are not comparable across targets — an R² and a balanced
-accuracy are different quantities — and are comparable across feature sets only because every set
-is fit on identical rows with an identical split and an identical ridge grid.
+**Compare along a row, never down a column.** Rows use different measures.
 
-Three kinds of column, and the comparison needs all three:
+| Column | What it is |
+| --- | --- |
+| `raw` | the observation, untouched: the floor |
+| `mlp` | the network before training |
+| `<module>@ckpt` | the trained network |
 
-| Column | What it is | Why it must be there |
-|---|---|---|
-| `raw` | The observation itself, all 233 floats | The floor. Every latent is a *function* of this vector |
-| `<encoder>` | That architecture **at initialisation** | The inductive-bias term: tokenisation, the two-axis positional encoding and the input LayerNorm, before any training |
-| `<module>@ckpt` | The same architecture with trained weights | Trained minus untrained is what training actually taught it |
+Training taught the network the difference between the last two. Always show both: an untrained network already scores above `raw`.
 
-**Reporting a trained encoder without its untrained twin is the mistake the harness is shaped to
-prevent.** [18](18_configuration.md) §5.5 already warns that comparing architectures at one
-learning rate measures the learning rate; comparing a trained encoder against only `raw` has the
-same shape, and credits the architecture with whatever its initialisation was already worth.
+`tie` means the best two are within 0.005, which is less than the change from one seed to another. `-` means too few rows to score. A target that cannot be scored at all is left out.
 
-Two cell values are not numbers:
+## 4. Why the model is linear
 
-- **`-`** — that set could not be scored *at all* (too few rows for three splits), not that it
-  scored zero.
-- **`tie`** in the `best` column — the top two are within `TIE_MARGIN` (0.005), which is inside
-  the harness's own run-to-run variation. A different seed reorders them.
+A network's internal numbers are worked out from the observation, so a powerful model could score equally well on both by redoing the network's work. A linear model can only use what is already laid out plainly. If it does better on the network than on the raw observation, the network has organised the information.
 
-A whole (target, horizon) that nothing could score is **dropped**, not rendered as a row of floor
-values. A target with one class or no variance is a fact about the corpus; printed beside real
-results it reads as a fact about the encoders.
+The fit is a ridge regression with one setting, chosen the same way for every column. There is nothing else to tune.
 
----
-
-## 4. Why the probe is linear
-
-This is the load-bearing design decision, so it is worth stating plainly.
-
-An encoder's latent is a **deterministic function of the observation it was computed from**. A
-probe with enough capacity therefore scores identically on the latent and on `raw` — it would just
-re-derive the encoder — and the comparison would measure the probe.
-
-A **linear** probe cannot do that. It can only read what the encoder has already made linearly
-separable. So:
-
-> "the latent beats `raw` under a linear readout" **is** the claim that the encoder reorganised the
-> information rather than merely preserving it.
-
-Raising the probe's capacity would not make a result stronger. It would make it vacuous.
-
-Ridge, closed-form, follows from the same reasoning: `w = (X'X + λI)⁻¹X'y` is deterministic, has
-one hyperparameter, and needs no optimiser, learning rate or epoch count. Every one of those would
-otherwise be a knob tuned per feature set — and tuning per feature set is how a comparison quietly
-starts measuring the tuning. `λ` is chosen on a validation split from a fixed grid, identically for
-every feature set and every target.
-
-The grid reaches `1e7` deliberately. `raw` is 233 standardised features, and a short corpus gives a
-few hundred training rows; under-regularised, that fit scores an R² of **−125** and the report ranks
-overfitting rather than representation. With the grid reaching far enough the validation split
-simply declines those fits and the score falls back toward 0 — the honest answer for "these
-features carry nothing usable at this sample size".
-
----
-
-## 5. The splits
+## 5. Splitting the data
 
 ```mermaid
 flowchart LR
-    C["corpus: episodes concatenated"] --> G{"3+ episodes?"}
-    G -->|"yes"| E["split on EPISODE boundaries<br/>train / val / test get whole episodes"]
-    G -->|"no"| R["contiguous rows<br/>60 / 20 / 20"]
-    E --> N["never shuffled"]
-    R --> N
+    C["Episodes"] --> G{"Three or more?"}
+    G -->|yes| E["Whole episodes go to<br/>fitting, choosing or testing"]
+    G -->|no| R["The first 60% of rows,<br/>the next 20%, the last 20%"]
 ```
 
-**Never shuffled.** Rows are consecutive book states: `obs[t]` and `obs[t+1]` share three of their
-four snapshots. A shuffled split puts near-duplicates of a test row in the training set, and the
-number reported is then a memorisation score. This is the single easiest way to get a spectacular
-and meaningless result out of this harness.
+Rows are **never shuffled**. Neighboring observations share three of their four frames, so shuffling would put near copies of the test rows into the fitting set. Whole episodes are better still, since each has its own opening price.
 
-**On episode boundaries where possible**, which is strictly stronger. It removes the adjacent-row
-leak at the seams entirely, and gives the test split its own random price anchors — each episode
-draws one on reset — so the score measures generalisation to an unseen market rather than to the
-tail of a market already trained on.
+## 6. What it predicts
 
-`int(g × fraction)` alone starves a split at small group counts: at three episodes it allocates
-1 / 0 / 2 and the validation split is empty, so the episode split would silently never engage at
-exactly the sizes a quick run uses. Train and validation each therefore take at least one episode,
-with test keeping the remainder.
+| Target | Meaning |
+| --- | --- |
+| `mid_return` | change of the log midpoint |
+| `mid_moves` | whether the midpoint changes at all |
+| `spread_change` | change of the spread |
+| `imbalance_change` | change of the balance between bids and asks |
+| `two_sided` | whether both sides have orders |
+| `realized_vol` | how much the midpoint moved about; needs 2 steps or more |
 
----
+Most are changes, because a level that barely moves can be predicted by anything. All are public facts about the market; an agent's own position is an input, not something to predict. A target never crosses from one episode into the next.
 
-## 6. The targets
+To add one, write a function in `targets.py` and mark it with `@register`.
 
-Every target is a **public microstructure quantity read out of a future snapshot** — nothing is a
-reward, a NAV, or a policy output.
+## 7. The data
 
-| Target | Kind | Definition |
-|---|---|---|
-| `mid_return` | regression | `log_mid[t+k] − log_mid[t]` |
-| `mid_moves` | binary | whether the L1 midpoint changes at all |
-| `spread_change` | regression | change in `log1p(spread in ticks)` |
-| `imbalance_change` | regression | change in signed depth imbalance |
-| `two_sided` | binary | whether a two-sided market exists at `t+k` |
-| `realized_vol` | regression | dispersion of the per-step midpoint changes over `(t, t+k]`. Needs `k ≥ 2` |
+| Source | Use |
+| --- | --- |
+| Random play (default) | needs nothing, but a random market does not look like a trained one |
+| An episode record (`--parquet`) | the better choice once a run exists |
 
-**Differences, not levels, wherever a level would be trivially persistent.** A target that barely
-changes over `k` steps is predicted almost perfectly by *any* feature set including `raw`, and so
-separates none of them. `two_sided` is the one retained level, kept because it is the regime
-indicator the others are conditional on.
+- One agent's rows are kept per step. `--per-agent` keeps all of them, and such a set is **refused for scoring**, because "one row ahead" would no longer mean one step ahead.
+- If that agent goes bankrupt, the rows continue with another. The targets are public, so they do not change.
+- Some observation widths fit both book modes. `--book-mode` says which; without it such a file is refused.
 
-`log_mid` is why a price target is expressible at all: midpoint normalisation throws the price
-level away everywhere else in the snapshot, so without that scalar a market at 10 and one at 100
-would be indistinguishable and "did the price move" would have no answer
-([05](05_observation_space.md) §2).
+## 8. What it does not say
 
-**Targets read the newest *book* frame, not the end of the observation.** An observation ends with
-the per-agent private block, so `corpus.snapshots` slices against `layout.book_flat_dim`. Slicing
-off the end would hand every target the private tail plus a truncated snapshot — an array of the
-right shape with every field misaligned.
+A network that represents the market well is not yet a good trader. That takes a training comparison over several seeds ([18](18_configuration.md) §5.4). And a good score on random play is only that.
 
-Private state is deliberately *not* a target. These score how well an encoder represents **the
-market**, and an agent's own inventory is an input to the encoder, not a fact about the book. A
-target read from the private block would be scoring the encoder on copying its own input.
+## 9. Files
 
-**Episode boundaries are masked out.** A return read across a reset is a jump between unrelated
-random price anchors — the largest "signal" in the corpus, and entirely artificial.
-
-Adding one is a `@register` decorator and a function of `(snapshots, layout, horizon)`; the
-parametrised test picks it up automatically.
-
----
-
-## 7. The corpus
-
-| Source | Command | What it is |
-|---|---|---|
-| Rollouts (default) | *(none needed)* | The real env stepped by uniformly-random agents, as `CDA_rand` does. Self-contained: no prior training run, so a probe can be scored on a fresh clone |
-| Parquet | `--parquet <dir>` | What `episode_record` wrote during a real training run |
-
-They are **not interchangeable**. A book made by uniformly-random agents does not look like a book
-made by a trained league — different spreads, different depth, different arrival intensity — so an
-encoder scored on random-agent data is being asked how well it represents a market it will never
-see. Rollouts are the default because they always work; Parquet is the one to use once a run exists.
-
-### Which rows the Parquet reader keeps, and why
-
-`episode_record` writes one row per `(episode, step, agent)`, so a file from an 8-agent run holds
-eight rows per step. The reader keeps one per `(episode_id, step)` by default, and the rollout
-reader likewise keeps one agent.
-
-Each agent has its own private tail, so the eight rows at a step differ in their last
-`private_dim` floats. Keeping one is a real choice — it drops seven agents' private state — and it
-is the right default for the public-book targets this harness scores, none of which read the
-private tail. (While S1-2 was open the rows were exact duplicates, and the default had a different
-reason - [29](29_fixed_issues.md#23-7--one-row-per-step-the-reason-changed-with-s1-2).)
-
-`--per-agent` (`per_agent=True` to `from_parquet`) keeps every row, and a corpus built that way is **refused for scoring**: targets look `horizon` *rows* ahead, which is `horizon` steps only with one row per step, so with several rows per step "horizon 1" mostly read the same step and "horizon 3" one step ahead ([15](15_findings_and_recommendations.md) R-18, #188). The CLI rejects the flag and `report.run` rejects the corpus. The rest of this paragraph is what a per-agent corpus is, for a reader that does not score targets: the eight rows at a step share an identical book prefix, so a split
-that separates them still leaks the book. Episode-level splitting (§5) is what contains that, and
-it is applied either way.
-
-**The stream is one agent's, until that agent terminates.** The rollout corpus follows the first
-agent still alive and the Parquet corpus keeps the first row it sees at each step. If that agent
-goes bankrupt mid-episode the stream continues with another agent: the same public book, a
-different private block (own position, cash, resting orders). In a measured set of 40 episodes at
-low starting cash it happened in 1 episode and 0.3% of rows. Every target here is a public-book
-quantity, so targets are unaffected; only the private-block columns jump at the switch. Pin the
-stream to one agent and end its rows when it terminates if private-block quantities are ever
-probed ([15](15_findings_and_recommendations.md) R-19, #189).
-
-**A width that fits two book modes needs the mode.** A Parquet file records the observation but
-not the space it came from, and some widths fit both layouts (569 floats: `grid` with `n_hist` 11
-or `levels` with `n_hist` 8). `from_parquet(book_mode=...)` and `--book-mode` name the run's mode;
-without it such a file raises `AmbiguousObsLayout` instead of being read as the default (cda-jepa's pretrainer takes the same flag). The
-encoders being scored are built against an env with the corpus's own `book_mode` and `n_hist`
-([R-17](29_fixed_issues.md#from-the-2026-10-07-review), #187).
-
----
-
-## 8. What it does not tell you
-
-It says nothing about whether an encoder makes a better **trader**. A latent that linearly carries
-the next midpoint move is evidence that the architecture represents the market, not that PPO can
-exploit it. That second question is answerable now that S1-1 and S1-3 are fixed ([S1-1](29_fixed_issues.md#s1-1--ppos-critic-receives-zero-gradient-verified-fixed), [S1-3](29_fixed_issues.md#s1-3--doing-nothing-is-a-dominant-strategy-verified-fixed)) — but
-answering it means a multi-seed training comparison under [18](18_configuration.md) §5.5, not a
-probe report. This harness is deliberately independent of the reward, which is why its own answer
-survived those fixes unchanged.
-
-It is also scored on a corpus, and a corpus has a distribution. A win on random-agent rollouts is a
-win on random-agent books.
-
----
-
-## 9. Layout
-
-| Module | Owns |
-|---|---|
-| `corpus.py` | The observation stream: rollouts, Parquet, deduplication, episode marking |
-| `targets.py` | The microstructure targets and the episode-boundary masking |
-| `features.py` | `raw`, frozen latents from a built or restored module, checkpoint resolution |
-| `probe.py` | The ridge readout, its splits, its metrics, its degeneracy checks |
-| `report.py` | The (feature set × target) matrix and its rendering |
-| `__main__.py` | The CLI |
-
-The modules are in `gym_continuousDoubleAuction_jax/train/probe/`. Tests:
-`gym_continuousDoubleAuction_jax/test/test_probe.py` (8, the targets, scores and report against the
-reference package's probe on the same corpus). The reference package's own probe tests are listed in
-`deprecated/docs/10_testing.md` (tag `rllib-final`).
-
----
+| File | Content |
+| --- | --- |
+| `corpus.py` | the observations and where episodes begin |
+| `targets.py` | what to predict |
+| `features.py` | raw, untrained and trained numbers |
+| `probe.py` | the fit, the split, the scores |
+| `rank.py` | effective rank |
+| `report.py`, `__main__.py` | the report and the command |
 
 ## 10. Effective rank
 
-`train/probe/rank.py` reports the effective rank of every feature set on the corpus, printed as
-its own table under the score matrix. It is a second, independent reading of an encoder: the
-score matrix says how much microstructure the latent makes *linearly available*, and the rank
-says how many directions it is using at all.
+A second table says how many directions a network's internal numbers use: the fewest that hold 99% of their total size.
 
-```
-Effective rank of each feature set, on this corpus (99% of singular mass)
+```text
 feature set     rank   width    used
-raw               98     193     51% *
+raw               98     233     42% *
 mlp              112     256     44% *
 ```
 
-A threshold rank: the fewest singular values carrying 99% of the total mass. It is not the
-entropy-based effective rank the plasticity papers usually plot; the two move together but sit on
-different scales, so compare this number with its own history and not with the papers' curves. Read it against `width` — absolute values are not comparable between a 233-float
-observation and a 256-unit latent. The `*` marks a set whose rank is bounded by the corpus rather
-than by the encoder (rank cannot exceed `min(rows, width)`), which is a warning that the number
-describes the corpus and not the thing you wanted to compare.
+A falling rank can mean that a network is losing its ability to learn. Compare it only with the same width, and with its own past. `*` means that the number of rows limits the figure.
 
-### 10.1 Why it is here and not on the Learner
-
-> The measurement below was made on the reference package, whose Continual Backprop extension
-> reported a rank on the training minibatch. gym-CDA has no such extension, so the argument is the
-> reason to read this table, not a training-time metric, for any plasticity claim.
-
-Because it is only a statement about the network if the inputs hold still, and this harness is
-the only place in the repository where they do.
-
-The same quantity could be read off whatever minibatch training produced, and in a
-supervised setting that would be equivalent. Here the policy chooses its own inputs, and under
-S1-3 the reward makes passivity the joint optimum — so a converging agent visits an ever narrower
-set of book states and the rank of its activations falls with the network unchanged.
-
-That is measured, not argued ([16](16_verification_log.md) §16.16). Over ~18,000 optimiser steps:
-
-| | change |
-|---|---|
-| rank on the training minibatch | **−24.6%** |
-| rank on a fixed corpus, all 8 layers | **+2.5% to −1.9%** |
-
-The first reads as a plasticity collapse and is the agent's behaviour; the second is the network,
-and it did not move. The Learner-side metric is kept — "what the network is doing on the data it
-is actually training on" is a real thing to want — but it is named `cbp_batch_effective_rank` so
-that what it is measured on is visible before it is interpreted.
-
-The practical consequence for Continual Backprop's open question (30 (`deprecated/docs/30_extensions.md` (tag `rllib-final`)) §8): a plasticity
-measurement that wants to say something about the *network* must read this table across
-checkpoints (`--checkpoint`), not the training-time metric across a run.
-
----
-
-## Part 2: offline JEPA pretraining
-
-*Reference package only.* Moved to cda-jepa's
-docs/pretraining.md,
-with its section numbers (§11 to §18) unchanged.
+**Measure it here, on fixed data, and not on training batches.** A trained agent visits fewer kinds of market, so the rank on its own batches falls even if the network does not change. In one measurement on the RLlib version it fell 24.6% on training batches, while on fixed data it stayed within 2.5% ([16](16_verification_log.md) §16.16).
