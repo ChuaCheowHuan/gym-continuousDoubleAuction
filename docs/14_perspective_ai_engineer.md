@@ -19,7 +19,7 @@ implementation; that version, with the mixin and Ray analysis, is
 | Signal | Measurement |
 |---|---|
 | Python code | 31,357 lines across 284 Python files, `packages/cda_selfplay` and the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 114 files and 23,956 lines, 11,163 of them tests |
-| Tests | 858 in the JAX suite and 88 repository checks; the inventories are in [10](10_testing.md) |
+| Tests | 858 in the JAX suite and 89 repository checks; the inventories are in [10](10_testing.md) |
 | CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in four shards, `test` (repository checks, the smoke run), `lint`, `packaging`, `selfplay` ([10](10_testing.md) §5) |
 | Equality with the reference | differential tests and frozen reference outputs (golden fixtures, [10](10_testing.md) §1); every intended difference is an entry in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
 | Lint, format, types | pyflakes (`test_lint.py`), `ruff format --check` (`test_types.py`); `mypy` over gym-CDA's whole `envs/` and `train/` ([17 §232, §233](17_changelog.md)) |
@@ -184,7 +184,7 @@ What is left of it is the RLlib stack in `requirements*.txt` (§5.3). The fixtur
 | **No serving path** | `train.evaluate` plays a checkpoint's modules from Python; there is no export to a serving format and no service around it |
 | **No experiment tracking** | No MLflow or W&B; results are `progress.jsonl` and the console |
 | **No sweep tooling** | A sweep is a shell loop over `train.cli` with different flags or config files |
-| **No container for the JAX package** | The only training image was the RLlib implementation's, deleted with it (`deprecated/docker/ml/`, tag `rllib-final`) |
+| **One container, for GPU runs** | `docker/gpu/Dockerfile` ([26](26_runbook.md) §26.1.1, [17 §236](17_changelog.md)), built and run on a GPU; no image is published, so each machine builds its own |
 
 ### 5.9.1 Checkpoint/restore: what actually happens
 
@@ -217,8 +217,7 @@ importing it ([17 §222](17_changelog.md)), ported its last feature ([17 §223](
 needed only numpy, jax and optax to install ([17 §225](17_changelog.md)) and compared against its
 frozen outputs ([17 §226 to §228](17_changelog.md)).
 
-1. **A container for GPU runs**, replacing the RLlib image.
-2. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
+1. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
 
 The agenda this document first set for the RLlib code is in
 [29](29_fixed_issues.md#14-511--the-engineering-agenda-as-first-set) and
