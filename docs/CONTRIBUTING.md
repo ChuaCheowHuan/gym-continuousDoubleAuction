@@ -56,7 +56,7 @@ If you touched `setup.py`, `MANIFEST.in` or `config/`, build the package too: `p
 
 A new test file runs in the `core` part of CI unless [`jax_test_shards.py`](../tools/jax_test_shards.py) puts it elsewhere.
 
-**Automatic checks.** Run this once per clone to run CI's steps before every push:
+**Automatic checks.** Run this once per clone to run CI's quick steps (lint, repository checks, package build, but not the JAX suite) before every push:
 
 ```bash
 git config core.hooksPath .githooks
