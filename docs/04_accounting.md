@@ -113,11 +113,11 @@ Selling 2 with a position of +1 is a flip: the first contract releases capital a
 Once per step, after all orders, every account is valued at the mark price: the midpoint of a two-sided book, else the last trade, else the one quote there is. `mark_price_source: "last"` uses the last trade instead of the midpoint. If there is no price at all, the accounts stay as they were.
 
 ```python
-mkt_val      = abs(net_position) * mark
-position_val = mkt_val                       # long
-position_val = 2 * cost_basis - mkt_val      # short
-nav          = cash + cash_on_hold + position_val
-max_nav      = max(max_nav, nav)             # after liquidations
+mkt_val = abs(net_position) * mark
+position_val = mkt_val  # long
+position_val = 2 * cost_basis - mkt_val  # short
+nav = cash + cash_on_hold + position_val
+max_nav = max(max_nav, nav)  # after liquidations
 ```
 
 A long of 1 at 100 gains 10 when the mark is 110; a short loses 10.

@@ -35,18 +35,18 @@ flowchart LR
 
 ```python
 nav_change = (nav - prev_nav) / init_nav
-nav_term   = nav_change * (loss_multiplier if nav_change < 0 else 1.0)
+nav_term = nav_change * (loss_multiplier if nav_change < 0 else 1.0)
 
-drawdown        = max(0, max_nav - nav)
+drawdown = max(0, max_nav - nav)
 drawdown_change = (drawdown - previous_drawdown) / init_nav
 
 reward = (
     nav_term
-    - order_penalty       * order_step_placed        # 0.00001
-    - trade_penalty       * num_trades_step          # 0.00002
-    - drawdown_penalty    * drawdown_change          # 0.2
-    + passive_bonus       * num_passive_fills_step   # 0.00002
-    - dead_action_penalty * num_unmatched_step       # 0
+    - order_penalty * order_step_placed  # 0.00001
+    - trade_penalty * num_trades_step  # 0.00002
+    - drawdown_penalty * drawdown_change  # 0.2
+    + passive_bonus * num_passive_fills_step  # 0.00002
+    - dead_action_penalty * num_unmatched_step  # 0
 )
 ```
 

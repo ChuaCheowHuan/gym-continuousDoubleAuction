@@ -214,6 +214,13 @@ A new shape does not fit an old checkpoint.
 
 `observation_bounds` holds a lowest and highest value for every feature, in the groups `book`, `extra`, `trade_history` and `private`. Values are cut to these limits, and the cuts are counted in `num_obs_clipped_step`. Check that count before you trust a run with tighter bounds.
 
+| Group | Features |
+| --- | --- |
+| `book` | `bid_price`, `bid_size`, `ask_price`, `ask_size`, `bid_occupied`, `ask_occupied` |
+| `extra` | `log_mid`, `log1p_spread_ticks`, `mid_return`, `signed_volume`, `log1p_trade_count`, `trade_direction` |
+| `trade_history` | `print_size`, `print_price`, `print_age` |
+| `private` | `position` to `time_left` ([05](05_observation_space.md) §1), then `own_size` and `own_count` for the agent's own orders, `unmatched_last_step`, `action_mask` |
+
 ### 4.2 Action space
 
 | Key of `action_space` | Value | Meaning |

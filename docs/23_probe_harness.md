@@ -36,7 +36,7 @@ python -m gym_continuousDoubleAuction_jax.train.probe --checkpoint runs/results/
 | `--out` | also write the report to a file |
 | `--log-level` | how much to log |
 
-Defaults are in the `cda_probe` group of [`cli_defaults.json`](../config/cli_defaults.json): 3 episodes of 512 steps with 4 agents, looking 1, 5 and 20 steps ahead.
+Defaults are in the `cda_probe` group of [`cli_defaults.json`](../config/cli_defaults.json): `num_episodes` 3, `max_step` 512, `num_agents` 4, `horizons` 1, 5 and 20, `module_id` `policy_0`, and `log_level` null, which keeps the program's own level.
 
 ## 3. Reading the report
 
