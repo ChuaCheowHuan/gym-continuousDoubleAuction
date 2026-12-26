@@ -6479,3 +6479,27 @@ trading, and the observation carried order flow only as per-frame sums.
   - Kept: `docs/research/`, `packages/cda_selfplay`, `runs/archive/` and `.worktree/wt-option-b`. `phase7.md` and
     the divergence register's entries 64 to 67 say what was removed; every file is in the git history.
 - **Counts.** The JAX suite is 921 (974 before); 88 repository checks.
+
+## 235. The research layer is removed: `envs/research/` and its hooks in the exchange (2026-12-26)
+
+- **Why.** The second of the two steps of [§234](17_changelog.md): Huan is starting the research portion again from
+  scratch, keeping gym-CDA's JAX port. After §234 removed the runners in `train/`, this removes the overlays themselves.
+- **What changed.**
+  - Removed `envs/research/` (the hidden value, signals, need traits, settlement reward, three-head action,
+    per-episode ranges and fees, random seats, the record and the told seat) and the config group `jax_research`.
+  - The exchange step (`exchg_helper.py`) no longer carries the overlay: `EnvState.res`, the three-head action and
+    `AnyAction`, the random seats' turns, the overlay's observation channels, reward terms and fees, and the
+    research key's salt are gone. With every overlay off by default, gym-CDA's step is what was left; the whole
+    suite, the frozen reference outputs among it, is the check that nothing else moved.
+  - The env has gym-CDA's five-head action only (`action_kind` is gone), and the policy gym-CDA's heads only:
+    `ResearchHeads` and `AnyHeads` are removed, with the branches for a head set that had no size head or no mask.
+  - The layout stamp has no `overlays` or `research` argument. A checkpoint whose stamp names research overlays is
+    refused, and an env config with a `research` key is refused as a key not ported (two new tests in `test_env.py`,
+    shown failing on the previous source).
+  - Removed the nine `test_research_*.py` files (64 tests), their fixture and generator, and
+    `test_market_variety`'s refusal of a variety with the overlay.
+  - CI: the `jax-port` matrix is two shards, `core` and `train`; `tools/jax_test_shards.py` and `test_jax_shards.py`
+    follow.
+  - Kept, as decided: `docs/research/`, `packages/cda_selfplay`, `runs/archive/` and `.worktree/wt-option-b`.
+    `phase7.md`, the package README and the divergence register's entries 56 to 65 say what was removed.
+- **Counts.** The JAX suite is 858 (921 before); 88 repository checks.

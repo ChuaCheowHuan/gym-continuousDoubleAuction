@@ -74,8 +74,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # tools/jax_test_shards.py: the suite is about half an hour on one CPU, so it runs in four jobs
-        shard: [core, train, research, runners]
+        # tools/jax_test_shards.py: the suite is long on one CPU, so it runs in two jobs
+        shard: [core, train]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

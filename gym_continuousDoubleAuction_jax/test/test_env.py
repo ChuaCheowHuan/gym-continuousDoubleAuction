@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 import jax
 
@@ -38,6 +39,23 @@ def test_the_layout_stamp_equals_gym_cdas():
     assert layout_version.layout_stamp() == stamps["default"]
     assert layout_version.layout_stamp(trade_history=3) == stamps["trade_history=3"]
     assert "trade_history" not in layout_version.layout_stamp()
+
+
+def test_a_checkpoint_stamped_with_research_overlays_is_refused():
+    """The research layer was removed (changelog 235); a checkpoint it trained has extra observation channels or
+    another action, so its stamp's `overlays` is refused even though nothing else in the stamp differs."""
+    stamp = dict(layout_version.layout_stamp(), overlays={"signals": ["signal", "q_none"]})
+    with pytest.raises(ValueError, match="research overlays"):
+        layout_version.check_layout_stamp({layout_version.LAYOUT_KEY: stamp}, "ckpt")
+    layout_version.check_layout_stamp(
+        {layout_version.LAYOUT_KEY: layout_version.layout_stamp()}, "ckpt"
+    )
+
+
+def test_a_research_overlay_in_the_env_config_is_refused():
+    """The env config's `research` key named the removed research layer; it is refused like any key not ported."""
+    with pytest.raises(NotImplementedError, match="research"):
+        continuousDoubleAuctionEnv({"research": {"value": {}}})
 
 
 def test_the_spaces_equal_gym_cdas_and_samples_stay_inside_them():

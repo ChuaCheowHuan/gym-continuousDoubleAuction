@@ -5,23 +5,25 @@ Phase 7 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) reb
 the same engine. Nothing here is in gym-CDA, so no overlay has a differential test against it: each is checked against `cda_selfplay`
 itself.
 
-The research runners and instruments in `train/` (7g-i, the `train/` part of 7g-ii, and 7h) were removed on 2026-12-26
-([17 §234](../../docs/17_changelog.md)); this document records how they were built. The rest of the research layer goes next.
+The research layer is removed: the runners and instruments in `train/` (7g-i, the `train/` part of 7g-ii, and 7h) in
+[17 §234](../../docs/17_changelog.md), and the overlays in `envs/research/` with their hooks in the exchange in
+[17 §235](../../docs/17_changelog.md), both on 2026-12-26. This document records how it was built; every file is in the git
+history.
 
 ## What the research market has, and where it lands
 
 | Step | The research feature (`cda_selfplay/market.py`) | Where it hooks into the exchange | State |
 | --- | --- | --- | --- |
-| 7a | The hidden value: a random walk with jumps and calm/volatile regimes | `envs/research/value.py`, a process beside the exogenous fundamental | **done below** |
-| 7b | Signals: each learning seat draws a quality per episode (none, low, high) and sees the value plus fresh noise of that quality | `envs/research/signals.py` and the overlay's state, four extra observation channels before the action mask, a layout-stamp entry | **done below** |
-| 7c | Need traits: a quadratic inventory penalty, a target position by a deadline with a shortfall penalty (per-seat capital and the position cap are 7f) | `envs/research/need.py`, penalties applied to the reward in `step_core`, four observation channels | **done below** |
-| 7d | Settlement at the hidden value (positions settle at the value; P&L plus fees sums to zero) | `envs/research/reward.py`, the exchange's existing `settlement_nav` applied every step; no escrow change was needed (see below) | **done below** |
-| 7e | The three-head action: a target position, a bid offset and an ask offset (cancel, market toward the target, then quote) | `envs/research/action.py`, an agent's whole turn as one arrival in `step_core`, categorical-only policy heads, an `action` entry in the layout stamp | **done below** |
-| 7f-i | Per-episode ranges of the overlays' settings, and per-agent capital (the position cap) | `envs/research/episode.py`, the overlay's drawn settings and an `effective` config, seven observation channels that tell the agent this episode's market | **done below** |
-| 7f-ii | Per-episode fee rates, per-agent fee tiers and a pro-rata draw per episode | the accounts' fee rates set at each reset, and the matching rule made a per-episode value in `step_core` | **done below** |
-| 7f-iii | Random seats, and seats that sit out an episode | `envs/research/seats.py`, accounts after the agents each with a slot in the arrival order and a scripted turn, a per-seat key, `done` for a seat that sits out | **done below** |
+| 7a | The hidden value: a random walk with jumps and calm/volatile regimes | `envs/research/value.py`, a process beside the exogenous fundamental | **removed** ([17 §235](../../docs/17_changelog.md)) |
+| 7b | Signals: each learning seat draws a quality per episode (none, low, high) and sees the value plus fresh noise of that quality | `envs/research/signals.py` and the overlay's state, four extra observation channels before the action mask, a layout-stamp entry | **removed** ([17 §235](../../docs/17_changelog.md)) |
+| 7c | Need traits: a quadratic inventory penalty, a target position by a deadline with a shortfall penalty (per-seat capital and the position cap are 7f) | `envs/research/need.py`, penalties applied to the reward in `step_core`, four observation channels | **removed** ([17 §235](../../docs/17_changelog.md)) |
+| 7d | Settlement at the hidden value (positions settle at the value; P&L plus fees sums to zero) | `envs/research/reward.py`, the exchange's existing `settlement_nav` applied every step; no escrow change was needed (see below) | **removed** ([17 §235](../../docs/17_changelog.md)) |
+| 7e | The three-head action: a target position, a bid offset and an ask offset (cancel, market toward the target, then quote) | `envs/research/action.py`, an agent's whole turn as one arrival in `step_core`, categorical-only policy heads, an `action` entry in the layout stamp | **removed** ([17 §235](../../docs/17_changelog.md)) |
+| 7f-i | Per-episode ranges of the overlays' settings, and per-agent capital (the position cap) | `envs/research/episode.py`, the overlay's drawn settings and an `effective` config, seven observation channels that tell the agent this episode's market | **removed** ([17 §235](../../docs/17_changelog.md)) |
+| 7f-ii | Per-episode fee rates, per-agent fee tiers and a pro-rata draw per episode | the accounts' fee rates set at each reset, and the matching rule made a per-episode value in `step_core` | **removed** ([17 §235](../../docs/17_changelog.md)) |
+| 7f-iii | Random seats, and seats that sit out an episode | `envs/research/seats.py`, accounts after the agents each with a slot in the arrival order and a scripted turn, a per-seat key, `done` for a seat that sits out | **removed** ([17 §235](../../docs/17_changelog.md)) |
 | 7g-i | The instruments that read arrays (`instruments.py`): stylized facts, probes, plasticity monitors, alarms, census pass, attribution alarms | `train/instruments.py` (numpy, host side), `jax_instruments` thresholds | **removed** ([17 §234](../../docs/17_changelog.md)) |
-| 7g-ii | The exchange's record of an episode, with the census, accounting and attribution over it, and the known-truth markets (`known_truth.py`, but not its training check, which is 7h) | `research.instruments` overlay, `envs/research/record.py`, `train/instruments.py`, `train/known_truth.py` | **done below**; its `train/` part **removed** ([17 §234](../../docs/17_changelog.md)) |
+| 7g-ii | The exchange's record of an episode, with the census, accounting and attribution over it, and the known-truth markets (`known_truth.py`, but not its training check, which is 7h) | `research.instruments` overlay, `envs/research/record.py`, `train/instruments.py`, `train/known_truth.py` | **removed** ([17 §234, §235](../../docs/17_changelog.md)) |
 | 7h-i | The K1 training check (`known_truth.k1_check`, `scripts/train_k1.py`) on the Phase 5 trainer with the research PPO settings | `research.told`, `train/research_ppo.py`, `train/k1.py` | **removed** ([17 §234](../../docs/17_changelog.md)) |
 | 7h-ii | The Stage 2 runner (`stage2.py`, `scripts/stage2.py`): the curriculum, resumable seeds, the final evaluation and the judge | `train/stage2.py`, `jax_stage2` (the plan and curriculum) | **removed** ([17 §234](../../docs/17_changelog.md)) |
 

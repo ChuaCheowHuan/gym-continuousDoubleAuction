@@ -33,7 +33,7 @@ build log is the `phase*.md` files, one per phase, each with how it was checked.
 | [23 Probe harness](../../docs/23_probe_harness.md) | Same method ([phase6.md](phase6.md), 6b; entry 55) |
 | [26 Runbook](../../docs/26_runbook.md), [27 Agent skills](../../docs/27_agent_skills.md) | The runbook is this package's; the skills are the repository's |
 | [28 Glossary](../../docs/28_glossary.md) | Names this package's terms (money units, seats, the champion store's slots) |
-| (no gym-CDA counterpart) the research market of `cda_selfplay` | [phase7.md](phase7.md): optional overlays, off by default |
+| (no gym-CDA counterpart) the research market of `cda_selfplay` | removed ([17 §235](../../docs/17_changelog.md)); [phase7.md](phase7.md) records how it was built |
 | 30 Extensions (`deprecated/docs/30_extensions.md` (tag `rllib-final`)), 32 Algorithms (`deprecated/docs/32_algorithms.md` (tag `rllib-final`)) | Not ported: PPO with the `mlp` only (entries 48, 49, 55) |
 | [31 Exogenous market](../../docs/31_exogenous_market.md) | Same ([phase3.md](phase3.md), 3e) |
 

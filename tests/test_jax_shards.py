@@ -25,25 +25,16 @@ def test_every_jax_test_file_is_in_exactly_one_shard():
     assert sorted(seen) == every and len(seen) == len(set(seen))
     assert all(shards.files(s) for s in shards.SHARDS)  # none is empty
     name = lambda f: f.rsplit("/", 1)[1]  # noqa: E731
-    assert all(name(f).startswith("test_research_") for f in shards.files("research"))
-    assert not any(
-        name(f).startswith("test_research_") for f in shards.files("core") + shards.files("train")
-    )
-    # a name in TRAIN or RUNNERS that no file has would be a typo
-    assert set(shards.TRAIN) <= {name(f) for f in shards.files("train")}
-    assert set(shards.RUNNERS) == {name(f) for f in shards.files("runners")}
+    # a name in TRAIN that no file has would be a typo
+    assert set(shards.TRAIN) == {name(f) for f in shards.files("train")}
 
 
-def test_the_runners_shard_holds_what_is_left_of_it():
-    """Issue #526 gave the K1 and Stage 2 runners, the told-value market and the instruments a fourth shard,
-    with three of the research layer's slower files. The runners are removed (changelog 234); two of those
-    research files are what the shard holds until the research layer goes too."""
+def test_two_shards_now_the_research_layer_is_gone():
+    """Issue #526 split the suite four ways, two of them for the research layer's tests; with the layer removed
+    (changelog 235) the training stack and the rest remain, and no research test file is left to place."""
     shards = _shards()
-    assert shards.SHARDS == ("core", "train", "research", "runners")
-    runners = {f.rsplit("/", 1)[1] for f in shards.files("runners")}
-    assert runners == {"test_research_value.py", "test_research_reward.py"}
-    core = {f.rsplit("/", 1)[1] for f in shards.files("core")}
-    assert not runners & core
+    assert shards.SHARDS == ("core", "train")
+    assert not list(shards.TEST_DIR.glob("test_research_*.py"))
 
 
 def test_the_workflow_runs_the_shards_and_only_the_shards():

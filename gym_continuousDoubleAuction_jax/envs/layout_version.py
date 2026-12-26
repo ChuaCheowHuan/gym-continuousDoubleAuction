@@ -12,8 +12,6 @@ from typing import Optional
 from .. import config_loader
 from .exchg import action_helper as ah
 from .exchg import state_helper as sh
-from .research import action as research_action
-from .research import episode, need, signals
 
 #: The key the stamp is stored under in `league_state.json`.
 LAYOUT_KEY = "layout"
@@ -56,22 +54,8 @@ def action_head_sizes(cfg: Optional[ah.ActionConfig] = None) -> dict:
     }
 
 
-#: What each research overlay adds to the observation, by name (the fields, in order).
-OVERLAY_FIELDS = {
-    "signals": signals.CHANNELS,
-    "need": need.CHANNELS,
-    "episode": episode.CHANNELS,
-    "action": research_action.HEADS,
-}
-
-
-def layout_stamp(book_mode=None, trade_history=0, overlays=(), research=None) -> dict:
-    """The current layout, as plain JSON-able data (gym-CDA's `layout_stamp`). `overlays` names the research overlays that
-    change the layout; with none the stamp is gym-CDA's exactly. `research` (an `overlay.ResearchConfig`) gives the overlays
-    and, for the `action` overlay, the head sizes, so it is needed for that one: the three-head action replaces the action
-    keys and sizes."""
-    if research is not None:
-        overlays = research.overlays
+def layout_stamp(book_mode=None, trade_history=0) -> dict:
+    """The current layout, as plain JSON-able data (gym-CDA's `layout_stamp`)."""
     mode = config_loader.env_default("book_mode") if book_mode is None else book_mode
     sh.from_config(book_mode=mode)  # refuses a mode that is not a book mode
     k_rows = int(config_loader.constant("observation_layout", "k_rows"))
@@ -85,28 +69,18 @@ def layout_stamp(book_mode=None, trade_history=0, overlays=(), research=None) ->
     }
     if trade_history:
         stamp["trade_history"] = int(trade_history)
-    if overlays:
-        stamp["overlays"] = {name: list(OVERLAY_FIELDS[name]) for name in overlays}
-    if "action" in overlays:
-        if research is None or research.action is None:
-            raise ValueError("the action overlay's stamp needs its config: pass research=")
-        stamp["action_keys"] = list(research_action.HEADS)
-        stamp["action_sizes"] = research_action.head_sizes(research.action)
     return stamp
 
 
-def check_layout_stamp(
-    sidecar, path: str, book_mode=None, trade_history=None, overlays=None, research=None
-) -> None:
+def check_layout_stamp(sidecar, path: str, book_mode=None, trade_history=None) -> None:
     """Raise if a checkpoint's recorded layout is not the current one (gym-CDA's
     `check_layout_stamp`).
 
     `sidecar` is the parsed `league_state.json`, or None when the checkpoint has none (no sidecar
     means no claim, and the restore proceeds). A sidecar with no stamp at all was written before
     layout versioning existed, which is layout 1 by definition. `book_mode` and `trade_history`
-    are the run's, to compare with the checkpoint's; None skips that comparison. `overlays` (the names of the run's
-    research overlays) is compared with the checkpoint's the same way: a checkpoint trained under an overlay does
-    not fit a run without it, and the other way round.
+    are the run's, to compare with the checkpoint's; None skips that comparison. A checkpoint trained under one of
+    the research overlays this code no longer has (its stamp names them under `overlays`) is refused.
 
     Raises:
         ValueError: naming both versions and the fields or keys that differ.
@@ -114,9 +88,7 @@ def check_layout_stamp(
     if sidecar is None:
         return
     stamp = sidecar.get(LAYOUT_KEY)
-    if research is not None:
-        overlays = research.overlays
-    current = layout_stamp(research=research)
+    current = layout_stamp()
     if stamp is None:
         stamp = {
             "observation_version": 1,
@@ -168,13 +140,9 @@ def check_layout_stamp(
                     f"{list(theirs)[at]!r} in the checkpoint and {list(ours)[at]!r} "
                     f"in this code"
                 )
-    if overlays is not None:
-        theirs = stamp.get("overlays") or {}
-        ours = {name: list(OVERLAY_FIELDS[name]) for name in overlays}
-        if theirs != ours:
-            problems.append(
-                f"research overlays {sorted(theirs) or 'none'} (checkpoint) != {sorted(ours) or 'none'} (this run)"
-            )
+    theirs = stamp.get("overlays") or {}
+    if theirs:  # written by the research layer, removed in changelog 235
+        problems.append(f"research overlays {sorted(theirs)} (checkpoint) != none (this code)")
     if problems:
         raise ValueError(
             f"Cannot restore {path}: it was trained against a different "

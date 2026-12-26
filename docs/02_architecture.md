@@ -20,8 +20,8 @@ Two ideas shape the code.
    state, the tape, the observation history, the counters), and `step(cfg, state, action, ...)`
    returns a new one. So `jax.jit` compiles a step into one device program, and `jax.vmap` runs a
    batch of independent markets in lockstep.
-2. **Every random draw is an argument.** A step takes a key, and splits it for the arrival order,
-   the background traders and the research layer. The same key and the same state give the same
+2. **Every random draw is an argument.** A step takes a key, and splits it for the arrival order
+   and the background traders. The same key and the same state give the same
    step, on any device.
 
 ```mermaid
@@ -73,7 +73,6 @@ gym_continuousDoubleAuction_jax/
 │   │   ├── info_helper.py         the info record
 │   │   ├── exogenous.py           the background market (31)
 │   │   └── tape.py                the recent trades, as a fixed buffer
-│   └── research/                  the optional research overlays, off by default
 ├── train/
 │   ├── cli.py, train.py           the run driver: build, restore, iterate, checkpoint
 │   ├── trainer.py                 one iteration: collect, then update every trainable module
@@ -85,7 +84,7 @@ gym_continuousDoubleAuction_jax/
 │   └── probe/                     the reward-free probe (23)
 ├── visualize/                     the charts (the episode charts copied from the deprecated package)
 ├── bench/                         steps per second, and where a step spends its time
-└── test/                          921 tests (10)
+└── test/                          858 tests (10)
 ```
 
 The tree mirrors the RLlib package's file by file, so a reader of one finds the other. The JAX
@@ -263,4 +262,4 @@ implementations read the same files, so a default cannot differ between them
 | Config | the root `config/*.json`, read through the loader |
 | Records | `progress.jsonl` per iteration, a checkpoint per `chkpt_freq` iterations, the per-step episode record |
 | Charts | matplotlib, through `visualize/` |
-| Tests | pytest, 921 tests, CPU; compared against the deprecated RLlib package step by step where both have the behaviour ([10](10_testing.md)) |
+| Tests | pytest, 858 tests, CPU; compared against the deprecated RLlib package step by step where both have the behaviour ([10](10_testing.md)) |

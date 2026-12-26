@@ -27,16 +27,16 @@ gym-CDA in JAX: the same behavior and file structure, as pure functions on array
 | 6a. `visualize/` | done ([phase6.md](docs/phase6.md)) |
 | 6b. The probe harness | done ([phase6.md](docs/phase6.md)) |
 | 6c. Docs (a [map](docs/map.md) to gym-CDA's numbered documents; getting started, testing, logging, configuration) | done |
-| 7a. Research layer: the hidden value | done ([phase7.md](docs/phase7.md)) |
-| 7b. Signals, and the overlay mechanism | done ([phase7.md](docs/phase7.md)) |
-| 7c. Need traits | done ([phase7.md](docs/phase7.md)) |
-| 7d. Settlement at the hidden value (the research reward) | done ([phase7.md](docs/phase7.md)) |
-| 7e. The three-head action | done ([phase7.md](docs/phase7.md)) |
-| 7f-i. Per-episode ranges and per-agent capital | done ([phase7.md](docs/phase7.md)) |
-| 7f-ii. Per-episode fees, fee tiers and the matching draw | done ([phase7.md](docs/phase7.md)) |
-| 7f-iii. Random seats and sitting out | done ([phase7.md](docs/phase7.md)) |
+| 7a. Research layer: the hidden value | removed ([17 §235](../docs/17_changelog.md)) |
+| 7b. Signals, and the overlay mechanism | removed ([17 §235](../docs/17_changelog.md)) |
+| 7c. Need traits | removed ([17 §235](../docs/17_changelog.md)) |
+| 7d. Settlement at the hidden value (the research reward) | removed ([17 §235](../docs/17_changelog.md)) |
+| 7e. The three-head action | removed ([17 §235](../docs/17_changelog.md)) |
+| 7f-i. Per-episode ranges and per-agent capital | removed ([17 §235](../docs/17_changelog.md)) |
+| 7f-ii. Per-episode fees, fee tiers and the matching draw | removed ([17 §235](../docs/17_changelog.md)) |
+| 7f-iii. Random seats and sitting out | removed ([17 §235](../docs/17_changelog.md)) |
 | 7g-i. The instruments that read arrays | removed ([17 §234](../docs/17_changelog.md)) |
-| 7g-ii. The exchange's record, the census over it, known truth | the record done ([phase7.md](docs/phase7.md)); the census and known truth removed ([17 §234](../docs/17_changelog.md)) |
+| 7g-ii. The exchange's record, the census over it, known truth | removed ([17 §235](../docs/17_changelog.md)) |
 | 7h-i. The K1 training check | removed ([17 §234](../docs/17_changelog.md)) |
 | 7h-ii. Stage 2 | removed ([17 §234](../docs/17_changelog.md)) |
 

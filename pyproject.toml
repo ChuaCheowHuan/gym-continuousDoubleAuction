@@ -32,8 +32,7 @@ select = ["F", "E9", "B", "PLE", "SIM115", "RUF012", "RUF013"]
 ignore = ["B905"]
 
 [tool.mypy]
-# gym-CDA's `envs/` (the ledger, traders and book, the exchange step, the layout and the research
-# overlays) and `train/` (the policy, rollout, PPO, league, checkpoints and probes) are type-checked,
+# gym-CDA's `envs/` (the ledger, traders and book, the exchange step and the layout) and `train/` (the policy, rollout, PPO, league, checkpoints and probes) are type-checked,
 # and `test_types.py` holds them at zero errors.
 files = ["gym_continuousDoubleAuction_jax/envs", "gym_continuousDoubleAuction_jax/train"]
 ignore_missing_imports = true
