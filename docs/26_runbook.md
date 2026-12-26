@@ -182,8 +182,8 @@ python -m gym_continuousDoubleAuction_jax.train.probe \
     --checkpoint runs/results/<run_id>/checkpoints/iter_00012 --module-id policy_0
 ```
 
-[23](23_probe_harness.md) says how to read the report. The research runners (K1 and Stage 2,
-`train/k1.py`, `train/stage2.py`) are driven by the research plan in [docs/research/](research/README.md);
+[23](23_probe_harness.md) says how to read the report. The research runners (K1 and Stage 2) were removed
+([17 §234](17_changelog.md)); the research plan is in [docs/research/](research/README.md), and
 Stage 2 and training are paused.
 
 ### 26.9.1 Use a trained checkpoint
