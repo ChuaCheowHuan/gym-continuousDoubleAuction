@@ -65,10 +65,9 @@ class TestTheRLlibStackIsGone:
 
     STACK = ("ray", "torch", "gymnasium")
 
-    @pytest.mark.parametrize("name", ["requirements.txt", "requirements-lock.txt"])
-    def test_the_requirements_pin_none_of_them(self, name):
-        pins = re.findall(r"^([A-Za-z][\w.-]*)", _text(ROOT / name), flags=re.M)
-        assert not {p.lower() for p in pins} & set(self.STACK), name
+    def test_the_lock_pins_none_of_them(self):
+        pins = re.findall(r"^([A-Za-z][\w.-]*)", _text(ROOT / "requirements-lock.txt"), flags=re.M)
+        assert not {p.lower() for p in pins} & set(self.STACK)
 
     @pytest.mark.parametrize("tool", STACK)
     def test_no_setup_extra_workflow_or_tool_installs_one(self, tool):
@@ -77,6 +76,28 @@ class TestTheRLlibStackIsGone:
     def test_no_workflow_uses_the_pytorch_index(self):
         for path in WORKFLOWS:
             assert "download.pytorch.org" not in _text(path), path.name
+
+
+# Every install of the development set: CI's repository-checks job, the local CI, and the session hook.
+DEV_INSTALLS = [
+    *WORKFLOWS,
+    ROOT / "tools" / "local_ci.py",
+    ROOT / ".claude" / "hooks" / "session-start.sh",
+]
+
+
+def test_setup_py_is_the_one_list_of_direct_requirements():
+    """requirements.txt repeated setup.py's install_requires and `plot` extra, so it is gone: a
+    development install is `pip install -e ".[dev,plot]"`, and requirements-lock.txt is the resolved set."""
+    assert not (ROOT / "requirements.txt").exists()
+    for path in DEV_INSTALLS:
+        text = _text(path).replace("requirements-lock.txt", "")
+        assert "requirements.txt" not in text, path.relative_to(ROOT).as_posix()
+    installs = "\n".join(_text(path) for path in DEV_INSTALLS)
+    assert 'pip install -e ".[dev,plot]"' in _text(ROOT / ".github" / "workflows" / "tests.yml")
+    assert '".[dev,plot]"' in _text(ROOT / "tools" / "local_ci.py")
+    assert '-e ".[dev,plot]"' in _text(ROOT / ".claude" / "hooks" / "session-start.sh")
+    assert ".[dev]\"" not in installs
 
 
 def test_the_gpu_image_takes_its_versions_from_the_lock():
