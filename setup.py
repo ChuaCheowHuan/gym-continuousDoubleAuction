@@ -14,7 +14,7 @@ gym-CDA alone:
         continuousDoubleAuctionEnv)
 
 The RLlib implementation it replaced was deprecated into `deprecated/` and deleted with issue #553;
-its code is in git history at the tag `rllib-final` (docs/history/rllib/MOVED.md).
+its code is in git history at the tag `rllib-final`.
 
 ------------------------------------------------------------------------------
 The config tree ships inside the wheel

@@ -20,12 +20,12 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 # package or a document is removed: a link from them into packages/, or to one of the documents
 # removed with those packages, that no longer exists is not a finding. Nor is a link into
 # `gym_continuousDoubleAuction/` or `deprecated/`: the RLlib package moved to `deprecated/`, and
-# was deleted from there (issue #553; docs/history/rllib/MOVED.md, and the tag `rllib-final`). Nor
-# is an anchor into a document that was rewritten for JAX: the section it named was in the RLlib
+# was deleted from there (issue #553, and the tag `rllib-final`). Nor is a link into `docs/history/`,
+# removed on 2026-12-26 (changelog 242; its MOVED.md is at commit c12f7a0). Nor is an anchor into a document that was rewritten for JAX: the section it named was in the RLlib
 # version, which is at that tag.
 HISTORY = ("docs/16_verification_log.md", "docs/17_changelog.md")
 REMOVED_DOCS = ("docs/22_jepa_integration.md", "docs/25_continual_backprop.md", "docs/packages.md")
-# The RLlib-only documents moved to deprecated/docs/ (docs/history/rllib/MOVED.md, step 2).
+# The RLlib-only documents moved to deprecated/docs/ (MOVED.md, step 2).
 MOVED_DOCS = tuple(
     f"docs/{name}.md"
     for name in (
@@ -38,7 +38,7 @@ MOVED_DOCS = tuple(
 )
 
 
-#: The documents rewritten for the JAX implementation (docs/history/rllib/MOVED.md, steps 3a to 3c):
+#: The documents rewritten for the JAX implementation (MOVED.md, steps 3a to 3c):
 #: their RLlib versions, with the sections history files link to, are at the tag `rllib-final`.
 REWRITTEN_DOCS = tuple(
     f"docs/{name}.md"
@@ -113,7 +113,12 @@ def main():
                         gone = Path(os.path.relpath(dest, ROOT)).as_posix()
                         if rel in HISTORY and (
                             gone.startswith(
-                                ("packages/", "gym_continuousDoubleAuction/", "deprecated/")
+                                (
+                                    "packages/",
+                                    "gym_continuousDoubleAuction/",
+                                    "deprecated/",
+                                    "docs/history/",
+                                )
                             )
                             or gone in REMOVED_DOCS + MOVED_DOCS
                         ):

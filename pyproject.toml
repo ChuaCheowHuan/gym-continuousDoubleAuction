@@ -6,12 +6,7 @@
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-# docs/history holds the exported issues and PRs of the merged repos, verbatim: the code
-# blocks quoted in them are records of what was posted, not code to format.
-extend-exclude = [
-    "*.ipynb",
-    "docs/history",
-]
+extend-exclude = ["*.ipynb"]
 
 [tool.ruff.lint]
 # `test_lint.py` runs this set over the package, `tools/` and the skill scripts,
@@ -58,10 +53,9 @@ branch = true
 skip_covered = false
 show_missing = false
 precision = 1
-# Measured on the JAX suite (`pytest gym_continuousDoubleAuction_jax/test --cov`, about 95 minutes
-# on one CPU) on 2026-12-25, with the RLlib package, Ray, torch and gymnasium blocked from import:
-# 94.7% line-and-branch. The floor sits about two points under it so an ordinary change does not trip
-# it and a real loss of coverage does. It applies to that run: `pytest --cov` with no path runs only
+# Line-and-branch, on the JAX suite (`pytest gym_continuousDoubleAuction_jax/test --cov`, about 95
+# minutes on one CPU). The floor sits about two points under the last measurement, so an ordinary
+# change does not trip it and a real loss of coverage does. It applies to that run: `pytest --cov` with no path runs only
 # the repository checks in tests/, which exercise little of the package. Until issue #553 this
 # measured the deleted RLlib package's unit suite (86.4%, floor 84).
 fail_under = 92

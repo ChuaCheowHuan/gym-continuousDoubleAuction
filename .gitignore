@@ -19,7 +19,7 @@ venv
 # Legacy output paths and explicit overrides; the shipped defaults use runs/.
 /episode_data/
 /results/
-# Generated chart output; earlier tracked PNG snapshots are under docs/history.
+# Generated chart output.
 /gym_continuousDoubleAuction_jax/visualize/chart/*.png
 # Build artefacts. `python setup.py bdist_wheel` / `pip install .` stage into
 # build/ and drop the result in dist/; neither is source.
@@ -29,7 +29,7 @@ dist
 # build_py so the wheel carries it. Generated, never edited - the canonical
 # tree is ./config/, which config_dir() finds first when running in-tree.
 gym_continuousDoubleAuction_jax/config
-# The deleted RLlib package's two old paths (docs/history/rllib/MOVED.md): a checkout made before
+# The deleted RLlib package's two old paths (issue #553): a checkout made before
 # the move or the deletion can still hold its staged config copy and caches there; nothing in the
 # repository lives at either path now.
 /gym_continuousDoubleAuction/
