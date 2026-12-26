@@ -100,6 +100,21 @@ def test_setup_py_is_the_one_list_of_direct_requirements():
     assert ".[dev]\"" not in installs
 
 
+def test_every_checkout_install_is_constrained_by_the_lock():
+    """Issue #581: CI audited requirements-lock.txt and then installed whatever was newest."""
+    for path in (ROOT / ".github" / "workflows" / "tests.yml", DEV_INSTALLS[-1]):
+        installs = [
+            line
+            for line in _text(path).splitlines()
+            if "pip install" in line and re.search(r"\s-e\s", line) and "#" not in line
+        ]
+        assert installs, path.name
+        for line in installs:
+            assert "-c requirements-lock.txt" in line, line.strip()
+    local_ci = _text(ROOT / "tools" / "local_ci.py")
+    assert '"-e", ".[dev,plot]", "-c", "requirements-lock.txt"' in local_ci
+
+
 def test_the_gpu_image_takes_its_versions_from_the_lock():
     """`docker/gpu/Dockerfile` installs the lock, then the CUDA wheel of the lock's own jax, read from
     the lock at build time, so the image has no second copy of a pin; its base is pinned by digest, and it

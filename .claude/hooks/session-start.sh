@@ -52,7 +52,7 @@ echo "session-start: installing dependencies"
 # /usr/lib/python3/dist-packages/distutils-precedence.pth while it builds the
 # venv - not from the venv, which runs clean. It is harmless and first-run only.
 "$VENV/bin/python" -m pip install --quiet --upgrade pip setuptools wheel
-"$VENV/bin/python" -m pip install --quiet -e ".[dev,plot]"
+"$VENV/bin/python" -m pip install --quiet -e ".[dev,plot]" -c requirements-lock.txt
 
 # Put the venv ahead of the system interpreter for the rest of the session, so
 # `python`, `pip` and `pytest` are the project's without needing the full path.

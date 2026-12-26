@@ -138,7 +138,7 @@ AREAS: dict[str, Area] = {
             always=True,
             install=[
                 PIP + ["--upgrade", "pip"],
-                PIP + ["-e", ".[dev,plot]"],
+                PIP + ["-e", ".[dev,plot]", "-c", "requirements-lock.txt"],
                 PIP + ["pip-audit", "build"],
             ],
             steps=[
