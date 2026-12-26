@@ -26,17 +26,6 @@ def dev_env():
     return module
 
 
-def test_every_package_is_installed(dev_env):
-    """A package added under packages/ without an entry here would be missing from the venv."""
-    folder = ROOT / "packages"  # absent while there is no package (changelog 237)
-    packages = sorted(
-        p.name
-        for p in (folder.iterdir() if folder.is_dir() else ())
-        if (p / "pyproject.toml").exists()
-    )
-    assert sorted(dev_env.PACKAGE_EXTRAS) == packages
-
-
 def test_everything_is_editable_in_one_pip_call(dev_env, tmp_path):
     argv = dev_env.main_install(Path("py"), tmp_path / "lock.txt")
     assert argv[:4] == ["py", "-m", "pip", "install"]
@@ -45,13 +34,6 @@ def test_everything_is_editable_in_one_pip_call(dev_env, tmp_path):
     for name, extras in dev_env.PACKAGE_EXTRAS.items():
         assert f"packages/{name}" + (f"[{extras}]" if extras else "") in editables
     assert ["-r", str(tmp_path / "lock.txt")] == argv[argv.index("-r") : argv.index("-r") + 2]
-
-
-def test_the_venv_installs_the_lock_file_as_it_is(dev_env):
-    """No build is chosen apart from the lock any more: torch, which was, went with RLlib (#553)."""
-    assert not hasattr(dev_env, "TORCH") and not hasattr(dev_env, "torch_install")
-    with pytest.raises(SystemExit):
-        dev_env.main(["--torch", "cpu", "--check-only"])
 
 
 def test_pip_never_writes_its_cache_and_git_checks_out_lf(dev_env):

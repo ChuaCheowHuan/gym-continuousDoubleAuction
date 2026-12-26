@@ -64,7 +64,7 @@ jobs:
       - name: Install gym-CDA and CPU JAX
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[plot]"
+          pip install -e ".[plot]" -c requirements-lock.txt
           pip install pytest
 
       # Most of a test's time is JAX compiling, so the compiled programs are kept between runs: the
@@ -101,7 +101,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,plot]"
+          pip install -e ".[dev,plot]" -c requirements-lock.txt
 
       - name: Audit the lockfile
         # Dependabot opens a PR for a vulnerable pin; this fails the build if
@@ -121,9 +121,6 @@ jobs:
 
       - name: Repository checks
         run: python -m pytest tests -q
-
-      - name: Random-agent env smoke run
-        run: python gym_continuousDoubleAuction_jax/CDA_rand.py
 
   # Every job above installs the development set from a checkout, so none
   # of them can see what a *user* gets from `pip install`. That is why both

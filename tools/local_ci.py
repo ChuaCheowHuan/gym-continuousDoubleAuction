@@ -138,10 +138,13 @@ AREAS: dict[str, Area] = {
             always=True,
             install=[
                 PIP + ["--upgrade", "pip"],
-                PIP + ["-e", ".[dev,plot]"],
+                PIP + ["-e", ".[dev,plot]", "-c", "requirements-lock.txt"],
                 PIP + ["pip-audit", "build"],
             ],
             steps=[
+                # tests.yml's `lint` job
+                ("Ruff format", ["{py}", "-m", "ruff", "format", "--check", "."]),
+                ("Ruff check", ["{py}", "-m", "ruff", "check", "."]),
                 (
                     "Audit the lockfile",
                     [
@@ -158,10 +161,6 @@ AREAS: dict[str, Area] = {
                     ],
                 ),
                 ("Repository checks", ["{py}", "-m", "pytest", "tests", "-q"]),
-                (
-                    "Random-agent env smoke run",
-                    ["{py}", "gym_continuousDoubleAuction_jax/CDA_rand.py"],
-                ),
                 ("Packaging: the wheel installs into a clean env", packaging),
             ],
             stamp_files=("setup.py", "pyproject.toml"),

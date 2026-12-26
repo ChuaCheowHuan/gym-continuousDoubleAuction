@@ -6631,3 +6631,16 @@ trading, and the observation carried order flow only as per-frame sums.
   branches are `<app>/<topic>`. The new skill `cda-seats` holds the task brief, the review verdict and the
   experiment protocol (`experiments/<id>/plan.md` before a run, `report.md` after, by the seat that did not run
   it). `handoff` and `cda-branch-and-pr` name any app.
+
+## 244. Redundant and trivial tests removed; CI installs what it audits (2026-12-26)
+
+- **Why.** CI audited `requirements-lock.txt` and then installed whatever was newest (#581). Lint, format and the
+  random-agent smoke run each ran twice, and several tests could not fail or only restated a config file (#582).
+- **What changed.**
+  - `jax-port`, `test`, `tools/local_ci.py` and the session hook install with `-c requirements-lock.txt`.
+  - The `test` job's smoke step is gone: `test_env.py` runs `CDA_rand`, and `packaging` runs it from the wheel.
+  - Ruff runs in the `lint` job and in `tools/local_ci.py`, not inside `pytest`.
+  - `test_tools_without_reference.py` is deleted; `test_runtime_independence.py` is now `test_config_loader.py`
+    and keeps the three config directory tests.
+  - `claims.py` no longer reads `deprecated/`, which does not exist.
+- **Counts.** 62 repository checks; the JAX suite is 830.

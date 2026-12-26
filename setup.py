@@ -122,9 +122,7 @@ setup(
         # jax and optax are base requirements now; the name stays so that
         # `pip install -e ".[jax]"` in older instructions keeps working.
         "jax": [],
-        # pytest runs the suite; ruff is what `test_lint.py` runs over the
-        # package, tools and skill scripts, so lint is enforced by the same CI
-        # step as the tests without a workflow change; hypothesis drives the
+        # pytest runs the suite; ruff is the version CI's `lint` job installs; hypothesis drives the
         # order-book invariant tests. pytest-cov for `pytest --cov` (the
         # [tool.coverage] tables in pyproject.toml scope it); the measured
         # number is in docs/10 section 7.
