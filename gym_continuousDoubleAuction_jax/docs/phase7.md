@@ -5,6 +5,9 @@ Phase 7 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) reb
 the same engine. Nothing here is in gym-CDA, so no overlay has a differential test against it: each is checked against `cda_selfplay`
 itself.
 
+The research runners and instruments in `train/` (7g-i, the `train/` part of 7g-ii, and 7h) were removed on 2026-12-26
+([17 §234](../../docs/17_changelog.md)); this document records how they were built. The rest of the research layer goes next.
+
 ## What the research market has, and where it lands
 
 | Step | The research feature (`cda_selfplay/market.py`) | Where it hooks into the exchange | State |
@@ -17,10 +20,10 @@ itself.
 | 7f-i | Per-episode ranges of the overlays' settings, and per-agent capital (the position cap) | `envs/research/episode.py`, the overlay's drawn settings and an `effective` config, seven observation channels that tell the agent this episode's market | **done below** |
 | 7f-ii | Per-episode fee rates, per-agent fee tiers and a pro-rata draw per episode | the accounts' fee rates set at each reset, and the matching rule made a per-episode value in `step_core` | **done below** |
 | 7f-iii | Random seats, and seats that sit out an episode | `envs/research/seats.py`, accounts after the agents each with a slot in the arrival order and a scripted turn, a per-seat key, `done` for a seat that sits out | **done below** |
-| 7g-i | The instruments that read arrays (`instruments.py`): stylized facts, probes, plasticity monitors, alarms, census pass, attribution alarms | `train/instruments.py` (numpy, host side), `jax_instruments` thresholds | **done below** |
-| 7g-ii | The exchange's record of an episode, with the census, accounting and attribution over it, and the known-truth markets (`known_truth.py`, but not its training check, which is 7h) | `research.instruments` overlay, `envs/research/record.py`, `train/instruments.py`, `train/known_truth.py` | **done below** |
-| 7h-i | The K1 training check (`known_truth.k1_check`, `scripts/train_k1.py`) on the Phase 5 trainer with the research PPO settings | `research.told`, `train/research_ppo.py`, `train/k1.py` | **done below** |
-| 7h-ii | The Stage 2 runner (`stage2.py`, `scripts/stage2.py`): the curriculum, resumable seeds, the final evaluation and the judge | `train/stage2.py`, `jax_stage2` (the plan and curriculum) | **done below** |
+| 7g-i | The instruments that read arrays (`instruments.py`): stylized facts, probes, plasticity monitors, alarms, census pass, attribution alarms | `train/instruments.py` (numpy, host side), `jax_instruments` thresholds | **removed** ([17 §234](../../docs/17_changelog.md)) |
+| 7g-ii | The exchange's record of an episode, with the census, accounting and attribution over it, and the known-truth markets (`known_truth.py`, but not its training check, which is 7h) | `research.instruments` overlay, `envs/research/record.py`, `train/instruments.py`, `train/known_truth.py` | **done below**; its `train/` part **removed** ([17 §234](../../docs/17_changelog.md)) |
+| 7h-i | The K1 training check (`known_truth.k1_check`, `scripts/train_k1.py`) on the Phase 5 trainer with the research PPO settings | `research.told`, `train/research_ppo.py`, `train/k1.py` | **removed** ([17 §234](../../docs/17_changelog.md)) |
+| 7h-ii | The Stage 2 runner (`stage2.py`, `scripts/stage2.py`): the curriculum, resumable seeds, the final evaluation and the judge | `train/stage2.py`, `jax_stage2` (the plan and curriculum) | **removed** ([17 §234](../../docs/17_changelog.md)) |
 
 An overlay is a key in the env config (`research`), default off, validated by name like `exogenous`; its settings are in
 `config/tunable_constants.json` -> `jax_research` (rule 1) and its layout, where it changes one, is in the layout stamp, so a checkpoint

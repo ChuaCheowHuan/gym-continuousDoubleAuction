@@ -6461,3 +6461,21 @@ trading, and the observation carried order flow only as per-frame sums.
     its three masks, so a different count fails there.
   - `[tool.mypy] files` is `envs/` and `train/`; `test_types.py` checks both stay in.
 - **Counts.** 88 repository checks; the JAX suite is 974.
+
+## 234. The research runners and instruments are removed from `train/` (2026-12-26)
+
+- **Why.** Huan is starting the research portion again from scratch, keeping gym-CDA's JAX port (the exchange, the
+  accounting, PPO and the league self-play). This is the first of two steps: the research code in `train/`, which
+  nothing else imports. The research overlays in `envs/research/` and their hooks in the exchange step, the env, the
+  layout stamp and the policy heads go next.
+- **What changed.**
+  - Removed `train/instruments.py`, `k1.py`, `known_truth.py`, `stage2.py` and `research_ppo.py`, their tests
+    (`test_instruments`, `test_k1`, `test_known_truth`, `test_stage2`, `test_research_record`: 53 tests), the fixtures
+    only they read (`instruments.json`, `research_record.json`, `stage2_judge.json`) and those fixtures' generators.
+  - Removed the config groups only they read: `jax_instruments`, `jax_research_ppo` and `jax_stage2`.
+  - The `runners` CI shard keeps `test_research_value` and `test_research_reward` until the research layer goes.
+  - `test_research_record` also covered the record overlay (`envs/research/record.py`), which stays untested until
+    the next step removes it.
+  - Kept: `docs/research/`, `packages/cda_selfplay`, `runs/archive/` and `.worktree/wt-option-b`. `phase7.md` and
+    the divergence register's entries 64 to 67 say what was removed; every file is in the git history.
+- **Counts.** The JAX suite is 921 (974 before); 88 repository checks.

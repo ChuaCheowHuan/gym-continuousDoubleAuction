@@ -16,7 +16,7 @@ Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_ma
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 974 | about an hour (1 h 05 min measured during the deprecation) |
+| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 921 | under an hour (1 h 05 min measured for 974 tests during the deprecation) |
 | The repository checks | `python -m pytest tests -q` | 88 | under a minute |
 
 ```bash
@@ -91,7 +91,7 @@ that regenerated them from it skips. Its generators stay in `test/golden/` as th
 each fixture was made, runnable only from a checkout of the tag `rllib-final`. Tests that need
 pyarrow or matplotlib use `importorskip`, or the job installs the `plot` extra.
 
-## 2. The JAX suite (974 tests)
+## 2. The JAX suite (921 tests)
 
 Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is the shared harness: a JAX
 world of traders and a book that replays a stored tape of the reference's answers
@@ -127,10 +127,6 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 | `test/test_run_driver.py` | 30 | statistics, the NAV audit and the capacity guard, the run loop, restore, evaluation, the CLI, the market presets, the staggered start, the league's gate and measures, the batch under a random horizon; `_json_safe`, the iteration line and the evaluation summary against `golden/run_cases.json` |
 | `test/test_visualize.py` | 6 | every chart from a JAX run's own files; the charts import neither Ray, torch nor the deprecated package; the order book chart reads gym-CDA's layout |
 | `test/test_probe.py` | 8 | the probe against gym-CDA's, on a stored corpus of gym-CDA observations (`golden/probe_cases.json`) |
-| `test/test_instruments.py` | 9 | the research instruments that read arrays (7g-i): stylized facts and their bands, ridge probes, lean-move and position gap, plasticity monitors and alarms, the census pass and attribution alarms, against `cda_selfplay.instruments` on recorded inputs (`golden/instruments.json`), and by hand |
-| `test/test_research_record.py`, `test/test_known_truth.py` | 6, 6 | the exchange's record of an episode and the census, accounting and attribution over it, and the told-value market of K1, against recorded `cda_selfplay` episodes (`golden/research_record.json`), the alarms by hand, a batch snapshot and the refusals |
-| `test/test_k1.py` | 6 | the K1 runner (7h-i): the research PPO settings on the trainer, the told overlay at every reset, the verdict by hand and a two-iteration run end to end |
-| `test/test_stage2.py` | 26 | the Stage 2 runner (7h-ii): the plan and curriculum against `cda_selfplay`'s, the judge against its fixture (`golden/stage2_judge.json`), the market each phase builds, the shared network's batch, the schedule and the checkpoints (training stubbed), and a small seed through the real trainer |
 | `test/test_research_value.py`, `test/test_research_signals.py`, `test/test_research_need.py`, `test/test_research_reward.py`, `test/test_research_action.py`, `test/test_research_ranges.py`, `test/test_research_fees.py`, `test/test_research_seats.py` | 7, 8, 7, 10, 8, 10, 7, 7 | the research layer's hidden value, signals, need traits, settlement, three-head action, per-episode ranges, fees, matching, random seats and sitting out against `cda_selfplay` (golden fixture, regenerated and compared), and the overlay's wiring |
 
 
@@ -146,7 +142,7 @@ the documents and links, lint and formatting, the pins, the skills and the local
 | `test_doc_sync_claims.py` | 16 | `cda-doc-sync`'s `claims.py` checking the inventory table, the code size and that every config key and CLI flag is mentioned in some doc, each in both directions (#264); the reference package's rows in `deprecated/docs/10_testing.md` (tag `rllib-final`) and keys documented only in `deprecated/docs/` (tag `rllib-final`) count |
 | `test_docs_coverage.py` | 3 | Every config key and CLI flag is mentioned in some document (#249, #250) |
 | `test_docs_pointers.py` | 4 | The layout-version pointer and doc 27's built skills (#273, #267) |
-| `test_jax_shards.py` | 3 | The `jax-port` CI job runs the JAX suite in shards (`tools/jax_test_shards.py`): every test file is in exactly one shard, and the workflow's matrix is the shards; four shards balanced by measured time, the runners in their own (#526) |
+| `test_jax_shards.py` | 3 | The `jax-port` CI job runs the JAX suite in shards (`tools/jax_test_shards.py`): every test file is in exactly one shard, and the workflow's matrix is the shards; four shards balanced by measured time (#526), `runners` now two research files |
 | `test_links.py` | 13 | `tools/check_links.py` reports no broken link in the docs, `AGENTS.md`, `CLAUDE.md`, the skills and the repo files they name (#250); from a history file, a link into the deleted `deprecated/` or an anchor into a document rewritten for JAX is accepted, and from anywhere else it is not (#553) |
 | `test_tools_without_reference.py` | 3 | No skill script (in `.agents/skills/` or its `.claude/skills/` copy) and nothing in `gym_continuousDoubleAuction_jax/bench/` imports the deprecated RLlib package, by an import or by code in a string; a path naming its folder does not count (#552) |
 | `test_lint.py` | 4 | The package, `tools/` and the skill scripts are ruff-clean under the `pyproject.toml` rule set (`F`, `E9`, `B`, `PLE`, `SIM115`, `RUF012`, `RUF013`), and the lint reaches the directories it claims to; any message fails the suite (S4-6, #249, #360); no test puts a working-directory-relative path on `sys.path` (#341) |
@@ -168,7 +164,7 @@ The RLlib implementation's own suite (2,152 tests in its unit half and 140 in `i
 
 | Job | What it runs |
 | --- | --- |
-| `jax-port` | the JAX suite with `JAX_PLATFORMS=cpu`, in four shards of at most 60 minutes each, split by measured time (issue #526): `core` (every file not listed in another shard, so a new file cannot be left out), `train` (`TRAIN` in `tools/jax_test_shards.py`), `research` (the `test_research_*.py` files not in `RUNNERS`) and `runners` (the K1 and Stage 2 runners, the told-value market, the instruments and three of the slower research files). `test_jax_shards.py` checks that the shards partition the files and that the matrix is the shards |
+| `jax-port` | the JAX suite with `JAX_PLATFORMS=cpu`, in four shards of at most 60 minutes each, split by measured time (issue #526): `core` (every file not listed in another shard, so a new file cannot be left out), `train` (`TRAIN` in `tools/jax_test_shards.py`), `research` (the `test_research_*.py` files not in `RUNNERS`) and `runners` (two of the slower research files; it held the K1 and Stage 2 runners, the told-value market and the instruments until they were removed, [17 §234](17_changelog.md)). `test_jax_shards.py` checks that the shards partition the files and that the matrix is the shards |
 | `test` | after a lockfile audit (`pip-audit` on `requirements-lock.txt`), the repository checks and the random-agent smoke run (`python gym_continuousDoubleAuction_jax/CDA_rand.py`) |
 | `lint` | `ruff format --check .` and the two `ruff check` commands, in under a minute |
 | `packaging` | builds the wheel, checks that it carries `config/*.json`, installs it into a clean venv with no extras and, from a directory with no checkout, checks that Ray, torch and gymnasium are absent, runs `CDA_rand` and imports the trainer |
