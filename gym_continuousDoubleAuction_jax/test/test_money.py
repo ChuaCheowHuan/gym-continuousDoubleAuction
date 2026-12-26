@@ -1,4 +1,4 @@
-"""Money is integers: int64 counts of 10^-8 of a tick-contract (docs/parity_plan.md, decision 2).
+"""Money is integers: int64 counts of 10^-8 of a tick-contract (docs/34_port_build_record.md, decision 2).
 
 gym-CDA keeps money as exact `Decimal`. The JAX version keeps it as integers, so that equality
 with gym-CDA is exact and not within a tolerance. These tests hold that: conversions are exact or

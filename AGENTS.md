@@ -92,7 +92,7 @@ whichever app you are.
   of slots a side (`jax_exchange.book_capacity`).
 - Observation: 233 floats in `grid` mode (4 x 48 + 41), 305 in `levels` mode (4 x 66 + 41). Five action heads,
   six reward terms, the `mlp` encoder only. Every difference from the RLlib implementation is an
-  entry in `gym_continuousDoubleAuction_jax/docs/parity_divergences.md`.
+  entry in `docs/33_divergence_register.md`.
 - NAV conservation, JAX: `nav_residual` (sum of NAV + fees - starting cash, integer units) is exactly 0.
 
 ## GitHub in this environment
@@ -119,10 +119,9 @@ is `docs/27_agent_skills.md`.
 On Huan's PC the primary checkout is `C:\Users\User\Documents\Code\GitHub\gym_CDA\gym-continuousDoubleAuction`
 (`/mnt/c/Users/User/Documents/Code/GitHub/gym_CDA/gym-continuousDoubleAuction` from WSL). The directory roles are:
 
-- `docs/`: the project's documentation.
-- `gym_continuousDoubleAuction_jax/`: gym-CDA, in JAX, built to the plan in its `docs/parity_plan.md`, with
-  its tests and a register of every difference from the RLlib implementation (`docs/parity_divergences.md`).
-  It reads the root `config/`, with no copy.
+- `docs/`: all of the project's documentation; a package keeps none of its own. Every difference from the RLlib
+  implementation is in `docs/33_divergence_register.md`.
+- `gym_continuousDoubleAuction_jax/`: gym-CDA, in JAX, with its tests. It reads the root `config/`, with no copy.
 - `runs/`: local run output, gitignored (`log_base_dir` and `episode_data_dir` in `config/train_config.json`).
 - `packages/`: none at present. A package added there may have its own `CLAUDE.md` and `.claude/skills/`, and
   the dev venv, the pins and CI pick it up (`tools/dev_env.py`, `test_pins.py`, `test_ci_configuration.py`).

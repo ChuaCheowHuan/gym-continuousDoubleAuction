@@ -1,4 +1,4 @@
-"""What does 64-bit money cost? (docs/parity_plan.md, Phase 0)
+"""What does 64-bit money cost? (docs/34_port_build_record.md, decision 2)
 
 The money arrays are int64, so JAX's 64-bit mode must be on. This times the operation the ledger
 repeats on every fill: settle each fill into its seat's cash and position, charge a fee, in a
