@@ -13,7 +13,7 @@ The settings RLlib's `PPOConfig` supplies and gym-CDA leaves alone are `tunable_
 `jax_ppo`; the rest are read from `train_config.json` as gym-CDA reads them.
 """
 
-from typing import NamedTuple, Optional
+from typing import Any, Callable, Dict, NamedTuple, Optional
 
 import jax
 import jax.numpy as jnp
@@ -53,7 +53,7 @@ def from_config(train_batch_size: int, **override) -> PPOConfig:
     ppo = config_loader.group("train_config.json", "ppo")
     opt = config_loader.group("train_config.json", "optimizer")
     const = config_loader.constants("jax_ppo")
-    values = dict(
+    values: Dict[str, Any] = dict(
         gamma=float(ppo["gamma"]),
         lambda_=float(ppo["lambda_"]),
         lr=float(ppo["lr"]),
@@ -124,6 +124,7 @@ def loss(cfg: PPOConfig, mcfg: mh.ModelConfig, params, batch: Batch, kl_coeff, e
     )
     vf = jnp.square(value - batch.value_targets)
     vf_clipped = jnp.clip(vf, 0.0, cfg.vf_clip_param)
+    mean: Callable[[jax.Array], jax.Array]
     if batch.mask is None:
         mean = jnp.mean
     else:

@@ -24,7 +24,7 @@ import json
 import logging
 import os
 import shutil
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import jax
 import jax.numpy as jnp
@@ -47,7 +47,7 @@ FORMAT_KEY = "format_version"
 CONFIG_KEY = "config"
 SLOTS_KEY = "champion_slots"
 #: Checkpoint roots already reported as holding an old-layout checkpoint (once per run).
-_NOTED_OLD_LAYOUT = set()
+_NOTED_OLD_LAYOUT: Set[str] = set()
 
 
 def _is_checkpoint(path: str) -> bool:
@@ -87,7 +87,7 @@ def _leaves(tree):
 def save_state(path: str, tree) -> None:
     """Write a pytree of arrays to `path`: `state.npz` and the index naming every leaf."""
     leaves = _leaves(tree)
-    arrays = {f"leaf_{i}": np.asarray(leaf) for i, (_, leaf) in enumerate(leaves)}
+    arrays: Dict[str, Any] = {f"leaf_{i}": np.asarray(leaf) for i, (_, leaf) in enumerate(leaves)}
     np.savez(os.path.join(path, STATE_FILE), **arrays)
     index = [
         {

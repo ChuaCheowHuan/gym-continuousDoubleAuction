@@ -102,10 +102,10 @@ def module_stats(ended: Ended, name) -> Dict[str, Dict[str, float]]:
             groups.setdefault(module_id, []).append(i)
     out = {}
     for module_id, idx in groups.items():
-        idx = np.asarray(idx)
-        row = {"return": float(ret[idx].mean()), "episodes": int(len(idx))}
+        at = np.asarray(idx)
+        row = {"return": float(ret[at].mean()), "episodes": int(len(at))}
         for k, label in enumerate(ACTIVITY_NAMES):
-            row[label] = float(act[idx, k].mean())
+            row[label] = float(act[at, k].mean())
         out[module_id] = row
     return out
 

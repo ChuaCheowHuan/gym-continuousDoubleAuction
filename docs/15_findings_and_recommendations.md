@@ -87,7 +87,7 @@ of each is in [29](29_fixed_issues.md).
 | From | What is open |
 |---|---|
 | S1-1 | `grad_clip` is unset. The critic's learning is guarded (`vf_explained_var >= 1e-3` in `integration/test_progress_and_vf.py`); clipping the gradient is not |
-| S4-6 | `train/` is not under `mypy` (only `envs/` is, at zero errors), and the coverage floor applies where `pytest --cov` is run, not in CI ([10](10_testing.md) §7) |
+| S4-6 | The coverage floor applies where `pytest --cov` is run, not in CI ([10](10_testing.md) §7) |
 | S4-10 | `State_Helper` and `Action_Helper` still share the env's `self`: they share the observation layout and the book snapshot on every call. What they share is declared in `SharedState` and checked by `mypy` ([02](02_architecture.md) §2.4) |
 | S2-6 / [05](05_observation_space.md) §7 | The book is stacked as four near-identical absolute frames; the informative change between frames is left for the network to difference. `mid_return` supplies the anchor's delta and nothing supplies the book's |
 | S3-4 | With the default `initial_price_min` / `initial_price_max` of 10 and 100, the tick's size *relative* to the price varies 10× across episodes. Narrowing the range is a config change, not a code change. The JAX trainer's `realistic` market preset (#515) opens at 1,000-2,000, where the share varies 2×; the default market is unchanged |

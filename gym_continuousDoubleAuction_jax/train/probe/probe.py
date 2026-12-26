@@ -201,7 +201,7 @@ def split_masks(
     observations and the held-out data leaked into the fit. The episode split
     needs no purge, since no target reads across an episode (`horizon_mask`).
     """
-    masks = []
+    masks: list[np.ndarray] = []
     if groups is not None:
         # `np.unique` sorts; first-appearance order is what keeps the test
         # split at the end of the corpus rather than at the highest episode id.
@@ -221,7 +221,8 @@ def split_masks(
             mask[part.start : max(part.start, stop)] = True
             masks.append(mask)
 
-    return tuple(masks)
+    train, validation, test = masks
+    return train, validation, test
 
 
 def _group_spans(ordered, train_fraction, validation_fraction):

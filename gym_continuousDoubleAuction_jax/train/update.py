@@ -99,6 +99,7 @@ def update_module(
     size = batch.obs.shape[0]
     m = cfg.minibatch_size or size
     mask = batch.mask
+    assert mask is not None  # the rollout always marks which samples are real
     n_valid = mask.sum().astype(jnp.int32)
     total = n_minibatches(n_valid, m, cfg.num_epochs)
     max_total = -(-(cfg.num_epochs * size) // m)

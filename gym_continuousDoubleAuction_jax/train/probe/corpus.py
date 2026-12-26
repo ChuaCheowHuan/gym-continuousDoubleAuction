@@ -208,7 +208,12 @@ def from_rollouts(
     for episode in range(num_episodes):
         # An unseeded corpus draws its base seed from the OS, so it differs between runs; a seeded one is
         # reproducible, episode `e` using `seed + e`.
-        base = int(np.random.SeedSequence().entropy % 2**31) if seed is None else int(seed)
+        if seed is None:
+            entropy = np.random.SeedSequence().entropy
+            assert isinstance(entropy, int)  # drawn from the OS: one int
+            base = int(entropy % 2**31)
+        else:
+            base = int(seed)
         key = jax.random.PRNGKey(base + episode)
         k_reset, key = jax.random.split(key)
         state, observations, _ = env.reset(k_reset)
@@ -313,7 +318,7 @@ def from_parquet(
 
     # Group by episode, ordered by step within one. `episode_id` is a string,
     # so episodes are numbered by first appearance rather than sorted.
-    episode_numbers = {}
+    episode_numbers: Dict[Any, int] = {}
     for episode_id in keys:
         episode_numbers.setdefault(episode_id, len(episode_numbers))
     episode_index = np.asarray([episode_numbers[k] for k in keys], dtype=np.int32)
