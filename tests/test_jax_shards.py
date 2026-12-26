@@ -34,20 +34,14 @@ def test_every_jax_test_file_is_in_exactly_one_shard():
     assert set(shards.RUNNERS) == {name(f) for f in shards.files("runners")}
 
 
-def test_the_research_runners_have_a_shard_of_their_own():
-    """Issue #526: the K1 and Stage 2 runners, the told-value market and the instruments sat in `core` by
-    their names, and `core` and `research` each took about 25 minutes in CI (29 measured on one CPU), the
-    wait of every PR. Measured per file, a fourth shard of the runners and three of the research layer's
-    slower files brings the longest shard to about three quarters of that."""
+def test_the_runners_shard_holds_what_is_left_of_it():
+    """Issue #526 gave the K1 and Stage 2 runners, the told-value market and the instruments a fourth shard,
+    with three of the research layer's slower files. The runners are removed (changelog 234); two of those
+    research files are what the shard holds until the research layer goes too."""
     shards = _shards()
     assert shards.SHARDS == ("core", "train", "research", "runners")
     runners = {f.rsplit("/", 1)[1] for f in shards.files("runners")}
-    assert {"test_k1.py", "test_stage2.py", "test_known_truth.py", "test_instruments.py"} <= runners
-    assert {
-        "test_research_record.py",
-        "test_research_value.py",
-        "test_research_reward.py",
-    } <= runners
+    assert runners == {"test_research_value.py", "test_research_reward.py"}
     core = {f.rsplit("/", 1)[1] for f in shards.files("core")}
     assert not runners & core
 
