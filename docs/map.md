@@ -16,7 +16,7 @@ piece.
 The JAX package's own documents are the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md)
 (every difference from the RLlib implementation, with its reason) and the build log, one page per
 phase ([phase0](../gym_continuousDoubleAuction_jax/docs/phase0.md) to
-[phase7](../gym_continuousDoubleAuction_jax/docs/phase7.md)). For the self-play RSI plan, Stage 1c
+[phase7](../gym_continuousDoubleAuction_jax/docs/phase7.md), whose research layer was removed, [17 §235](17_changelog.md)). For the self-play RSI plan, Stage 1c
 findings and historical research, see [research documentation](research/README.md). The research
 simulator is [cda_selfplay](../packages/cda_selfplay/README.md).
 

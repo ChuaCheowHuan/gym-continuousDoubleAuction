@@ -549,34 +549,7 @@ layout key is refused, so every preset has the same observation and action layou
 settlement at the fundamental ([31](31_exogenous_market.md)), and multiplies every cash by 20 so an order is the same
 share of an account (issue #515). The reference package does not read the group.
 
-**JAX research layer** (`jax_research`: `value_step_sd`, `jump_prob`, `jump_sd`, `regime_switch_prob`,
-`regime_high_mult`). Read only by `gym_continuousDoubleAuction_jax/envs/research/value.py`, the hidden value of
-the research layer (Phase 7, off by default, so the market is unchanged whatever is set): a random walk in
-ticks whose step has sd `value_step_sd` and, with probability `jump_prob`, a jump of sd `jump_sd`, both multiplied by
-`regime_high_mult` while a volatile regime is on; the regime flips with probability `regime_switch_prob` a step
-(0, the default, keeps it calm). Signals (7b) add `signal_p_none`, `signal_p_high`, `signal_sd_low` and
-`signal_sd_high`: each agent's signal quality for the episode is none (probability `signal_p_none`), high
-(`signal_p_high`) or low (the rest), and it sees the hidden value plus normal noise of sd `signal_sd_high` or
-`signal_sd_low` (nothing, for none); `signal_sd_low` also scales the signal in the observation. The defaults are those
-of `cda_selfplay`'s `core_market.json`. Need traits (7c) add `risk_max`, `target_prob`, `target_max`, `target_penalty`, `deadline_min_frac`, `position_cap` and
-`target_bins`: each agent draws a risk aversion uniform in `[0, risk_max]` (its reward loses `risk x position^2` a step) and, with
-probability `target_prob`, a target position (a nonzero one of `target_bins` positions evenly spaced over
-`[-position_cap, position_cap]`, within `target_max`) and a deadline step (uniform from `deadline_min_frac` of the episode on) at which
-its reward loses `target_penalty x |target - position|`. Random seats (7f-iii) add `random_seats`, `random_seats_min`, `random_order_prob_max`, `random_max_size` and `random_max_offset`, read through the env config's `research.seats`
-(which also takes `learning_min`, the fewest agents that take part; none, the default, means all): `random_seats` scripted accounts sit after the agents; each episode between
-`random_seats_min` and `random_seats` of them take part, and between `learning_min` and all of the agents, and a seat that sits out sends no orders and gets no reward. A random
-seat acts on a step with a probability drawn per episode in `[0, random_order_prob_max]`: it cancels its resting orders and sends one random limit or market order, 1 to `random_max_offset`
-ticks from the reference price and 1 to `random_max_size` contracts, within its position cap. The last three can have per-episode ranges. Fee rates and matching (7f-ii) add `fee_tier_spread` and `pro_rata_prob`: with `research.ranges` on `maker_fee_bps`, `taker_fee_bps`, `fee_tier_spread` or
-`pro_rata_prob`, an episode's maker and taker fee rate (the env config's unless ranged) are drawn afresh and each agent's own rate is that times its tier, a
-multiple drawn in `[1 - fee_tier_spread, 1 + fee_tier_spread]` (spread 0 gives everyone the same fee); an episode matches pro-rata with probability `pro_rata_prob`,
-first-in first-out otherwise. Per-episode ranges (7f-i) add `capital_mult` (an agent's starting capital as a multiple, whose position cap is `round(position_cap x multiple)`, at
-least 1) and the env config's `research.ranges`, a dict of settings drawn afresh each episode, uniformly in `[low, high]`, instead of taking the value in this group.
-The three-head action (7e) adds `quote_offsets`, `quote_size` and `max_market_order` (and shares `position_cap` and
-`target_bins`): each step an agent cancels its quotes, sends a market order toward a target position (at most `max_market_order`
-contracts), then quotes a bid and an ask, each `quote_size` contracts (fewer if the cap would be passed) at the `quote_offsets` entry
-its head names (0 is no quote). Settlement (7d) adds `reward_scale`: with the reward overlay on, a step's profit is `reward_scale` times the
-change in the agent's NAV with its position paid at the hidden value. The overlays are switched on by an env config's `research` key, not by these
-values. See `gym_continuousDoubleAuction_jax/docs/phase7.md`.
+**JAX research layer.** Its group `jax_research` was removed with the layer ([17 §235](17_changelog.md)); `gym_continuousDoubleAuction_jax/docs/phase7.md` records what it held.
 
 ---
 
