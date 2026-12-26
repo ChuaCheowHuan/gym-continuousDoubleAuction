@@ -6578,3 +6578,19 @@ trading, and the observation carried order flow only as per-frame sums.
   - On Huan's PC the untracked `gym_continuousDoubleAuction/` folder (bytecode caches and two notebook autosaves of
     the RLlib implementation) was deleted.
 - **Counts.** 88 repository checks; the JAX suite is 833.
+
+## 240. CI: a shard for the training runs, and JAX's compilation cache kept between runs (2026-12-26)
+
+- **Why.** CI's longest check was the `train` shard, about 30 minutes, then `core`, 19. A timed run of the suite on one
+  CPU (2026-12-26, 34 minutes in all) put 13 minutes in `test_run_driver.py`'s 23 whole training runs, each compiling
+  its own programs, against under a minute for every comparison with the frozen RLlib outputs. Timed twice, the
+  slowest test took 279 s with an empty JAX compilation cache and 115 s with a filled one (14 MB).
+- **What changed.**
+  - `tools/jax_test_shards.py` has a third shard, `runs`, holding `test_run_driver.py` alone (`RUNS`); `train` keeps
+    the rest of the training stack's tests. The `jax-port` matrix is `[core, train, runs]`.
+  - Each `jax-port` job restores JAX's persistent compilation cache (`actions/cache` v6.1.0, pinned by SHA, under
+    `runner.temp`) keyed by the shard and `requirements-lock.txt`, caches every program however quick to compile,
+    and saves the cache under a new key at the end, so the next run of that shard starts from it.
+  - `test_jax_shards.py` checks the three shards and the cache step.
+  - Doc 14's agenda drops experiment tracking: Huan will ask for it with the new research's code.
+- **Counts.** 89 repository checks; the JAX suite is 833.

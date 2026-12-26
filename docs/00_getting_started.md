@@ -44,7 +44,7 @@ Measured on this repository's Windows CPU machine (2026-12-24), JAX on CPU:
 | `CDA_rand.py`, defaults (1,000 steps, 4 random agents, 1 environment) | 10 s, most of it compiling |
 | `CDA_rand.py --agents 4 --steps 200 --envs 64` | 9 s |
 | One training iteration at `--num-envs 16 --max-step 256` (1,024 env steps) | 27 s, most of it compiling |
-| The JAX suite, `pytest gym_continuousDoubleAuction_jax/test` (833 tests) | under an hour (1 h 05 min for 974 tests, before the research layer was removed). CI splits it into two shards, `core` and `train`, of about 15 and 19 minutes |
+| The JAX suite, `pytest gym_continuousDoubleAuction_jax/test` (833 tests) | under an hour (1 h 05 min for 974 tests, before the research layer was removed). CI splits it into three shards, `core`, `train` and `runs`, that run at the same time and keep JAX's compiled programs between runs |
 
 On an RTX 4060 (8 GB) the environment alone reaches about 135,000 steps per second at 4,096 environments, against
 1,815 for the deprecated RLlib implementation ([phase4](../gym_continuousDoubleAuction_jax/docs/phase4.md)).

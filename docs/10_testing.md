@@ -17,7 +17,7 @@ Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_ma
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
 | gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 833 | under an hour (1 h 05 min measured for 974 tests during the deprecation) |
-| The repository checks | `python -m pytest tests -q` | 88 | under a minute |
+| The repository checks | `python -m pytest tests -q` | 89 | under a minute |
 
 ```bash
 # one JAX file, or one CI shard of the JAX suite
@@ -124,7 +124,7 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 | `test/test_probe.py` | 8 | the probe against gym-CDA's, on a stored corpus of gym-CDA observations (`golden/probe_cases.json`) |
 
 
-## 3. The repository checks (88 tests)
+## 3. The repository checks (89 tests)
 
 The files in `tests/` check the repository rather than gym-CDA's behaviour: the CI configuration,
 the documents and links, lint and formatting, the pins, the skills and the local CI.
@@ -136,7 +136,7 @@ the documents and links, lint and formatting, the pins, the skills and the local
 | `test_doc_sync_claims.py` | 16 | `cda-doc-sync`'s `claims.py` checking the inventory table, the code size and that every config key and CLI flag is mentioned in some doc, each in both directions (#264); the reference package's rows in `deprecated/docs/10_testing.md` (tag `rllib-final`) and keys documented only in `deprecated/docs/` (tag `rllib-final`) count |
 | `test_docs_coverage.py` | 3 | Every config key and CLI flag is mentioned in some document (#249, #250) |
 | `test_docs_pointers.py` | 4 | The layout-version pointer and doc 27's built skills (#273, #267) |
-| `test_jax_shards.py` | 3 | The `jax-port` CI job runs the JAX suite in shards (`tools/jax_test_shards.py`): every test file is in exactly one shard, and the workflow's matrix is the shards; two shards, `core` and `train`, balanced by measured time (#526), and no research test file left |
+| `test_jax_shards.py` | 4 | The `jax-port` CI job runs the JAX suite in shards (`tools/jax_test_shards.py`): every test file is in exactly one shard, and the workflow's matrix is the shards; three shards, `core`, `train` and `runs` (`test_run_driver.py` alone), balanced by measured time (#526), and every shard keeps the JAX compilation cache |
 | `test_links.py` | 13 | `tools/check_links.py` reports no broken link in the docs, `AGENTS.md`, `CLAUDE.md`, the skills and the repo files they name (#250); from a history file, a link into the deleted `deprecated/` or an anchor into a document rewritten for JAX is accepted, and from anywhere else it is not (#553) |
 | `test_tools_without_reference.py` | 3 | No skill script (in `.agents/skills/` or its `.claude/skills/` copy) and nothing in `gym_continuousDoubleAuction_jax/bench/` imports the deprecated RLlib package, by an import or by code in a string; a path naming its folder does not count (#552) |
 | `test_lint.py` | 4 | The package, `tools/` and the skill scripts are ruff-clean under the `pyproject.toml` rule set (`F`, `E9`, `B`, `PLE`, `SIM115`, `RUF012`, `RUF013`), and the lint reaches the directories it claims to; any message fails the suite (S4-6, #249, #360); no test puts a working-directory-relative path on `sys.path` (#341) |
@@ -144,7 +144,7 @@ the documents and links, lint and formatting, the pins, the skills and the local
 | `test_pins.py` | 9 | Each pin has one value (CONTRIBUTING §3): no requirements file, setup extra, workflow or tool installs Ray, torch or gymnasium and no workflow uses the PyTorch index (#553), the GPU image reads its jax version from the lock and pins its base by digest, ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
 | `test_sync_skills.py` | 6 | `CLAUDE.md` only imports `AGENTS.md`; `.claude/skills` is in step with `.agents/skills` (`tools/sync_skills.py --check`); an edited skill is reported, then copied; a skill, a file or a newer edit only in `.claude/skills` stops the sync before anything is copied |
 | `test_types.py` | 5 | `mypy` finds nothing in the files `[tool.mypy]` lists (gym-CDA's whole `envs/` and `train/`), and they stay all of both; `ruff format --check` finds nothing to change, and the coverage floor stays configured (#148) |
-| **repository checks total** | **88** | |
+| **repository checks total** | **89** | |
 
 ## 4. The reference package's suite
 
@@ -158,7 +158,7 @@ The RLlib implementation's own suite (2,152 tests in its unit half and 140 in `i
 
 | Job | What it runs |
 | --- | --- |
-| `jax-port` | the JAX suite with `JAX_PLATFORMS=cpu`, in two shards of at most 60 minutes each, split by measured time (issue #526): `core` (every file not in `TRAIN`, so a new file cannot be left out) and `train` (`TRAIN` in `tools/jax_test_shards.py`). Two more shards held the research layer's tests until it was removed ([17 §235](17_changelog.md)). `test_jax_shards.py` checks that the shards partition the files and that the matrix is the shards |
+| `jax-port` | the JAX suite with `JAX_PLATFORMS=cpu`, in three shards of at most 60 minutes each, split by measured time (issue #526): `core` (every file not in `TRAIN` or `RUNS`, so a new file cannot be left out), `train` (`TRAIN` in `tools/jax_test_shards.py`) and `runs` (`RUNS`: `test_run_driver.py`'s whole training runs, 13 of the suite's 34 minutes on one CPU). Each shard restores JAX's persistent compilation cache (`actions/cache`, keyed by the shard and the lock file) and saves it again, since most of a test's time is compiling ([17 §240](17_changelog.md)). Two more shards held the research layer's tests until it was removed ([17 §235](17_changelog.md)). `test_jax_shards.py` checks that the shards partition the files and that the matrix is the shards |
 | `test` | after a lockfile audit (`pip-audit` on `requirements-lock.txt`), the repository checks and the random-agent smoke run (`python gym_continuousDoubleAuction_jax/CDA_rand.py`) |
 | `lint` | `ruff format --check .` and the two `ruff check` commands, in under a minute |
 | `packaging` | builds the wheel, checks that it carries `config/*.json`, installs it into a clean venv with no extras and, from a directory with no checkout, checks that Ray, torch and gymnasium are absent, runs `CDA_rand` and imports the trainer |
