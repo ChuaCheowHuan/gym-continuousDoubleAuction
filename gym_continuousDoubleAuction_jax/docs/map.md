@@ -1,7 +1,7 @@
 # JAX port documentation map
 
 > This package is gym-CDA now. The repository's [documentation map](../../docs/map.md) is the index, and its numbered documents
-> describe this package (the deprecation's step 3, [MOVED.md](../../docs/history/rllib/MOVED.md)). This page is the port's record: where each
+> describe this package (the deprecation's step 3, [MOVED.md](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/c12f7a0df6e09b19ff9fd0f2f069b1512174b3cb/docs/history/rllib/MOVED.md)). This page is the port's record: where each
 > document's behavior was ported, and by which phase.
 
 The numbered documents of [gym-CDA's `docs/`](../../docs/map.md) describe behavior, and the JAX package has the same behavior, so

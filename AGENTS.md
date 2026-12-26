@@ -4,7 +4,7 @@ Multi-agent continuous double auction with league self-play PPO, written in JAX
 (`gym_continuousDoubleAuction_jax/`: pure functions over array state, `jit` and `vmap`). The RLlib
 implementation it replaced (Gymnasium / RLlib `MultiAgentEnv`, Ray 2.57) was deprecated and then
 deleted (issue #553); it is in git history at the tag `rllib-final`, and the JAX tests compare against
-its outputs, frozen as fixtures (`docs/history/rllib/MOVED.md`). Documentation is in `docs/` (start at `docs/map.md`); the findings
+its outputs, frozen as fixtures ([MOVED.md](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/c12f7a0df6e09b19ff9fd0f2f069b1512174b3cb/docs/history/rllib/MOVED.md), at the last commit that had it). Documentation is in `docs/` (start at `docs/map.md`); the findings
 register is `docs/15_findings_and_recommendations.md` (open items only); every fixed problem is in
 `docs/29_fixed_issues.md`, under its original ID. A fix moves its finding from 15 to 29; the other
 docs describe the current code and link to 29 for a defect's history.
@@ -65,7 +65,7 @@ whichever app you are.
 3. **Run `pytest`, never `python test_x.py`.** `python -m pytest tests -q` runs the repository checks;
    `python -m pytest gym_continuousDoubleAuction_jax/test -q` runs gym-CDA's own (about an hour). CI's
    smoke run is `python gym_continuousDoubleAuction_jax/CDA_rand.py` (no arguments);
-   `CDA_rand.py --steps 200 --agents 4 --envs 64` is the manual runbook check. `test_lint` runs pyflakes over the package, `tools/` and the skill scripts, so unused imports fail the suite; `test_types` runs `mypy` over the files `[tool.mypy]` lists (zero errors) and `ruff format --check .`, so run `ruff format .` before committing (dev extra: `pip install -e '.[dev]'`). `python -m pytest gym_continuousDoubleAuction_jax/test --cov` fails below the floor in `pyproject.toml` (92%; measured 94.7%).
+   `CDA_rand.py --steps 200 --agents 4 --envs 64` is the manual runbook check. `test_lint` runs pyflakes over the package, `tools/` and the skill scripts, so unused imports fail the suite; `test_types` runs `mypy` over the files `[tool.mypy]` lists (zero errors) and `ruff format --check .`, so run `ruff format .` before committing (dev extra: `pip install -e '.[dev]'`). `python -m pytest gym_continuousDoubleAuction_jax/test --cov` fails below the floor in `pyproject.toml` (92%).
 4. **Test first, and show it failing.** A fix lands with a regression test that fails on the previous
    source (`git stash push -m <tag> -- gym_continuousDoubleAuction_jax/envs`, run, then `git stash
    apply` that entry and drop it: the stash stack is shared between worktrees).
@@ -130,10 +130,10 @@ On Huan's PC the primary checkout is `C:\Users\User\Documents\Code\GitHub\gym_CD
   `~/venvs/gymcda`.
 
 Removed, and in the git history: the RLlib implementation, its documents and its Docker image (`deprecated/`,
-issue #553, at the tag `rllib-final`; `docs/history/rllib/MOVED.md` records every move); the RLlib extension
-packages and the RSI judge and runner (2026-12-21); and the self-play research (2026-12-26: the research layer,
+issue #553, at the tag `rllib-final`; [MOVED.md](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/c12f7a0df6e09b19ff9fd0f2f069b1512174b3cb/docs/history/rllib/MOVED.md) records every move); the RLlib extension
+packages and the RSI judge and runner (2026-12-21); the self-play research (2026-12-26: the research layer,
 `docs/research/`, `packages/cda_selfplay`, `runs/archive/` and the Stage 1c and Stage 2 worktree, changelog §234
-to §237; the last Stage 2 branch is at the tag `stage2-option-h-final`). Research starts again from scratch on the
+to §237; the last Stage 2 branch is at the tag `stage2-option-h-final`); and `docs/history/` (2026-12-26, changelog §242). Research starts again from scratch on the
 JAX version. Never delete, move or overwrite run outputs without Huan's authorization.
 
 ## Code review rules

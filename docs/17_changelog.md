@@ -6606,3 +6606,21 @@ trading, and the observation carried order flow only as per-frame sums.
   - `requirements-lock.txt`'s header says to regenerate it from `pip install ".[plot]"`.
   - `test_pins.py` checks that the file is gone and that no install names it; its RLlib-stack check reads the lock.
 - **Counts.** 89 repository checks; the JAX suite is 833.
+
+## 242. `docs/history/` removed, and the coverage figure dropped from the docs (2026-12-26)
+
+- **Why.** Huan deleted `docs/history/` from the main checkout and asked for it to go. What was left there after
+  §239 was `MOVED.md` (where every file of the RLlib implementation went) and the 2026-12-17 chart snapshots of
+  the RLlib runs. Huan also asked for the coverage figure to be dropped for now: 94.7% was measured on 2026-12-25
+  over a suite of 950 tests, before §238 and the research removal brought it to 833.
+- **What changed.**
+  - `docs/history/` is deleted (11 files). The current documents' links to `MOVED.md` (README, AGENTS.md, docs 01,
+    10, 14 and 28, `map.md`, and four of the JAX package's docs) point at it on GitHub at `c12f7a0`, the last
+    commit that has it. The changelog's own links into the folder stay as written.
+  - `tools/check_links.py` lets a history file link into `docs/history/`, as it already did for `packages/` and
+    `deprecated/`; `test_links.py` checks that, and that a current document's link there is still reported.
+  - `pyproject.toml` no longer excludes `docs/history` from ruff. The `cda-issue-triage` skill searches
+    `docs/29` and says the old trackers are at the tag `rllib-final`.
+  - The coverage figure is gone from AGENTS.md rule 3, doc 10 §7, doc 14 and `pyproject.toml`; the 92% floor stays.
+    Doc 14 §5.8 no longer says the RLlib stack and the fixture generators are left.
+- **Counts.** 91 repository checks; the JAX suite is 833.

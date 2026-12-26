@@ -19,11 +19,11 @@ implementation; that version, with the mixin and Ray analysis, is
 | Signal | Measurement |
 |---|---|
 | Python code | 23,772 lines across 132 Python files, the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 107 files and 20,495 lines, 7,702 of them tests |
-| Tests | 833 in the JAX suite and 89 repository checks; the inventories are in [10](10_testing.md) |
+| Tests | 833 in the JAX suite and 91 repository checks; the inventories are in [10](10_testing.md) |
 | CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in three shards (`core`, `train`, `runs`) with a JAX compilation cache, `test` (repository checks, the smoke run), `lint`, `packaging` ([10](10_testing.md) §5) |
 | Equality with the reference | differential tests and frozen reference outputs (golden fixtures, [10](10_testing.md) §1); every intended difference is an entry in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
 | Lint, format, types | pyflakes (`test_lint.py`), `ruff format --check` (`test_types.py`); `mypy` over gym-CDA's whole `envs/` and `train/` ([17 §232, §233](17_changelog.md)) |
-| Coverage | 94.7% line-and-branch over the JAX suite (2026-12-25), floor 92% in `pyproject.toml`; each port phase also ran mutation checks ([10](10_testing.md) §1, §5) |
+| Coverage | Line-and-branch over the JAX suite, floor 92% in `pyproject.toml`; each port phase also ran mutation checks ([10](10_testing.md) §1, §5) |
 | Pre-commit hooks | none; `tools/local_ci.py` runs on `git push` |
 
 The snapshot this section first recorded for the RLlib code (7,478 lines, 90 tests in the unit
@@ -160,9 +160,9 @@ tested, and nothing yet shows that a policy learns ([10](10_testing.md) §6).
 ## 5.8 Dead and vestigial code
 
 The RLlib implementation was the largest vestige; it was deleted with issue #553, once the JAX tests
-compared against its frozen outputs instead of the package ([MOVED.md](history/rllib/MOVED.md)).
-What is left of it is the RLlib stack in `requirements*.txt` (§5.3). The fixture generators under
-`test/golden/` that ran it are kept, as the record of how each fixture was made.
+compared against its frozen outputs instead of the package ([MOVED.md](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/c12f7a0df6e09b19ff9fd0f2f069b1512174b3cb/docs/history/rllib/MOVED.md)).
+Nothing of it is left: the RLlib stack left the requirements in [17 §231](17_changelog.md), and the
+fixture generators under `test/golden/` that ran it went in [17 §238](17_changelog.md).
 
 ---
 
