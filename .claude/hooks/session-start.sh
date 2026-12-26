@@ -2,8 +2,8 @@
 # Prepare a Claude Code on the web session to actually run this project.
 #
 # A bare container cannot run the test suite: the default python3 in the image
-# is 3.11, and requirements.txt pins scipy>=1.18, which ships no 3.11 wheels, so
-# `pip install -r requirements.txt` fails outright. setup.py already declares
+# is 3.11, and the `plot` extra pins scipy>=1.18, which ships no 3.11 wheels, so
+# `pip install -e ".[dev,plot]"` fails outright. setup.py already declares
 # python_requires=">=3.12"; this builds the venv with 3.12 to match it and CI.
 # (A second reason, torch's wheel index being unreachable, went with torch, #553.)
 #
@@ -52,8 +52,7 @@ echo "session-start: installing dependencies"
 # /usr/lib/python3/dist-packages/distutils-precedence.pth while it builds the
 # venv - not from the venv, which runs clean. It is harmless and first-run only.
 "$VENV/bin/python" -m pip install --quiet --upgrade pip setuptools wheel
-"$VENV/bin/python" -m pip install --quiet -r requirements.txt
-"$VENV/bin/python" -m pip install --quiet -e ".[dev]"
+"$VENV/bin/python" -m pip install --quiet -e ".[dev,plot]"
 
 # Put the venv ahead of the system interpreter for the rest of the session, so
 # `python`, `pip` and `pytest` are the project's without needing the full path.

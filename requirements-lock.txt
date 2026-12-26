@@ -1,4 +1,4 @@
-# Fully-resolved dependency set: gym-CDA's direct requirements (requirements.txt) and every
+# Fully-resolved dependency set: gym-CDA's direct requirements (setup.py, with the `plot` extra) and every
 # package they pull in, at exact versions, on Python 3.12 on Linux.
 #
 # Ray, torch, gymnasium and everything only they pulled in were removed on 2026-12-25, with
@@ -7,7 +7,7 @@
 # previous lock pinned, so the `pip-audit` step in CI audits exactly what gym-CDA installs.
 #
 # Regenerate in a clean Python 3.12 venv on Linux:
-#     pip install -r requirements.txt && pip freeze > requirements-lock.txt
+#     pip install ".[plot]" && pip freeze --exclude gym-continuousDoubleAuction > requirements-lock.txt
 # then put this header back.
 
 absl-py==2.5.0

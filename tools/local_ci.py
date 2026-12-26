@@ -138,8 +138,7 @@ AREAS: dict[str, Area] = {
             always=True,
             install=[
                 PIP + ["--upgrade", "pip"],
-                PIP + ["-r", "requirements.txt"],
-                PIP + ["-e", ".[dev]"],
+                PIP + ["-e", ".[dev,plot]"],
                 PIP + ["pip-audit", "build"],
             ],
             steps=[
@@ -165,7 +164,7 @@ AREAS: dict[str, Area] = {
                 ),
                 ("Packaging: the wheel installs into a clean env", packaging),
             ],
-            stamp_files=("setup.py", "pyproject.toml", "requirements.txt"),
+            stamp_files=("setup.py", "pyproject.toml"),
         ),
     ]
 }
