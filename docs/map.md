@@ -58,12 +58,6 @@ mindmap
     JAX package
       Divergence register
       Build log, phases 0 to 7
-    Retired with RLlib, at the tag
-      09 Distributed training
-      19 Docker
-      20 Colab
-      30 Extensions
-      32 Algorithms
 ```
 
 ### Start here
@@ -73,7 +67,7 @@ mindmap
 | 0 | [00_getting_started.md](00_getting_started.md) | Minimum and recommended hardware with measured run times, then a clone to a first trained policy in four steps |
 | 1 | [01_overview.md](01_overview.md) | What this project is, the market it models, the research question, what an episode looks like |
 | 26 | [26_runbook.md](26_runbook.md) | Install, check, train, resume, inspect, probe and measure, step by step, with what to watch and a troubleshooting table |
-| 2 | [02_architecture.md](02_architecture.md) | The system at a glance, layer map, package tree, the mixin/MRO chain, the step lifecycle, config keys, data flow, tech stack |
+| 2 | [02_architecture.md](02_architecture.md) | The system at a glance, layer map, package tree, the state of one market, one step, batching, a training iteration, where values come from |
 | 28 | [28_glossary.md](28_glossary.md) | The market, account, learning and project terms the documents use, each linked to the document that owns it |
 
 ### Core mechanisms (reference)
@@ -90,7 +84,7 @@ mindmap
 
 | # | Document | What it answers |
 |---|---|---|
-| 8 | [08_self_play_league.md](08_self_play_league.md) | League play: champion snapshotting and its four load-bearing ordering constraints, weighted matchmaking, configuration, monitoring, troubleshooting |
+| 8 | [08_self_play_league.md](08_self_play_league.md) | League play: seats and modules, champion snapshots, the head-to-head gate and Elo, matchmaking, configuration, how to read a run |
 | 10 | [10_testing.md](10_testing.md) | The three suites, how the JAX code is checked against the reference, every JAX test file and repository check, CI, and the gaps |
 | 11 | [11_logging_and_observability.md](11_logging_and_observability.md) | What a run records (the `Info`, `progress.jsonl`, the console, the NAV audit, the capacity guard, checkpoints, the episode record) and what the reference package reduced that a JAX run does not |
 
@@ -101,13 +95,13 @@ mindmap
 | 12 | [12_perspective_rl_researcher.md](12_perspective_rl_researcher.md) | Algorithm, reward design, exploration, sample efficiency, training stability |
 | 13 | [13_perspective_financial_trader.md](13_perspective_financial_trader.md) | Microstructure realism, risk, execution, P&L, desk metrics |
 | 14 | [14_perspective_ai_engineer.md](14_perspective_ai_engineer.md) | Code quality, packaging, scalability, observability, production readiness |
-| 15 | [15_findings_and_recommendations.md](15_findings_and_recommendations.md) | Where the project stands, and what is still open: review decisions and the remainders of fixed findings |
+| 15 | [15_findings_and_recommendations.md](15_findings_and_recommendations.md) | Where the project stands, and what is still open, as GitHub issues |
 | 29 | [29_fixed_issues.md](29_fixed_issues.md) | Every problem found and fixed, under its original ID: what was wrong, how it was found, what fixed it |
 | 16 | [16_verification_log.md](16_verification_log.md) | Every executed probe and its raw output |
 | 17 | [17_changelog.md](17_changelog.md) | What changed since `original_v1` (2020) and why |
 | 23 | [23_probe_harness.md](23_probe_harness.md) | Scoring the `mlp` encoder, untrained or from a checkpoint, on microstructure targets without the reward, how to read it, why the probe is linear, and the effective rank of a network on a fixed corpus |
 | 31 | [31_exogenous_market.md](31_exogenous_market.md) | The `exogenous` key: a hidden fundamental the position settles at, noise and informed traders, inventory-skewed market makers and a replayed order book, all accounts on the ledger |
-| 27 | [27_agent_skills.md](27_agent_skills.md) | Which agent skills this repository would pay for, from the work that was done by hand in the review passes: what each does, its evidence, the scripts it needs, the mistakes it must not repeat, and the order to build them in |
+| 27 | [27_agent_skills.md](27_agent_skills.md) | The repository's agent skills, where they live, and the ones proposed and not built |
 
 ### Configuration and deployment
 
@@ -121,19 +115,6 @@ mindmap
 | Document | What it answers |
 |---|---|
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to set up for development, the rules every change follows, the checks to run before pushing, how reviews file issues |
-
-### Retired: the RLlib implementation only
-
-These described parts of the RLlib implementation that the JAX implementation does not have. They
-were deleted with it, and are at the tag `rllib-final` (index: `deprecated/docs/README.md`).
-
-| # | Document | What it answered |
-|---|---|---|
-| 19 | `deprecated/docs/19_docker.md` (tag `rllib-final`) | The RLlib implementation's GPU training image. The JAX package's image is `docker/gpu/Dockerfile`, in [26](26_runbook.md) §26.1.1 |
-| 20 | `deprecated/docs/20_colab.md` (tag `rllib-final`) | Running the notebook on a free Colab VM: setup, the forced restart, what the free tier gives you, where output goes, resuming after a disconnect |
-| 30 | `deprecated/docs/30_extensions.md` (tag `rllib-final`) | The three extension packages (Continual Backprop, DiscoRL, JEPA) and the forks they build on, and the extensions cda_rsi's research loops and training arms enable; what a package declares, how a run enables it, where its pieces are composed, how resumes are guarded, and what stayed here when CBP and JEPA moved out |
-| 32 | `deprecated/docs/32_algorithms.md` (tag `rllib-final`) | The `algorithm` key: PPO (default), APPO with its replay buffer, IMPALA and hybrid-action SAC, what each keeps of gym-CDA's mask, MoE term and extension seam, what is refused, and mixing algorithms in one market |
-| 9 | `deprecated/docs/09_distributed_training.md` (tag `rllib-final`) | `num_env_runners` and `num_learners`: what each distributes, worked examples, and what goes stale across a process boundary with the guard and test for each |
 
 ### Version 1
 
@@ -182,11 +163,8 @@ the phase page that built the piece → [10](10_testing.md)
 **Trading / microstructure review**
 [13](13_perspective_financial_trader.md) → [03](03_matching_engine.md) → [04](04_accounting.md)
 
-## Retired and moved numbers
+## Retired numbers
 
-21 (the logging review) became the RLlib version of 11, §5 (`deprecated/docs/11_logging_and_observability.md` at the tag `rllib-final`). 22 (JEPA), 24 (offline
-pretraining) and 25 (Continual Backprop) went with their packages (cda-jepa and cda-cbp), which
-were removed from this repository on 2026-12-21, and their pages here are deleted. 09, 19, 20, 30
-and 32 describe only the RLlib implementation; they moved to `deprecated/docs/` with it and were
-deleted with it (tag `rllib-final`). The history files still cite them. The numbers are not
-reused.
+The gaps in the numbering are documents that described the RLlib implementation or a removed
+package: 09, 19 to 22, 24, 25, 30 and 32. Those that were kept until the end are in git history at
+the tag `rllib-final`. The numbers are not reused.

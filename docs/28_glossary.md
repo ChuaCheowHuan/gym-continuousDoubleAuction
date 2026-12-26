@@ -79,13 +79,9 @@ at the tag `rllib-final`.
 | **Payoff matrix, Elo** | Every `payoff_every` iterations, each champion's mean NAV change against each other one, and a rating per champion from it | [08](08_self_play_league.md), [11](11_logging_and_observability.md) §1.2 |
 | **Matchmaking** | The mapping function that assigns each non-trainable agent a module from the pool, weighted by `champion_weight` and `original_opponent_weight` | [08](08_self_play_league.md) |
 | **Idle module** | A module drawn into no episode this iteration. It is left out of the league statistics | [08](08_self_play_league.md) |
-| **Env runner, learner** | Reference package only: RLlib's sampling processes (`num_env_runners`) and update processes (`num_learners`). A gym-CDA run is one process | 09 (`deprecated/docs/09_distributed_training.md` (tag `rllib-final`)) |
 | **Iteration** | Collect `train_batch_size` steps from the batch of markets, run PPO's update epochs, check the league (the reference package: one `algo.train()` call) | [02](02_architecture.md), [26](26_runbook.md) |
-| **Encoder** | The network that turns the observation into features for the policy and value heads. gym-CDA has one, `mlp`, shaped by `fcnet_hiddens`. The reference package has four (`mlp`, `transformer`, `lstm`, `moe_transformer`), selected by `encoder_type`, and an extension could add more (`jepa`) | [18](18_configuration.md) §5.4 |
-| **JEPA** (reference package) | Joint-embedding predictive architecture: a self-supervised objective that predicts masked observation latents from visible ones | 30 (`deprecated/docs/30_extensions.md` (tag `rllib-final`)) §9; the encoder is the cda-jepa package |
+| **Encoder** | The network that turns the observation into features for the policy and value heads. gym-CDA has one, `mlp`, shaped by `fcnet_hiddens` | [18](18_configuration.md) §5.4 |
 | **Probe** | A linear model scoring an encoder's features on future market quantities, with no reward involved | [23](23_probe_harness.md) |
-| **CBP (Continual Backprop)** (reference package) | Re-initialising low-utility hidden units during training to keep the network plastic. The `cbp` extension in the cda-cbp package | 30 (`deprecated/docs/30_extensions.md` (tag `rllib-final`)) §8 |
-| **Extension** (reference package) | A separately installed package that adds to the learning stack (a Learner or module mixin, an env wrapper, an encoder), found through an entry point and used only by a run that lists it in `extensions_enabled`: `cbp`, `discorl`, `jepa` | 30 (`deprecated/docs/30_extensions.md` (tag `rllib-final`)) |
 | **Episode record** | The Parquet file with one row per (episode, step, agent), in one schema for both implementations. gym-CDA writes it from evaluation episodes | [11](11_logging_and_observability.md) §1.7 |
 | **`progress.jsonl`** | One JSON line per training iteration | [11](11_logging_and_observability.md) §1.2 |
 

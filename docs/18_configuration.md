@@ -426,42 +426,28 @@ naming contract, and the plot and path defaults.
 | `extra_dim` | 6 | Market-level scalars appended: log_mid, log1p_spread_ticks, mid_return, signed_volume, log1p_trade_count, trade_direction |
 | `private_dim` | 41 | The per-agent block: 9 base fields + 2 × k_rows own-book sizes + 2 counts + 1 flag + 9 action-mask entries ([05](05_observation_space.md) §1, [06](06_action_space.md) §7) |
 
-`k_rows` is **one** definition with four consumers: the observation space, the action space's
-`price` component, the reshape in `_set_price`, and the reshape in `print_table`. These were once
-four independent literals that all happened to be 10, so changing depth raised `ValueError` or
-silently made high levels unreachable.
-
-Depth is now genuinely changeable: `State_Helper.__init__` reads the layout onto the instance as
-`k_rows` / `book_rows` / `extra_dim` / `book_dim` / `snapshot_dim`, and the observation space is
-built from `self.snapshot_dim`. Set `k_rows` to 6 and the observation, the action space and the
-price logic all follow.
-
-`book_rows` is checked against `BOOK_ROW_ORDER`, the tuple naming what `set_agg_LOB` actually
-concatenates. A value the code cannot honour raises at env construction rather than being ignored.
-
-The module-level `K_ROWS` / `BOOK_DIM` / `SNAPSHOT_DIM` names still exist in `state_helper`, read
-from the same config at import. They are for consumers with no env instance to ask — the
-visualizers, which read a pickled observation, and the tests. `BOOK_DIM` is the raw six-row frame
-in either mode; `SNAPSHOT_DIM` is the emitted width at the process default `book_mode` (§3.0):
-2 × (2 × k_rows + 1) + extra_dim = 48 in `grid`, book_rows × k_rows + extra_dim = 66 in `levels`.
+`state_helper.from_config` reads the layout into a `StateConfig`, and the observation's width, the
+action space's `price` choices and the policy's view of the observation
+([`train/model/obs_layout.py`](../gym_continuousDoubleAuction_jax/train/model/obs_layout.py)) all
+follow it: set `k_rows` to 6 and all three change together. An emitted snapshot is
+2 × (2 × k_rows + 1) + extra_dim = 48 wide in `grid` mode and book_rows × k_rows + extra_dim = 66
+in `levels` (§3.0). A new shape compiles the step again and does not fit an older checkpoint.
 
 #### 4.1.1 Observation bounds
 
-`observation_bounds` is the finite `[low, high]` of every observation feature, in three
-sub-groups keyed by the field names the layout uses — `book` (`BOOK_ROW_ORDER`, the two occupancy
-rows on `[0, 1]`), `extra`
-(`EXTRA_FIELDS`) and `private` (`BASE_PRIVATE_FIELDS`, plus `own_size` for the 2 × k_rows own-book
-sizes, `own_count` for the two counts, and `unmatched_last_step`). `State_Helper.observation_bounds`
-tiles them into the `low` / `high` arrays of the whole `n_hist * snapshot_dim + private_dim`
-vector, the env declares its `Box` with those, and `set_next_state` clips to them and counts what
-it clipped ([05](05_observation_space.md) §1.2). A field with no entry fails env construction by
-name; a pair with `low >= high` fails too.
+`observation_bounds` is the finite `[low, high]` of every observation feature, in four sub-groups
+keyed by the field names the layout uses: `book` (`BOOK_ROW_ORDER`, the two occupancy rows on
+`[0, 1]`), `extra` (`EXTRA_FIELDS`), `trade_history` and `private` (the base fields, plus `own_size`
+for the 2 × k_rows own-book sizes, `own_count` for the two counts, `unmatched_last_step` and
+`action_mask`). `state_helper.bounds` tiles them over the whole vector, and
+`state_helper.observation` clips to them and counts what it clipped
+([05](05_observation_space.md) §1.2). A field with no entry, or a pair with `low >= high`, fails.
 
 The values are the identity where the range is one and measured with 4× headroom where it is not;
 the `_note_derivation` key in the file carries the numbers, and [16](16_verification_log.md) §16.22
 the measurement. Tightening a bound is a representation decision — it is a `tanh`-friendly clip
-that also throws information away — and the `obs_clip_fraction` metric is how to see what a
-tighter bound costs before believing a result trained under it.
+that also throws information away — and `num_obs_clipped_step` in the `Info` and the episode
+record is how to see what a tighter bound costs before believing a result trained under it.
 
 ### 4.2 Action space
 
