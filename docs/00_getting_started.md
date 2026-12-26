@@ -57,13 +57,12 @@ cd gym-continuousDoubleAuction
 python3.12 -m venv .venv && source .venv/bin/activate
 python -m pip install --upgrade pip setuptools wheel
 
-pip install -r requirements.txt
 pip install -e ".[dev,plot]"                # jax==0.12.1, optax==0.2.9 (CPU); on a GPU box, the CUDA wheel of the same jax
 ```
 
-That is the development install, with everything the tests need. `requirements.txt` still lists the RLlib
-implementation's stack (Ray, torch, gymnasium); nothing in the repository imports it since that implementation was
-deleted ([MOVED.md](history/rllib/MOVED.md)), and removing it is a separate change.
+That is the development install, with everything the tests need. `setup.py` is the one list of direct
+requirements, and `requirements-lock.txt` is the resolved set that CI audits; there is no `requirements.txt`
+([17 §241](17_changelog.md)).
 
 To use gym-CDA alone, install the package with no extras. Its requirements are numpy, `jax==0.12.1` and
 `optax==0.2.9`, with no Ray, torch or gymnasium, and no torch wheel to pick first:

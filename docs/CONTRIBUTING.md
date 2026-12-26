@@ -28,7 +28,6 @@ For gym-CDA alone:
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
 pip install -e ".[dev,plot]"               # pytest, pyflakes, hypothesis, pytest-cov, mypy, ruff
 pip install "jax==0.12.1" "optax==0.2.9"   # CPU JAX
 ```

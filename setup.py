@@ -2,8 +2,10 @@
 Packaging for gym-continuousDoubleAuction: gym-CDA, the JAX package `gym_continuousDoubleAuction_jax`.
 
 Install (editable, for development):
-    pip install -r requirements.txt
-    pip install -e ".[plot,dev]"
+    pip install -e ".[dev,plot]"
+
+setup.py is the one list of direct requirements; requirements-lock.txt is the resolved set
+that CI audits.
 
 gym-CDA alone:
     pip install .
@@ -95,8 +97,9 @@ setup(
     # gym-CDA's own requirements: what `gym_continuousDoubleAuction_jax` imports at module level,
     # outside test/, bench/ and visualize/ (#550).
     install_requires=[
-        # See requirements.txt for why the floor is 2.2, not 2.5: numpy has no
-        # 3.10 wheels from 2.3.0 onward, and no 3.11 wheels from 2.5.0 onward.
+        # The floor is 2.2, not 2.5: numpy has no 3.10 wheels from 2.3.0 onward and no
+        # 3.11 wheels from 2.5.0 onward, and a floor should not break an install that
+        # skips python_requires (pip install --ignore-requires-python, an older pip).
         "numpy>=2.2,<3",
         # CPU wheels from PyPI; the versions the `jax-port` CI job installs. On a GPU box,
         # install the CUDA wheel of the same jax over them.
