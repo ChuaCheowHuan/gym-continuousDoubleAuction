@@ -266,6 +266,7 @@ def effective(cfg: ResearchConfig, drawn) -> ResearchConfig:
 def seat_settings(cfg: ResearchConfig, drawn):
     """The random seats' settings this episode as `(order_prob_max, max_size, max_offset)`: drawn if ranged, else configured."""
     s = cfg.seats
+    assert s is not None, "seat_settings needs research.seats"
     v = {} if drawn is None else drawn.values
     return (
         v.get("random_order_prob_max", s.random_order_prob_max),
@@ -289,6 +290,7 @@ def reset(
     state = rv.reset(start_price)
     traits = None
     if cfg.need is not None:
+        assert eff.need is not None  # `effective` keeps each sub-config's None
         traits = nd.draw_traits(
             eff.need, key, n_agents, horizon, None if drawn is None else drawn.cap
         )
@@ -297,6 +299,7 @@ def reset(
     quality = jnp.zeros(n_agents, jnp.int32)
     signal = jnp.zeros(n_agents, jnp.float32)
     if cfg.signals is not None:
+        assert eff.signals is not None
         quality = sg.draw_quality(eff.signals, k[0], n_agents)
         signal = sg.signal(eff.signals, k[6], state.value, quality)
     active = rate = None
@@ -310,9 +313,11 @@ def reset(
 def advance(cfg: ResearchConfig, state: ResState, key) -> ResState:
     """One step: the value moves and the signals refresh from it, both from the step's research key and with the episode's settings."""
     eff = effective(cfg, state.ep)
+    assert eff.value is not None, "an enabled research overlay has a value process"
     value = rv.advance(eff.value, state.value, rv.draw(key))
     if cfg.signals is None:
         return state._replace(value=value)
+    assert eff.signals is not None
     return state._replace(
         value=value, signal=sg.draw_signal(eff.signals, key, value.value, state.quality)
     )
@@ -329,10 +334,12 @@ def observation_block(
     if cfg.signals is not None:
         parts.append(sg.block(cfg.signals, state.signal, state.quality, reference))
     if cfg.need is not None:
+        assert state.traits is not None  # drawn at reset whenever need is on
         parts.append(
             nd.block(cfg.need, state.traits, elapsed, horizon, None if drawn is None else drawn.cap)
         )
     if cfg.ranges:
+        assert drawn is not None  # reset draws the episode's settings whenever ranges are set
         parts.append(episode.block(cfg.base_settings(), drawn, elapsed, horizon, market))
     return jnp.concatenate(parts, axis=1) if parts else None
 
@@ -345,13 +352,15 @@ def matching_rule(cfg: ResearchConfig, state, static_rule):
     return jnp.where(state.ep.pro_rata == 1, 1, 0)  # ob.PRO_RATA, ob.FIFO
 
 
-def reward_terms(cfg: ResearchConfig, state: ResState, position, step):
+def reward_terms(cfg: ResearchConfig, state: Optional[ResState], position, step):
     """The need penalties of the step just taken, `(risk_term, deadline_term)` per agent, or None with need off.
     `position` is each agent's position after the step and `step` the step count after it. The reward loses
     `(x - risk_term) - deadline_term`, in that order (the research market's); the penalty is the episode's."""
     if cfg.need is None:
         return None
+    assert state is not None, "need is on, so the overlay's state is there"
     need = effective(cfg, state.ep).need
+    assert need is not None and state.traits is not None  # need is on, so reset drew the traits
     return nd.risk_term(state.traits, position), nd.deadline_term(
         need, state.traits, position, step
     )

@@ -6427,3 +6427,20 @@ trading, and the observation carried order flow only as per-frame sums.
   - Docs: 00, 10, 14, 26, 27 and CONTRIBUTING no longer describe a torch install.
 - **Not in this change.** The CI workflow edit is Huan's to push (the token has no workflow scope).
 - **Counts.** 86 repository checks; the JAX suite is 974.
+
+## 232. mypy covers all of gym-CDA's `envs/` (2026-12-26)
+
+- **Why.** Only the ledger, traders and book were type-checked; the exchange step, the layout and the research
+  overlays had 55 mypy findings (doc 14 section 5.11). None was a wrong result: they were state typed `object`,
+  one name holding two types, and invariants the config guarantees but the code did not state.
+- **What changed.**
+  - `EnvState.res` is `Optional[ResState]` and `EnvState.market` `Optional[Market]`, in place of `object`; the
+    liquidation result's `book` and `accs` have their types. `step` takes `AnyAction`, gym-CDA's five heads or the
+    research overlay's three, and each branch checks which it has.
+  - Where a config setting guarantees a field (seats on, so the state has who takes part; need on, so reset drew
+    the traits; ranges on, so the episode's settings were drawn), an `assert` says so; `_res` and `_active` in
+    `exchg_helper.py` do it for the overlay's state. The checks are on static structure, so they cost nothing
+    under `jit`.
+  - The step's liquidation result is `closed`, no longer `res`, the research state's name.
+  - `[tool.mypy] files` is `envs/`; `test_types.py` checks it stays so.
+- **Counts.** 87 repository checks; the JAX suite is 974.

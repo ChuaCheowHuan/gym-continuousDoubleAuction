@@ -7,6 +7,8 @@ implementation reads as the other's for the same config. Checking a checkpoint a
 to Phase 5, with the checkpoints.
 """
 
+from typing import Optional
+
 from .. import config_loader
 from .exchg import action_helper as ah
 from .exchg import state_helper as sh
@@ -42,7 +44,7 @@ def private_fields(k_rows: int) -> tuple:
     )
 
 
-def action_head_sizes(cfg: ah.ActionConfig = None) -> dict:
+def action_head_sizes(cfg: Optional[ah.ActionConfig] = None) -> dict:
     """How wide each head of the action is, from the config the space is built from."""
     cfg = ah.from_config() if cfg is None else cfg
     return {

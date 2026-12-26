@@ -538,10 +538,16 @@ def before_actions(
     for j in range(cfg.n_informed):
         me = first_id + cfg.informed_at + j
         v, s, z = informed_order(cfg, state, book, accs, draws, j, me)
-        valid.append(v), trader.append(me), side.append(s), size.append(z)
+        valid.append(v)
+        trader.append(me)
+        side.append(s)
+        size.append(z)
     for j in range(cfg.n_noise):
         v, s, z = noise_order(cfg, draws, j)
-        valid.append(v), trader.append(first_id + cfg.noise_at + j), side.append(s), size.append(z)
+        valid.append(v)
+        trader.append(first_id + cfg.noise_at + j)
+        side.append(s)
+        size.append(z)
     orders = Orders(
         jnp.array(valid, bool).reshape(-1),
         jnp.array(trader, _I).reshape(-1),

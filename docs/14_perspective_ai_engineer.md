@@ -18,11 +18,11 @@ implementation; that version, with the mixin and Ray analysis, is
 
 | Signal | Measurement |
 |---|---|
-| Python code | 39,230 lines across 317 Python files, `packages/cda_selfplay` and the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 147 files and 31,822 lines, 15,881 of them tests |
-| Tests | 974 in the JAX suite and 86 repository checks; the inventories are in [10](10_testing.md) |
+| Python code | 39,289 lines across 317 Python files, `packages/cda_selfplay` and the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 147 files and 31,822 lines, 15,881 of them tests |
+| Tests | 974 in the JAX suite and 87 repository checks; the inventories are in [10](10_testing.md) |
 | CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in four shards, `test` (repository checks, the smoke run), `lint`, `packaging`, `selfplay` ([10](10_testing.md) §5) |
 | Equality with the reference | differential tests and frozen reference outputs (golden fixtures, [10](10_testing.md) §1); every intended difference is an entry in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
-| Lint, format, types | pyflakes (`test_lint.py`), `ruff format --check` (`test_types.py`); `mypy` over gym-CDA's ledger, traders and book (`envs/account`, `envs/agent`, `envs/orderbook`); the rest of `envs/` has 55 findings and is not covered yet |
+| Lint, format, types | pyflakes (`test_lint.py`), `ruff format --check` (`test_types.py`); `mypy` over gym-CDA's whole `envs/` ([17 §232](17_changelog.md)); `train/` is not covered yet |
 | Coverage | 94.7% line-and-branch over the JAX suite (2026-12-25), floor 92% in `pyproject.toml`; each port phase also ran mutation checks ([10](10_testing.md) §1, §5) |
 | Pre-commit hooks | none; `tools/local_ci.py` runs on `git push` |
 
@@ -217,10 +217,8 @@ importing it ([17 §222](17_changelog.md)), ported its last feature ([17 §223](
 needed only numpy, jax and optax to install ([17 §225](17_changelog.md)) and compared against its
 frozen outputs ([17 §226 to §228](17_changelog.md)).
 
-1. **Type-check the rest of `envs/`**: 55 mypy findings in the exchange step, the layout and the
-   research overlays.
-2. **A container for GPU runs**, replacing the RLlib image.
-3. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
+1. **A container for GPU runs**, replacing the RLlib image.
+2. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
 
 The agenda this document first set for the RLlib code is in
 [29](29_fixed_issues.md#14-511--the-engineering-agenda-as-first-set) and

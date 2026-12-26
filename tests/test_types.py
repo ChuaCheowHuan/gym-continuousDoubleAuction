@@ -1,8 +1,9 @@
 """What mypy checks type-checks clean (issue #148, #152), the coverage floor stays configured, and
 the tree is formatted.
 
-mypy's files are `[tool.mypy] files` in pyproject.toml: gym-CDA's ledger, traders and book. Until
-issue #553 they were the deleted RLlib package's `envs/`.
+mypy's files are `[tool.mypy] files` in pyproject.toml: gym-CDA's whole `envs/`, the exchange step,
+the layout and the research overlays as well as the ledger, traders and book. Until issue #553 they
+were the deleted RLlib package's `envs/`.
 """
 
 import subprocess
@@ -23,6 +24,16 @@ def test_envs_is_mypy_clean():
         + result.stdout[-3000:]
         + result.stderr[-500:]
     )
+
+
+def test_mypy_covers_all_of_envs():
+    """The exchange step and the research overlays were left out once; keep all of `envs/` in."""
+    import tomllib
+
+    files = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"][
+        "mypy"
+    ]
+    assert "gym_continuousDoubleAuction_jax/envs" in files["files"], files["files"]
 
 
 def test_the_coverage_floor_is_configured():

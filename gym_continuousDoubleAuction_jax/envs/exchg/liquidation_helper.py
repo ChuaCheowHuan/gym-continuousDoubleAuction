@@ -17,7 +17,7 @@ returned. A liquidation's per-event record (gym-CDA's returned list and its log 
 the counters carry the same facts (register entry 38).
 """
 
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import jax
 import jax.numpy as jnp
@@ -90,10 +90,10 @@ def clear_step_counters(liq: Liq) -> Liq:
 
 
 class Result(NamedTuple):
-    book: object
-    accs: object
+    book: ob.Book
+    accs: ja.Accounts
     liq: Liq
-    last_price2: object  # the last print, or the `Tape` that was passed in
+    last_price2: Any  # the last print, or the `Tape` that was passed in
 
 
 # --- the mark -------------------------------------------------------------------------------

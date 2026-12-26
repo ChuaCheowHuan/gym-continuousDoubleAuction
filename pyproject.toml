@@ -32,15 +32,10 @@ select = ["F", "E9", "B", "PLE", "SIM115", "RUF012", "RUF013"]
 ignore = ["B905"]
 
 [tool.mypy]
-# gym-CDA's ledger, traders and book are type-checked and `test_types.py` holds them at zero
-# errors. The rest of `envs/` (the exchange step, the layout, the research overlays) and `train/`
-# are not covered yet: they were never annotated to that standard (issue #553 moved mypy here from
-# the deleted RLlib package's `envs/`).
-files = [
-    "gym_continuousDoubleAuction_jax/envs/account",
-    "gym_continuousDoubleAuction_jax/envs/agent",
-    "gym_continuousDoubleAuction_jax/envs/orderbook",
-]
+# gym-CDA's `envs/` (the ledger, traders and book, the exchange step, the layout and the research
+# overlays) is type-checked, and `test_types.py` holds it at zero errors. `train/` is not covered
+# yet: it was never annotated to that standard.
+files = ["gym_continuousDoubleAuction_jax/envs"]
 ignore_missing_imports = true
 follow_imports = "silent"
 
