@@ -19,8 +19,8 @@ implementation; that version, with the mixin and Ray analysis, is
 | Signal | Measurement |
 |---|---|
 | Python code | 23,772 lines across 132 Python files, the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 107 files and 20,495 lines, 7,702 of them tests |
-| Tests | 833 in the JAX suite and 88 repository checks; the inventories are in [10](10_testing.md) |
-| CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in two shards (`core`, `train`), `test` (repository checks, the smoke run), `lint`, `packaging` ([10](10_testing.md) §5) |
+| Tests | 833 in the JAX suite and 89 repository checks; the inventories are in [10](10_testing.md) |
+| CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in three shards (`core`, `train`, `runs`) with a JAX compilation cache, `test` (repository checks, the smoke run), `lint`, `packaging` ([10](10_testing.md) §5) |
 | Equality with the reference | differential tests and frozen reference outputs (golden fixtures, [10](10_testing.md) §1); every intended difference is an entry in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
 | Lint, format, types | pyflakes (`test_lint.py`), `ruff format --check` (`test_types.py`); `mypy` over gym-CDA's whole `envs/` and `train/` ([17 §232, §233](17_changelog.md)) |
 | Coverage | 94.7% line-and-branch over the JAX suite (2026-12-25), floor 92% in `pyproject.toml`; each port phase also ran mutation checks ([10](10_testing.md) §1, §5) |
@@ -215,9 +215,8 @@ Low risk overall (a self-contained simulator):
 The RLlib implementation is gone (issue #553, [17 §230](17_changelog.md)), after gym-CDA stopped
 importing it ([17 §222](17_changelog.md)), ported its last feature ([17 §223](17_changelog.md)),
 needed only numpy, jax and optax to install ([17 §225](17_changelog.md)) and compared against its
-frozen outputs ([17 §226 to §228](17_changelog.md)).
-
-1. **Experiment tracking**, at least a run-level summary beside `progress.jsonl`.
+frozen outputs ([17 §226 to §228](17_changelog.md)). Nothing is on the agenda now: experiment tracking, the last
+item, was dropped on 2026-12-26 ([17 §240](17_changelog.md)), to be built with the new research's own code.
 
 The agenda this document first set for the RLlib code is in
 [29](29_fixed_issues.md#14-511--the-engineering-agenda-as-first-set) and
