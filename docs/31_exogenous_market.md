@@ -1,178 +1,110 @@
-# 31. The Exogenous Market: a Hidden Fundamental and Traders That Do Not Learn
+# 31. Outside traders and a hidden value
 
-A league of learning agents that trade only with each other is a closed zero-sum game. There is
-no value for the book to discover and no flow from outside, so the only information in the book
-is the other agents' behaviour ([13](13_perspective_financial_trader.md) §10, item 12). The
-`exogenous` config key adds what such a market lacks, the mix agent-based market simulators such
-as ABIDES use:
-
-- a **fundamental** value, hidden from every observation, that the position settles at;
-- **noise traders**: liquidity demand from outside the league;
-- **informed traders**, who see the fundamental late and noisy (Kyle 1985, Glosten and Milgrom
-  1985);
-- **market makers**, whose quotes move against their inventory, which is how informed flow
-  moves the price;
-- a **replay** trader that reposts a recorded order book every step.
-
-It is off by default (`enabled: false`), and then nothing is built and nothing is drawn, so a run
-that does not enable it is the run it was before. The code is
-[`envs/exchg/exogenous.py`](../gym_continuousDoubleAuction_jax/envs/exchg/exogenous.py), the tests
-[`test_exogenous.py`](../gym_continuousDoubleAuction_jax/test/test_exogenous.py), which check the
-JAX background market against the RLlib reference's given the same draws. The RLlib version of
-this page is `deprecated/docs/31_exogenous_market.md` (tag `rllib-final`).
+When agents trade only with each other, there is nothing to discover: the price means only what they make of it. The `exogenous` setting adds a hidden true value and traders that do not learn. It is off by default, and then nothing changes. The code is [`exogenous.py`](../gym_continuousDoubleAuction_jax/envs/exchg/exogenous.py).
 
 ```mermaid
 flowchart LR
-    F["fundamental V<br/>ou_jump or replay"]
-    subgraph BG["background traders: accounts after the agents"]
-        MM["market makers<br/>quote around anchor − λ·inventory"]
-        IN["informed<br/>see V late and noisy"]
-        NO["noise<br/>random market orders"]
-        RP["replay<br/>reposts a recorded book"]
-    end
-    AG["learning agents<br/>observe the book only"]
-    BOOK[("order book")]
-    F --> IN
-    F -->|"settlement at the last step"| AG
-    MM --> BOOK
-    IN --> BOOK
-    NO --> BOOK
-    RP --> BOOK
-    AG <--> BOOK
-
-    classDef learn fill:#2E4986,stroke:#1F3366,color:#fff
-    classDef book fill:#0E6F58,stroke:#0A5242,color:#fff
-    classDef neutral fill:#49515F,stroke:#2F353F,color:#fff
-    class AG learn
-    class BOOK,MM,IN,NO,RP book
-    class F neutral
+    V["Hidden value"] -->|"late and noisy"| I["Informed traders"]
+    V -->|"pays positions at the end"| A["Learning agents"]
+    I -->|"market orders"| B[("Order book")]
+    N["Noise traders"] -->|"random market orders"| B
+    M["Market makers"] <-->|"quotes that move<br/>with their inventory"| B
+    R["Replay trader"] -->|"a recorded book"| B
+    A <-->|"see only the book"| B
 ```
 
-## 1. The fundamental
+Informed traders push the makers' inventory, the makers move their quotes, and so the price drifts toward the hidden value.
 
-`fundamental.process` picks it:
+## 1. The hidden value
 
-- **`ou_jump`** (default): it starts at the episode's price anchor and each step moves
-  `mean_reversion × (anchor − V)` back towards it, plus a normal step of `volatility_ticks`
-  ticks and, with probability `jump_prob`, a normal jump of `jump_ticks` ticks. It is floored at
-  one tick. With the defaults (0.002, 0.5, 0.01, 4) its stationary spread is about 11 ticks and
-  over a 512-step episode it is close to a random walk.
-- **`replay`**: the recorded mid of the replay file's row for the step, times
-  `replay.price_scale` (§4).
+`fundamental.process` chooses how it moves:
 
-No agent observes it. Every agent's `info` carries it as `fundamental`, at reset and on every
-step, so a probe or a log can read it.
+| Value | Behavior |
+| --- | --- |
+| `ou_jump` (default) | starts at the opening price; each step is a random move (`volatility_ticks` 0.5), a slight pull back (`mean_reversion` 0.002) and, with probability `jump_prob` 0.01, a jump (`jump_ticks` 4); never below one tick |
+| `replay` | the recorded midpoint (§4) |
 
-### 1.1 Settlement: `terminal_valuation: "settlement"`
+Agents never observe it. It is in every agent's `info` as `fundamental`, for logs and probes.
 
-On the episode's last step the open position is paid at the fundamental:
-`terminal_value.settlement_nav` replaces the marked value of the position with `|q| × V` (a
-long receives it, a short pays it). This is how a cash-settled future expires. No book is read
-and no fee is charged, so `terminal_haircut` does not apply. As with `"liquidation"`
-([18](18_configuration.md) §3.0.5) only the final step's `nav_term` changes: no trade is made
-and no account moves. `"settlement"` is refused unless `exogenous.enabled` is true.
+### 1.1 Settlement
 
-Settlement removes the mark exploit at its root ([29](29_fixed_issues.md) S2-16): a position
-built by pushing the mid away from the fundamental is paid at the fundamental, not at the
-pushed mid.
+With `terminal_valuation: "settlement"`, an open position is paid at the hidden value on the last step, like a future that expires. There is no fee, and no account moves; only the last reward changes. Pushing the price away from the true value then gains nothing. This choice is refused if `exogenous` is off.
 
-## 2. The background traders
+## 2. The traders
 
-Each is an ordinary `Trader`, numbered after the agents in the order market makers, informed
-traders, noise traders, replay, each with its own `cash`. So the cash checks, self-match
-prevention, matching, fees, the margin and liquidation rules and NAV conservation cover them as
-they cover the agents: `sum(NAV) + fees_collected` equals the starting cash of every account,
-agents and background together. Training's per-episode audit sums the same accounts
-([29](29_fixed_issues.md) S2-17). Only the agents (`env.agent_traders`) get observations,
-rewards, terminations and infos; the spaces are the same with the key on or off.
+They have ordinary accounts, numbered after the agents, so cash checks, fees, liquidation and the exact money check cover them too. Only agents get observations and rewards.
 
-| Kind | Each step |
-|---|---|
-| `market_makers` | Cancel every own order, then post `levels` bids and asks, `level_size` each, the touch `half_spread_ticks` from a centre of `anchor − inventory_skew_ticks × tick × inventory` (bids rounded down, asks up). The centre is the maker's price impact, Kyle's λ: a maker that has sold quotes higher. |
-| `informed_traders` | See the fundamental `lag_steps` late plus normal noise of `signal_noise_ticks` ticks, turn it into the expected settlement value (the deviation from the anchor decays by `(1 − mean_reversion)` per remaining step), and buy at market if that beats the best ask by `threshold_ticks` ticks, or sell if it is that far under the best bid. The size is at most `max_size`, the touch's volume, and what keeps the position within `max_position`. With `size_mode` `max` (the default) it asks for `max_size`; with `uniform` it asks for a size drawn from 1 to `max_size`, as a noise trader does, on a generator of its own, so the fundamental and every other draw are the same as under `max`. Under `max` with the default makers every informed print is 20 lots and every noise print at most 10, so print size alone names the informed trader; `uniform` removes that tell (cda_rsi found its panel v5 predictor leaned on it). |
-| `noise_traders` | With probability `arrival_prob`, a market order of random side and a size drawn from 1 to `max_size`. |
-| replay | Cancel every own order and post the replay file's row for the step (§4). |
+| Group | Each step | Settings and defaults |
+| --- | --- | --- |
+| `market_makers` | cancel all, then quote both sides around a center that falls as they buy and rises as they sell | `count` 1, `cash` 100 million, `levels` 3, `half_spread_ticks` 1, `level_size` 20, `inventory_skew_ticks` 0.05 |
+| `informed_traders` | estimate the final value from a late, noisy look; buy or sell when it beats the quote by enough | `count` 1, `cash` 10 million, `lag_steps` 0, `signal_noise_ticks` 0.5, `threshold_ticks` 1, `max_size` 50, `max_position` 5,000, `size_mode` |
+| `noise_traders` | sometimes send a market order of random side and size | `count` 2, `cash` 10 million, `arrival_prob` 0.5, `max_size` 10 |
+| `replay` | cancel all, then post the recorded book | §4 |
 
-The makers and the replay trader requote at the top of the step, before the agents' orders, as
-fast liquidity does. The informed and noise traders' market orders join the agents' decoded
-orders in the step's shuffle. The agents decode their actions against the book they observed,
-before the makers requote.
+```mermaid
+sequenceDiagram
+    participant A as Agents
+    participant M as Makers, replay
+    participant B as Book
+    participant T as Informed, noise
+    A->>A: Decide from the last observation
+    M->>B: New quotes first
+    Note over A,T: Then all other orders, in random order
+    A->>B: Orders
+    T->>B: Market orders
+```
 
-Every draw (the fundamental, the noise traders, the informed traders' noise, the replay start)
-comes from the key: each step draws one `Draws` record from the step's key, and the replay start is
-drawn at reset. The draws do not depend on what the agents do, so a key fixes the fundamental's
-path whatever the policy. The distributions are the RLlib reference's; the random stream is JAX's,
-so a JAX run and an RLlib run with the same seed see different paths, and are equal given the same
-draws (register entry 41). Prices on the tick grid are rounded from float64, which agrees with the
-reference at a tick of 1 (entry 42).
+**`size_mode`.** With `max` (the default) an informed trader always asks for its largest size, so the size of a trade gives it away. `uniform` draws a random size and hides it.
+
+All random draws come from the episode's key and do not depend on the agents. The same key gives the same hidden value whatever they do.
 
 ### 2.1 What the defaults produce
 
-Measured on the RLlib reference, whose background market the JAX one reproduces, with the agents
-passing, so the market is the background alone (2 agents, 512 steps, 24 seeds, default settings): the mid's correlation with the fundamental averaged 0.83; the
-informed trader made +919 ± 323 per episode at settlement, the makers +3,450 ± 221, and the
-noise traders, who pay the spread, lost about 2,000 each.
+Measured on the RLlib version, which this one reproduces, with agents that do nothing (512 steps, 24 seeds):
 
-The informed trader's `max_size` (50) is what keeps the price informative once agents trade.
-With two agents sending random orders, an informed trader limited to 10 contracts a step was
-drowned out (the correlation fell to 0.2); at 50 it was 0.74, and with three informed traders
-0.80 (cda_rsi `phase1` probe, 16 seeds). The reference's `test_exogenous.py` checks the sign of
-the informed P&L and a correlation above 0.5 on a shorter run.
+| Measure | Result |
+| --- | --- |
+| Correlation of the midpoint with the hidden value | 0.83 |
+| Informed trader | +919 per episode |
+| Market maker | +3,450 |
+| Each noise trader | about -2,000 |
 
-## 3. Configuration
+`max_size` 50 matters. With two agents sending random orders, the correlation was 0.74 at 50 and 0.2 at 10.
 
-The whole group, with its defaults, is `exogenous` in
-[`env_defaults.json`](../config/env_defaults.json) and
-[`train_config.json`](../config/train_config.json). A config names only what it changes; the
-rest is laid over from the default, and a key the default lacks raises by its dotted name:
+## 3. Turning it on
 
 ```json
 "exogenous": {"enabled": true, "noise_traders": {"count": 4}},
 "terminal_valuation": "settlement"
 ```
 
-The JAX trainer has a named market that turns this on: `--market-preset realistic` (group `jax_market_presets` in
-[`tunable_constants.json`](../config/tunable_constants.json); [18](18_configuration.md)) opens at 1,000-2,000 and
-settles at the fundamental. It is not the default.
+Name only what you change. Misspelled and impossible values are refused. Values in ticks scale with `tick_size`.
 
-Every bound is checked at construction (`exogenous.validate`), naming the key. Values in ticks
-are multiples of `tick_size`, so the same settings mean the same thing on any price grid.
+`--market-preset realistic` turns it on with higher prices and settlement ([18](18_configuration.md) §4.3).
 
-## 4. Replay mode
+## 4. Replaying a recorded book
 
-`replay.path` names a CSV of book snapshots, one row per step, best level first:
+`replay.path` names a CSV file with one row per step:
 
-| Column | Meaning |
-|---|---|
-| `bid_px_k`, `bid_sz_k` | The k-th bid's price and size, k from 1 |
-| `ask_px_k`, `ask_sz_k` | The k-th ask's price and size |
+| Columns | Content |
+| --- | --- |
+| `bid_px_1`, `bid_sz_1`, `bid_px_2`, ... | bid prices and sizes, best first |
+| `ask_px_1`, `ask_sz_1`, ... | the same for asks |
 
-Other columns (a timestamp) are ignored, an empty cell is a missing level, and a row with no
-price on either side is refused when the file is loaded. Prices are multiplied by `price_scale`
-and snapped to the tick grid outwards (bids down, asks up); sizes are multiplied by
-`size_scale` and rounded, and a level that rounds to 0 is skipped. At most `levels` levels a
-side are posted.
+An empty cell is a missing level and other columns are ignored.
 
-At reset the episode starts at a random row that leaves room for the horizon (`start:
-"random"`) or at the first (`"first"`), and the price anchor moves to that row's mid. With
-`fundamental.process: "replay"` the fundamental is the recorded mid, so settlement pays the
-recording's final mid. The replay trader has `replay.cash` and takes the other side of every
-fill against its levels.
+| Key of `replay` | Default | Meaning |
+| --- | --- | --- |
+| `price_scale`, `size_scale` | 1, 1 | multiply prices and sizes; prices are then rounded to a tick, away from the market |
+| `levels` | 10 | most levels to post on each side |
+| `start` | `random` | begin at a random row that leaves enough data, or at the `first` |
+| `cash` | 1 billion | the replay trader's cash |
 
-This is replay with reset, the simplest kind: an agent's fill removes liquidity only until the
-next step, when the recorded book is posted again, so an agent's market impact on the replayed
-book lasts one step. Use it for out-of-sample checks, not to measure impact.
-
-The file format is this repository's; converting an exchange's feed or a public dataset into it
-is the job of the tool that records or downloads it (cda_rsi's `cda_rsi.market` converters).
+The opening price becomes the recorded midpoint. The book is posted afresh every step, so what an agent takes is back one step later. Use replay to test on unseen data, not to measure the effect of large orders.
 
 ## 5. Limits
 
-- The makers' anchor is the episode's price anchor, not a learned estimate: they learn the
-  fundamental only through the inventory the informed flow leaves them with.
-- The informed traders know the process's mean reversion and the horizon; they are a scripted
-  benchmark, not a model of a real informed trader.
-- Background traders are not liquidated differently from agents; with their default cash they
-  are never near the margin.
-- `train.evaluate` builds its env from the checkpoint's `env_config`, so it plays with the same
-  `exogenous` settings the run trained with.
+- Market makers do not know the hidden value. They learn of it only through their inventory.
+- Informed traders know how the value moves and when the episode ends. They are a scripted yardstick, not a model of a person.
+- With their default cash, these traders never come close to liquidation.
+- To evaluate a checkpoint in the market it trained in, give `train.evaluate` an environment with the same settings.

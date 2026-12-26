@@ -1,6 +1,6 @@
 # 7. Reward function
 
-What an agent is paid each step. The code is [`reward_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/reward_helper.py); the six weights are config keys ([18](18_configuration.md) §2.2).
+What an agent is paid each step. The code is [`reward_helper.py`](../gym_continuousDoubleAuction_jax/envs/exchg/reward_helper.py); the six weights are config keys ([18](18_configuration.md) §3.2).
 
 ## 1. In one sentence
 
