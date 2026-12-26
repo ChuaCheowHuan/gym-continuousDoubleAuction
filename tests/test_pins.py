@@ -14,7 +14,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = sorted(p for p in (ROOT / "packages").iterdir() if (p / "pyproject.toml").exists())
+# packages/ holds none at present (the research material was removed, changelog 237); a new one is picked up.
+PACKAGES = sorted(
+    p
+    for p in ((ROOT / "packages").iterdir() if (ROOT / "packages").is_dir() else ())
+    if (p / "pyproject.toml").exists()
+)
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 # Where a tool can be pinned: gym-CDA's setup.py, the packages' extras, the workflows, the
 # local CI. (The docs quote versions too; they say what was run, not what is installed.)
