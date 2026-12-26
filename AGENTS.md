@@ -50,7 +50,7 @@ whichever app you are.
   `.github/workflows/tests.yml`.
 - `python -m pytest tests -q` (the repository checks), and the tests of each package you changed:
   `gym_continuousDoubleAuction_jax/test`
-  for gym-CDA itself (about an hour on one CPU; run the files you touched, and CI runs it all in four shards).
+  for gym-CDA itself (about an hour on one CPU; run the files you touched, and CI runs it all in two shards).
 - CI is CPU only, and no test needs a GPU. GPU training and benchmarks run on Huan's PC in WSL2:
   say in the PR if one is needed.
 
