@@ -1,133 +1,79 @@
 # 10. Testing
 
-How gym-CDA is shown to work: the two suites, what each file checks, what CI runs and what is not
-covered. gym-CDA is the JAX implementation in `gym_continuousDoubleAuction_jax/`. The RLlib
-implementation it replaced was deleted (issue #553); the JAX tests compare against its outputs,
-frozen as fixtures, and its own suite, file by file, is in `deprecated/docs/10_testing.md` at the
-tag `rllib-final` ([MOVED.md](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/c12f7a0df6e09b19ff9fd0f2f069b1512174b3cb/docs/history/rllib/MOVED.md)).
+How the code is shown to work, what each test file covers, what CI runs, and what no test covers.
 
-Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_matching_engine.md),
-[04_accounting.md](04_accounting.md), [08_self_play_league.md](08_self_play_league.md),
-[parity_divergences.md](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md).
-
----
-
-## 0. Running the suites
+## 0. Running the tests
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 830 | under an hour (1 h 05 min measured for 974 tests during the deprecation) |
+| The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 830 | under an hour |
 | The repository checks | `python -m pytest tests -q` | 62 | under a minute |
 
 ```bash
-# one JAX file, or one CI shard of the JAX suite
+# one file, or one of the three parts that CI runs side by side
 python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 python -m pytest $(python tools/jax_test_shards.py train) -q
 ```
 
-`pytest` with no path runs the second row (`pyproject.toml` `testpaths`). Every suite is plain pytest (no `unittest.TestCase`), so
-`python test_x.py` defines the tests and runs none ([AGENTS.md](../AGENTS.md) rule 3). There is no
-xfail. No test needs a GPU.
+`pytest` without a path runs the repository checks. Running a test file with `python` runs nothing. No test needs a GPU.
 
-## 1. How the JAX implementation is checked
+## 1. How the JAX code is checked
 
-The JAX code is a port, so most of its tests compare it with the code it was ported from. The
-method is the port's plan ([parity_plan.md](../gym_continuousDoubleAuction_jax/docs/parity_plan.md) section 4),
-and each phase's document (`gym_continuousDoubleAuction_jax/docs/phase*.md`) says what it checked.
+```mermaid
+flowchart LR
+    subgraph past["Done once, before the RLlib version was deleted"]
+        I["Seeded inputs<br/>and draws"] --> R["RLlib version"] --> G["Stored answers<br/>test/golden/"]
+    end
+    I2["The same inputs"] --> J["JAX code"]
+    J --> C{"Equal?"}
+    G --> C
+    C -->|yes| P["Test passes"]
+    C -->|no| F["A bug, or a new entry<br/>in the register"]
+```
 
-1. **Differential tests.** The same seeded inputs, and the same explicit random draws, go to the
-   reference code and the JAX code, and the outputs must be equal: the order book on thousands of
-   seeded operations, the ledger over random action streams, a whole episode step by step, the PPO
-   loss and every gradient against RLlib's own learner, the league against the reference `League`,
-   the checkpoint and recorder functions on identical trees, the probe's targets, scores and report.
-   Money is integer, so "equal" means equal.
-2. **Frozen reference outputs** (`test/golden/`). The RLlib reference is removed (issue #553), so a
-   differential test reads the reference's answers from a stored fixture instead of running it
-   (issue #548). A generator, `test/golden/generate*.py` (kept at the tag `rllib-final`, where the
-   reference is, and removed from master, [17 §238](17_changelog.md)), ran the reference on the test's
-   seeded inputs and wrote the fixture; the test runs only the JAX side and compares. Where the reference
-   only answers and the inputs are known (fees, the batch auctions, a trader's queries on a stored
-   book and accounts), the fixture holds the inputs and the answers. Where the run itself depends
-   on the reference's answers (an order stream that cancels one of the book's own orders, a world
-   of traders), the run is written once as a script over a small interface that both sides
-   implement (`worldkit.World` in JAX, `generate_world.GymWorld` for the reference), and the fixture
-   holds, per call, a digest of the reference's answer: 12 hex digits of the SHA-256 of its
-   canonical JSON (`test/frozen.py`), which keeps a 200-step run to a few kilobytes; the JAX answer,
-   printed when it differs, says what moved. Quantities the reference keeps as a 28-digit quotient
-   (`entry_vwap`, `realised_pnl`) are stored whole every few calls and held to a bound. A state the
-   reference reached (a book and every account, at a step of a real env) and an array of floats
-   (an observation, a frame) are stored packed (`frozen.pack`: the array's bytes, deflated, in
-   base64), floats whole, so the test loads the state into JAX and holds the floats to the
-   tolerance the comparison always had. A gradient or weight tree too large to store whole (the PPO
-   test's) is stored as a sketch (`frozen.sketch`): each large array's norm and its projections on 16
-   fixed random unit directions, which must agree to the elementwise tolerance scaled to the array
-   (`frozen.sketch_tolerance`, a bound, so a sketch never fails an array that passes elementwise).
-   Inputs that came from this package itself (the probe's corpus) are taken from gym-CDA instead
-   and stored, so the generator gives the same bytes on any platform. The
-   stored fixtures are now the reference: nothing on master can regenerate them, and the check that
-   held each one to a fresh run of the generators, which could only skip once the reference was
-   gone, went with them. A fixture for new behaviour is written with `frozen.py`'s writing side
-   (`pack`, `freeze_tree`, `render_cases`). A comparison that could not
-   usefully be frozen became a JAX-only invariant, or was dropped where a stored fixture already
-   covers it or where both sides only read this package's own output; the changelog
-   ([17](17_changelog.md) sections 226 to 228) lists which.
-3. **Mutation checks.** After the tests pass, bugs are planted one at a time (a dropped term, an
-   off-by-one, a swapped sign) and the tests must fail. A survivor is either an equivalent change,
-   documented in the phase's text, or a missing test, which is then added.
-4. **Invariants.** `nav_residual`, the traders' NAVs plus the fees they paid less the cash they
-   started with, is exactly 0 after every episode of every rollout, and a run stops when it is not
-   ([04](04_accounting.md), [11](11_logging_and_observability.md)).
+1. **Stored answers.** Most tests replay seeded inputs and compare with what the RLlib version answered: the order book, the ledger, whole episodes, the PPO loss and gradients, the league. Money is integer, so equal means equal. The generators are gone with that version (tag `rllib-final`), so the stored files cannot be made again.
+2. **Planted bugs.** When a part was built, small errors were put in on purpose and the tests had to fail ([34](34_port_build_record.md)).
+3. **Rules that always hold.** After every episode the NAVs plus the fees must equal the starting cash, exactly ([04](04_accounting.md) §1).
 
-Where the JAX code deliberately behaves differently, the test pins the JAX behaviour and the
-difference is an entry in the
-[divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md). No JAX test imports the
-reference, which was deleted with issue #553: the fixtures are the reference now, and the check
-that regenerated them from it skips. Its generators stay in `test/golden/` as the record of how
-each fixture was made, runnable only from a checkout of the tag `rllib-final`. Tests that need
-pyarrow or matplotlib use `importorskip`, or the job installs the `plot` extra.
+Where the JAX code differs on purpose, a test holds the difference and the [register](33_divergence_register.md) explains it.
+
+**How answers are stored.** `test/frozen.py` reads them. Short answers are stored whole. Long runs are stored as a short digest of each answer, so 200 steps take a few kilobytes. Arrays are packed, and very large ones are stored as their size and a few projections. To add a fixture for new behavior, use the writing functions in the same file.
 
 ## 2. The JAX suite (830 tests)
 
-Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is the shared harness: a JAX
-world of traders and a book that replays a stored tape of the reference's answers
-(`golden/world_tapes.json`), and the loaders of a stored book and accounts. `frozen.py` reads the
-fixtures and computes their digests. Count a file with `--collect-only`; when a file
-is added, this table, its total and the shard list in `tools/jax_test_shards.py` move together
-([AGENTS.md](../AGENTS.md) rule 7).
+Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared helper: a small world of traders and a book that replays stored runs. When you add a file, change this table, its total and the list in `tools/jax_test_shards.py` together. Count a file with `--collect-only`.
 
 | File | Tests | What it covers |
 | --- | ---: | --- |
-| `test/test_golden_fixtures.py` | 447 | stored gym-CDA outputs: order book streams, batch scenarios, fees, replayed by the JAX book and ledger; the generators that wrote them are at the tag `rllib-final` |
-| `test/test_money.py` | 33 | the integer money scale, fee rates, limits; the fee schedules gym-CDA refuses (`golden/ledger_cases.json`) |
+| `test/test_golden_fixtures.py` | 447 | stored outputs of the RLlib version: order book streams, batch scenarios, fees, replayed by the JAX book and ledger |
+| `test/test_money.py` | 33 | the integer money scale, fee rates, limits; fee schedules that are refused (`golden/ledger_cases.json`) |
 | `test/test_config_loader.py` | 3 | where the config loader looks: repository root, then the wheel's packaged copy, the marker file, `$CDA_CONFIG_DIR`; a missing key raises |
-| `test/test_account.py` | 31 | the ledger against gym-CDA's `Account` on stored fill streams (`golden/account_runs.json`); on initial margin, exact and field for field the old ledger at 1.0 |
+| `test/test_account.py` | 31 | the ledger on stored fill streams (`golden/account_runs.json`); initial margin, exact, and equal to the fully funded ledger at 1.0 |
 | `test/test_place_order.py` | 24 | placing and settling orders, against stored tapes (`golden/world_tapes.json`) |
 | `test/test_orderbook.py`, `test/test_orderbook_batch.py` | 17, 2 | the book against stored streams and cases (`golden/book_cases.json`); batch clearing with no affordability rule equal to one that never refuses |
 | `test/test_trader.py` | 14 | trader decisions on stored books and accounts (`golden/trader_checks.json`); the cash check on margin |
 | `test/test_action_helper.py` | 8 | action decoding and the mask, against `golden/action_cases.json` |
 | `test/test_state_helper.py` | 13 | the observation: public, private, tape, bounds, against recorded `prep_next_state` inputs and outputs (`golden/state_cases.json`) |
-| `test/test_levels_mode.py` | 9 | the `levels` book mode against gym-CDA's: whole stored episodes (sequential, batch, pro rata with the trade tape), the space and bounds, the layout stamp, a width read as either mode and an ambiguous one refused, and the ghost price by hand (#535) |
+| `test/test_levels_mode.py` | 9 | the `levels` book mode: whole stored episodes (sequential, batch, pro rata with the trade tape), the space and bounds, the layout stamp, a width read as either mode and an ambiguous one refused, and the ghost price by hand (#535) |
 | `test/test_reward_and_done.py`, `test/test_terminal_value.py` | 9, 18 | reward, bankruptcy, terminal valuation, on stored states (`golden/reward_cases.json`, `golden/terminal_cases.json`) |
 | `test/test_liquidation_helper.py` | 17 | margin, book close-out, ADL, gradual mode, on stored states (`golden/liquidation_cases.json`); liquidations on initial margin with money conserved exactly |
 | `test/test_info_helper.py`, `test/test_exogenous.py` | 4, 12 | the info record (a full book side's visible rejection), the background market on recorded draws (`golden/info_cases.json`, `golden/exo_cases.json`) |
-| `test/test_exchg_helper.py`, `test/test_batch_flow.py` | 7, 14 | the step, whole episodes against stored gym-CDA episodes (`golden/exchg_episodes.json`, `golden/world_tapes.json`) |
-| `test/test_market_variety.py` | 22 | `market_variety`: gym-CDA's refusals, `step_clearing` refused, the uniform and independent draw on every account, a seeded reset repeating its market, and an episode under a drawn market equal to one configured with it |
-| `test/test_env.py` | 13 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp (a checkpoint stamped with the removed research overlays, and a `research` env key, refused); gym-CDA's spaces and stamps from `golden/interface_cases.json` |
+| `test/test_exchg_helper.py`, `test/test_batch_flow.py` | 7, 14 | the step, whole stored episodes (`golden/exchg_episodes.json`, `golden/world_tapes.json`) |
+| `test/test_market_variety.py` | 22 | `market_variety`: bad values refused, `step_clearing` refused, the uniform and independent draw on every account, a seeded reset repeating its market, and an episode under a drawn market equal to one configured with it |
+| `test/test_env.py` | 13 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp and what it refuses; the spaces and stamps in `golden/interface_cases.json` |
 | `test/test_policy.py` | 12 | the network, the action distribution and mask against an RLlib module given this network's weights (`golden/policy_cases.json`); the Beta size head against scipy, the log mapping, the size-distribution guard |
 | `test/test_ppo.py` | 8 | GAE, the loss, the gradients and Adam steps against RLlib's learner, stored (`golden/ppo_cases.json`; large arrays as sketches) |
 | `test/test_rollout.py` | 16 | collection, per-episode GAE, the minibatch stream, the horizon as a true end |
-| `test/test_league.py` | 19 | promotion, eviction, the sidecar, the opponent pool; the head-to-head gate, fixed-seat evaluation, the payoff matrix and Elo; the league against gym-CDA's, a digest per iteration (`golden/league_cases.json`) |
-| `test/test_checkpoint.py` | 7 | saves, retention, restore checks, the layout stamp, against gym-CDA's answers on the same trees (`golden/train_cases.json`) |
-| `test/test_episode_record.py` | 7 | the recorder against gym-CDA's Parquet output, stored as digests (`golden/record_cases.json`) |
+| `test/test_league.py` | 19 | promotion, eviction, the sidecar, the opponent pool; the head-to-head gate, fixed-seat evaluation, the payoff matrix and Elo; the league's decisions, a digest per iteration (`golden/league_cases.json`) |
+| `test/test_checkpoint.py` | 7 | saves, retention, restore checks, the layout stamp, against stored answers (`golden/train_cases.json`) |
+| `test/test_episode_record.py` | 7 | the recorder's Parquet output (`golden/record_cases.json`) |
 | `test/test_run_driver.py` | 30 | statistics, the NAV audit and the capacity guard, the run loop, restore, evaluation, the CLI, the market presets, the staggered start, the league's gate and measures, the batch under a random horizon; `_json_safe`, the iteration line and the evaluation summary against `golden/run_cases.json` |
-| `test/test_visualize.py` | 6 | every chart from a JAX run's own files; the charts import neither Ray, torch nor the deprecated package; the order book chart reads gym-CDA's layout |
-| `test/test_probe.py` | 8 | the probe against gym-CDA's, on a stored corpus of gym-CDA observations (`golden/probe_cases.json`) |
-
+| `test/test_visualize.py` | 6 | every chart from a JAX run's own files; the charts import neither Ray nor torch; the order book chart reads the observation layout |
+| `test/test_probe.py` | 8 | the probe on a stored set of observations (`golden/probe_cases.json`) |
 
 ## 3. The repository checks (62 tests)
 
-The files in `tests/` check the repository rather than gym-CDA's behaviour: the CI configuration,
-the documents and links, types, the pins, the skills and the local CI. Ruff's lint and format checks are the `lint` CI job (§5), not tests.
+These check the repository and not the market: CI settings, documents and links, types, pinned versions, skills and the local CI. Lint and format are a CI job (§5), not tests.
 
 | File | Tests | What it checks |
 | --- | ---: | --- |
@@ -145,46 +91,43 @@ the documents and links, types, the pins, the skills and the local CI. Ruff's li
 | `test_types.py` | 2 | `mypy` finds nothing in the files `[tool.mypy]` lists, and they stay all of gym-CDA's `envs/` and `train/` (#148) |
 | **repository checks total** | **62** | |
 
-## 4. The reference package's suite
+## 4. Coverage
 
-The RLlib implementation's own suite (2,152 tests in its unit half and 140 in `integration/`) was deleted with it
-(issue #553). Their inventory is in `deprecated/docs/10_testing.md` at the tag `rllib-final`.
+`python -m pytest gym_continuousDoubleAuction_jax/test --cov` measures the package and fails below 92% of lines and branches. It takes about an hour and a half on one CPU and is not part of CI. `pytest --cov` without a path runs only the repository checks, so it is below that figure by design.
 
 ## 5. Continuous integration
 
-[`.github/workflows/tests.yml`](../.github/workflows/tests.yml) runs five jobs on every push to
-`master` and every pull request, all on Python 3.12, `ubuntu-latest` and CPU only:
+[`tests.yml`](../.github/workflows/tests.yml) runs four jobs on every push to `master` and on every pull request, on Python 3.12 and the CPU.
 
-| Job | What it runs |
+```mermaid
+flowchart LR
+    P["Push or<br/>pull request"] --> L["lint<br/>5 min limit"]
+    P --> T["test<br/>30 min limit"]
+    P --> W["packaging<br/>15 min limit"]
+    P --> J1["jax-port: core<br/>60 min limit"]
+    P --> J2["jax-port: train"]
+    P --> J3["jax-port: runs"]
+```
+
+| Job | What it does |
 | --- | --- |
-| `jax-port` | the JAX suite with `JAX_PLATFORMS=cpu`, in three shards of at most 60 minutes each, split by measured time (issue #526): `core` (every file not in `TRAIN` or `RUNS`, so a new file cannot be left out), `train` (`TRAIN` in `tools/jax_test_shards.py`) and `runs` (`RUNS`: `test_run_driver.py`'s whole training runs, 13 of the suite's 34 minutes on one CPU). Each shard restores JAX's persistent compilation cache (`actions/cache`, keyed by the shard and the lock file) and saves it again, since most of a test's time is compiling ([17 §240](17_changelog.md)). Two more shards held the research layer's tests until it was removed ([17 §235](17_changelog.md)). `test_jax_shards.py` checks that the shards partition the files and that the matrix is the shards |
-| `test` | after a lockfile audit (`pip-audit` on `requirements-lock.txt`), the repository checks. The development set is installed with `-c requirements-lock.txt`, as in `jax-port`, so CI tests the versions it audits. The random-agent smoke run is a test (`test_env.py`) and runs again from the wheel in `packaging` |
-| `lint` | `ruff format --check .` and `ruff check .`, in under a minute; `tools/local_ci.py` runs the same two |
-| `packaging` | builds the wheel, checks that it carries `config/*.json`, installs it into a clean venv with no extras and, from a directory with no checkout, checks that Ray, torch and gymnasium are absent, runs `CDA_rand` and imports the trainer |
+| `lint` | `ruff format --check .` and `ruff check .` |
+| `jax-port` | the JAX tests in three parts. A new file joins `core` unless it is listed elsewhere, so none can be forgotten. Compiled programs are kept between runs |
+| `test` | checks the pinned packages for known vulnerabilities (`pip-audit`), then runs the repository checks |
+| `packaging` | builds the wheel, installs it alone in a clean environment, and runs `CDA_rand` and imports the trainer from there |
 
-Every job has a read-only token, `uses:` pinned to a commit SHA and a `timeout-minutes`
-(`test_ci_configuration.py`). No job calls an AI service: a review by Claude Code or Codex is a
-comment, never a check.
+Every job has a read-only token, actions pinned to a commit, and a time limit. No job calls an AI service.
 
-Coverage is not a CI step. `python -m pytest gym_continuousDoubleAuction_jax/test --cov` measures
-gym-CDA (`[tool.coverage.run]` in `pyproject.toml`, tests and `bench/` left out) and fails under the
-floor there, 92% line-and-branch; the run takes about an hour and a half on one CPU. `pytest --cov` with no path runs only the
-repository checks, which exercise little of the package, so it is under the floor by design.
+### Before a push
 
-### Local CI before a push
+`tools/local_ci.py` runs the `test` and `packaging` jobs on the commits being pushed, in a separate clone. Turn it on once per clone with `git config core.hooksPath .githooks`. On Windows it runs in WSL (`LOCAL_CI_WSL_DISTRO` picks the distribution; `--native` stays on Windows). `--list` shows what would run. `git push --no-verify` or `SKIP_LOCAL_CI=1` skips it once.
 
-`tools/local_ci.py`, run by `.githooks/pre-push` once a clone has `git config core.hooksPath
-.githooks`, runs the `test` and `packaging` jobs on the pushed commit in a clone under
-`~/.cache/gym-cda-local-ci`, so uncommitted edits are not part of the run. On Windows the run is
-handed to WSL (Ubuntu by default, `LOCAL_CI_WSL_DISTRO`); `--native` runs it in place. `--list`
-shows what a run would cover; `git push --no-verify` or `SKIP_LOCAL_CI=1` skips it for one push. It
-does not run the `jax-port` job: run the JAX files you touched before pushing.
+It does not run the JAX tests: run the files you touched yourself.
 
-## 6. Gaps
+## 6. What is not covered
 
-| Gap | Risk |
+| Gap | What it means |
 | --- | --- |
-| **No encoder or policy is shown to learn** ([#206](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/206), closed with the research removal) | The suites prove that the market, the ledger and the training step are right, and that PPO's loss and gradients equal RLlib's. They do not show that a policy improves: that takes training runs at scale, on a GPU, which are Huan's; the old research plan was removed ([17 §237](17_changelog.md)) and a new one will set them |
-| **GPU behaviour is not in CI** | CI is CPU only. GPU speed is measured by `gym_continuousDoubleAuction_jax/bench/` on Huan's PC and reported in [phase4.md](../gym_continuousDoubleAuction_jax/docs/phase4.md); a difference that appears only on a GPU would not be caught |
-| **Only the `mlp` encoder exists** | The RLlib implementation's other encoders were not ported and went with it; the probe skips them ([23](23_probe_harness.md)) |
-| **No second implementation to compare against** | Since the reference was deleted, a JAX change is checked against fixtures frozen from it, not against a fresh run. A behaviour no fixture covers has only the JAX tests' own expectations |
+| **No test shows that agents learn** | The market, the ledger and the training step are right, and PPO's loss and gradients equal RLlib's. Whether a policy improves takes long GPU runs |
+| **No GPU in CI** | A fault that appears only on a GPU would be missed. Speed is measured by hand with `bench/` |
+| **No second implementation** | New behavior is checked only against its own tests |

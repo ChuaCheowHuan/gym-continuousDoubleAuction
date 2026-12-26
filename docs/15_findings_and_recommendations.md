@@ -13,7 +13,7 @@ agent can finish; `req_human` marks work that needs a decision, a merge, compute
 
 ## Status in brief
 
-The findings of the earlier reviews are fixed or closed ([29](29_fixed_issues.md)). The code and
+Most earlier findings are fixed ([29](29_fixed_issues.md)). The code and
 security review of 2026-12-26 found no exploitable vulnerability in the package (nothing loads a
 pickle, runs a shell or takes network input), three defects, and the housekeeping below. As of
 2026-12-26.
@@ -42,8 +42,8 @@ Each is a decision first. The parent issue carries the options; the sub-issue is
 
 | From | What is open | Decision | Work |
 |---|---|---|---|
-| [12](12_perspective_rl_researcher.md) §2, [05](05_observation_space.md) §7 | What the observation leaves out: agent identity, the last traded price, the change in the book between stacked frames | [#589](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/589) | [#590](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/590) |
-| [13](13_perspective_financial_trader.md) §10, items 10 and 11 | Position limits; post-only and IOC order types | [#591](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/591) | [#592](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/592) |
+| [12](12_perspective_rl_researcher.md) §2, [05](05_observation_space.md) §6 | What the observation leaves out: agent identity, the last traded price, the change in the book between stacked frames | [#589](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/589) | [#590](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/590) |
+| [13](13_perspective_financial_trader.md) §10 | Position limits; post-only and IOC order types | [#591](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/591) | [#592](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/592) |
 | [12](12_perspective_rl_researcher.md) §5.6 | `grad_clip` is unset (S1-1); whether refused or dead actions should be shaped (`dead_action_penalty` ships at `0.0`, since a positive value makes the reward negative-sum again, S1-3) | [#593](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/593) | [#594](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/594) |
 
 ---
@@ -56,9 +56,6 @@ Each is a decision first. The parent issue carries the options; the sub-issue is
 | R-18 | Probe targets look a number of rows ahead, so a per-agent corpus is refused for scoring ([23](23_probe_harness.md)) |
 | R-19 | A probe corpus switches agent when the lead agent terminates (0.3% of rows at low cash). Every target is a public-book quantity ([23](23_probe_harness.md)) |
 | S4-6 | A formatter is enforced by CI's `lint` job, but there is no `pre-commit` configuration |
-
-R-7 (league repairs not pushed to remote env runners) and R-11 (what `obs` and `action` mean in the
-episode record) were about the RLlib implementation and went with it (issue #553).
 
 ---
 
@@ -73,9 +70,7 @@ episode record) were about the RLlib implementation and went with it (issue #553
 
 ---
 
-## What is genuinely good
-
-It would misrepresent the repository to list only defects.
+## What is good
 
 - **The market is pure functions over arrays.** `reset` and `step` compile and batch, with no state
   outside `EnvState` ([02](02_architecture.md)).
@@ -83,7 +78,7 @@ It would misrepresent the repository to list only defects.
   exactly 0 ([04](04_accounting.md)).
 - **The engine and ledger are tested against stored outputs** of the implementation they replaced,
   and every intended difference is written down in the
-  [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md).
+  [register](33_divergence_register.md).
 - **Values come from one place.** `config/*.json`, read through `config_loader`
   ([18](18_configuration.md)).
 - **Loading a run executes no code.** Checkpoints and records are arrays and JSON, and CI checks that
