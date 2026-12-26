@@ -18,7 +18,7 @@ implementation; that version, with the mixin and Ray analysis, is
 
 | Signal | Measurement |
 |---|---|
-| Python code | 23,361 lines across 131 Python files, the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 107 files and 20,439 lines, 7,646 of them tests |
+| Python code | 23,333 lines across 131 Python files, the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 107 files and 20,439 lines, 7,646 of them tests |
 | Tests | 830 in the JAX suite and 62 repository checks; the inventories are in [10](10_testing.md) |
 | CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in three shards (`core`, `train`, `runs`) with a JAX compilation cache, `test` (lockfile audit, repository checks), `lint`, `packaging` ([10](10_testing.md) §5) |
 | Equality with the reference | differential tests and frozen reference outputs (golden fixtures, [10](10_testing.md) §1); every intended difference is an entry in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
