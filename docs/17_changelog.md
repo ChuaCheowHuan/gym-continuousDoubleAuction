@@ -6562,3 +6562,19 @@ trading, and the observation carried order flow only as per-frame sums.
   - `test_runtime_independence.py` stays: besides finding no RLlib import, it imports every module of the package in a
     fresh interpreter, the only test that does.
 - **Counts.** The JAX suite is 833 (858 before, 24 of them always skipped); 89 repository checks.
+
+## 239. The merged repositories' trackers, the Gemini CLI image and stale notices are removed (2026-12-26)
+
+- **Why.** Huan asked for the files that no longer serve the repository to go, after §238.
+- **What changed.**
+  - Removed `docs/history/cda_jepa`, `cda_cbp`, `cda_disco_rl` and `cda_rsi` (270 files: the merged repositories'
+    exported issues and PRs and their commit maps). They are at the tag `rllib-final`, unchanged, and
+    `docs/history/README.md` now says so and lists what is left there.
+  - Removed `docker/gemini/dockerfile`, a Gemini CLI container unrelated to gym-CDA, with `test_ci_configuration.py`'s
+    check of its socket warning. The check that an image runs unprivileged from a digest-pinned base now covers
+    `docker/gpu/Dockerfile`, the one image left, and fails if another appears unchecked.
+  - `THIRD_PARTY_NOTICES` keeps OrderBook's entry and its licence text; the entries for the submodules of the packages
+    removed on 2026-12-21 (I-JEPA, LeJEPA, loss-of-plasticity, disco_rl) go, with a note on where they are.
+  - On Huan's PC the untracked `gym_continuousDoubleAuction/` folder (bytecode caches and two notebook autosaves of
+    the RLlib implementation) was deleted.
+- **Counts.** 88 repository checks; the JAX suite is 833.

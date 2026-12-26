@@ -104,14 +104,13 @@ class TestThe20261108ReviewHardening:
         local = Path("tools/local_ci.py").read_text(encoding="utf-8")
         assert re.findall(r'"--ignore-vuln",\s*"(\S+?)"', local) == ids
 
-    def test_the_docker_usage_warns_about_the_socket(self):
-        # the RLlib training image and its Jupyter checks went with deprecated/ (issue #553)
-        gemini = Path("docker/gemini/dockerfile").read_text(encoding="utf-8")
-        assert "root-equivalent" in gemini
-
     def test_the_docker_images_run_unprivileged_from_pinned_bases(self):
-        # #377/#378: no root, no world-writable tree, bases by digest, tools by version.
-        for path in ("docker/gemini/dockerfile",):
+        # #377/#378: no root, no world-writable tree, bases by digest. The RLlib image went with
+        # deprecated/ (issue #553) and the Gemini CLI image was removed (changelog 239); the GPU image
+        # is the one left.
+        images = sorted(p for p in Path("docker").rglob("*") if p.name.lower() == "dockerfile")
+        assert images == [Path("docker/gpu/Dockerfile")], images
+        for path in images:
             text = Path(path).read_text(encoding="utf-8")
             users = re.findall(r"^USER\s+(\S+)", text, re.M)
             assert users and users[-1] not in ("root", "0"), path
@@ -119,9 +118,6 @@ class TestThe20261108ReviewHardening:
             bases = re.findall(r"^FROM\s+(\S+)", text, re.M)
             assert bases and all("@sha256:" in b for b in bases), path
             assert "--extra-index-url" not in text, path
-        gemini = Path("docker/gemini/dockerfile").read_text(encoding="utf-8")
-        assert re.search(r"@google/gemini-cli@\d", gemini)
-        assert "# node:22-bookworm" in gemini
 
     def test_no_loader_in_gym_cda_unpickles(self):
         """#357/#362 warned that an RLlib checkpoint unpickles code on load. gym-CDA's checkpoints

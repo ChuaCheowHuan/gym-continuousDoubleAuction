@@ -1,8 +1,7 @@
 THIRD-PARTY NOTICES
 
-This repository is MIT-licensed (LICENSE), except where noted below. It contains
-or ships code from the following public projects. Upstream licence files are kept
-in place; this file lists them in one place.
+This repository is MIT-licensed (LICENSE). This file lists the public projects whose
+code it was built from or checked against.
 
 1. OrderBook (Ash Booth; maintained at https://github.com/dyn4mik3/OrderBook)
    Licence: MIT. Copyright (c) 2012 Ash Booth.
@@ -13,44 +12,10 @@ in place; this file lists them in one place.
    against that code. The licence text is reproduced at the end of this file because the
    repository has no other copy of it.
 
-2. I-JEPA (Meta Platforms, Inc. and affiliates)
-   Upstream: https://github.com/facebookresearch/ijepa
-   Fork used: https://github.com/ChuaCheowHuan/ijepa
-   Licence: Creative Commons Attribution-NonCommercial 4.0 International.
-   Used in: packages/cda_jepa/third_party/ijepa (git submodule, shipped unchanged).
-   Licence file: packages/cda_jepa/third_party/ijepa/LICENSE. See also packages/cda_jepa/NOTICE.
-   CC BY-NC 4.0 does not permit commercial use of that code.
-
-3. LeJEPA
-   Upstream: https://github.com/rbalestr-lab/lejepa
-   Fork used: https://github.com/ChuaCheowHuan/lejepa
-   Licence: Creative Commons Attribution-NonCommercial 4.0 International.
-   Used in: packages/cda_jepa/third_party/lejepa (git submodule, shipped unchanged).
-   Licence file: packages/cda_jepa/third_party/lejepa/LICENSE. See also packages/cda_jepa/NOTICE.
-   CC BY-NC 4.0 does not permit commercial use of that code.
-
-4. loss-of-plasticity (Shibhansh Dohare)
-   Upstream: https://github.com/shibhansh/loss-of-plasticity
-   Fork used: https://github.com/ChuaCheowHuan/loss-of-plasticity
-   Licence: MIT. Copyright (c) 2024 Shibhansh Dohare.
-   Used in: packages/cda_cbp/third_party/loss-of-plasticity (git submodule, imported as
-   `lop`, not copied). Licence file: packages/cda_cbp/third_party/loss-of-plasticity/LICENSE.
-
-5. disco_rl (DeepMind Technologies Limited)
-   Upstream: https://github.com/google-deepmind/disco_rl
-   Fork used: https://github.com/ChuaCheowHuan/disco_rl (pinned by commit)
-   Licence: Apache License 2.0. Copyright 2025 DeepMind Technologies Limited.
-   Used in: packages/cda_disco_rl/third_party/disco_rl (git submodule, shipped unchanged as
-   the top-level `disco_rl` package of cda-discorl). packages/cda_disco_rl/ itself is
-   Apache-2.0 (packages/cda_disco_rl/LICENSE) and ports mechanisms from disco_rl in
-   PyTorch; see packages/cda_disco_rl/NOTICE. Licence file:
-   packages/cda_disco_rl/third_party/disco_rl/LICENSE.
-
-Submodules are not stored in this repository; `git submodule update --init`
-fetches them at the pinned commits listed in .gitmodules and the tree.
-
-Per-folder licences: packages/cda_jepa/ and packages/cda_cbp/ are MIT (their LICENSE files);
-packages/cda_disco_rl/ is Apache-2.0; packages/cda_rsi/ has no licence file of its own.
+Removed: the packages merged in on 2026-12-17 (cda_jepa, cda_cbp, cda_disco_rl, cda_rsi) shipped
+I-JEPA, LeJEPA, loss-of-plasticity and disco_rl as git submodules. The packages and the submodules
+were removed on 2026-12-21, so the repository no longer contains that code; their notices are in this
+file's git history (for example at the tag `rllib-final`).
 
 ------------------------------------------------------------------------------
 OrderBook licence text (item 1)
