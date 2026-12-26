@@ -8,7 +8,7 @@ gym-CDA is the JAX package [`gym_continuousDoubleAuction_jax/`](../gym_continuou
 The RLlib implementation it replaced was deprecated into `deprecated/` and then deleted (issue
 #553). Its code, and its version of every document here, are in git history at the tag
 `rllib-final`: every `deprecated/...` path these documents name is at that tag.
-[MOVED.md](history/rllib/MOVED.md) records what moved. Every document here describes the JAX
+[MOVED.md](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/c12f7a0df6e09b19ff9fd0f2f069b1512174b3cb/docs/history/rllib/MOVED.md) records what moved. Every document here describes the JAX
 implementation ([17](17_changelog.md) sections 219 to 221, and 230). The JAX package's
 [own map](../gym_continuousDoubleAuction_jax/docs/map.md) records which phase of the port built each
 piece.

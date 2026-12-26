@@ -36,7 +36,7 @@ on one device. The concrete artefact is four layers (paths inside the package):
    ([`train/`](../gym_continuousDoubleAuction_jax/train/)).
 
 This is version 2 of a 2020 project. Version 2 was first built on Gymnasium and Ray RLlib. That
-implementation is deprecated and kept in [`deprecated/` (tag `rllib-final`)](history/rllib/MOVED.md), because the JAX
+implementation is deprecated and kept in [`deprecated/` (tag `rllib-final`)](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/c12f7a0df6e09b19ff9fd0f2f069b1512174b3cb/docs/history/rllib/MOVED.md), because the JAX
 tests compare against it step by step. Every way the JAX implementation differs from it is a
 numbered entry, with the reason, in the
 [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md).

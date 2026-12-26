@@ -14,7 +14,7 @@ with PPO, written in JAX as well.
 
 > **The RLlib implementation was retired.** The original Gymnasium / Ray RLlib version was deprecated and then
 > deleted (issue #553); it is in git history at the tag `rllib-final`. The JAX tests compare against its outputs,
-> frozen as fixtures. [MOVED.md](docs/history/rllib/MOVED.md) lists what moved.
+> frozen as fixtures. [MOVED.md](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/blob/c12f7a0df6e09b19ff9fd0f2f069b1512174b3cb/docs/history/rllib/MOVED.md) lists what moved.
 
 > **Research only.** This repository is not meant for real trading in any form. See the
 > [disclaimer](#disclaimer).

@@ -107,6 +107,15 @@ class TestAHistoryLinkIntoWhatTheDeletionRemoved:
         root = self._tree(tmp_path, "17_changelog.md", "[x](../deprecated/docs/19_docker.md)\n")
         assert _run(root).returncode == 0
 
+    def test_from_a_history_file_a_link_into_docs_history_passes(self, tmp_path):
+        """docs/history/ was removed on 2026-12-26; the changelog's links into it stay as written."""
+        text = "[x](history/visualization-snapshots/2026-12-17/nav_visualization.png)\n"
+        assert _run(self._tree(tmp_path, "17_changelog.md", text)).returncode == 0
+
+    def test_from_a_current_doc_a_link_into_docs_history_is_reported(self, tmp_path):
+        out = _run(self._tree(tmp_path, "c.md", "[x](history/rllib/MOVED.md)\n"))
+        assert out.returncode == 1 and "missing history/rllib/MOVED.md" in out.stdout
+
     def test_from_a_current_doc_both_are_reported(self, tmp_path):
         text = "[x](11_logging_and_observability.md#5-old) [y](../deprecated/docs/19_docker.md)\n"
         out = _run(self._tree(tmp_path, "c.md", text))
