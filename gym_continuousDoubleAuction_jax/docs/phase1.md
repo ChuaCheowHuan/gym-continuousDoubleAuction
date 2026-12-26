@@ -1,6 +1,6 @@
 # Phase 1: the order book (2026-12-21)
 
-Phase 1 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md): 1a, the sequential engine, then 1b, batch clearing (below). Marks: (measured) = from a run on 2026-12-21.
+Phase 1 of [parity_plan.md](parity_plan.md): 1a, the sequential engine, then 1b, batch clearing (below). Marks: (measured) = from a run on 2026-12-21.
 
 ## What exists
 

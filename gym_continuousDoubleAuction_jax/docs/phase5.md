@@ -1,6 +1,6 @@
 # Phase 5: training, a faithful port of the league (2026-12-21)
 
-Phase 5 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) is gym-CDA's `train/`, about 15,000 lines built on RLlib and torch. The decision is a faithful port of the league (PPO, the action distribution and mask, league self-play with its champion promotion, checkpoints, the episode record) with RLlib-only machinery left out. The package has `jax` and `optax` but no neural-network library (`flax`), so the networks are plain parameter trees.
+Phase 5 of [parity_plan.md](parity_plan.md) is gym-CDA's `train/`, about 15,000 lines built on RLlib and torch. The decision is a faithful port of the league (PPO, the action distribution and mask, league self-play with its champion promotion, checkpoints, the episode record) with RLlib-only machinery left out. The package has `jax` and `optax` but no neural-network library (`flax`), so the networks are plain parameter trees.
 
 It is split, like Phase 3, into parts that each end with differential tests against the gym-CDA code or its RLlib/torch counterpart:
 

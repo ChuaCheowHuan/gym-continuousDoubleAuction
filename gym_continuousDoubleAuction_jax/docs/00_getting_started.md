@@ -17,7 +17,7 @@ pip install "jax==0.12.1" "optax==0.2.9"  # CPU; use the CUDA wheel of jax on a 
 ```
 
 Importing the package turns JAX's 64-bit mode on for the whole process, because money is `int64`. Do not import it in the same
-process as `cda_selfplay`, which assumes 32-bit defaults.
+process as code that assumes 32-bit defaults.
 
 ## The environment
 

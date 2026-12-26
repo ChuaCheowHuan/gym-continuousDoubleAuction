@@ -6522,3 +6522,25 @@ trading, and the observation carried order flow only as per-frame sums.
   `CudaDevice(id=0)`; two training iterations (`--num-envs 16 --max-step 256`) wrote their checkpoints and
   `progress.jsonl` to a host mount in 2 minutes.
 - **Counts.** 89 repository checks; the JAX suite is 858.
+
+## 237. The self-play research material is removed (2026-12-26)
+
+- **Why.** Huan is starting the research again from scratch on the JAX version, and said the new research needs none of
+  the old material. After §234 and §235 removed the research code, this removes what it rested on.
+- **What changed.**
+  - Removed `docs/research/` (54 files: the self-play RSI plan, the Stage 1c and Stage 2 reports, the workspace guide
+    and the archived plans), `packages/cda_selfplay` (the research simulator and its tests) and the tracked part of
+    `runs/archive/` (77 files: the registered adapters, protocol inputs, checksums, the evidence verifier and the Stage
+    2 launchers), with their `.gitignore`, `.gitattributes`, `.dockerignore` and ruff entries.
+  - `parity_plan.md`, the plan the JAX package was built to, moved from `packages/cda_selfplay/docs/` to
+    `gym_continuousDoubleAuction_jax/docs/`, beside the phase documents it links to, with a note that it is finished;
+    every link to it follows.
+  - CI: the `selfplay` job, which ran `cda_selfplay`'s tests, is removed. `packages/` is now absent, and
+    `test_pins.py`, `test_dev_env.py` and `test_ci_configuration.py` accept that, so a package added later is still
+    picked up.
+  - AGENTS.md's workspace section describes the checkout as it now is.
+- **Removed outside the repository, on Huan's PC, the same day:** the 8,515 untracked run outputs under `runs/archive/`
+  (4.3 GB), the Stage 1c worktree `.worktree/wt-option-b` and its `.worktree/runs` link, and the WSL venv
+  `~/venvs/jaxbench` the reproduction used. On GitHub the branches `codex/stage2-option-h` and
+  `revert-532-claude/ci-shard-rebalance` were deleted; the first's last commit is at the tag `stage2-option-h-final`.
+- **Counts.** 89 repository checks; the JAX suite is 858.

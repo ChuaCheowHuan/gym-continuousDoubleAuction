@@ -1,6 +1,6 @@
 # Phase 0: scaffold (2026-12-21)
 
-Phase 0 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md). Marks: (measured) = from a run on 2026-12-21; (inferred) = reasoning.
+Phase 0 of [parity_plan.md](parity_plan.md). Marks: (measured) = from a run on 2026-12-21; (inferred) = reasoning.
 
 ## What exists
 

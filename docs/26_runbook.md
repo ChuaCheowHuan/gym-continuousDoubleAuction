@@ -204,9 +204,8 @@ python -m gym_continuousDoubleAuction_jax.train.probe \
     --checkpoint runs/results/<run_id>/checkpoints/iter_00012 --module-id policy_0
 ```
 
-[23](23_probe_harness.md) says how to read the report. The research runners (K1 and Stage 2) were removed
-([17 §234](17_changelog.md)); the research plan is in [docs/research/](research/README.md), and
-Stage 2 and training are paused.
+[23](23_probe_harness.md) says how to read the report. The research layer and its runners (K1 and Stage 2) were removed, with the
+research plan and its evidence ([17 §234 to §237](17_changelog.md)).
 
 ### 26.9.1 Use a trained checkpoint
 
@@ -246,7 +245,7 @@ published numbers, from an RTX 4060 in WSL2, are in
 | `CapacityError` stops the run | a book side, the batch queue or the tape ran out of room | raise `jax_exchange.book_capacity` (at least `4 x agents + background quotes`) |
 | no champion ever appears | the promotion threshold never cleared, the best module traded under `min_champion_trades`, or the head-to-head gate refused it | read the `league` state in `progress.jsonl`; [08](08_self_play_league.md) |
 | the first iteration is slow, the rest fast | JAX compiles the step and the update once | expected; a change of shape (agents, `num_envs`, `max_step`) compiles again |
-| JAX and `packages/cda_selfplay` disagree on dtypes in one process | importing gym-CDA turns on 64-bit mode for the process | run them in separate processes, and their tests in separate `pytest` calls |
+| JAX and other code disagree on dtypes in one process | importing gym-CDA turns on 64-bit mode for the process | run them in separate processes, and their tests in separate `pytest` calls |
 | `python test_x.py` does nothing | the suite is pytest-native | `python -m pytest path/to/test_x.py` |
 
 ---

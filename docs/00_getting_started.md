@@ -75,7 +75,7 @@ pip install ".[parquet]"                    # + the per-step episode record (pya
 ```
 
 Importing the JAX package turns JAX's 64-bit mode on for the whole process, because money is `int64`. Do not import it
-in the same process as `packages/cda_selfplay`, which assumes 32-bit defaults.
+in the same process as code that assumes 32-bit defaults.
 
 ## 0.4 Check that it works
 

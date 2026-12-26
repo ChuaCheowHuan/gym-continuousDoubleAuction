@@ -506,7 +506,7 @@ when `--agent-id` is not given. Chart PNGs go to `chart_dir` (`runs/visualize/ch
 equality with this package's `Decimal` ledger is exact. `8` holds a fee rate in basis points to 4 decimals
 and leaves about 10^5 times of headroom over the default starting cash; the package refuses, at load, a fee
 rate with more decimals and a starting cash that could overflow. The decision is in
-`packages/cda_selfplay/docs/parity_plan.md`.
+`gym_continuousDoubleAuction_jax/docs/parity_plan.md`.
 
 **JAX book size** (`jax_exchange`: `book_capacity`, default `64`). Read only by `gym_continuousDoubleAuction_jax`
 (`envs/exchg/exchg_helper.py`): how many resting orders each side of its fixed-array book holds. The cost of a

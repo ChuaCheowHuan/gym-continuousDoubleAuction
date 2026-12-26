@@ -1,6 +1,6 @@
 # Phase 4: the environment wrapper (2026-12-21)
 
-Phase 4 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) is the environment around the exchange of Phase 3: gym-CDA's `envs/continuousDoubleAuction_env.py`, `envs/layout_version.py` and `CDA_rand.py`. `settings.py` has no counterpart of its own: the settings are `exchg_helper.from_config`, which reads the same `config/` files through the same loader and validates them.
+Phase 4 of [parity_plan.md](parity_plan.md) is the environment around the exchange of Phase 3: gym-CDA's `envs/continuousDoubleAuction_env.py`, `envs/layout_version.py` and `CDA_rand.py`. `settings.py` has no counterpart of its own: the settings are `exchg_helper.from_config`, which reads the same `config/` files through the same loader and validates them.
 
 ## What is here
 
