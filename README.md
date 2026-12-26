@@ -79,7 +79,7 @@ has no CUDA build for native Windows ([requirements](docs/00_getting_started.md)
 environment:
 
 ```bash
-pip install -r requirements.txt && pip install -e ".[dev,plot]"   # the development install
+pip install -e ".[dev,plot]"                                      # the development install
 pip install "jax==0.12.1" "optax==0.2.9"                          # CPU JAX; the CUDA wheel on a GPU box
 
 python gym_continuousDoubleAuction_jax/CDA_rand.py --agents 4 --steps 200 --envs 64   # the exchange, random agents

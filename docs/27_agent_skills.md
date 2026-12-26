@@ -217,7 +217,7 @@ skill for turning it on and reading its metrics belongs in that package (its ski
 | `code-review` | Whole-codebase passes **in slices** (orderbook/account/agent; exchg/env; train core; model; probe/pretrain/visualize), with `--max-findings all`; a single run over the package hit session limits |
 | `simplify` | Carrying out a refactor issue after it is accepted. It *applies* changes, so only on a branch |
 | `init` | The `AGENTS.md` in §1 |
-| `session-start-hook` | Already present as `.claude/hooks/session-start.sh` (a Python 3.12 venv with `requirements.txt` and gym-CDA's `dev` extra) |
+| `session-start-hook` | Already present as `.claude/hooks/session-start.sh` (a Python 3.12 venv with gym-CDA's `dev` and `plot` extras) |
 | `skill-creator` | Writing and evaluating the skills above |
 | `update-config` / `fewer-permission-prompts` | An allowlist for the read-only commands these skills run (`pytest --collect-only`, `git log`, `gh api` GETs) |
 

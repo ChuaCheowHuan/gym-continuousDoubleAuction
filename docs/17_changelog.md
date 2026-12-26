@@ -6594,3 +6594,15 @@ trading, and the observation carried order flow only as per-frame sums.
   - `test_jax_shards.py` checks the three shards and the cache step.
   - Doc 14's agenda drops experiment tracking: Huan will ask for it with the new research's code.
 - **Counts.** 89 repository checks; the JAX suite is 833.
+
+## 241. `requirements.txt` removed: `setup.py` is the one list of direct requirements (2026-12-26)
+
+- **Why.** After the RLlib stack went (§231), `requirements.txt` named exactly `setup.py`'s `install_requires` and
+  its `plot` extra, a second copy of the same pins to keep in step. Huan asked whether the two requirements files
+  could be merged; the lock stays, as the resolved set CI audits, and the direct list is `setup.py`'s alone.
+- **What changed.**
+  - `requirements.txt` is deleted. The development install is `pip install -e ".[dev,plot]"` in the `test` CI job,
+    `tools/local_ci.py` and `.claude/hooks/session-start.sh`, and in README, docs 00, 14, 26, 27 and CONTRIBUTING.
+  - `requirements-lock.txt`'s header says to regenerate it from `pip install ".[plot]"`.
+  - `test_pins.py` checks that the file is gone and that no install names it; its RLlib-stack check reads the lock.
+- **Counts.** 89 repository checks; the JAX suite is 833.

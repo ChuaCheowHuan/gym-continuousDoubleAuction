@@ -61,7 +61,8 @@ gym-CDA's wheel requires numpy, `jax==0.12.1` and `optax==0.2.9`, the versions t
 installs, and nothing else (2026-12-25, [17 §225](17_changelog.md)). That list is what
 `gym_continuousDoubleAuction_jax` imports at module level outside its tests; the charts and the
 episode record are the `plot` and `parquet` extras. The development install is
-`pip install -e ".[dev,plot]"` with `requirements.txt` and the lock file.
+`pip install -e ".[dev,plot]"`, and `requirements-lock.txt` is the resolved set CI audits
+([17 §241](17_changelog.md)).
 
 ### What is done well
 
@@ -77,7 +78,7 @@ episode record are the `plot` and `parquet` extras. The development install is
 
 ### What is open
 
-- Nothing from the RLlib stack is left: Ray, torch and gymnasium are out of `requirements.txt`,
+- Nothing from the RLlib stack is left: Ray, torch and gymnasium are out of `setup.py`,
   the lock, the CI jobs and `tools/` ([17 §231](17_changelog.md)), and `test_pins.py` keeps them
   out.
 
