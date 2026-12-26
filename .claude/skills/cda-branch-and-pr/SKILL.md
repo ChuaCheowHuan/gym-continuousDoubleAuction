@@ -16,22 +16,19 @@ apply them in, with the mistakes already made once.
    session is using the checkout, work in a worktree instead:
    `git worktree add ../<dir> -b <app>/<topic> origin/master`. Worktrees share the stash, so
    set work aside with a WIP commit, not `git stash`.
-2. **Keep temp files out of the tree.** pytest on Windows can leave `pytest-of-<user>` and
-   `cda-rsi-mirror-*` folders in the working tree; pass `--basetemp=<dir>` under a path listed
+2. **Keep temp files out of the tree.** pytest on Windows can leave a `pytest-of-<user>`
+   folder in the working tree; pass `--basetemp=<dir>` under a path listed
    in `.git/info/exclude`, and check `git status --short` before every commit.
 3. **Atomic commits**, one change each, in the order code, tests, docs. The message says what
    was wrong and what changed, ends with the attribution lines the session gives, and names
    no model in the subject. Fixes cite their issue (`Fixes #N` in the PR, `#N` in the commit).
 4. **Counts move together.** Any test added or removed changes `docs/10_testing.md` (per-file
-   row and both totals), the code size in `docs/14_perspective_ai_engineer.md`, and, for a
-   package, its own `docs/development.md` count. Run skill `cda-doc-sync`; `test_docs_*` and
+   row and both totals) and the code size in `docs/14_perspective_ai_engineer.md`. Run skill `cda-doc-sync`; `test_docs_*` and
    `test_links` fail when they disagree.
-5. **History is append-only.** A new section at the end of `docs/17_changelog.md` (and the
-   package's `CHANGELOG.md` when a package changed). Never edit `docs/16`, an old changelog
+5. **History is append-only.** A new section at the end of `docs/17_changelog.md`. Never edit `docs/16`, an old changelog
    section, or a phase report.
-6. **Check before pushing.** `python -m pytest tests -q`, each
-   changed package's `python -m pytest -q` from its folder, `ruff format --check .`,
-   `python -m pyflakes <package> tests`, `python tools/check_links.py` (`TOTAL 0`). A failure
+6. **Check before pushing.** `python -m pytest tests -q`, the JAX test
+   files for what changed, `ruff format --check .`, `ruff check .`, `python tools/check_links.py` (`TOTAL 0`). A failure
    that also fails on `origin/master` is not yours: show that, and say so in the PR.
 7. **Push.** With the pre-push hook enabled (`git config core.hooksPath .githooks`) a push runs
    `tools/local_ci.py` for what it changes and takes minutes; run it in the background.

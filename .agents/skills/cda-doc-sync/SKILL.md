@@ -21,8 +21,7 @@ They drift. Work from the code, not from the docs.
    `17_changelog.md`, `27_agent_skills.md` and `29_fixed_issues.md` are skipped on purpose. Besides the number
    categories it checks the per-file inventory of the repository checks in `docs/10` (a wrong count,
    a stale row, a test file with no row), the code size in `docs/14`, and that every config key and
-   CLI flag is mentioned in `docs/` (`config key`, `cli flag`: a key or flag nothing documents). It
-   still reads `deprecated/docs/` when present, which it no longer is (issue #553). The JAX suite's table in `docs/10` (rows `test/test_x.py`) is not scanned: count it
+   CLI flag is mentioned in `docs/` (`config key`, `cli flag`: a key or flag nothing documents). The JAX suite's table in `docs/10` (rows `test/test_x.py`) is not scanned: count it
    with `python -m pytest gym_continuousDoubleAuction_jax/test --collect-only -q`.
 3. **Triage every hit.** Current tense is corrected. Historical ("193 to 216 with the own-book
    block", "was 168 floats") is left alone. A measured figure that reads as current gets the
