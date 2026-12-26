@@ -1,7 +1,7 @@
 """The JAX PPO against RLlib's learner as gym-CDA trains with it (Phase 5b).
 
 A real `CDAPPOTorchLearner` was built for the env's spaces, given this network's initial weights,
-and its `compute_loss_for_module` was the oracle (`golden/generate_train.py`): on real observations
+and its `compute_loss_for_module` was the oracle (`golden/generate_train.py` (tag `rllib-final`)): on real observations
 with real masks, behaviour logits that differ from the current ones (so the ratio and the KL are
 not trivial), random advantages and value targets, its loss, its gradient and six Adam steps are
 stored in `golden/ppo_cases.json` with the batch, and the JAX PPO must give the same. A gradient or

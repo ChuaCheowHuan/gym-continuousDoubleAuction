@@ -3,7 +3,7 @@
 Real gym-CDA traders acted on a real book: random market, limit, modify and cancel orders, some
 traders short of cash so that the cash check refuses. At checkpoints the book and the accounts
 were stored, with gym-CDA's answers to every query (`golden/trader_checks.json`, written by
-`golden/generate_book.py`). Here the stored book and accounts are loaded into the JAX arrays, and
+`golden/generate_book.py` (tag `rllib-final`)). Here the stored book and accounts are loaded into the JAX arrays, and
 for every trader and several candidate orders each term of the cash check, the approval itself,
 the batch affordability rule, the choice of which resting order a limit, modify or cancel is
 aimed at, self-match prevention and cancel-all must equal gym-CDA's. `trader_answers` asks the
@@ -67,7 +67,7 @@ def _u(x):
 def trader_answers(q, me, candidates):
     """Every query the cash-check test asks of trader `me`, with its answer, in a fixed order.
 
-    `q` answers them: `JaxQueries` here, gym-CDA's traders in `golden/generate_book.py`.
+    `q` answers them: `JaxQueries` here, gym-CDA's traders in `golden/generate_book.py` (tag `rllib-final`).
     Money is in integer units; an order id that is not found is -1."""
     out = []
     for side in ("bid", "ask"):
@@ -255,7 +255,7 @@ def _resting(book):
 def test_a_cover_loss_and_a_resting_cover_loss_are_checked_against_gym_cda():
     """Trader 1 sells 5 at 40, then the market is at 110 and 120: covering it costs more than
     twice its basis, so the cover realises a loss that cash must absorb, and a resting bid at 110
-    that would cover it carries the same loss (`golden/generate_book.py` builds it in gym-CDA)."""
+    that would cover it carries the same loss (`golden/generate_book.py` (tag `rllib-final`) builds it in gym-CDA)."""
     states = load(CHECKS)["short_with_a_loss"]
     q = JaxQueries(states[0], False)
     assert int(q.accs.net_position[1]) == -5, "the scenario did not build a short"

@@ -3,7 +3,7 @@
 The directory logic (listing, retention by modification time, the foreign-checkpoint warning, the
 restore candidates, the layout-stamp check) is run on the same directory trees gym-CDA's functions
 were run on and must give the answers they gave, stored in `golden/train_cases.json`
-(`golden/generate_train.py`), with both markers (RLlib's and this package's) in every checkpoint
+(`golden/generate_train.py` (tag `rllib-final`)), with both markers (RLlib's and this package's) in every checkpoint
 directory. The arrays are checked by a round trip, by what a mismatch is refused for, and
 by resuming: an iteration run from restored modules equals the one run from the originals.
 """

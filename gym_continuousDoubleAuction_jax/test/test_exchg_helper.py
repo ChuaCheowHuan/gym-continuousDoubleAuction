@@ -1,7 +1,7 @@
 """The JAX exchange steps as gym-CDA's env does.
 
 A real gym-CDA env ran each configuration with seeded random actions; the generator
-(`golden/generate_env.py`) recorded, per step, the actions, the order gym-CDA shuffled its orders
+(`golden/generate_env.py` (tag `rllib-final`)) recorded, per step, the actions, the order gym-CDA shuffled its orders
 into and, with the background traders on, the numbers its generator drew, with what the env
 answered (`golden/exchg_episodes.json`). The JAX exchange starts from the same opening price and
 horizon and takes the same inputs, so the two differ only in what they compute. After the reset
@@ -147,7 +147,7 @@ VALUATIONS = (("liquidation", "mark"), ("mark", "liquidation"), ("liquidation", 
 
 
 def episodes(csv_path):
-    """key -> (env config, seed, steps, shocks, exo): the episodes `golden/generate_env.py`
+    """key -> (env config, seed, steps, shocks, exo): the episodes `golden/generate_env.py` (tag `rllib-final`)
     records. `csv_path` is the replay file `_csv` wrote."""
     exo = _exo(**HOLDERS)
     exo["noise_traders"] = {**exo["noise_traders"], "count": 2}

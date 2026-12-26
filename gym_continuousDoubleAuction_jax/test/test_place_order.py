@@ -5,7 +5,7 @@ both varied, some traders short of cash so that the cash check refuses) go throu
 `place_order`. After every order the book (its resting orders, clock and last order id), the
 trades and what rests, and every account field must equal what real gym-CDA traders on a real
 book answered to the same orders, stored call by call in `golden/world_tapes.json`
-(`golden/generate_world.py` runs each script in `WORLD_CASES` through gym-CDA). Each step ends with
+(`golden/generate_world.py` (tag `rllib-final`) runs each script in `WORLD_CASES` through gym-CDA). Each step ends with
 a mark at the last trade, as the exchange does.
 """
 
@@ -136,7 +136,7 @@ def test_scripted_sequences_match_gym_cda(name, allow_multiple):
     w.finish()
 
 
-#: key -> (world settings, script): what `golden/generate_world.py` plays through gym-CDA
+#: key -> (world settings, script): what `golden/generate_world.py` (tag `rllib-final`) plays through gym-CDA
 WORLD_CASES = {
     **{
         _key(seed, flag, rule): (

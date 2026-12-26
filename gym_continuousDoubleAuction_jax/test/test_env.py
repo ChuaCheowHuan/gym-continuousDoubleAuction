@@ -3,7 +3,7 @@ the end of an episode, auto-reset, batching under `vmap`, and the `CDA_rand` smo
 
 The step itself is compared with gym-CDA in `test_exchg_helper`; here it is the interface around
 it. The action and observation spaces and the stamp were read off a real gym-CDA env and stored
-(`golden/interface_cases.json`, written by `golden/generate_env.py`), and must be the same;
+(`golden/interface_cases.json`, written by `golden/generate_env.py` (tag `rllib-final`)), and must be the same;
 episodes must end where gym-CDA's end; a batch of environments must equal the environments run one
 by one.
 """

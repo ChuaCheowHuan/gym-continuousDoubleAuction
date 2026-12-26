@@ -4,7 +4,7 @@ gym-CDA draws from a numpy generator in an order that depends on the outcome of 
 JAX port takes a step's draws as one record. To compare them the generator recorded gym-CDA's
 draws around every `reset` and `before_actions` of real envs running random steps with the key
 on, with the book and accounts going in and what came out (`golden/exo_cases.json`, written by
-`golden/generate_env.py`). The recorded numbers are turned into the JAX `Draws`, and from there
+`golden/generate_env.py` (tag `rllib-final`)). The recorded numbers are turned into the JAX `Draws`, and from there
 both must agree: the fundamental's path, the makers' and the replay trader's quotes (the book, the
 accounts, the escrow), and the takers' orders.
 """
@@ -210,7 +210,7 @@ def exo_config(kind, csv_path=None):
     return exo
 
 
-#: key -> (kind, seed, steps): the gym-CDA runs `golden/generate_env.py` records
+#: key -> (kind, seed, steps): the gym-CDA runs `golden/generate_env.py` (tag `rllib-final`) records
 EXO_RUNS = {
     **{f"{kind}/{seed}": (kind, seed, 20) for kind in ("max", "uniform") for seed in (0, 1)},
     "ou_jump/0": ("ou_jump", 0, 22),

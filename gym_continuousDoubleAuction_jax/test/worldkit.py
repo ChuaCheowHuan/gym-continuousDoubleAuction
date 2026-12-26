@@ -1,7 +1,7 @@
 """Shared by the end-to-end tests: traders and a book in JAX, stepped and checked against a tape
 of gym-CDA's answers to the same orders (issue #548).
 
-`golden/generate_world.py` plays each scripted run through real gym-CDA traders and stores, per
+`golden/generate_world.py` (tag `rllib-final`) plays each scripted run through real gym-CDA traders and stores, per
 call, a digest of what the reference answered: the fills, what rests, the resting book, the clock
 and every exact account field (`observe`). `World` plays the same script through the JAX code,
 builds the same answer from its arrays and must match each digest. `entry_vwap` and
@@ -330,7 +330,7 @@ PACKED_ACCS = ("init", "maker", "taker", *SNAPSHOT)
 
 
 def state_from_packed(state, cap=64):
-    """The JAX book and accounts of a stored state, as `golden/generate_common.packed_state`
+    """The JAX book and accounts of a stored state, as `golden/generate_common.packed_state` (tag `rllib-final`)
     writes it: {"book": packed rows, "clock", "next_oid", "accs": packed fields x traders}."""
     rows = unpack(state["book"]).tolist()
     book = book_from_rows(rows, state["clock"], state["next_oid"], cap)

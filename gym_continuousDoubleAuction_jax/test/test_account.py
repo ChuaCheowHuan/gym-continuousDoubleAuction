@@ -2,7 +2,7 @@
 
 A real gym-CDA book produced the fills. Each fill, each escrow for a resting order, each release
 for a cancel and each mark to market was booked to a gym-CDA `Account` per owner, and the events
-and the accounts after each are stored in `golden/account_runs.json` (`golden/generate_ledger.py`).
+and the accounts after each are stored in `golden/account_runs.json` (`golden/generate_ledger.py` (tag `rllib-final`)).
 Here the same events are booked to the JAX `Accounts` arrays, and after every step the money
 fields must equal the stored ones to the unit: cash, cash on hold, position value, cost basis, net
 position, fees paid and NAV. `entry_vwap` and `realised_pnl` come from a quotient gym-CDA keeps to
@@ -48,7 +48,7 @@ EXACT = (
     "fill_value_step",
 )
 INTS = ("net_position", "num_trades", "num_trades_step", "num_passive_fills_step", "fill_qty_step")
-#: key -> (seed, maker bps, taker bps, matching rule): what `golden/generate_ledger.py` runs
+#: key -> (seed, maker bps, taker bps, matching rule): what `golden/generate_ledger.py` (tag `rllib-final`) runs
 RUNS = {
     **{
         f"free/{rule}/{seed}": (seed, "0", "0", rule)

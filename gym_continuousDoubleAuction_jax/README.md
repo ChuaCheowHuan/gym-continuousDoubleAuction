@@ -44,7 +44,6 @@ Every place this package differs from gym-CDA is in [docs/parity_divergences.md]
 
 ```bash
 python -m pytest gym_continuousDoubleAuction_jax/test -q     # from the repository root
-python gym_continuousDoubleAuction_jax/test/golden/generate.py   # regenerate fixtures, on purpose only
 ```
 
 Importing the package turns JAX's 64-bit mode on, process-wide (money is `int64`). Do not import it in the same process as code that assumes float32 defaults.
