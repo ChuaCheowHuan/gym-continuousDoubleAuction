@@ -25,7 +25,6 @@ import jax.numpy as jnp
 
 from . import layout_version
 from .exchg import exchg_helper as xh
-from .research import action as ra
 
 _F = jnp.float64
 _I = jnp.int32
@@ -67,24 +66,15 @@ class continuousDoubleAuctionEnv:
         self.num_of_agents = self.cfg.n_agents
         self.obs_dim = xh.obs_dim(self.cfg)
         self.agent_ids = [f"agent_{i}" for i in range(self.cfg.n_agents)]
-        research_action = self.cfg.research.action
-        #: "gym" (the exchange's five heads) or "research" (the three-head action overlay)
-        self.action_kind = "gym" if research_action is None else "research"
-        self.action_heads = (
-            layout_version.action_head_sizes(self.cfg.action)
-            if research_action is None
-            else ra.head_sizes(research_action)
-        )
+        self.action_heads = layout_version.action_head_sizes(self.cfg.action)
 
     # --- the spaces -------------------------------------------------------------------------
 
-    def sample_action(self, key) -> xh.AnyAction:
+    def sample_action(self, key) -> xh.Action:
         """One action per agent, uniform over every head of the action space: the category, the
         price level, the price offset and the order slot over their ranges, the size over
-        `[size_low, size_high]` (with the three-head action overlay: the target and the two offsets)."""
+        `[size_low, size_high]`."""
         a, n = self.cfg.action, self.cfg.n_agents
-        if self.cfg.research.action is not None:
-            return ra.sample(self.cfg.research.action, key, n)
         k = jax.random.split(key, 5)
         return xh.Action(
             category=jax.random.randint(k[0], (n,), 0, a.category_n),
@@ -94,18 +84,14 @@ class continuousDoubleAuctionEnv:
             order_slot=jax.random.randint(k[4], (n,), 0, a.max_own_orders + 1),
         )
 
-    def noop_action(self) -> xh.AnyAction:
-        """Every agent passes (with the three-head action overlay: heads for a flat position and no quotes)."""
+    def noop_action(self) -> xh.Action:
+        """Every agent passes."""
         n = self.cfg.n_agents
-        if self.cfg.research.action is not None:
-            return ra.flat(self.cfg.research.action, n)
         z = jnp.zeros(n, _I)
         return xh.Action(z, jnp.zeros(n, jnp.float32), z, z + self.cfg.action.neutral_offset, z)
 
     def action_from(self, heads: dict):
-        """The env's action from a policy's head dict (`train.model.action_dist`): the five-head `Action`, or the three-head one."""
-        if self.cfg.research.action is not None:
-            return ra.Action(heads["target"], heads["bid_offset"], heads["ask_offset"])
+        """The env's action from a policy's head dict (`train.model.action_dist`)."""
         return xh.Action(
             heads["category"],
             heads["size"],

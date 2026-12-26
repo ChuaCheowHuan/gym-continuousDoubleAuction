@@ -176,14 +176,10 @@ def _write_sidecar(
     config,
     book_mode=None,
     trade_history=0,
-    overlays=(),
-    research=None,
 ):
     state = league.state()
     state["training_iteration"] = iteration
-    state[layout_version.LAYOUT_KEY] = layout_version.layout_stamp(
-        book_mode, trade_history, overlays, research
-    )
+    state[layout_version.LAYOUT_KEY] = layout_version.layout_stamp(book_mode, trade_history)
     state[FORMAT_KEY] = FORMAT_VERSION
     state[SLOTS_KEY] = list(store.inner.slots) if hasattr(store, "inner") else list(store.slots)
     if config is not None:
@@ -336,15 +332,13 @@ def restore_checkpoint(
     current_config=None,
     book_mode=None,
     trade_history=0,
-    overlays=(),
-    research=None,
 ):
     """Load the checkpoint at `path` into the structure of `template`, after the checks: the layout
     stamp, the structural configuration, and the arrays' fit. Then the league's bookkeeping is
     reconciled with the sidecar and with the champions actually held, and the store is refilled.
     Returns (state, repairs), `repairs` being the league's human-readable corrections."""
     sidecar = read_league_state(path)
-    layout_version.check_layout_stamp(sidecar, path, book_mode, trade_history, overlays, research)
+    layout_version.check_layout_stamp(sidecar, path, book_mode, trade_history)
     if sidecar is not None and current_config is not None and CONFIG_KEY in sidecar:
         check_config(sidecar[CONFIG_KEY], current_config)
     state = load_state(path, template)
