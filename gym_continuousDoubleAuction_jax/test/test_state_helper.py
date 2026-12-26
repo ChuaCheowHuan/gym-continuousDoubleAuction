@@ -3,7 +3,7 @@
 A real gym-CDA env ran random steps. Around its `prep_next_state` the generator recorded what the
 function read (the book, the last price, the trades since the last frame) and what it produced
 (the frame history and the stacked public observation), in `golden/state_cases.json`
-(`golden/generate_env.py`); the JAX functions replay the same inputs: the book snapshot, the L1
+(`golden/generate_env.py` (tag `rllib-final`)); the JAX functions replay the same inputs: the book snapshot, the L1
 prices, the mid and reference prices, the trade flow, the frame, the normalised frame and the
 stack must equal gym-CDA's. The numbers are floats, so they are held to float64 round-off in the
 frames and float32 round-off in the stack.

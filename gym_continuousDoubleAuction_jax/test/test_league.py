@@ -1,7 +1,7 @@
 """The JAX league against gym-CDA's `League` (Phase 5d).
 
 gym-CDA's league was driven through a fake `Algorithm` (which records the modules it is asked to
-add and remove, and can be told to fail; `golden/generate_train.py`), the JAX league is driven
+add and remove, and can be told to fail; `golden/generate_train.py` (tag `rllib-final`)), the JAX league is driven
 through its `ChampionStore`, with the same long random sequences of iterations: returns with NaN
 and None, trade counts, cooldowns, eviction, both promotion references, weights of zero, snapshots
 that fail. After every iteration the assessment, the champion history, the pool, the counters and

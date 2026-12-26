@@ -8,7 +8,7 @@ against gym-CDA's env in that mode with the harness of `test_exchg_helper` (book
 observations, rewards and info equal after every step; gym-CDA's episodes are in
 `golden/exchg_episodes.json`), and the pieces the episode does not pin by itself (the space, the
 bounds, the layout stamp, the layout a width is read as) are compared with gym-CDA's, stored in
-`golden/interface_cases.json` (`golden/generate_env.py`).
+`golden/interface_cases.json` (`golden/generate_env.py` (tag `rllib-final`)).
 """
 
 import numpy as np

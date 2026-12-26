@@ -4,7 +4,7 @@ Real gym-CDA traders and a real book, crowded by hand with orders from every tra
 positions (set directly: the valuation reads each account's `net_position`, `position_val`,
 `cost_basis` and `nav` as they are). Every trader's NAV valued against the book was computed by
 gym-CDA under both sharing rules, several haircuts and fees, and the settlement NAV too, and is
-stored with the book and accounts in `golden/terminal_cases.json` (`golden/generate_env.py`).
+stored with the book and accounts in `golden/terminal_cases.json` (`golden/generate_env.py` (tag `rllib-final`)).
 gym-CDA computes in 28-digit `Decimal`, the port in float64 and rounds once to money units, so
 they must agree to one unit (10^-8 of a tick-contract).
 """

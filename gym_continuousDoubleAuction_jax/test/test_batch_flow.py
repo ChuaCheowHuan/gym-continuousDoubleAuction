@@ -5,7 +5,7 @@ applies as usual); the batch clears at one price with the traders' own affordabi
 trader's result is settled, through `place_order_batched`, `clear_batch` (with `make_affordable`)
 and `settle_batch`. After every queued order and after the clearing the queue, the book and every
 account field must equal what real gym-CDA traders answered to the same orders, stored call by
-call in `golden/world_tapes.json` (`golden/generate_world.py` plays `WORLD_CASES` through gym-CDA).
+call in `golden/world_tapes.json` (`golden/generate_world.py` (tag `rllib-final`) plays `WORLD_CASES` through gym-CDA).
 Between batches an ordinary sequential step is played, so the book and the positions are not empty.
 """
 
@@ -82,7 +82,7 @@ def _play_coverage(w, seed):
     return settled, away
 
 
-#: key -> (world settings, script): what `golden/generate_world.py` plays through gym-CDA
+#: key -> (world settings, script): what `golden/generate_world.py` (tag `rllib-final`) plays through gym-CDA
 WORLD_CASES = {
     **{
         f"batch_flow/{rule}/{seed}/{flag}": (
@@ -123,7 +123,7 @@ def test_batches_reach_sit_outs_and_trades_between_two_queued_orders():
 #: trade A (paired first, belongs to queued order 1): account 0 buys 3 at 100 from account 1;
 #: trade B (paired second, belongs to queued order 0): account 2 buys 5 at 110 from account 0.
 #: Each is (price, qty, (init owner, side, resting), (counter owner, side, resting)); the queue
-#: order books B first. `golden/generate_ledger.py` books them through gym-CDA's `Account`.
+#: order books B first. `golden/generate_ledger.py` (tag `rllib-final`) books them through gym-CDA's `Account`.
 SETTLEMENT_TRADES = [
     (100, 3, (0, "bid", False), (1, "ask", True)),
     (110, 5, (2, "bid", False), (0, "ask", True)),

@@ -6,7 +6,7 @@ price varied (including so low that the price floor binds), go through the JAX `
 decode as a real gym-CDA env's `_set_action_mkt_depth` decoded them; the action mask is compared
 on books and accounts a real env reached after random steps; the execution order is checked to be
 a permutation of the acting agents. gym-CDA's answers, and the states, are stored in
-`golden/action_cases.json` (`golden/generate_env.py`).
+`golden/action_cases.json` (`golden/generate_env.py` (tag `rllib-final`)).
 """
 
 import numpy as np

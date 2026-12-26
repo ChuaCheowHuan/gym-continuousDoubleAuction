@@ -1,7 +1,7 @@
 """The JAX policy against gym-CDA's RLlib module (Phase 5a).
 
 gym-CDA's default `mlp` module was built for the env's real spaces (with `vf_share_layers` both
-ways) and given this network's initial weights (`golden/generate_train.py`), and then, on real
+ways) and given this network's initial weights (`golden/generate_train.py` (tag `rllib-final`)), and then, on real
 observations (with their action masks) and on random ones, its masked logits, value, and the
 log-probability and entropy of actions drawn by RLlib's own distribution were stored, with the
 observations and the draws, in `golden/policy_cases.json`. Here the same weights and inputs go

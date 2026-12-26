@@ -1,8 +1,9 @@
 """Reading the frozen reference outputs (issue #548).
 
 The differential tests used to run gym-CDA, the RLlib reference, beside the JAX code. Its answers
-are now stored under `golden/`, written by the generators there (`golden/generate*.py`, the only
-files under `test/` that import the reference), and the tests compare the JAX code with the file.
+are now stored under `golden/`, written by generators that ran the reference (`golden/generate*.py`,
+kept at the tag `rllib-final`, where the reference is), and the tests compare the JAX code with the file.
+`pack`, `freeze_tree` and `render_cases` are the writing side, for a fixture added later.
 
 A long run is stored as a digest per step: `digest` of the step's canonical answer (a short
 SHA-256 of its JSON), which keeps a fixture small. The JAX side builds the same canonical answer

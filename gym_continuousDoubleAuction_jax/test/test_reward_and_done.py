@@ -3,7 +3,7 @@
 Real gym-CDA traders after random steps, with their per-step counters, previous NAV, peak NAV and
 drawdown set to varied values (gym-CDA clears the counters by the end of a step), went through
 gym-CDA's reward; the accounts and its rewards, six terms and carried drawdown are stored in
-`golden/reward_cases.json` (`golden/generate_env.py`), and the JAX reward must match. For the
+`golden/reward_cases.json` (`golden/generate_env.py` (tag `rllib-final`)), and the JAX reward must match. For the
 episode status the same bankrupt traders are terminated in both and the books, the escrow
 returned and the flags are compared.
 """

@@ -4,7 +4,7 @@ Random streams of limit orders, market orders, cancels and modifies go through t
 After every operation the fills must match gym-CDA's one for one, in priority order, with the same
 order ids, new book quantities, init-party and time stamps; the book's time and last order id must
 agree; at the end both books must hold the same resting orders. gym-CDA's answers are stored in
-`golden/book_cases.json` (`golden/generate_book.py` plays `play_stream` through gym-CDA's book,
+`golden/book_cases.json` (`golden/generate_book.py` (tag `rllib-final`) plays `play_stream` through gym-CDA's book,
 storing a digest of each answer). Then the specific rules that the streams only reach by luck: a
 modify's priority, a cancel's clock, the own-order ranking, against stored answers too.
 """
@@ -67,7 +67,7 @@ def _jax_fills(fills, init_owner, side, clock):
 
 
 class JaxBook:
-    """The JAX book behind `play_stream`'s calls; `golden/generate_book.py` has gym-CDA's."""
+    """The JAX book behind `play_stream`'s calls; `golden/generate_book.py` (tag `rllib-final`) has gym-CDA's."""
 
     def __init__(self, rule):
         self.rule = ob.FIFO if rule == "fifo" else ob.PRO_RATA

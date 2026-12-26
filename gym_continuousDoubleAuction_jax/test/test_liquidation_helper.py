@@ -3,7 +3,7 @@
 Real gym-CDA envs ran random steps; then some traders' cash was cut so that their equity fell to
 the maintenance margin (or below zero), the books were crowded with orders from every trader, and
 gym-CDA's `liquidate()` ran. The state going in and what came out are stored in
-`golden/liquidation_cases.json` (`golden/generate_env.py`); the JAX engine runs from the same
+`golden/liquidation_cases.json` (`golden/generate_env.py` (tag `rllib-final`)); the JAX engine runs from the same
 state. The book (every order, and its clock), every account field the ledger moves, the per-step
 liquidation counters, the steps a gradual liquidation has left and the last print must be equal
 afterwards. The mark, the bankruptcy price, the trigger and the pro rata split are also compared

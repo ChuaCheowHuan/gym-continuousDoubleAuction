@@ -3,7 +3,7 @@ its league, checkpoints and restore, evaluation, and the command line.
 
 The statistics are checked against an independent replay of a real trajectory in plain numpy; the pieces
 with a gym-CDA counterpart (`_json_safe`, the iteration line, the evaluation summary and table) against
-what gym-CDA's own functions answered (`golden/run_cases.json`, written by `golden/generate_train.py`); the NAV audit against money that really is, and is not, conserved.
+what gym-CDA's own functions answered (`golden/run_cases.json`, written by `golden/generate_train.py` (tag `rllib-final`)); the NAV audit against money that really is, and is not, conserved.
 """
 
 import functools

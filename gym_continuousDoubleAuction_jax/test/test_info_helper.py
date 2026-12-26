@@ -2,7 +2,7 @@
 
 Real traders after random steps, with their counters, drawdown and liquidation fields set to
 varied values, went through gym-CDA's `InfoBuilder.set_info`; the state and its dicts are stored
-in `golden/info_cases.json` (`golden/generate_env.py`). The JAX `set_info` runs on the same state,
+in `golden/info_cases.json` (`golden/generate_env.py` (tag `rllib-final`)). The JAX `set_info` runs on the same state,
 and every numeric field of every agent must agree (money in price units to float round-off), with
 NaN where gym-CDA has `None`.
 """

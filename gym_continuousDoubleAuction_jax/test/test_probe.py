@@ -2,7 +2,7 @@
 
 `targets`, `probe`, `rank` and `report` are gym-CDA's code with their imports changed, so the same arrays
 went through gym-CDA's (a small corpus of gym-CDA's own observations, stored in `golden/probe_cases.json`
-with what gym-CDA answered; `golden/generate_train.py`) and go through this package's here, and every result must be equal.
+with what gym-CDA answered; `golden/generate_train.py` (tag `rllib-final`)) and go through this package's here, and every result must be equal.
 The pieces that are this package's own (the layout, the rollout corpus, the latents, the checkpoint
 restore, the command line) are checked against what they must equal: gym-CDA's layout, an independent
 forward pass, the checkpoint's own arrays. The test that the Parquet reader gave gym-CDA's corpus from a

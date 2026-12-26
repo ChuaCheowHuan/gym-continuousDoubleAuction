@@ -2,7 +2,7 @@
 
 The same synthetic episodes (infos with None and missing fields, extra keys, strings for NAV,
 actions of every shape, observations) went through gym-CDA's `EpisodeRecorder` (through a stand-in
-for the RLlib episode it reads; `golden/generate_train.py`), and what it wrote is stored in
+for the RLlib episode it reads; `golden/generate_train.py` (tag `rllib-final`)), and what it wrote is stored in
 `golden/record_cases.json`: a digest of its rows and its schema. They go through the JAX one here;
 the Parquet files it writes must hold the same rows, with the same schema, the same sampling decisions, the same eviction of episodes that never
 end, the same `episode_complete` flags and the same size cap. The `Info` record of the exchange is
