@@ -50,8 +50,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # tools/jax_test_shards.py: the suite is long on one CPU, so it runs in two jobs
-        shard: [core, train]
+        # tools/jax_test_shards.py: the suite is long on one CPU, so it runs in three jobs
+        shard: [core, train, runs]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -67,9 +67,23 @@ jobs:
           pip install -e ".[plot]"
           pip install pytest
 
+      # Most of a test's time is JAX compiling, so the compiled programs are kept between runs: the
+      # slowest test took 279 s with an empty cache and 115 s with a filled one. A run restores the
+      # newest cache of its shard and jax version, and saves its own under a new key.
+      - name: JAX compilation cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/jax-compilation
+          key: jax-compilation-${{ matrix.shard }}-${{ hashFiles('requirements-lock.txt') }}-${{ github.run_id }}
+          restore-keys: |
+            jax-compilation-${{ matrix.shard }}-${{ hashFiles('requirements-lock.txt') }}-
+
       - name: Tests (${{ matrix.shard }})
         env:
           JAX_PLATFORMS: cpu
+          JAX_COMPILATION_CACHE_DIR: ${{ runner.temp }}/jax-compilation
+          JAX_PERSISTENT_CACHE_MIN_COMPILE_TIME_SECS: 0
+          JAX_PERSISTENT_CACHE_MIN_ENTRY_SIZE_BYTES: 0
         run: python -m pytest $(python tools/jax_test_shards.py ${{ matrix.shard }}) -q
 
   test:
