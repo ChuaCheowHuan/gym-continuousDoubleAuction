@@ -17,7 +17,7 @@ Related: [02_architecture.md](02_architecture.md), [03_matching_engine.md](03_ma
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
 | gym-CDA (JAX) | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 833 | under an hour (1 h 05 min measured for 974 tests during the deprecation) |
-| The repository checks | `python -m pytest tests -q` | 89 | under a minute |
+| The repository checks | `python -m pytest tests -q` | 88 | under a minute |
 
 ```bash
 # one JAX file, or one CI shard of the JAX suite
@@ -124,14 +124,14 @@ is added, this table, its total and the shard list in `tools/jax_test_shards.py`
 | `test/test_probe.py` | 8 | the probe against gym-CDA's, on a stored corpus of gym-CDA observations (`golden/probe_cases.json`) |
 
 
-## 3. The repository checks (89 tests)
+## 3. The repository checks (88 tests)
 
 The files in `tests/` check the repository rather than gym-CDA's behaviour: the CI configuration,
 the documents and links, lint and formatting, the pins, the skills and the local CI.
 
 | File | Tests | What it checks |
 | --- | ---: | --- |
-| `test_ci_configuration.py` | 12 | The CI smoke command (gym-CDA's `CDA_rand.py`) and that AGENTS.md quotes it, and the 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/`, Dependabot, the lockfile audit and its ignored IDs mirrored by the local CI, the Docker-socket warning and the image running unprivileged from a digest-pinned base (#266, #363-#365, #357/#362, #378, #433); nothing in gym-CDA loads a pickle (#553); `python_requires` admitting only the minor CI tests (#398); a package under `packages/` with a `pyproject.toml` has a workflow of its own |
+| `test_ci_configuration.py` | 11 | The CI smoke command (gym-CDA's `CDA_rand.py`) and that AGENTS.md quotes it, and the 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/`, Dependabot, the lockfile audit and its ignored IDs mirrored by the local CI, the GPU image, the only one, running unprivileged from a digest-pinned base (#266, #363-#365, #357/#362, #378, #433); nothing in gym-CDA loads a pickle (#553); `python_requires` admitting only the minor CI tests (#398); a package under `packages/` with a `pyproject.toml` has a workflow of its own |
 | `test_dev_env.py` | 4 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): every package under `packages/` is installed, all editable in one pip call with the lock file as it is (no torch build chosen apart, since #553), and pip's cache off with git checking out LF |
 | `test_doc_sync_claims.py` | 16 | `cda-doc-sync`'s `claims.py` checking the inventory table, the code size and that every config key and CLI flag is mentioned in some doc, each in both directions (#264); the reference package's rows in `deprecated/docs/10_testing.md` (tag `rllib-final`) and keys documented only in `deprecated/docs/` (tag `rllib-final`) count |
 | `test_docs_coverage.py` | 3 | Every config key and CLI flag is mentioned in some document (#249, #250) |
@@ -144,7 +144,7 @@ the documents and links, lint and formatting, the pins, the skills and the local
 | `test_pins.py` | 9 | Each pin has one value (CONTRIBUTING §3): no requirements file, setup extra, workflow or tool installs Ray, torch or gymnasium and no workflow uses the PyTorch index (#553), the GPU image reads its jax version from the lock and pins its base by digest, ruff pinned to one version, and the local CI's `--ci-pins` refs equal to the workflows' pinned jobs (none now) |
 | `test_sync_skills.py` | 6 | `CLAUDE.md` only imports `AGENTS.md`; `.claude/skills` is in step with `.agents/skills` (`tools/sync_skills.py --check`); an edited skill is reported, then copied; a skill, a file or a newer edit only in `.claude/skills` stops the sync before anything is copied |
 | `test_types.py` | 5 | `mypy` finds nothing in the files `[tool.mypy]` lists (gym-CDA's whole `envs/` and `train/`), and they stay all of both; `ruff format --check` finds nothing to change, and the coverage floor stays configured (#148) |
-| **repository checks total** | **89** | |
+| **repository checks total** | **88** | |
 
 ## 4. The reference package's suite
 
