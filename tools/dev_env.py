@@ -10,7 +10,7 @@ It creates the venv with this interpreter (Python 3.12), then installs the lock 
 On a GPU box, install the CUDA wheel of the lock's jax over it afterwards. torch went with the
 RLlib implementation (#553), and with it the `--torch` option. Then it checks that every
 package imports from this checkout and runs `pip check`. There are no packages with extras to
-add at present (cda_selfplay has no pyproject.toml), so PACKAGE_EXTRAS is empty.
+add at present (packages/ is empty since the research material was removed), so PACKAGE_EXTRAS is empty.
 
 pip runs with PIP_NO_CACHE_DIR (on Windows pip hung writing its HTTP cache, and only the env var
 reaches the pip that installs build dependencies) and git with core.autocrlf=false. Needs only

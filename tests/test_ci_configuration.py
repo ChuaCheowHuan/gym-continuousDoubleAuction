@@ -148,13 +148,16 @@ class TestPythonVersionIsPinnedToWhatCiTests:
 
 
 class TestEveryPackageIsTestedAgainstTheGymCdaBesideIt:
-    """A package under packages/ with a pyproject.toml needs a workflow of its own. None has one at
-    present: cda_jepa, cda_cbp, cda_disco_rl and cda_rsi, which had, were removed, and cda_selfplay
-    has no pyproject.toml, so its tests run in tests.yml."""
+    """A package under packages/ with a pyproject.toml needs a workflow of its own. There is none at
+    present: cda_jepa, cda_cbp, cda_disco_rl and cda_rsi were removed, and cda_selfplay, the last, went
+    with the research material (changelog 237), so the folder may be absent."""
 
     def test_every_package_has_a_workflow(self):
+        folder = Path("packages")
         packages = sorted(
-            p.name for p in Path("packages").iterdir() if (p / "pyproject.toml").exists()
+            p.name
+            for p in (folder.iterdir() if folder.is_dir() else ())
+            if (p / "pyproject.toml").exists()
         )
         for name in packages:
             workflows = [

@@ -18,9 +18,9 @@ implementation; that version, with the mixin and Ray analysis, is
 
 | Signal | Measurement |
 |---|---|
-| Python code | 31,357 lines across 284 Python files, `packages/cda_selfplay` and the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 114 files and 23,956 lines, 11,163 of them tests |
+| Python code | 27,233 lines across 139 Python files, the `.claude/skills` copies of the skill scripts included; gym-CDA itself is 114 files and 23,956 lines, 11,163 of them tests |
 | Tests | 858 in the JAX suite and 89 repository checks; the inventories are in [10](10_testing.md) |
-| CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in four shards, `test` (repository checks, the smoke run), `lint`, `packaging`, `selfplay` ([10](10_testing.md) §5) |
+| CI | GitHub Actions on Python 3.12, CPU only: the JAX suite in two shards (`core`, `train`), `test` (repository checks, the smoke run), `lint`, `packaging` ([10](10_testing.md) §5) |
 | Equality with the reference | differential tests and frozen reference outputs (golden fixtures, [10](10_testing.md) §1); every intended difference is an entry in the [divergence register](../gym_continuousDoubleAuction_jax/docs/parity_divergences.md) |
 | Lint, format, types | pyflakes (`test_lint.py`), `ruff format --check` (`test_types.py`); `mypy` over gym-CDA's whole `envs/` and `train/` ([17 §232, §233](17_changelog.md)) |
 | Coverage | 94.7% line-and-branch over the JAX suite (2026-12-25), floor 92% in `pyproject.toml`; each port phase also ran mutation checks ([10](10_testing.md) §1, §5) |

@@ -1,4 +1,1 @@
 .githooks/* text eol=lf
-# Registered stage digests include the exact bytes, including mixed line endings.
-runs/archive/research/** -text whitespace=cr-at-eol
-runs/archive/stage2*/run.sh text eol=lf

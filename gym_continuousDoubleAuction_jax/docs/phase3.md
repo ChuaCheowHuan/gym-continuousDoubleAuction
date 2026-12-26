@@ -1,6 +1,6 @@
 # Phase 3: the exchange (2026-12-21)
 
-Phase 3 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md) is gym-CDA's exchange layer, about 4,000 lines in `envs/exchg/`. It is split into six parts, each its own PR with its own differential tests:
+Phase 3 of [parity_plan.md](parity_plan.md) is gym-CDA's exchange layer, about 4,000 lines in `envs/exchg/`. It is split into six parts, each its own PR with its own differential tests:
 
 | Part | gym-CDA file | Lines | State |
 | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 # Phase 2a: the account ledger (2026-12-21)
 
-Phase 2 of [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md), first half. Marks: (measured) = from a run on 2026-12-21.
+Phase 2 of [parity_plan.md](parity_plan.md), first half. Marks: (measured) = from a run on 2026-12-21.
 
 ## What exists
 

@@ -25,15 +25,14 @@ python -m pytest gym_continuousDoubleAuction_jax/test/test_money.py -q
 python -m pytest $(python tools/jax_test_shards.py train) -q
 ```
 
-`pytest` with no path runs the second row (`pyproject.toml` `testpaths`). Run the JAX suite and `packages/cda_selfplay/tests` in separate `pytest`
-calls: their test files share basenames. Every suite is plain pytest (no `unittest.TestCase`), so
+`pytest` with no path runs the second row (`pyproject.toml` `testpaths`). Every suite is plain pytest (no `unittest.TestCase`), so
 `python test_x.py` defines the tests and runs none ([AGENTS.md](../AGENTS.md) rule 3). There is no
 xfail. No test needs a GPU.
 
 ## 1. How the JAX implementation is checked
 
 The JAX code is a port, so most of its tests compare it with the code it was ported from. The
-method is the port's plan ([parity_plan.md](../packages/cda_selfplay/docs/parity_plan.md) section 4),
+method is the port's plan ([parity_plan.md](../gym_continuousDoubleAuction_jax/docs/parity_plan.md) section 4),
 and each phase's document (`gym_continuousDoubleAuction_jax/docs/phase*.md`) says what it checked.
 
 1. **Differential tests.** The same seeded inputs, and the same explicit random draws, go to the
@@ -167,7 +166,6 @@ The RLlib implementation's own suite (2,152 tests in its unit half and 140 in `i
 | `test` | after a lockfile audit (`pip-audit` on `requirements-lock.txt`), the repository checks and the random-agent smoke run (`python gym_continuousDoubleAuction_jax/CDA_rand.py`) |
 | `lint` | `ruff format --check .` and the two `ruff check` commands, in under a minute |
 | `packaging` | builds the wheel, checks that it carries `config/*.json`, installs it into a clean venv with no extras and, from a directory with no checkout, checks that Ray, torch and gymnasium are absent, runs `CDA_rand` and imports the trainer |
-| `selfplay` | `packages/cda_selfplay/tests` on CPU JAX |
 
 Every job has a read-only token, `uses:` pinned to a commit SHA and a `timeout-minutes`
 (`test_ci_configuration.py`). No job calls an AI service: a review by Claude Code or Codex is a
@@ -187,13 +185,13 @@ repository checks, which exercise little of the package, so it is under the floo
 `~/.cache/gym-cda-local-ci`, so uncommitted edits are not part of the run. On Windows the run is
 handed to WSL (Ubuntu by default, `LOCAL_CI_WSL_DISTRO`); `--native` runs it in place. `--list`
 shows what a run would cover; `git push --no-verify` or `SKIP_LOCAL_CI=1` skips it for one push. It
-does not run the `jax-port` or `selfplay` jobs: run the JAX files you touched before pushing.
+does not run the `jax-port` job: run the JAX files you touched before pushing.
 
 ## 6. Gaps
 
 | Gap | Risk |
 | --- | --- |
-| **No encoder or policy is shown to learn** ([#206](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/206)) | The suites prove that the market, the ledger and the training step are right, and that PPO's loss and gradients equal RLlib's. They do not show that a policy improves: that takes training runs at scale, on a GPU, which are Huan's and are paused (the research plan is in [docs/research/](research/README.md)) |
+| **No encoder or policy is shown to learn** ([#206](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/206), closed with the research removal) | The suites prove that the market, the ledger and the training step are right, and that PPO's loss and gradients equal RLlib's. They do not show that a policy improves: that takes training runs at scale, on a GPU, which are Huan's; the old research plan was removed ([17 §237](17_changelog.md)) and a new one will set them |
 | **GPU behaviour is not in CI** | CI is CPU only. GPU speed is measured by `gym_continuousDoubleAuction_jax/bench/` on Huan's PC and reported in [phase4.md](../gym_continuousDoubleAuction_jax/docs/phase4.md); a difference that appears only on a GPU would not be caught |
 | **Only the `mlp` encoder exists** | The RLlib implementation's other encoders were not ported and went with it; the probe skips them ([23](23_probe_harness.md)) |
 | **No second implementation to compare against** | Since the reference was deleted, a JAX change is checked against fixtures frozen from it, not against a fresh run. A behaviour no fixture covers has only the JAX tests' own expectations |

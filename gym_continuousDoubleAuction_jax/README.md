@@ -1,6 +1,6 @@
 # gym_continuousDoubleAuction_jax
 
-gym-CDA in JAX: the same behavior and file structure, as pure functions on array state. The plan is [parity_plan.md](../packages/cda_selfplay/docs/parity_plan.md); the state of the work is below.
+gym-CDA in JAX: the same behavior and file structure, as pure functions on array state. The plan is [parity_plan.md](docs/parity_plan.md); the state of the work is below.
 
 | Phase | State |
 | --- | --- |
@@ -47,4 +47,4 @@ python -m pytest gym_continuousDoubleAuction_jax/test -q     # from the reposito
 python gym_continuousDoubleAuction_jax/test/golden/generate.py   # regenerate fixtures, on purpose only
 ```
 
-Importing the package turns JAX's 64-bit mode on, process-wide (money is `int64`). Do not import it in the same process as `cda_selfplay`, which assumes float32 defaults.
+Importing the package turns JAX's 64-bit mode on, process-wide (money is `int64`). Do not import it in the same process as code that assumes float32 defaults.

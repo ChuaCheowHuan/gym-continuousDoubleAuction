@@ -1,8 +1,10 @@
 # Plan: a JAX version with gym-CDA's behavior and file structure
 
+> **Moved and finished.** This plan lived in `packages/cda_selfplay/docs/` and moved here when that package was removed with the self-play research ([17 §237](../../docs/17_changelog.md)). Phases 0 to 6 are the package; Phase 7, the research layer, was built and then removed ([17 §234, §235](../../docs/17_changelog.md)). The text below is the plan as written.
+
 Written 2026-12-21 by Claude Code at the owner's request. **Status: proposed, not started.** Nothing in this plan is built. The owner decided all four open questions on 2026-12-21 (section 9). Marks: (read) = read from the code and docs on 2026-12-21; (inferred) = reasoning, not measured.
 
-The aim is a JAX implementation that behaves like gym-CDA and has the same folder and file layout, so that a reader who knows one can find their way in the other. The package this repository has today, `cda_selfplay`, is a different design: a market built for the research plan, with a hidden value, need traits and a three-head action. [stage1b.md](stage1b.md) sections 9 and 10 list the differences component by component.
+The aim is a JAX implementation that behaves like gym-CDA and has the same folder and file layout, so that a reader who knows one can find their way in the other. The package this repository has today, `cda_selfplay`, is a different design: a market built for the research plan, with a hidden value, need traits and a three-head action. `stage1b.md` (removed with `packages/cda_selfplay`, [17 §237](../../docs/17_changelog.md); in the git history) sections 9 and 10 list the differences component by component.
 
 ## 1. What "the same" means
 
@@ -41,15 +43,15 @@ Each phase ends with its differential tests passing (section 4) before the next 
 
 ## 4. How "the same behavior" is verified
 
-- **One-to-one differential tests.** Each JAX test file mirrors a gym-CDA one. It feeds seeded inputs and the same explicit random draws to both and asserts equal outputs. The book test and `test_accounting_vs_envs.py` already work this way; since #549 they read the RLlib reference's outputs from frozen fixtures ([tests/fixtures/](../tests/fixtures/README.md)) instead of running it.
+- **One-to-one differential tests.** Each JAX test file mirrors a gym-CDA one. It feeds seeded inputs and the same explicit random draws to both and asserts equal outputs. The book test and `test_accounting_vs_envs.py` already work this way; since #549 they read the RLlib reference's outputs from frozen fixtures (`tests/fixtures/` (removed with `packages/cda_selfplay`, [17 §237](../../docs/17_changelog.md); in the git history)) instead of running it.
 - **Golden fixtures.** The oracle outputs are generated once from gym-CDA and stored, so the JAX tests do not need Ray at run time and Ray can be removed later without losing the oracle.
-- **Money exactness.** Money is held in integer ticks with fees at a fixed integer scale, so gym-CDA's `Decimal` exactness becomes exact equality, not a tolerance. The `float32` residual of at most 0.5 ticks measured in [stage1b.md](stage1b.md) section 2 goes away.
+- **Money exactness.** Money is held in integer ticks with fees at a fixed integer scale, so gym-CDA's `Decimal` exactness becomes exact equality, not a tolerance. The `float32` residual of at most 0.5 ticks measured in `stage1b.md` (removed with `packages/cda_selfplay`, [17 §237](../../docs/17_changelog.md); in the git history) section 2 goes away.
 - **Gates.** Order book on random streams; the ledger over random action streams; a 100-step env comparison across seeds; then loss, advantage and mask unit tests; then learning-curve comparison on a small config.
 
 ## 5. Risks
 
 - **Fixed shapes.** Variable order counts, modify slots and the liquidation cascade need bounded loops and masks.
-- **Speed.** [jax_benchmark.md](jax_benchmark.md) section 3 guessed a 2 to 5 times slowdown for a full port (inferred, unmeasured), which would still leave about 10 to 25 times gym-CDA's speed at the benchmark's settings.
+- **Speed.** `jax_benchmark.md` (removed with `packages/cda_selfplay`, [17 §237](../../docs/17_changelog.md); in the git history) section 3 guessed a 2 to 5 times slowdown for a full port (inferred, unmeasured), which would still leave about 10 to 25 times gym-CDA's speed at the benchmark's settings.
 - **Platform.** GPU JAX runs only under WSL2.
 - **Two implementations to keep equal.** The golden fixtures and CI tests are what stop them drifting.
 - **RLlib-only features** (callbacks, the connector pipeline, checkpoint formats) have no JAX equivalent and need design, not translation.
@@ -59,40 +61,40 @@ Each phase ends with its differential tests passing (section 4) before the next 
 
 | Phase | State |
 | --- | --- |
-| 0. Scaffold | **Done 2026-12-21** ([phase0.md](../../../gym_continuousDoubleAuction_jax/docs/phase0.md)): the package, the money scale in config, integer fees equal to gym-CDA's, a golden-fixture harness, the divergence register, and the 64-bit cost |
-| 1a. Order book, the sequential engine | **Done 2026-12-21** ([phase1.md](../../../gym_continuousDoubleAuction_jax/docs/phase1.md)): process, cancel, modify, FIFO and pro-rata, the own-order ranking, equal to gym-CDA on 4,000 seeded operations and 600 stored ones |
-| 1b. Batch clearing | **Done 2026-12-21** ([phase1.md](../../../gym_continuousDoubleAuction_jax/docs/phase1.md)): the queue, the call auction with the affordability loop, the tick rule and the leftover rules, equal to gym-CDA on 240 seeded batches and 40 stored ones |
-| 2a. The account ledger | **Done 2026-12-21** ([phase2.md](../../../gym_continuousDoubleAuction_jax/docs/phase2.md)): fills (open, add, reduce, close, flip), escrow and release, fees, marking and NAV, equal to gym-CDA to the unit on 2,400 seeded steps |
-| 2b-i. The trader's decisions | **Done 2026-12-21** ([phase2.md](../../../gym_continuousDoubleAuction_jax/docs/phase2.md)): the order choice, every term of the cash check, `order_approved`, the batch affordability rule, self-match prevention and cancel-all, equal to gym-CDA on 5 seeded worlds and 2 built ones |
-| 2b-ii. Placing an order end to end and settling a batch | **Done 2026-12-21** ([phase2.md](../../../gym_continuousDoubleAuction_jax/docs/phase2.md)): `place_order`, `place_order_batched` and `settle_batch`, equal to gym-CDA on 2,400 sequential orders and 252 batch rounds, with the accounts compared to the unit after every order |
-| 3a. Action decoding | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the five heads decoded to side, type, size, price and slot, the action mask, the arrival order, in the grid book mode |
-| 3b. The observation (`state_helper`, 1,162 lines), including the levels book mode | **3b-i and 3b-ii done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the public observation (snapshot, frames, the stack), the private block, the trade tape and the bounds, in the grid mode; 3b-iii (the levels mode) not started |
-| 3c. Reward, bankruptcy, terminal valuation | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the six-term reward, the bankruptcy status with its cancels, the book and settlement valuations |
-| 3d. Liquidation | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the trigger, the bankruptcy price, the book close-out, pro rata ADL, the gradual mode, the cascade |
-| 3e. The info dict, the exogenous traders | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): the info record, the fundamental, makers, informed and noise takers, the replay trader |
-| 3f. The step: mark price, marking, the order of work in a step | **Done 2026-12-21** ([phase3.md](../../../gym_continuousDoubleAuction_jax/docs/phase3.md)): `reset` and `step` with sequential and batch clearing, the background traders, liquidation, both valuations, the outputs agent by agent. Phase 3 is done except 3b-iii (the levels mode) |
-| 4. Env wrapper | **Done 2026-12-21** ([phase4.md](../../../gym_continuousDoubleAuction_jax/docs/phase4.md)): `reset`, `step`, `step_auto`, `sample_action`, batching under `vmap`, a scanned rollout, the layout stamp, `CDA_rand` |
-| 5a. The policy (`mlp` network, action distribution, mask) | **Done 2026-12-21** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md), which splits Phase 5 into 5a to 5f) |
-| 5b. PPO (GAE, the loss, schedules, Adam) | **Done 2026-12-21** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
-| 5c. Rollouts and the update loop | **Done 2026-12-22** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
-| 5d. The league (promotion, eviction, sidecar, the opponent draw) | **Done 2026-12-22** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
-| 5e. Checkpoints and the episode record | **Done 2026-12-22** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
-| 5f. The run driver, evaluation, activity and NAV audit | **Done 2026-12-22** ([phase5.md](../../../gym_continuousDoubleAuction_jax/docs/phase5.md)) |
-| 6a. `visualize/` | **Done 2026-12-22** ([phase6.md](../../../gym_continuousDoubleAuction_jax/docs/phase6.md)) |
-| 6b. The probe harness | **Done 2026-12-22** ([phase6.md](../../../gym_continuousDoubleAuction_jax/docs/phase6.md)) |
-| 6c. Docs | **Done 2026-12-22** ([map.md](../../../gym_continuousDoubleAuction_jax/docs/map.md)) |
-| 7a. The hidden value (the research layer's first overlay) | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md), which splits Phase 7 into 7a to 7h) |
-| 7b. Signals, and the overlay mechanism | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7c. Need traits | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7d. Settlement at the hidden value | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7e. The three-head action | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7f-i. Per-episode ranges and capital | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7f-ii. Per-episode fees, tiers and the matching draw | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7f-iii. Random seats and sitting out | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7g-i. The instruments that read arrays | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7g-ii. The exchange's record, the census over it, known truth | **Done 2026-12-22** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7h-i. The K1 training check | **Done 2026-12-23** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
-| 7h-ii. Stage 2 | **Done 2026-12-23** ([phase7.md](../../../gym_continuousDoubleAuction_jax/docs/phase7.md)) |
+| 0. Scaffold | **Done 2026-12-21** ([phase0.md](phase0.md)): the package, the money scale in config, integer fees equal to gym-CDA's, a golden-fixture harness, the divergence register, and the 64-bit cost |
+| 1a. Order book, the sequential engine | **Done 2026-12-21** ([phase1.md](phase1.md)): process, cancel, modify, FIFO and pro-rata, the own-order ranking, equal to gym-CDA on 4,000 seeded operations and 600 stored ones |
+| 1b. Batch clearing | **Done 2026-12-21** ([phase1.md](phase1.md)): the queue, the call auction with the affordability loop, the tick rule and the leftover rules, equal to gym-CDA on 240 seeded batches and 40 stored ones |
+| 2a. The account ledger | **Done 2026-12-21** ([phase2.md](phase2.md)): fills (open, add, reduce, close, flip), escrow and release, fees, marking and NAV, equal to gym-CDA to the unit on 2,400 seeded steps |
+| 2b-i. The trader's decisions | **Done 2026-12-21** ([phase2.md](phase2.md)): the order choice, every term of the cash check, `order_approved`, the batch affordability rule, self-match prevention and cancel-all, equal to gym-CDA on 5 seeded worlds and 2 built ones |
+| 2b-ii. Placing an order end to end and settling a batch | **Done 2026-12-21** ([phase2.md](phase2.md)): `place_order`, `place_order_batched` and `settle_batch`, equal to gym-CDA on 2,400 sequential orders and 252 batch rounds, with the accounts compared to the unit after every order |
+| 3a. Action decoding | **Done 2026-12-21** ([phase3.md](phase3.md)): the five heads decoded to side, type, size, price and slot, the action mask, the arrival order, in the grid book mode |
+| 3b. The observation (`state_helper`, 1,162 lines), including the levels book mode | **3b-i and 3b-ii done 2026-12-21** ([phase3.md](phase3.md)): the public observation (snapshot, frames, the stack), the private block, the trade tape and the bounds, in the grid mode; 3b-iii (the levels mode) not started |
+| 3c. Reward, bankruptcy, terminal valuation | **Done 2026-12-21** ([phase3.md](phase3.md)): the six-term reward, the bankruptcy status with its cancels, the book and settlement valuations |
+| 3d. Liquidation | **Done 2026-12-21** ([phase3.md](phase3.md)): the trigger, the bankruptcy price, the book close-out, pro rata ADL, the gradual mode, the cascade |
+| 3e. The info dict, the exogenous traders | **Done 2026-12-21** ([phase3.md](phase3.md)): the info record, the fundamental, makers, informed and noise takers, the replay trader |
+| 3f. The step: mark price, marking, the order of work in a step | **Done 2026-12-21** ([phase3.md](phase3.md)): `reset` and `step` with sequential and batch clearing, the background traders, liquidation, both valuations, the outputs agent by agent. Phase 3 is done except 3b-iii (the levels mode) |
+| 4. Env wrapper | **Done 2026-12-21** ([phase4.md](phase4.md)): `reset`, `step`, `step_auto`, `sample_action`, batching under `vmap`, a scanned rollout, the layout stamp, `CDA_rand` |
+| 5a. The policy (`mlp` network, action distribution, mask) | **Done 2026-12-21** ([phase5.md](phase5.md), which splits Phase 5 into 5a to 5f) |
+| 5b. PPO (GAE, the loss, schedules, Adam) | **Done 2026-12-21** ([phase5.md](phase5.md)) |
+| 5c. Rollouts and the update loop | **Done 2026-12-22** ([phase5.md](phase5.md)) |
+| 5d. The league (promotion, eviction, sidecar, the opponent draw) | **Done 2026-12-22** ([phase5.md](phase5.md)) |
+| 5e. Checkpoints and the episode record | **Done 2026-12-22** ([phase5.md](phase5.md)) |
+| 5f. The run driver, evaluation, activity and NAV audit | **Done 2026-12-22** ([phase5.md](phase5.md)) |
+| 6a. `visualize/` | **Done 2026-12-22** ([phase6.md](phase6.md)) |
+| 6b. The probe harness | **Done 2026-12-22** ([phase6.md](phase6.md)) |
+| 6c. Docs | **Done 2026-12-22** ([map.md](map.md)) |
+| 7a. The hidden value (the research layer's first overlay) | **Done 2026-12-22** ([phase7.md](phase7.md), which splits Phase 7 into 7a to 7h) |
+| 7b. Signals, and the overlay mechanism | **Done 2026-12-22** ([phase7.md](phase7.md)) |
+| 7c. Need traits | **Done 2026-12-22** ([phase7.md](phase7.md)) |
+| 7d. Settlement at the hidden value | **Done 2026-12-22** ([phase7.md](phase7.md)) |
+| 7e. The three-head action | **Done 2026-12-22** ([phase7.md](phase7.md)) |
+| 7f-i. Per-episode ranges and capital | **Done 2026-12-22** ([phase7.md](phase7.md)) |
+| 7f-ii. Per-episode fees, tiers and the matching draw | **Done 2026-12-22** ([phase7.md](phase7.md)) |
+| 7f-iii. Random seats and sitting out | **Done 2026-12-22** ([phase7.md](phase7.md)) |
+| 7g-i. The instruments that read arrays | **Done 2026-12-22** ([phase7.md](phase7.md)) |
+| 7g-ii. The exchange's record, the census over it, known truth | **Done 2026-12-22** ([phase7.md](phase7.md)) |
+| 7h-i. The K1 training check | **Done 2026-12-23** ([phase7.md](phase7.md)) |
+| 7h-ii. Stage 2 | **Done 2026-12-23** ([phase7.md](phase7.md)) |
 
 ## 7. What the plan does not promise
 

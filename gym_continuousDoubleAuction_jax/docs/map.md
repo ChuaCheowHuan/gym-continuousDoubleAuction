@@ -8,7 +8,7 @@ The numbered documents of [gym-CDA's `docs/`](../../docs/map.md) describe behavi
 they are not copied. This map says, for each one, where it applies unchanged and where the JAX package's own text is. A
 difference is never only prose: each is a numbered entry of the [divergence register](parity_divergences.md), with the reason.
 
-Start with [00_getting_started.md](00_getting_started.md). The plan is [parity_plan.md](../../packages/cda_selfplay/docs/parity_plan.md); the
+Start with [00_getting_started.md](00_getting_started.md). The plan is [parity_plan.md](parity_plan.md); the
 build log is the `phase*.md` files, one per phase, each with how it was checked.
 
 ## The numbered documents

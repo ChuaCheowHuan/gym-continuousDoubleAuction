@@ -1,5 +1,0 @@
-{"version":"supplier-1","splits":{"development":810001,"challenge":910001},
-"blocks":8,"markets":64,"required":7,"contracts":["legacy","v2"],
-"conditions":{"idle":[0,false],"filtered_low":[1,true],"filtered_high":[2,true]},
-"options":{"A":[false,false],"B":[true,false],"C":[false,true],"D":[true,true]},
-"skew":0.4,"response":0.5,"limit":8,"stress":[16,32],"mark_steps":5}

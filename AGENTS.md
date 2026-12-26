@@ -4,7 +4,7 @@ Multi-agent continuous double auction with league self-play PPO, written in JAX
 (`gym_continuousDoubleAuction_jax/`: pure functions over array state, `jit` and `vmap`). The RLlib
 implementation it replaced (Gymnasium / RLlib `MultiAgentEnv`, Ray 2.57) was deprecated and then
 deleted (issue #553); it is in git history at the tag `rllib-final`, and the JAX tests compare against
-its outputs, frozen as fixtures (`docs/history/rllib/MOVED.md`). Documentation is in `docs/` (start at `docs/map.md`; research starts at `docs/research/README.md`); the findings
+its outputs, frozen as fixtures (`docs/history/rllib/MOVED.md`). Documentation is in `docs/` (start at `docs/map.md`); the findings
 register is `docs/15_findings_and_recommendations.md` (open items only); every fixed problem is in
 `docs/29_fixed_issues.md`, under its original ID. A fix moves its finding from 15 to 29; the other
 docs describe the current code and link to 29 for a defect's history.
@@ -50,7 +50,7 @@ whichever app you are.
   `.github/workflows/tests.yml`.
 - `python -m pytest tests -q` (the repository checks), and the tests of each package you changed:
   `gym_continuousDoubleAuction_jax/test`
-  for gym-CDA itself (about an hour on one CPU; run the files you touched, and CI runs it all in four shards).
+  for gym-CDA itself (about an hour on one CPU; run the files you touched, and CI runs it all in two shards).
 - CI is CPU only, and no test needs a GPU. GPU training and benchmarks run on Huan's PC in WSL2:
   say in the PR if one is needed.
 
@@ -113,49 +113,28 @@ even where a tool puts it there by default. The script stops without copying if 
 work `.agents/skills/` does not, and `test_sync_skills` fails when the two differ. The full proposal, with the ones not yet built,
 is `docs/27_agent_skills.md`.
 
-## Local research workspace
+## Local workspace
 
 On Huan's PC the primary checkout is `C:\Users\User\Documents\Code\GitHub\gym_CDA\gym-continuousDoubleAuction`
-(`/mnt/c/Users/User/Documents/Code/GitHub/gym_CDA/gym-continuousDoubleAuction` from WSL).
-The consolidated directory roles are:
+(`/mnt/c/Users/User/Documents/Code/GitHub/gym_CDA/gym-continuousDoubleAuction` from WSL). The directory roles are:
 
-- `docs/`: project and research documentation. `docs/research/` holds the current plan,
-  readable protocols, reports, reproduction instructions and archived planning documents.
-- `runs/`: local run output. Everything that existed before 2026-12-21 (run evidence, outputs,
-  checkpoints, result archives) is under `runs/archive/`; new runs write to the other folders in `runs/`.
-  `runs/archive/research/` holds the registered adapters, frozen protocol inputs, checksums,
-  machine-readable tables and evidence verifier. The Stage 1c and Stage 2 run folders keep their names.
-- `gym_continuousDoubleAuction_jax/`: gym-CDA, in JAX, built to the plan in
-  `packages/cda_selfplay/docs/parity_plan.md`, with its tests and a register of every difference from
-  the RLlib implementation (`docs/parity_divergences.md`). It reads the root `config/`, with no copy.
-- The RLlib implementation, its documents and its Docker image were in `deprecated/` and were deleted
-  with issue #553; they are at the tag `rllib-final`, and `docs/history/rllib/MOVED.md` records every
-  move.
-- `packages/`: `cda_selfplay`, the JAX simulator, with its tests and documentation. The RLlib
-  extension packages (`cda_jepa`, `cda_cbp`, `cda_disco_rl`) and the RSI judge and runner (`cda_rsi`)
-  were removed on 2026-12-21; they stay in the git history.
-- `.worktree/`: the workspace folder for the independent local linked worktree `wt-option-b`
-  and the link `.worktree/runs` to `runs/archive` that keeps the frozen runners' relative
-  run paths working. Stage 1c reproduction uses `.worktree/wt-option-b` at
-  `73f7cfeb2f067088ddbcea0656f3a860ddcc414f`.
-- `.ruff_cache/`: generated lint cache; the checkout also retains its `.venv`.
+- `docs/`: the project's documentation.
+- `gym_continuousDoubleAuction_jax/`: gym-CDA, in JAX, built to the plan in its `docs/parity_plan.md`, with
+  its tests and a register of every difference from the RLlib implementation (`docs/parity_divergences.md`).
+  It reads the root `config/`, with no copy.
+- `runs/`: local run output, gitignored (`log_base_dir` and `episode_data_dir` in `config/train_config.json`).
+- `packages/`: none at present. A package added there may have its own `CLAUDE.md` and `.claude/skills/`, and
+  the dev venv, the pins and CI pick it up (`tools/dev_env.py`, `test_pins.py`, `test_ci_configuration.py`).
+- `docker/gpu/Dockerfile`: the GPU image (`docs/26_runbook.md` section 26.1.1).
+- `.ruff_cache/`: generated lint cache; the checkout also retains its `.venv`. In WSL the CUDA venv is
+  `~/venvs/gymcda`.
 
-Run outputs, nested worktrees and caches are excluded by `.gitignore`. Registered research
-scripts, protocol inputs, checksum manifests and historical launchers are tracked. Cloud
-sessions and CI cannot rely on local run data or linked worktrees. Read the files when a task needs them. Never
-delete, move or overwrite research evidence, run outputs or linked worktrees without Huan's
-authorization. Package-owned docs and tracked fixtures remain with their component because the
-package interfaces, tests and registered evaluators refer to them.
-For Stage 1c WSL reproduction use `.worktree/wt-option-b/packages/cda_selfplay` under the primary checkout;
-`../../../runs/research` and `../../../runs` resolve, through the `.worktree/runs` link, to the registered
-inputs and raw run folders in `runs/archive/`. The frozen runners hold those relative paths, so the link
-must exist (the workspace guide gives the commands) and the paths must not be edited.
-The workspace guide is `docs/research/Research workspace.md`; its read-only verifier is
-`runs/archive/research/verify_reproduction.py`. Keep frozen registration and runner bytes intact so their
-run digests continue to address the original arrays. The current roadmap is
-`docs/research/Self-play RSI design and implementation plan.md`. Superseded plans are under
-`docs/research/archive/`; completed evidence bundles and legacy outputs are under `runs/archive/` too.
-Stage 2 and training are currently paused.
+Removed, and in the git history: the RLlib implementation, its documents and its Docker image (`deprecated/`,
+issue #553, at the tag `rllib-final`; `docs/history/rllib/MOVED.md` records every move); the RLlib extension
+packages and the RSI judge and runner (2026-12-21); and the self-play research (2026-12-26: the research layer,
+`docs/research/`, `packages/cda_selfplay`, `runs/archive/` and the Stage 1c and Stage 2 worktree, changelog §234
+to §237; the last Stage 2 branch is at the tag `stage2-option-h-final`). Research starts again from scratch on the
+JAX version. Never delete, move or overwrite run outputs without Huan's authorization.
 
 ## Code review rules
 

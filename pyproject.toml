@@ -8,13 +8,9 @@ line-length = 100
 target-version = "py312"
 # docs/history holds the exported issues and PRs of the merged repos, verbatim: the code
 # blocks quoted in them are records of what was posted, not code to format.
-# The registered research runners contain frozen, hash-checked bytes; historical
-# analysis and replay helpers are retained alongside them for reproducibility.
 extend-exclude = [
     "*.ipynb",
     "docs/history",
-    "runs/archive/research",
-    "runs/archive/stage2-option-h/check_g.py",
 ]
 
 [tool.ruff.lint]

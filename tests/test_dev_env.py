@@ -28,8 +28,11 @@ def dev_env():
 
 def test_every_package_is_installed(dev_env):
     """A package added under packages/ without an entry here would be missing from the venv."""
+    folder = ROOT / "packages"  # absent while there is no package (changelog 237)
     packages = sorted(
-        p.name for p in (ROOT / "packages").iterdir() if (p / "pyproject.toml").exists()
+        p.name
+        for p in (folder.iterdir() if folder.is_dir() else ())
+        if (p / "pyproject.toml").exists()
     )
     assert sorted(dev_env.PACKAGE_EXTRAS) == packages
 

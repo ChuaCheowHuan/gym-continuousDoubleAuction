@@ -4,7 +4,7 @@ gym-CDA keeps money as exact `Decimal`. Not all of it is whole ticks: a fee is
 `notional x bps / 10^4` with the rate a decimal in the config, and a mark at the book's midpoint
 is a half tick. Integers hold all of that exactly, so equality with gym-CDA is exact, not within
 a tolerance. The scale (`jax_money.decimals` in config/tunable_constants.json) is decision 2 of
-packages/cda_selfplay/docs/parity_plan.md.
+docs/parity_plan.md.
 
 A fee rate in basis points is held as `rate_units = bps x 10^(DECIMALS - 4)`, an integer. For a
 fill of `notional_ticks` (an integer: price and quantity are whole), the fee in money units is
