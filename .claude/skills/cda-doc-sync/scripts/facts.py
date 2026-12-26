@@ -12,47 +12,33 @@ logging.disable(logging.CRITICAL)
 ROOT = sys.argv[1]
 OUT = sys.argv[2]
 os.chdir(ROOT)
-# gym-CDA is the JAX package at the repository root. The deprecated RLlib package, while it is
-# still in deprecated/ (deprecated/MOVED.md), keeps its own unit and integration suites, which
-# are counted when present; nothing else here reads it (issue #552).
-DEPRECATED = os.path.join(ROOT, "deprecated")
-REFERENCE_TESTS = "deprecated/gym_continuousDoubleAuction/test"
-HAS_REFERENCE = os.path.isdir(REFERENCE_TESTS)
 sys.path.insert(0, ROOT)
-os.environ["PYTHONPATH"] = os.pathsep.join(
-    p for p in ((DEPRECATED if HAS_REFERENCE else None), ROOT, os.environ.get("PYTHONPATH")) if p
-)
+os.environ["PYTHONPATH"] = os.pathsep.join(p for p in (ROOT, os.environ.get("PYTHONPATH")) if p)
 facts = {}
 
 
-def collect(*paths, ignore=None):
-    cmd = [sys.executable, "-m", "pytest", *paths, "--collect-only", "-q", "-p", "no:cacheprovider"]
-    if ignore:
-        cmd += [f"--ignore={ignore}"]
+def collect(path):
+    cmd = [sys.executable, "-m", "pytest", path, "--collect-only", "-q", "-p", "no:cacheprovider"]
     out = subprocess.run(cmd, capture_output=True, text=True).stdout
     per_file = {}
     for line in out.splitlines():
-        m = re.match(r"((?:deprecated/gym_continuousDoubleAuction/)?tests?/\S+?\.py)::", line)
+        m = re.match(r"(tests/\S+?\.py)::", line)
         if m:
             per_file[m.group(1)] = per_file.get(m.group(1), 0) + 1
     found = re.search(r"(\d+) tests? collected", out)
     return (int(found.group(1)) if found else 0), per_file
 
 
-# The unit suite is what `pytest` runs by default (pyproject.toml testpaths): the repository
-# checks in tests/, and the deprecated package's own tests while it exists.
-if HAS_REFERENCE:
-    unit, unit_files = collect("tests", REFERENCE_TESTS, ignore=REFERENCE_TESTS + "/integration")
-    integ, integ_files = collect(REFERENCE_TESTS + "/integration")
-else:
-    (unit, unit_files), (integ, integ_files) = collect("tests"), (0, {})
+# The unit suite is what `pytest` runs by default (pyproject.toml testpaths): the repository checks
+# in tests/. No integration suite is left; claims.py still reads the two keys.
+unit, unit_files = collect("tests")
 facts["tests"] = {
     "unit": unit,
-    "integration": integ,
-    "total": unit + integ,
-    "per_file": {**unit_files, **integ_files},
+    "integration": 0,
+    "total": unit,
+    "per_file": unit_files,
     "unit_files": len(unit_files),
-    "integration_files": len(integ_files),
+    "integration_files": 0,
 }
 
 from gym_continuousDoubleAuction_jax.config_loader import config_dir, load  # noqa: E402

@@ -42,7 +42,6 @@ that made the next batch raise `KeyError` (`docs/29_fixed_issues.md`). The Hypot
 - 160 seeds takes minutes, not seconds. It is not in the default suite. Run it when the ledger
   changes, and say in the PR that you did.
 - The scan runs gym-CDA, the JAX exchange, with every seed of a config stepped together under
-  `vmap` (issue #552). Before that it ran the deprecated RLlib env one seed at a time.
+  `vmap` (issue #552).
 - Last clean run on the JAX exchange: 2026-12-25, 16 seeds x 40 steps, every row 0; with a fee
-  planted one money unit too high, every fee row fails NAV conservation. On the RLlib env:
-  2026-12-18, master `9f75577`, every row 0 at the default size.
+  planted one money unit too high, every fee row fails NAV conservation.

@@ -15,7 +15,7 @@ are connected.
 
 Only file what `cda-verify-finding` confirmed. Search first, with
 `gh api -X GET search/issues -f q='repo:ChuaCheowHuan/gym-continuousDoubleAuction <keywords>'`,
-and in `docs/29_fixed_issues.md` (the merged packages' old trackers are at the tag `rllib-final`, under `docs/history/`).
+and in `docs/29_fixed_issues.md`.
 If the finding is already tracked, comment on that issue instead of filing a new one.
 
 - **Title:** the defect in one sentence, in the user's terms (what happens, not the fix).
