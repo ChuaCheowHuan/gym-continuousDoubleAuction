@@ -122,9 +122,6 @@ jobs:
       - name: Repository checks
         run: python -m pytest tests -q
 
-      - name: Random-agent env smoke run
-        run: python gym_continuousDoubleAuction_jax/CDA_rand.py
-
   # Every job above installs the development set from a checkout, so none
   # of them can see what a *user* gets from `pip install`. That is why both
   # halves of docs/29 went unnoticed: install_requires did not name

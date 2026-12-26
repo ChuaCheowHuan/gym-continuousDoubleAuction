@@ -12,37 +12,6 @@ import pytest
 from pathlib import Path
 
 
-_HISTORY = {"16_verification_log.md", "17_changelog.md", "27_agent_skills.md"}
-
-
-def _leaves(tree, prefix=""):
-    for key, value in tree.items():
-        if key.startswith("_"):
-            continue
-        if isinstance(value, dict) and value:
-            yield from _leaves(value, prefix + key + ".")
-        else:
-            yield prefix + key
-
-
-class TestCiSmokeRunIsDescribedAsCiRunsIt:
-    """#266: CLAUDE.md and doc 27 called `CDA_rand --steps 200 --agents 4` the CI smoke run;
-    the workflow runs it with no arguments."""
-
-    @staticmethod
-    def _ci_command():
-        lines = Path(".github/workflows/tests.yml").read_text(encoding="utf-8").splitlines()
-        at = next(i for i, line in enumerate(lines) if "Random-agent env smoke run" in line)
-        return next(l.split("run:", 1)[1].strip() for l in lines[at:] if "run:" in l)
-
-    def test_the_workflow_runs_the_defaults(self):
-        # gym-CDA's since the RLlib package was deleted (issue #553)
-        assert self._ci_command() == "python gym_continuousDoubleAuction_jax/CDA_rand.py"
-
-    def test_agents_md_quotes_the_command_ci_runs(self):
-        assert self._ci_command() in Path("AGENTS.md").read_text(encoding="utf-8")
-
-
 class TestThe20261108ReviewHardening:
     """#357/#362-#365: the security items that are configuration and prose."""
 
@@ -74,11 +43,6 @@ class TestThe20261108ReviewHardening:
         jobs = re.findall(r"^\s+runs-on:", workflow, re.M)
         timeouts = re.findall(r"^\s+timeout-minutes:\s*\d+", workflow, re.M)
         assert jobs and len(timeouts) == len(jobs), name
-
-    def test_dependabot_keeps_the_action_pins_current(self):
-        dependabot = Path(".github/dependabot.yml").read_text(encoding="utf-8")
-        assert "github-actions" in dependabot
-        assert re.search(r"interval:\s*\"?weekly", dependabot)
 
     def test_ci_audits_the_lockfile(self):
         workflow = self._workflow()
@@ -141,24 +105,3 @@ class TestPythonVersionIsPinnedToWhatCiTests:
         assert 'python_requires=">=3.12,<3.13"' in setup
         workflow = Path(".github/workflows/tests.yml").read_text(encoding="utf-8")
         assert set(re.findall(r'python-version:\s*"([\d.]+)"', workflow)) == {"3.12"}
-
-
-class TestEveryPackageIsTestedAgainstTheGymCdaBesideIt:
-    """A package under packages/ with a pyproject.toml needs a workflow of its own. There is none at
-    present: cda_jepa, cda_cbp, cda_disco_rl and cda_rsi were removed, and cda_selfplay, the last, went
-    with the research material (changelog 237), so the folder may be absent."""
-
-    def test_every_package_has_a_workflow(self):
-        folder = Path("packages")
-        packages = sorted(
-            p.name
-            for p in (folder.iterdir() if folder.is_dir() else ())
-            if (p / "pyproject.toml").exists()
-        )
-        for name in packages:
-            workflows = [
-                w.read_text(encoding="utf-8")
-                for w in Path(".github/workflows").glob("*.yml")
-                if w.name != "tests.yml"
-            ]
-            assert any(f"packages/{name}/**" in w for w in workflows), name

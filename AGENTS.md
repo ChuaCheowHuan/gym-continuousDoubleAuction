@@ -48,8 +48,8 @@ whichever app you are.
 
 ## Before you push
 
-- `ruff format --check .`, then the two `ruff check` commands of the `lint` job in
-  `.github/workflows/tests.yml`.
+- `ruff format --check .`, then `ruff check .` (the `lint` job in
+  `.github/workflows/tests.yml`).
 - `python -m pytest tests -q` (the repository checks), and the tests of each package you changed:
   `gym_continuousDoubleAuction_jax/test`
   for gym-CDA itself (about an hour on one CPU; run the files you touched, and CI runs it all in three shards).
@@ -65,9 +65,8 @@ whichever app you are.
 2. **History files are not edited to match the code.** `docs/16_verification_log.md` and
    `docs/17_changelog.md` record what was true when written. New facts get a new section.
 3. **Run `pytest`, never `python test_x.py`.** `python -m pytest tests -q` runs the repository checks;
-   `python -m pytest gym_continuousDoubleAuction_jax/test -q` runs gym-CDA's own (about an hour). CI's
-   smoke run is `python gym_continuousDoubleAuction_jax/CDA_rand.py` (no arguments);
-   `CDA_rand.py --steps 200 --agents 4 --envs 64` is the manual runbook check. `test_lint` runs pyflakes over the package, `tools/` and the skill scripts, so unused imports fail the suite; `test_types` runs `mypy` over the files `[tool.mypy]` lists (zero errors) and `ruff format --check .`, so run `ruff format .` before committing (dev extra: `pip install -e '.[dev]'`). `python -m pytest gym_continuousDoubleAuction_jax/test --cov` fails below the floor in `pyproject.toml` (92%).
+   `python -m pytest gym_continuousDoubleAuction_jax/test -q` runs gym-CDA's own (about an hour). The manual
+   runbook check is `python gym_continuousDoubleAuction_jax/CDA_rand.py --steps 200 --agents 4 --envs 64`. CI's `lint` job runs `ruff format --check .` and `ruff check .`, so run `ruff format .` before committing (dev extra: `pip install -e '.[dev]'`); `test_types` runs `mypy` over the files `[tool.mypy]` lists (zero errors). `python -m pytest gym_continuousDoubleAuction_jax/test --cov` fails below the floor in `pyproject.toml` (92%).
 4. **Test first, and show it failing.** A fix lands with a regression test that fails on the previous
    source (`git stash push -m <tag> -- gym_continuousDoubleAuction_jax/envs`, run, then `git stash
    apply` that entry and drop it: the stash stack is shared between worktrees).

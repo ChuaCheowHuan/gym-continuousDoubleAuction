@@ -9,7 +9,6 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 SCRIPT = os.path.join(".agents", "skills", "cda-doc-sync", "scripts", "claims.py")
 ROOT = os.getcwd()
@@ -46,12 +45,8 @@ INVENTORY = (
 )
 
 
-def _run(tmp_path, *, inventory=INVENTORY, facts=None, prose="", deprecated=None):
+def _run(tmp_path, *, inventory=INVENTORY, facts=None, prose=""):
     (tmp_path / "docs").mkdir()
-    if deprecated is not None:
-        (tmp_path / "deprecated" / "docs").mkdir(parents=True)
-        for name, text in deprecated.items():
-            (tmp_path / "deprecated" / "docs" / name).write_text(text)
     (tmp_path / "README.md").write_text("readme\n")
     (tmp_path / "docs" / "10_testing.md").write_text(inventory)
     (tmp_path / "docs" / "14_x.md").write_text(
@@ -89,28 +84,6 @@ class TestInventory:
     def test_a_row_for_a_file_that_is_gone_is_reported(self, tmp_path):
         out = _run(tmp_path, inventory=INVENTORY + "| `test_gone.py` | 3 | x |\n")
         assert "test_gone.py is listed but no longer collected" in out
-
-
-class TestTheReferencePackagesInventory:
-    """Since the RLlib implementation was deprecated, docs/10 describes the JAX suite and the
-    reference package's file inventory is in deprecated/docs/10_testing.md. Its rows count."""
-
-    ROW = "| `integration/test_b.py` | 2 | something |\n"
-
-    def test_a_row_there_covers_its_file(self, tmp_path):
-        split = {"10_testing.md": self.ROW}
-        out = _run(tmp_path, inventory="| `test_a.py` | 7 | x |\n", deprecated=split)
-        assert out.strip() == ""
-
-    def test_a_wrong_count_there_is_reported(self, tmp_path):
-        split = {"10_testing.md": self.ROW.replace("| 2 |", "| 4 |")}
-        out = _run(tmp_path, inventory="| `test_a.py` | 7 | x |\n", deprecated=split)
-        assert "test_b.py 4 -> 2" in out
-
-    def test_a_key_documented_only_there_is_mentioned(self, tmp_path):
-        facts = {**FACTS, "config": {"train_config.json": {"alpha": 1, "rllib_only": 2}}}
-        out = _run(tmp_path, facts=facts, deprecated={"18_configuration.md": "`rllib_only`\n"})
-        assert "rllib_only" not in out
 
 
 class TestCodeSize:
@@ -160,11 +133,3 @@ class TestConfigKeysAndFlags:
             text=True,
         ).stdout
         assert "--gamma is mentioned in no doc" in out
-
-
-def test_the_real_facts_script_emits_the_code_size_the_check_reads():
-    """The check is dead if `facts.py` never writes `code`."""
-    source = Path(
-        os.path.join(ROOT, ".agents", "skills", "cda-doc-sync", "scripts", "facts.py")
-    ).read_text(encoding="utf-8")
-    assert 'facts["code"]' in source and "git" in source

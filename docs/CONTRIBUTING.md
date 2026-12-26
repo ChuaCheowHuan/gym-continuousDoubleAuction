@@ -56,16 +56,17 @@ python tools/check_links.py                            # must report 0 broken li
 
 The suite also runs:
 
-- `pyflakes` over the package, `tools/` and the skill scripts, so an unused import fails;
 - `mypy` over the files `[tool.mypy]` lists in `pyproject.toml`, which must have zero errors;
-- `ruff format --check .`;
 - the link checker, over `README.md` and `docs/`, `AGENTS.md`, `CLAUDE.md` and the skills.
 
-`python -m pytest gym_continuousDoubleAuction_jax/test --cov` fails below the floor set in `pyproject.toml`.
+Lint and format are not part of the suite: CI's `lint` job runs them, so run both before a push.
 
-To see the pyflakes messages directly, run `python -m pyflakes gym_continuousDoubleAuction_jax`
-(pyflakes is in the `dev` extra). The Hypothesis-driven `test_orderbook_properties.py` runs in the
-unit step; if it fails, the shrunk failing example it prints is the bug report.
+```bash
+ruff format --check .
+ruff check .
+```
+
+`python -m pytest gym_continuousDoubleAuction_jax/test --cov` fails below the floor set in `pyproject.toml`.
 
 The `packaging` CI job also builds the wheel and imports it from a directory with no checkout.
 Reproduce it with `python -m build --wheel` and a clean venv if you touched `setup.py`,
@@ -98,13 +99,8 @@ tests/test_pins.py`, and change each copy it names.
 
 | Pin | Set in | Also, kept equal by `test_pins.py` |
 |---|---|---|
-| ruff | `setup.py` (`dev`) | the packages' extras, the workflows' lint steps, `tools/local_ci.py` |
-| pyflakes | `packages/cda_cbp/pyproject.toml` (`dev`) | `cda_rsi`'s `dev` extra, the workflows' lint steps, `tools/local_ci.py` |
-| mypy | `setup.py` (`dev`) | `cda_cbp`'s `dev` extra |
-| gym-CDA ref a package's CI pins | its workflow's `gym_cda_ref` matrix | `tools/local_ci.py` (`--ci-pins`); cda_cbp's `gymcda` extra |
-
-The packages' `gymcda` extras pin gym-CDA by commit: 2.7.0 (`1e35ea0`) for cda_jepa, cda_cbp and
-cda_disco_rl, and `cf807c3` for cda_rsi, which needs `informed_traders.size_mode` (gym-CDA PR 417).
+| ruff | `setup.py` (`dev`) | the `lint` job in `.github/workflows/tests.yml` |
+| mypy | `setup.py` (`dev`) | |
 
 ## 4. Documentation
 

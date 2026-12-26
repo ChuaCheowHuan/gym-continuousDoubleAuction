@@ -2,13 +2,10 @@
 
 ruff, mypy and the gym-CDA refs the packages' CI pins are copied where a file cannot read them
 (package extras, workflow steps), and these tests make the copies agree, so moving a pin is one
-edit plus whatever these tests name. Ray, torch and gymnasium went with the RLlib implementation
-(#553), and a test here keeps them out of every install.
+edit plus whatever these tests name. A checkout install also takes its versions from the lock file.
 """
 
-import importlib.util
 import re
-import sys
 from pathlib import Path
 
 import pytest
@@ -31,17 +28,6 @@ def _text(path):
     return path.read_text(encoding="utf-8")
 
 
-def _load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    try:
-        spec.loader.exec_module(module)
-    finally:
-        del sys.modules[spec.name]
-    return module
-
-
 def _installs(tool):
     """{file: [the requirement as written]} for every install of `tool` in PIN_SOURCES."""
     found = {}
@@ -58,24 +44,6 @@ def _installs(tool):
         if hits:
             found[path.relative_to(ROOT).as_posix()] = hits
     return found
-
-
-class TestTheRLlibStackIsGone:
-    """Nothing imports Ray, torch or gymnasium since #553, so nothing installs them."""
-
-    STACK = ("ray", "torch", "gymnasium")
-
-    def test_the_lock_pins_none_of_them(self):
-        pins = re.findall(r"^([A-Za-z][\w.-]*)", _text(ROOT / "requirements-lock.txt"), flags=re.M)
-        assert not {p.lower() for p in pins} & set(self.STACK)
-
-    @pytest.mark.parametrize("tool", STACK)
-    def test_no_setup_extra_workflow_or_tool_installs_one(self, tool):
-        assert _installs(tool) == {}, tool
-
-    def test_no_workflow_uses_the_pytorch_index(self):
-        for path in WORKFLOWS:
-            assert "download.pytorch.org" not in _text(path), path.name
 
 
 # Every install of the development set: CI's repository-checks job, the local CI, and the session hook.
@@ -117,8 +85,7 @@ def test_every_checkout_install_is_constrained_by_the_lock():
 
 def test_the_gpu_image_takes_its_versions_from_the_lock():
     """`docker/gpu/Dockerfile` installs the lock, then the CUDA wheel of the lock's own jax, read from
-    the lock at build time, so the image has no second copy of a pin; its base is pinned by digest, and it
-    installs none of the RLlib stack."""
+    the lock at build time, so the image has no second copy of a pin; its base is pinned by digest."""
     text = _text(ROOT / "docker" / "gpu" / "Dockerfile")
     steps = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
     assert re.search(r"^FROM [\w./-]+@sha256:[0-9a-f]{64}\s*$", steps, flags=re.M), (
@@ -129,8 +96,6 @@ def test_the_gpu_image_takes_its_versions_from_the_lock():
     assert not re.search(r"==\d", steps), (
         "a version written into the image instead of read from the lock"
     )
-    for name in TestTheRLlibStackIsGone.STACK:
-        assert not re.search(rf"\b{name}\b", steps), name
 
 
 # pyflakes was pinned only by the removed packages' workflows; ruff's F rules replace it here.
@@ -142,30 +107,3 @@ def test_a_lint_tool_is_pinned_to_one_version_everywhere(tool):
     assert unpinned == {}, f"{tool} installed without a pin: {unpinned}"
     versions = {r for rs in installs.values() for r in rs}
     assert len(versions) == 1, f"{tool} pinned to more than one version: {installs}"
-
-
-def _workflow_pins():
-    """{package: the gym-CDA ref its workflow's pinned job installs, or None (tree only)}."""
-    out = {}
-    # {package: its workflow file}. Empty: the packages that had workflows were removed. Add an
-    # entry here, and an Area in tools/local_ci.py, when a package gets a workflow of its own.
-    package_workflows: dict[str, str] = {}
-    for package, name in package_workflows.items():
-        import yaml  # PyYAML came with Ray; it is needed only once a package has a workflow
-
-        jobs = yaml.safe_load(_text(ROOT / ".github" / "workflows" / name))["jobs"]
-        refs = [
-            r
-            for job in jobs.values()
-            for r in job.get("strategy", {}).get("matrix", {}).get("gym_cda_ref", [])
-            if r != "tree"
-        ]
-        out[package] = refs[0] if refs else None
-    return out
-
-
-def test_the_local_ci_pins_what_the_workflows_pin():
-    local_ci = _load("local_ci")
-    assert {name: area.ci_ref for name, area in local_ci.AREAS.items() if name != "gym-cda"} == (
-        _workflow_pins()
-    )

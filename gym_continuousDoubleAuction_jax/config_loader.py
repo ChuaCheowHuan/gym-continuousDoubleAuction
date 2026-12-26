@@ -10,7 +10,7 @@ package reads them:
 This package owns its loader. It was a re-export of the deprecated RLlib package's
 (`deprecated/gym_continuousDoubleAuction/config_loader.py`), which made that package a run-time
 dependency of this one; the copy keeps that module's rules and API so the reference and this
-package read the same files the same way (`test/test_runtime_independence.py` checks both find
+package read the same files the same way (`test/test_config_loader.py` checks both find
 the same directory and return the same values). The reference keeps its own copy until it is
 removed: it cannot import this one, because importing this package turns on JAX's 64-bit mode.
 
