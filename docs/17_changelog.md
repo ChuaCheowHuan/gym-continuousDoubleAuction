@@ -6444,3 +6444,20 @@ trading, and the observation carried order flow only as per-frame sums.
   - The step's liquidation result is `closed`, no longer `res`, the research state's name.
   - `[tool.mypy] files` is `envs/`; `test_types.py` checks it stays so.
 - **Counts.** 87 repository checks; the JAX suite is 974.
+
+## 233. mypy covers gym-CDA's `train/` (2026-12-26)
+
+- **Why.** `train/` was the last of gym-CDA's code mypy did not check (doc 14 section 5.11); over it mypy reported
+  69 findings in 15 files. None was a wrong result: they were the policy's heads typed `object`, config-filled
+  fields declared `int` with a `None` default, and invariants the code relied on but did not state.
+- **What changed.**
+  - `action_dist.AnyHeads` is gym-CDA's five-head `Heads` or the research `ResearchHeads`, and every function there
+    and `ModelConfig.heads` takes it. `discrete`, `has_size` and `masked` are properties, so the type checker reads
+    them as the class's own; `is_beta` (public now: the rollout calls it) tells the checker a Beta head is a `Heads`.
+  - `TrainState.states` is an `EnvState`; the PPO settings are a `Dict[str, Any]`; `RunConfig`'s fields that
+    `__post_init__` fills from `config/` default to `FROM_CONFIG`, so each keeps the type it has once filled.
+  - Where the code relied on an invariant, an `assert` says so: a head with a size is gym-CDA's, the update's batch
+    has its mask, an evaluation took a step, an unseeded corpus's OS entropy is one int. The probe's split unpacks
+    its three masks, so a different count fails there.
+  - `[tool.mypy] files` is `envs/` and `train/`; `test_types.py` checks both stay in.
+- **Counts.** 88 repository checks; the JAX suite is 974.
