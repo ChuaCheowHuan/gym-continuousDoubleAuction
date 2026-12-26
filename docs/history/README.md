@@ -1,24 +1,25 @@
-# Merged repositories: history
+# History
 
-Four repositories were merged into this one on 2026-12-17, each with its full commit
-history, under `packages/<repo>/`:
+Records of what this repository used to hold, kept where current documents link to them.
 
-| Folder | Former repository | Issues and PRs | Commit map |
-|---|---|---|---|
-| `packages/cda_jepa/` | [ChuaCheowHuan/cda_jepa](https://github.com/ChuaCheowHuan/cda_jepa) | [cda_jepa/](cda_jepa/README.md) | [commit-map.csv](cda_jepa/commit-map.csv) |
-| `packages/cda_cbp/` | [ChuaCheowHuan/cda_cbp](https://github.com/ChuaCheowHuan/cda_cbp) | [cda_cbp/](cda_cbp/README.md) | [commit-map.csv](cda_cbp/commit-map.csv) |
-| `packages/cda_disco_rl/` | [ChuaCheowHuan/cda_disco_rl](https://github.com/ChuaCheowHuan/cda_disco_rl) | [cda_disco_rl/](cda_disco_rl/README.md) | [commit-map.csv](cda_disco_rl/commit-map.csv) |
-| `packages/cda_rsi/` | [ChuaCheowHuan/cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi) | [cda_rsi/](cda_rsi/README.md) | [commit-map.csv](cda_rsi/commit-map.csv) |
+| Folder | What it holds |
+|---|---|
+| [rllib/](rllib/MOVED.md) | `MOVED.md`: where every file of the RLlib implementation went, when it was deprecated and then deleted (issue #553; the code is at the tag `rllib-final`) |
+| `visualization-snapshots/` | Chart images from the RLlib implementation's runs, which the changelog links to |
 
-How it was done:
+## The merged repositories
 
-- `git filter-repo --to-subdirectory-filter packages/<repo>` on every branch of each repository.
-  Authors, dates and file contents are unchanged; commit IDs changed, and
-  `commit-map.csv` maps each old ID to its new one. Messages had `#N` rewritten to
-  `<repo>#N`, which refers to `docs/history/<repo>/PR-N.md` or `ISSUE-N.md`.
-- Each default branch (`main`) was merged with `--allow-unrelated-histories`. Every other
-  branch is kept as `<repo>/<branch>`, and tags as `<repo>/<tag>`.
-- Submodules are declared in the top-level `.gitmodules`. `packages/cda_disco_rl/third_party/disco_rl`
-  stays pinned to a fixed commit of the [ChuaCheowHuan/disco_rl](https://github.com/ChuaCheowHuan/disco_rl)
-  fork, which remains its own repository.
-- Third-party code and licences: [THIRD_PARTY_NOTICES](../../THIRD_PARTY_NOTICES).
+Four repositories were merged into this one on 2026-12-17, each with its full commit history, under
+`packages/<repo>/`: [cda_jepa](https://github.com/ChuaCheowHuan/cda_jepa),
+[cda_cbp](https://github.com/ChuaCheowHuan/cda_cbp),
+[cda_disco_rl](https://github.com/ChuaCheowHuan/cda_disco_rl) and
+[cda_rsi](https://github.com/ChuaCheowHuan/cda_rsi). The packages were removed on 2026-12-21.
+
+Their exported issues and PRs, and each one's `commit-map.csv` (every old commit ID mapped to its new
+one), were under `docs/history/<repo>/` until 2026-12-26 ([17 §239](../17_changelog.md)). They are at the
+tag `rllib-final`, under the same paths. A commit message that says `<repo>#N` refers to `PR-N.md` or
+`ISSUE-N.md` there.
+
+The merge used `git filter-repo --to-subdirectory-filter packages/<repo>` on every branch of each
+repository, so authors, dates and file contents are unchanged and commit IDs changed. Each default branch
+was merged with `--allow-unrelated-histories`.
