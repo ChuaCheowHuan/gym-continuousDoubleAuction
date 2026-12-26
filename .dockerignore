@@ -17,6 +17,14 @@ runs
 docs/research
 .worktree
 
+# Agent state and worktrees (a session's worktree is a whole checkout under .claude/worktrees), and the
+# reference simulator, which gym-CDA does not import.
+.claude
+.codex
+.agents
+.handoff
+packages
+
 # Python build/run detritus.
 **/__pycache__
 **/*.pyc
