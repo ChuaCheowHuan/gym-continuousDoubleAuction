@@ -6624,3 +6624,10 @@ trading, and the observation carried order flow only as per-frame sums.
   - The coverage figure is gone from AGENTS.md rule 3, doc 10 §7, doc 14 and `pyproject.toml`; the 92% floor stays.
     Doc 14 §5.8 no longer says the RLlib stack and the fixture generators are left.
 - **Counts.** 91 repository checks; the JAX suite is 833.
+
+## 243. Lead and Maker seats for any agent harness (2026-12-26)
+
+- **What changed.** `AGENTS.md`'s roles name two seats, Lead and Maker, in place of Claude Code and Codex, and
+  branches are `<app>/<topic>`. The new skill `cda-seats` holds the task brief, the review verdict and the
+  experiment protocol (`experiments/<id>/plan.md` before a run, `report.md` after, by the seat that did not run
+  it). `handoff` and `cda-branch-and-pr` name any app.
