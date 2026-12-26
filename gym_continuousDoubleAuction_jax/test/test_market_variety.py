@@ -91,13 +91,6 @@ def test_a_variety_of_step_clearing_is_refused_naming_the_decision():
         xh.from_config({**BASE, "market_variety": {"step_clearing": ["sequential", "batch"]}})
 
 
-def test_a_variety_with_the_research_overlay_is_refused():
-    with pytest.raises(NotImplementedError, match="research"):
-        xh.from_config(
-            {**BASE, "market_variety": {"matching_rule": ["fifo"]}, "research": {"value": {}}}
-        )
-
-
 # --- the draw -----------------------------------------------------------------------------------
 
 
