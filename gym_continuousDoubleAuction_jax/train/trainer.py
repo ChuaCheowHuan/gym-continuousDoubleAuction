@@ -13,6 +13,7 @@ import jax
 import jax.numpy as jnp
 
 from .. import config_loader
+from ..envs.exchg import exchg_helper as xh
 from . import ppo, rollout, update
 from .model import model_handler as mh
 
@@ -20,7 +21,7 @@ from .model import model_handler as mh
 class TrainState(NamedTuple):
     modules: tuple  # update.ModuleState, one per trainable module
     frozen: object  # a stack of frozen parameter sets (leading axis), or None
-    states: object  # the batch of environment states
+    states: xh.EnvState  # the batch of environment states
     obs: jax.Array
     seating: rollout.Seating
     env_steps: jax.Array  # environment steps sampled so far

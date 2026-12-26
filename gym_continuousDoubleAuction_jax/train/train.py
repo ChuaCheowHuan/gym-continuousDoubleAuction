@@ -74,27 +74,32 @@ def generate_run_id() -> str:
     return time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
 
 
+#: The default of a `RunConfig` field that `__post_init__` fills from `config/`: typed `Any`, so the
+#: field keeps the type it has once filled.
+FROM_CONFIG: Any = None
+
+
 @dataclass
 class RunConfig:
     """What a run needs. Every field's default is read from `config/train_config.json` (rule 1: no literal
     defaults here); `RunConfig(**override)` overrides some."""
 
-    num_agents: int = None
-    num_trained_agents: int = None
-    max_step: int = None
-    num_episodes_per_iter: int = None
-    num_iters: int = None
-    num_iters_is_delta: bool = None
-    chkpt_freq: int = None
-    chkpt_keep: int = None
-    log_base_dir: str = None
-    run_id: Optional[str] = None
-    is_restore: bool = None
-    restore_path: Optional[str] = None
-    seed: Optional[int] = None
-    strict_nav_check: bool = None
-    num_envs: int = None
-    market_preset: str = None
+    num_agents: int = FROM_CONFIG
+    num_trained_agents: int = FROM_CONFIG
+    max_step: int = FROM_CONFIG
+    num_episodes_per_iter: int = FROM_CONFIG
+    num_iters: int = FROM_CONFIG
+    num_iters_is_delta: bool = FROM_CONFIG
+    chkpt_freq: int = FROM_CONFIG
+    chkpt_keep: int = FROM_CONFIG
+    log_base_dir: str = FROM_CONFIG
+    run_id: str = FROM_CONFIG  # a fresh id when the config names none
+    is_restore: bool = FROM_CONFIG
+    restore_path: Optional[str] = FROM_CONFIG
+    seed: Optional[int] = FROM_CONFIG
+    strict_nav_check: bool = FROM_CONFIG
+    num_envs: int = FROM_CONFIG
+    market_preset: str = FROM_CONFIG
     env_overrides: Dict[str, Any] = field(default_factory=dict)
     ppo_overrides: Dict[str, Any] = field(default_factory=dict)
     league_overrides: Dict[str, Any] = field(default_factory=dict)

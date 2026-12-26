@@ -33,14 +33,15 @@ ACTIVATIONS = {
 
 class ModelConfig(NamedTuple):
     obs_dim: int
-    heads: object  # `action_dist.Heads` (gym-CDA's action) or `ResearchHeads`
+    heads: ad.AnyHeads  # `action_dist.Heads` (gym-CDA's action) or `ResearchHeads`
     fcnet_hiddens: tuple
     fcnet_activation: str
     vf_share_layers: bool
 
     @property
     def category_n(self) -> int:
-        return self.heads.category if self.heads.masked else 0
+        # only gym-CDA's heads carry the mask, over their first head
+        return self.heads.category if isinstance(self.heads, ad.Heads) and self.heads.masked else 0
 
 
 def model_config(

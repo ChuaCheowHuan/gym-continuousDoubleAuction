@@ -14,7 +14,7 @@ of it (7g-ii).
 
 from __future__ import annotations
 
-from typing import Dict, NamedTuple
+from typing import Dict, NamedTuple, Optional
 
 import math
 
@@ -320,10 +320,10 @@ class Episode(NamedTuple):
     active: np.ndarray  # [..., S]
     cap: np.ndarray  # [..., S] each seat's position cap
     rec: object
-    quality: np.ndarray = (
+    quality: Optional[np.ndarray] = (
         None  # [..., L] each agent's signal quality (`signals.NONE`, `LOW`, `HIGH`)
     )
-    maker_fee: np.ndarray = (
+    maker_fee: Optional[np.ndarray] = (
         None  # [..., S] each seat's maker fee per contract at the opening price, in price units
     )
 

@@ -71,8 +71,7 @@ def format_iteration(
     `0.0`, the same as one that reported nothing."""
     vf = ", ".join(f"{m}={v:.3g}" for m, v in (explained_var or {}).items())
     shown = {
-        k: (None if usable_return(v) is None else round(usable_return(v), 1))
-        for k, v in returns.items()
+        k: (None if (r := usable_return(v)) is None else round(r, 1)) for k, v in returns.items()
     }
     return (
         f"iter {i}/{total} | env steps sampled: {steps} | module returns: {shown} | "

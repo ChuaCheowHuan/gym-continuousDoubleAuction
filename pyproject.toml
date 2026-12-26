@@ -33,9 +33,9 @@ ignore = ["B905"]
 
 [tool.mypy]
 # gym-CDA's `envs/` (the ledger, traders and book, the exchange step, the layout and the research
-# overlays) is type-checked, and `test_types.py` holds it at zero errors. `train/` is not covered
-# yet: it was never annotated to that standard.
-files = ["gym_continuousDoubleAuction_jax/envs"]
+# overlays) and `train/` (the policy, rollout, PPO, league, checkpoints and probes) are type-checked,
+# and `test_types.py` holds them at zero errors.
+files = ["gym_continuousDoubleAuction_jax/envs", "gym_continuousDoubleAuction_jax/train"]
 ignore_missing_imports = true
 follow_imports = "silent"
 

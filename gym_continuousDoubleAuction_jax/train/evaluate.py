@@ -96,6 +96,7 @@ def roll_episode(
             break
     if recorder is not None:
         recorder.finish_episode(episode_id if episode_id is not None else "eval")
+    assert last_nav is not None  # the loop took at least one step
     rows = []
     for i in range(n):
         code = int(module_row[i])
@@ -120,7 +121,7 @@ def summarise(episodes: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
     for ep in episodes:
         for row in ep["agents"]:
             by_module[row["module"]].append(row)
-    out = {}
+    out: Dict[str, Dict[str, Any]] = {}
     for module, rows in sorted(by_module.items()):
         out[module] = {"agent_episodes": len(rows)}
         for key in (

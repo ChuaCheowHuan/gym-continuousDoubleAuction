@@ -14,6 +14,8 @@ import hashlib
 import json
 import os
 import time
+from typing import Any, Dict
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -86,7 +88,9 @@ def env_config(phase=None, num_agents=None, random_order_prob_max=None, **market
     (`jax_research_ppo.market`) with the overlays of the research market (value, signals, need, reward, action, random seats, the record), then the phase's
     `market` keys and `research` settings laid over them. `random_order_prob_max` replaces the random seats' (the final evaluation's 0), and any other keyword replaces an env-config key last (a smaller market for a test)."""
     market = dict(research_ppo.settings()["market"])
-    overlays = {n: {} for n in ("value", "signals", "need", "reward", "action", "seats")}
+    overlays: Dict[str, Dict[str, Any]] = {
+        n: {} for n in ("value", "signals", "need", "reward", "action", "seats")
+    }
     overlays["instruments"] = {}
     if num_agents is not None:
         market["num_of_agents"] = num_agents

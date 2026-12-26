@@ -58,11 +58,13 @@ class Trajectory(NamedTuple):
     truncated: jax.Array  # the episode ended on this step without the agent terminating
     module: jax.Array  # int32: who played the seat
     done: jax.Array  # bool [T, envs]: the episode ended on this step
-    activity: jax.Array = None  # int32 [T, envs, seats, 3]: trades, rejected orders, unmatched modify/cancels this step
-    residual: jax.Array = (
+    activity: Optional[jax.Array] = (
+        None  # int32 [T, envs, seats, 3]: trades, rejected orders, unmatched modify/cancels this step
+    )
+    residual: Optional[jax.Array] = (
         None  # int64 [T, envs]: the step's NAV conservation residual (`nav_residual`)
     )
-    capacity: jax.Array = (
+    capacity: Optional[jax.Array] = (
         None  # int32 [T, envs, 3]: dropped for lack of room (`callbk/capacity.py`)
     )
 
@@ -76,6 +78,7 @@ def random_action(key, obs, mcfg: mh.ModelConfig, size_low, size_high):
     h = mcfg.heads
     if not h.has_size:  # a research action: every head uniform, no mask to respect
         return {n: jax.random.randint(kk, shape, 0, getattr(h, n)) for n, kk in zip(h.discrete, k)}
+    assert isinstance(h, ad.Heads)  # every head with a size is gym-CDA's
     first = jax.random.randint(k[0], shape, 0, h.category)
     allowed = obs[..., -h.category :] > 0.5
     refused = ~jnp.take_along_axis(allowed, first[..., None], -1)[..., 0]
@@ -110,7 +113,7 @@ def env_actions(acfg, heads, actions, module):
     """The actions as the env takes them: a Beta seat's stored size draw becomes the env's fraction
     (`size_fraction`); a Gaussian head's raw sample and a random seat's uniform fraction (RLlib's
     `RandomRLModule` draw, never trained on) go through unchanged."""
-    if not getattr(heads, "has_size", False) or getattr(heads, "size_dist", "gaussian") != "beta":
+    if not getattr(heads, "has_size", False) or not ad.is_beta(heads):
         return actions
     frac = size_fraction(acfg, actions["category"], actions["size"], heads.size_map)
     return dict(actions, size=jnp.where(module == RANDOM, actions["size"], frac))
