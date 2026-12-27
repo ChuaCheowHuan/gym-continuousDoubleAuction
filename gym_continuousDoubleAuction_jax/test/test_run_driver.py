@@ -11,6 +11,7 @@ import json
 import logging
 import math
 import os
+import shutil
 
 import numpy as np
 import pytest
@@ -418,6 +419,24 @@ def test_a_restore_resumes_the_iteration_the_weights_and_the_league(run):
         ]
         == 6
     )
+
+
+def test_a_restore_falls_back_past_a_checkpoint_with_an_unreadable_sidecar(run, tmp_path):
+    """Issue #579: the newest save's `league_state.json` is cut short; the one before it is restored,
+    and named outright the damaged save is refused."""
+    from gym_continuousDoubleAuction_jax.train import checkpoint as ck
+
+    cfg, _, _ = run
+    dest = _cfg(tmp_path, is_restore=True)
+    shutil.copytree(cfg.checkpoint_dir, dest.checkpoint_dir)
+    (before, _), (_, newest) = ck.list_checkpoints(dest.checkpoint_dir)[-2:]
+    with open(os.path.join(newest, ck.LEAGUE_STATE_FILE), "w") as fh:
+        fh.write("{ trunc")
+    env, mcfg, _pcfg, _tx, lg, st, s, _ = tr.build(dest)
+    assert tr.restore(dest, env, mcfg, lg, st, s)[1] == before
+    named = _cfg(tmp_path, is_restore=True, restore_path=newest)
+    with pytest.raises(ck.UnreadableSidecar):
+        tr.restore(named, env, mcfg, lg, st, s)
 
 
 def test_a_restore_under_another_layout_or_without_a_checkpoint_is_refused(run, tmp_path):
