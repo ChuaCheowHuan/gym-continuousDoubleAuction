@@ -6,7 +6,7 @@ How the code is shown to work, what each test file covers, what CI runs, and wha
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 877 | under an hour |
+| The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 884 | under an hour |
 | The repository checks | `python -m pytest tests -q` | 62 | under a minute |
 
 ```bash
@@ -39,7 +39,7 @@ Where the JAX code differs on purpose, a test holds the difference and the [regi
 
 **How answers are stored.** `test/frozen.py` reads them. Short answers are stored whole. Long runs are stored as a short digest of each answer, so 200 steps take a few kilobytes. Arrays are packed, and very large ones are stored as their size and a few projections. To add a fixture for new behavior, use the writing functions in the same file.
 
-## 2. The JAX suite (877 tests)
+## 2. The JAX suite (884 tests)
 
 Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared helper: a small world of traders and a book that replays stored runs. When you add a file, change this table, its total and the list in `tools/jax_test_shards.py` together. Count a file with `--collect-only`.
 
@@ -63,7 +63,7 @@ Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared 
 | `test/test_env.py` | 13 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp and what it refuses; the spaces and stamps in `golden/interface_cases.json` |
 | `test/test_policy.py` | 12 | the network, the action distribution and mask against an RLlib module given this network's weights (`golden/policy_cases.json`); the Beta size head against scipy, the log mapping, the size-distribution guard |
 | `test/test_ppo.py` | 9 | GAE, the loss, the gradients and Adam steps against RLlib's learner, stored (`golden/ppo_cases.json`; large arrays as sketches); the gradient clip |
-| `test/test_rollout.py` | 16 | collection, per-episode GAE, the minibatch stream, the horizon as a true end |
+| `test/test_rollout.py` | 23 | collection, per-episode GAE, the minibatch stream, its shuffles made once an epoch, the horizon as a true end |
 | `test/test_league.py` | 19 | promotion, eviction, the sidecar, the opponent pool; the head-to-head gate, fixed-seat evaluation, the payoff matrix and Elo; the league's decisions, a digest per iteration (`golden/league_cases.json`) |
 | `test/test_checkpoint.py` | 12 | saves, retention, restore checks, the layout stamp, against stored answers (`golden/train_cases.json`) |
 | `test/test_episode_record.py` | 7 | the recorder's Parquet output (`golden/record_cases.json`) |
@@ -93,7 +93,7 @@ These check the repository and not the market: CI settings, documents and links,
 
 ## 4. Coverage
 
-`python -m pytest gym_continuousDoubleAuction_jax/test --cov` measures the package and fails below 92% of lines and branches. It takes about an hour and a half on one CPU, so [`coverage.yml`](../.github/workflows/coverage.yml) runs it every Monday and on request, not on pull requests. `pytest --cov` without a path runs only the repository checks, so it is below that figure by design.
+`python -m pytest gym_continuousDoubleAuction_jax/test --cov` measures the package and fails below 92% of lines and branches. It took 38 minutes on GitHub's runner (2026-12-27), so [`coverage.yml`](../.github/workflows/coverage.yml) runs it every Monday and on request, not on pull requests. `pytest --cov` without a path runs only the repository checks, so it is below that figure by design.
 
 ## 5. Continuous integration
 

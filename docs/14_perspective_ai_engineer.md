@@ -8,8 +8,8 @@ Code quality, dependencies, scale, and what production use would still need.
 
 | Signal | Value |
 | --- | --- |
-| Python code | 23,621 lines across 131 Python files, counting the skill scripts in both of their folders; the package is 107 files and 20,719 lines, of which 7,818 are tests |
-| Tests | 877 JAX tests and 65 repository checks ([10](10_testing.md)) |
+| Python code | 23,686 lines across 131 Python files, counting the skill scripts in both of their folders; the package is 107 files and 20,784 lines, of which 7,876 are tests |
+| Tests | 884 JAX tests and 65 repository checks ([10](10_testing.md)) |
 | CI | four jobs: `lint`, `jax-port` in three parts, `test`, `packaging` ([10](10_testing.md) §5) |
 | Style and types | `ruff` for lint and format; `mypy` over `envs/` and `train/` |
 | Coverage | at least 92% of lines and branches, checked weekly |
@@ -65,6 +65,8 @@ A misspelled or out-of-range environment setting is refused by name.
 ## 6. Scale
 
 A run is one process, and it grows by adding markets to the batch. On an RTX 4060 the environment reaches about 135,000 steps per second with 4,096 markets ([34](34_port_build_record.md#speed)). Most of a step goes to handling orders in sequence and to building the private observations; `bench/profile.py` measures the split ([26](26_runbook.md) §26.9.2).
+
+Training is slower than the environment alone. With 1,024 markets and 262,144 steps an iteration, on the same card, an iteration took 21 to 38 s (2026-12-27), of which updating the two trained modules is about 4 s. That size nearly fills the card's 8 GB.
 
 Limits: one device, since nothing splits a batch over several GPUs; compile time at the start and after every change of shape; and memory, which grows with the batch, the book capacity and the length of a rollout.
 
