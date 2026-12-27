@@ -15,6 +15,8 @@ both from a key. gym-CDA's own numpy streams cannot be reproduced (register entr
 give both sides the same order and draws.
 """
 
+import math
+import numbers
 from typing import NamedTuple, Optional, Union
 
 import jax
@@ -43,6 +45,21 @@ RULES = {"fifo": ob.FIFO, "pro_rata": ob.PRO_RATA}
 #: The keys `market_variety` may redraw at reset, in gym-CDA's `EnvSettings.MARKET_VARIETY_KEYS` order less
 #: `step_clearing`, which is a static branch of the compiled step and stays refused (issue #537, option A).
 VARIETY_KEYS = ("matching_rule", "maker_fee_bps", "taker_fee_bps")
+
+#: What each word setting may be, and the least each whole-number setting may be: `_checked` refuses the rest
+#: (issue #578), since an unknown word would run as whichever branch is not named.
+WORDS = {
+    "step_clearing": ("sequential", "batch"),
+    "matching_rule": tuple(RULES),
+    "episode_length_mode": ("fixed", "random"),
+    "terminal_valuation": ("mark", "liquidation", "settlement"),
+    "step_valuation": ("mark", "liquidation"),
+    "liquidation_sharing": tv.SHARINGS,
+}
+WHOLE = {
+    "num_of_agents": 1, "max_step": 1, "max_step_min": 1, "max_step_max": 1, "initial_price_min": 1,
+    "initial_price_max": 1, "min_size": 1, "mkt_max_size": 1, "limit_size_multiple": 1, "n_hist": 1,
+}  # fmt: skip
 
 
 class ExchgConfig(NamedTuple):
@@ -93,11 +110,34 @@ class ExchgConfig(NamedTuple):
         return self.n_agents + self.n_takers
 
 
+def _checked(key, value):
+    """`value` if the setting `key` may hold it, else a ValueError naming both."""
+    if key in WORDS and value not in WORDS[key]:
+        raise ValueError(f"{key} must be one of {WORDS[key]}; got {value!r}.")
+    number = isinstance(value, numbers.Real) and not isinstance(value, bool)
+    if key in WHOLE and not (number and value >= WHOLE[key] and value == value // 1):
+        raise ValueError(f"{key} must be a whole number of at least {WHOLE[key]}; got {value!r}.")
+    if key == "tick_size" and not (number and 0 < value < math.inf):
+        raise ValueError(f"tick_size must be a number > 0; got {value!r}.")
+    if key == "terminal_haircut" and not (number and 0 <= value <= 1):
+        raise ValueError(f"terminal_haircut must be between 0 and 1; got {value!r}.")
+    if key == "init_cash" and money.to_units(str(value)) <= 0:
+        raise ValueError(f"init_cash must be > 0; got {value!r}.")
+    if key == "allow_multiple_orders_per_level" and not isinstance(value, bool):
+        raise ValueError(f"{key} must be true or false; got {value!r}.")
+    return value
+
+
 def from_config(override=None, book_capacity=None) -> ExchgConfig:
     """The exchange's settings from `config/`, with `override` (an env config dict) laid over.
-    Refuses what is not ported: a `market_variety` of `step_clearing`."""
+    Refuses a value outside a setting's words or range (issue #578), and what is not ported: a
+    `market_variety` of `step_clearing`."""
     ov = dict(override or {})
-    get = lambda k: ov.pop(k) if k in ov else config_loader.env_default(k)  # noqa: E731
+    get = lambda k: _checked(k, ov.pop(k) if k in ov else config_loader.env_default(k))  # noqa: E731
+    for key in ("min_size", "mkt_max_size", "limit_size_multiple", "n_hist"):  # not overridable
+        _checked(key, config_loader.env_default(key))
+    if config_loader.env_default("mkt_max_size") < config_loader.env_default("min_size"):
+        raise ValueError("mkt_max_size must be at least min_size (env_defaults.json).")
     n_agents = int(get("num_of_agents"))
     market_variety = get("market_variety")
     exo_over = ov.pop("exogenous", {}) or {}
@@ -165,6 +205,21 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
         maker_fee_bps=float(maker_bps),
         variety=variety,
     )
+    if cfg.initial_price_min < tick or cfg.initial_price_max < cfg.initial_price_min:
+        raise ValueError(
+            f"the opening price needs tick_size ({tick}) <= initial_price_min <= initial_price_max; "
+            f"got {cfg.initial_price_min} and {cfg.initial_price_max}."
+        )
+    if episode_length_mode == "random" and cfg.max_step_min > max_step_max:
+        raise ValueError(
+            "episode_length_mode 'random' needs max_step_min <= max_step_max; got "
+            f"{cfg.max_step_min} and {max_step_max}."
+        )
+    if cfg.terminal_valuation == "settlement" and not exo.enabled:
+        raise ValueError(
+            "terminal_valuation 'settlement' pays positions at the fundamental, which needs "
+            "exogenous.enabled true."
+        )
     if ov:
         raise NotImplementedError(
             f"override {sorted(ov)}: set it in config/ (not ported as an override)"

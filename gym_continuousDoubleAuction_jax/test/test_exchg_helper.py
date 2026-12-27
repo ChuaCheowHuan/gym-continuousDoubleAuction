@@ -19,6 +19,7 @@ import jax
 import jax.numpy as jnp
 
 from frozen import digest, load, unpack
+from gym_continuousDoubleAuction_jax import config_loader
 from gym_continuousDoubleAuction_jax.envs.account import money
 from gym_continuousDoubleAuction_jax.envs.exchg import exchg_helper as xh
 from gym_continuousDoubleAuction_jax.envs.exchg import exogenous as ex
@@ -224,3 +225,55 @@ def test_the_background_traders_and_settlement_equal_gym_cdas(tmp_path):
 def test_a_replayed_book_steps_as_gym_cdas(tmp_path):
     seen = _episode("replay/1", tmp_path)
     assert seen["steps"] == 8, seen
+
+
+BAD_SETTINGS = [
+    ("step_clearing", "Batch"),
+    ("matching_rule", "FIFO"),
+    ("episode_length_mode", "Random"),
+    ("terminal_valuation", "liquidate"),
+    ("terminal_valuation", "settlement"),  # with no background traders there is no fundamental
+    ("step_valuation", "liquid"),
+    ("liquidation_sharing", "prorata"),
+    ("terminal_haircut", -5),
+    ("terminal_haircut", 1.5),
+    ("terminal_haircut", float("nan")),
+    ("tick_size", 0),
+    ("tick_size", float("inf")),
+    ("max_step", 0),
+    ("max_step", 2.5),
+    ("max_step_max", 0),
+    ("initial_price_min", 0),
+    ("initial_price_max", 5),  # below the default initial_price_min
+    ("num_of_agents", 0),
+    ("num_of_agents", True),
+    ("init_cash", 0),
+    ("allow_multiple_orders_per_level", "false"),
+    ("order_penalty", float("nan")),
+]
+
+
+@pytest.mark.parametrize("key, value", BAD_SETTINGS)
+def test_a_setting_outside_its_values_or_range_is_refused_by_name(key, value):
+    """Issue #578: a misspelt setting fell through to the other branch and a different market ran."""
+    with pytest.raises(ValueError, match=key):
+        xh.from_config({key: value})
+
+
+def test_a_random_horizon_needs_its_bounds_in_order():
+    bad = {"episode_length_mode": "random", "max_step_min": 9, "max_step_max": 3}
+    with pytest.raises(ValueError, match="max_step_min"):
+        xh.from_config(bad)
+    xh.from_config({**bad, "episode_length_mode": "fixed"})  # the bounds are not used
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [("min_size", 0), ("mkt_max_size", 0), ("limit_size_multiple", 0), ("n_hist", 0)],
+)
+def test_an_order_or_frame_shape_that_cannot_work_is_refused(monkeypatch, key, value):
+    """Read from `env_defaults.json` only, so the file's value is what is replaced here."""
+    real = config_loader.env_default
+    monkeypatch.setattr(config_loader, "env_default", lambda k: value if k == key else real(k))
+    with pytest.raises(ValueError, match=key):
+        xh.from_config({})

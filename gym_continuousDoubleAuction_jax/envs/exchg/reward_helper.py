@@ -9,6 +9,7 @@ cancel that found nothing. The drawdown level a step ends at is what the next st
 change from, so the caller carries it (gym-CDA keeps it on the account).
 """
 
+import math
 from typing import NamedTuple
 
 import jax
@@ -39,6 +40,9 @@ def from_config(**override) -> RewardConfig:
     if unknown:
         raise ValueError(f"unknown reward coefficients {sorted(unknown)}")
     values.update({k: float(v) for k, v in override.items()})
+    for k, v in values.items():
+        if not math.isfinite(v):
+            raise ValueError(f"{k} must be a finite number; got {v!r}")
     return RewardConfig(**values)
 
 
