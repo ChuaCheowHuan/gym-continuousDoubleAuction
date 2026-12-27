@@ -8,7 +8,7 @@ Code quality, dependencies, scale, and what production use would still need.
 
 | Signal | Value |
 | --- | --- |
-| Python code | 23,686 lines across 131 Python files, counting the skill scripts in both of their folders; the package is 107 files and 20,784 lines, of which 7,876 are tests |
+| Python code | 23,893 lines across 132 Python files, counting the skill scripts in both of their folders; the package is 107 files and 20,784 lines, of which 7,876 are tests |
 | Tests | 884 JAX tests and 65 repository checks ([10](10_testing.md)) |
 | CI | four jobs: `lint`, `jax-port` in three parts, `test`, `packaging` ([10](10_testing.md) §5) |
 | Style and types | `ruff` for lint and format; `mypy` over `envs/` and `train/` |
