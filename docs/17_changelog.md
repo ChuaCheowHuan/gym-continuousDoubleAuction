@@ -6686,3 +6686,8 @@ trading, and the observation carried order flow only as per-frame sums.
   is left inside the minibatch loop.
 - **Also.** The covered suite took 38 minutes in its first run on GitHub (93.9%); doc 10 and `coverage.yml` said about 95.
 - **Counts.** 884 JAX tests (was 877); 65 repository checks.
+
+## 248. A plan to compare gradient clipping at 0.5 with none (2026-12-27)
+
+- `experiments/20261227-grad-clip/` holds the plan, its settings and the script that runs and scores it: two arms, five
+  seeds, 9.96 million steps a run. Nothing has been run. The result will be `report.md` beside the plan.
