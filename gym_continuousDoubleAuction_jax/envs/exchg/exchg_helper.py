@@ -59,6 +59,7 @@ WORDS = {
 WHOLE = {
     "num_of_agents": 1, "max_step": 1, "max_step_min": 1, "max_step_max": 1, "initial_price_min": 1,
     "initial_price_max": 1, "min_size": 1, "mkt_max_size": 1, "limit_size_multiple": 1, "n_hist": 1,
+    "position_limit": 0,
 }  # fmt: skip
 
 
@@ -93,6 +94,7 @@ class ExchgConfig(NamedTuple):
     liquidation: lh.LiqConfig
     exogenous: ex.ExoConfig
     maker_fee_bps: float = 0.0
+    position_limit: int = 0  # contracts a trader seat may hold either way; 0: none (#592)
     #: `market_variety` (issue #538): ((key, values), ...) in `VARIETY_KEYS` order, the rule as `RULES` values and
     #: the fees in basis points; () for a fixed market.
     variety: tuple = ()
@@ -203,6 +205,7 @@ def from_config(override=None, book_capacity=None) -> ExchgConfig:
         liquidation=lh.from_config(**liq_kw),
         exogenous=exo,
         maker_fee_bps=float(maker_bps),
+        position_limit=int(get("position_limit")),
         variety=variety,
     )
     if cfg.initial_price_min < tick or cfg.initial_price_max < cfg.initial_price_min:
@@ -354,8 +357,8 @@ def obs_dim(cfg: ExchgConfig) -> int:
 
 
 def _accounts(cfg: ExchgConfig) -> ja.Accounts:
-    """The seats' accounts, on `initial_margin` (issue #512), then the background traders', which
-    stay fully funded."""
+    """The seats' accounts, on `initial_margin` (issue #512) and `position_limit` (#592), then the
+    background traders', which stay fully funded and have no limit here."""
     cash = [cfg.init_cash] * cfg.n_agents
     if cfg.exogenous.enabled:
         agents = ja.reset(
@@ -363,6 +366,7 @@ def _accounts(cfg: ExchgConfig) -> ja.Accounts:
             jnp.full(cfg.n_agents, cfg.maker_rate, _L),
             jnp.full(cfg.n_agents, cfg.taker_rate, _L),
             jnp.full(cfg.n_agents, cfg.margin_units, _L),
+            jnp.full(cfg.n_agents, cfg.position_limit, _L),
         )
         bg = ex.seat_accounts(cfg.exogenous, cfg.maker_rate, cfg.taker_rate)
         return jax.tree_util.tree_map(lambda a, b: jnp.concatenate([a, b]), agents, bg)
@@ -371,6 +375,7 @@ def _accounts(cfg: ExchgConfig) -> ja.Accounts:
         jnp.full(len(cash), cfg.maker_rate, _L),
         jnp.full(len(cash), cfg.taker_rate, _L),
         jnp.full(len(cash), cfg.margin_units, _L),
+        jnp.full(len(cash), cfg.position_limit, _L),
     )
 
 

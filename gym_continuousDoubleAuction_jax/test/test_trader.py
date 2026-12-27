@@ -303,3 +303,35 @@ def test_the_cash_check_approves_against_the_margin_not_the_notional(m, nine, el
 
     assert ok(90) is nine and ok(110) is eleven
     assert ok(9)
+
+
+@pytest.mark.parametrize(
+    "net, side, size, ok",
+    [
+        (0, ob.BID, 10, True), (0, ob.BID, 11, False), (0, ob.ASK, 11, False),
+        (4, ob.BID, 6, True), (4, ob.BID, 7, False), (4, ob.ASK, 14, True), (4, ob.ASK, 15, False),
+        (-10, ob.ASK, 1, False), (-10, ob.BID, 20, True),
+    ],
+)  # fmt: skip
+def test_an_order_that_could_pass_the_position_limit_is_refused(net, side, size, ok):
+    """Issue #592: a limit of 10 contracts either way, counted from the position the order would leave."""
+    accs = ja.reset([_u(10**6)] * 2, [0] * 2, [0] * 2, position_limit=[10, 0])
+    accs = accs._replace(net_position=jnp.asarray([net, net], jnp.int64))
+    book = ob.empty(CAP)
+    ask = lambda me, kind: bool(  # noqa: E731
+        _approved(book, accs, me, kind, side, size, 200, kind == jt.MARKET, 0, False, 200)
+    )
+    assert ask(0, jt.LIMIT) is ok and ask(0, jt.MARKET) is ok
+    assert ask(1, jt.LIMIT) and ask(1, jt.MARKET)  # 0 is no limit
+    assert ask(0, jt.CANCEL)
+
+
+def test_the_position_limit_counts_what_already_rests_but_not_the_order_replaced():
+    accs = ja.reset([_u(10**6)], [0], [0], position_limit=[10])
+    book, accs, _, _ = jt.place_order(ob.empty(CAP), accs, 0, jt.LIMIT, ob.BID, 6, 100, 0, False, 0)
+    ok = lambda side, size, price: bool(  # noqa: E731
+        _approved(book, accs, 0, jt.LIMIT, side, size, price * 2, False, 0, False, 0)
+    )
+    assert ok(ob.BID, 4, 99) and not ok(ob.BID, 5, 99)
+    assert ok(ob.BID, 10, 100)  # replaces the 6 resting at 100
+    assert ok(ob.ASK, 10, 110)  # the other side has its own room

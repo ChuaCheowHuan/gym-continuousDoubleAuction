@@ -40,6 +40,8 @@
     "maintenance_margin": 0.3,
     "_note_initial_margin": "See env_defaults.json. 1.0 is the fully funded ledger; a value below it is the JAX exchange's leverage (issue #512), which gym-CDA refuses.",
     "initial_margin": 1.0,
+    "_note_position_limit": "See env_defaults.json. 0 is no limit.",
+    "position_limit": 0,
     "_note_fees": "See env_defaults.json. Exchange fees in basis points of a fill's notional; both 0 by default.",
     "maker_fee_bps": 0,
     "taker_fee_bps": 0,

@@ -250,6 +250,7 @@ BAD_SETTINGS = [
     ("init_cash", 0),
     ("allow_multiple_orders_per_level", "false"),
     ("order_penalty", float("nan")),
+    ("position_limit", -1),
 ]
 
 
@@ -277,3 +278,35 @@ def test_an_order_or_frame_shape_that_cannot_work_is_refused(monkeypatch, key, v
     monkeypatch.setattr(config_loader, "env_default", lambda k: value if k == key else real(k))
     with pytest.raises(ValueError, match=key):
         xh.from_config({})
+
+
+@pytest.mark.parametrize("clearing", ["sequential", "batch"])
+def test_random_play_stays_inside_the_position_limit_and_conserves_money(clearing):
+    """Issue #592: no seat passes the limit in either clearing mode, orders are refused for it, and
+    the same play with no limit does pass it."""
+    from gym_continuousDoubleAuction_jax.envs import continuousDoubleAuction_env as ce
+
+    def play(limit):
+        env = ce.continuousDoubleAuctionEnv(
+            {"num_of_agents": 4, "max_step": 60, "step_clearing": clearing, "position_limit": limit}
+        )
+        states, _, _ = jax.vmap(env.reset)(jax.random.split(jax.random.PRNGKey(0), 8))
+
+        def one(s, k):
+            ka, ks = jax.random.split(k)
+            s2, out = env.step(s, env.sample_action(ka), ks)
+            return s2, (
+                jnp.abs(s2.accs.net_position).max(),
+                out.info.num_rejected_step.sum(),
+                ce.nav_residual(s2.accs),
+            )
+
+        run = jax.jit(jax.vmap(lambda s, k: jax.lax.scan(one, s, jax.random.split(k, 60))[1]))
+        most, refused, residual = run(states, jax.random.split(jax.random.PRNGKey(1), 8))
+        assert not np.asarray(residual).any()
+        return int(most.max()), int(refused.sum())
+
+    most, refused = play(200)
+    free_most, free_refused = play(0)
+    assert 0 < most <= 200 < free_most
+    assert refused > free_refused
