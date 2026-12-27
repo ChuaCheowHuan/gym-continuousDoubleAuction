@@ -6691,3 +6691,9 @@ trading, and the observation carried order flow only as per-frame sums.
 
 - `experiments/20261227-grad-clip/` holds the plan, its settings and the script that runs and scores it: two arms, five
   seeds, 9.96 million steps a run. Nothing has been run. The result will be `report.md` beside the plan.
+
+## 249. A plan for a serious training run (2026-12-27)
+
+- `experiments/20261227-serious-training/` holds the plan, its settings and the script that runs and scores it: the
+  `realistic` market, three seeds, 104.9 million steps a run. The defaults in `config/` are unchanged. Nothing has been run.
+  The result will be `report.md` beside the plan.
