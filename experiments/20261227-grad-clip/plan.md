@@ -17,7 +17,8 @@ spikes.
 | `none` | null, the baseline |
 
 All else is equal and comes from `config/`, except what `config.json` here sets for both arms: 1,024 markets, 64
-episodes (262,144 steps) an iteration, 38 iterations, which is 9.96 million steps a run. Seeds 0, 1, 2, 3 and 4 for
+episodes (262,144 steps) an iteration, 38 iterations, which is 9.96 million steps a run. The champions'
+ratings (`jax_league.payoff_every`) are off, which saves time and changes nothing in training. Seeds 0, 1, 2, 3 and 4 for
 each arm. The two runs of a seed start from the same weights.
 
 ## Metric and pass bar
@@ -42,11 +43,15 @@ A training seed is one observation, so there are five. The interval is the two-s
 
 ## Budget
 
-- **Device:** Huan's RTX 4060, in WSL2. The PC has to stay awake.
-- **Time:** about 3 to 5 hours of training (10 runs of 18 to 30 minutes), then about 10 to 20 minutes of scoring. An
-  iteration took 21 to 46 s when timed; the league's own test matches may add to that.
+- **Device:** Huan's RTX 4060, in WSL2. The PC has to stay awake, and **nothing else may use the GPU**: ComfyUI, Ollama
+  models and games closed. A run takes about 7.7 of its 8 GB. In a pilot on 2026-12-27 (seed 99, 14 iterations) one
+  iteration took 885 s, at the time of a GPU driver error; ComfyUI was found holding 5.5 GB just after.
+- **Time:** about 3.5 to 9 hours of training, then about 10 to 20 minutes of scoring. An iteration took about 30 s in
+  the pilot, so a run is at least 20 minutes. From about iteration 16, when the first whole episodes end, the league
+  may also test a candidate champion head to head, about 90 s each time and at most once an iteration. How often it
+  will is not known.
 - **Stop early** if a run fails twice (it is restarted once, from its last checkpoint), if the NAV audit stops a
-  run, or if training is not finished after 8 hours. Stopped and failed runs are kept and reported.
+  run, or if training is not finished after 12 hours. Stopped and failed runs are kept and reported.
 
 ## Commands
 

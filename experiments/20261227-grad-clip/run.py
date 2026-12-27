@@ -43,12 +43,15 @@ def run_config(cfg, out, arm, seed, **override):
 
 def train_one(cfg, out, arm, seed):
     """One run, in this process. The time each iteration ended goes to `times.jsonl`."""
+    from gym_continuousDoubleAuction_jax import config_loader
     from gym_continuousDoubleAuction_jax.train import checkpoint as ck
     from gym_continuousDoubleAuction_jax.train import train as tr
 
     rc = run_config(cfg, out, arm, seed)
     if ck.list_checkpoints(rc.checkpoint_dir):
         rc = run_config(cfg, out, arm, seed, is_restore=True)
+    constants = config_loader.constants
+    config_loader.constants = lambda group: constants(group) | cfg["constants"].get(group, {})
     write = tr.append_progress
 
     def timed(result, path):

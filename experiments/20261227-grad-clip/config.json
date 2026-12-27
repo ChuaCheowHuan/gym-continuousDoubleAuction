@@ -6,5 +6,6 @@
   "num_episodes_per_iter": 64,
   "num_iters": 38,
   "max_step": 4096,
+  "constants": {"jax_league": {"payoff_every": 0}},
   "score": {"seed": 20261227, "head_to_head_episodes": 128, "random_episodes": 32, "t_95": 2.776}
 }
