@@ -1,0 +1,18 @@
+{
+  "id": "20261227-serious-training",
+  "seeds": [0, 1, 2],
+  "run": {
+    "market_preset": "realistic",
+    "num_envs": 1024,
+    "num_episodes_per_iter": 64,
+    "num_iters": 400,
+    "max_step": 4096,
+    "chkpt_freq": 10,
+    "chkpt_keep": 0
+  },
+  "entropy_decay_iters": 300,
+  "ppo": {"grad_clip": 0.5},
+  "league": {"min_iterations_between_champions": 10},
+  "constants": {"jax_league": {"gate_episodes": 32, "payoff_every": 20}},
+  "score": {"seed": 20261228, "iterations": [100, 200, 300, 400], "random_episodes": 64, "head_to_head_episodes": 64, "t_95": 4.303}
+}
