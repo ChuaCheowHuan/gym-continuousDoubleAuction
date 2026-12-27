@@ -191,9 +191,7 @@ def test_a_saved_state_comes_back_bit_for_bit_and_a_misfit_is_refused_by_name(tm
     for a, b in zip(jax.tree_util.tree_leaves(got), jax.tree_util.tree_leaves(state)):
         assert np.asarray(a).dtype == np.asarray(b).dtype
         np.testing.assert_array_equal(np.asarray(a), np.asarray(b))
-    assert (
-        len(repairs) >= 1
-    )  # a fresh league had no champion_1 in its pool or history: the sidecar repaired it
+    assert repairs == []  # nothing disagreed: loading the sidecar is not a repair (#580)
     bad = copy.deepcopy(jax.tree_util.tree_map(np.asarray, state))
     bad["modules"][0].params["pi"]["w"] = np.zeros((3, 3), np.float32)
     with pytest.raises(ValueError, match=r"shape .* \(checkpoint\)"):
@@ -254,6 +252,23 @@ def test_the_league_and_store_come_back_reconciled_with_the_sidecar(tmp_path):
     assert any("champion_2" in r for r in repairs) and [
         c["id"] for c in again.champion_history
     ] == ["champion_1"]
+    assert again.available_modules == [
+        f"policy_{i}" for i in range(len(again.available_modules) - 1)
+    ] + ["champion_1"]
+
+
+@pytest.mark.parametrize("text", ["{ trunc", "", "null", "[]", None])
+def test_an_unreadable_sidecar_is_an_error_and_a_missing_one_is_not(tmp_path, text):
+    """Issue #579: an unreadable sidecar read as none, so the restore skipped its checks and dropped every
+    champion. The error is not a ValueError, which `train.restore` takes for a mismatch and does not fall
+    back from."""
+    if text is None:
+        assert ck.read_league_state(str(tmp_path)) is None
+        return
+    (tmp_path / ck.LEAGUE_STATE_FILE).write_text(text)
+    with pytest.raises(ck.UnreadableSidecar, match=ck.LEAGUE_STATE_FILE) as err:
+        ck.read_league_state(str(tmp_path))
+    assert not isinstance(err.value, ValueError)
 
 
 def test_saves_are_staged_atomic_and_keep_the_good_copy_when_a_save_fails(tmp_path, monkeypatch):

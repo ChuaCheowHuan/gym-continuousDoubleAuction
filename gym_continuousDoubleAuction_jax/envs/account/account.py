@@ -53,12 +53,16 @@ class Accounts(NamedTuple):
     margin_units: (
         jax.Array
     )  # `margin_to_units` of the account's initial margin (UNIT: fully funded)
+    position_limit: jax.Array  # the most contracts the account may hold either way; 0: no limit
 
 
-def reset(init_cash_units, maker_rate, taker_rate, margin_units=None) -> Accounts:
+def reset(
+    init_cash_units, maker_rate, taker_rate, margin_units=None, position_limit=None
+) -> Accounts:
     """Accounts in their opening state, with `init_cash_units` each (gym-CDA's `reset_acc`).
     `margin_units` is each account's initial margin (issue #512); None is gym-CDA's fully funded
-    ledger, where an account posts the whole notional of what it holds and rests."""
+    ledger, where an account posts the whole notional of what it holds and rests. `position_limit`
+    is each account's limit in contracts (issue #592); None, or 0, is none."""
     cash = jnp.asarray(init_cash_units, _L)
     z = jnp.zeros_like(cash)
     margin = (
@@ -89,6 +93,7 @@ def reset(init_cash_units, maker_rate, taker_rate, margin_units=None) -> Account
         num_rejected_step=z,
         num_unmatched_step=z,
         margin_units=margin,
+        position_limit=z if position_limit is None else jnp.asarray(position_limit, _L),
     )
 
 

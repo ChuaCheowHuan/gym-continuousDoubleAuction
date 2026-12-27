@@ -189,6 +189,16 @@ def can_act(accs, me, liquidation_steps_left=0):
     return (accs.nav[me] > 0) & (liquidation_steps_left == 0)
 
 
+def within_position_limit(book, accs, me, side, size, exclude_oid):
+    """Whether `me` stays inside its `position_limit` (issue #592) if this order and everything it
+    already rests on the side fill, less the order `exclude_oid` it replaces. True with no limit."""
+    limit = accs.position_limit[me]
+    net = accs.net_position[me]
+    held = jnp.where(side == ob.BID, net, -net)  # the position in the order's own direction
+    after = held + resting_exposure(book, side, me, exclude_oid) + jnp.asarray(size, _L)
+    return (limit == 0) | (after <= limit)
+
+
 def order_approved(
     book,
     accs,
@@ -209,6 +219,7 @@ def order_approved(
     estimates at one tick). The check reserves the notional of the part that opens a position, the
     fee at the larger rate, the fees on resting orders, the loss a cover would realise, and the
     loss resting bids would, against cash plus what a replaced order and the closing orders hold.
+    A trader with a `position_limit` must also stay inside it; a cancel always may.
     """
     otype = jnp.asarray(otype, jnp.int32)
     size = jnp.asarray(size, _L)
@@ -231,7 +242,10 @@ def order_approved(
     closing = closing_escrow(book, accs, me, rep_oid)
     pays = accs.cash[me] + released + closing >= order_val
     needs_nothing = (opening <= 0) & (loss == 0)
-    return can_act(accs, me, liquidation_steps_left) & ((otype == CANCEL) | needs_nothing | pays)
+    fits = within_position_limit(book, accs, me, side, size, rep_oid)
+    return can_act(accs, me, liquidation_steps_left) & (
+        (otype == CANCEL) | (fits & (needs_nothing | pays))
+    )
 
 
 def can_pay_at_clearing(book, accs, me, side, size, price2, limit2, resting_oid, resting):

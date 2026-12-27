@@ -188,16 +188,24 @@ def _write_sidecar(
         json.dump(state, fh, indent=2)
 
 
+class UnreadableSidecar(RuntimeError):
+    """A `league_state.json` that is there and cannot be read. Not a ValueError, which means a readable
+    checkpoint that does not fit the run, so `train.restore` tries the save before it (issue #579)."""
+
+
 def read_league_state(path: str) -> Optional[dict]:
+    """The checkpoint's sidecar, or None if it has none. Raises `UnreadableSidecar` for a damaged one."""
     state_file = os.path.join(path, LEAGUE_STATE_FILE)
     if not os.path.isfile(state_file):
         return None
     try:
         with open(state_file) as fh:
-            return json.load(fh)
+            state = json.load(fh)
     except (OSError, ValueError) as exc:
-        logger.warning("could not read %s: %s", state_file, exc)
-        return None
+        raise UnreadableSidecar(f"could not read {state_file}: {exc}") from exc
+    if not isinstance(state, dict):
+        raise UnreadableSidecar(f"could not read {state_file}: it does not hold an object")
+    return state
 
 
 # --- save, retention ---------------------------------------------------------------------------
@@ -350,5 +358,6 @@ def restore_checkpoint(
             inner.slots[slot] = champion
             inner.params[slot] = params
         present = [c for c in inner.slots if c]
+        league.load(sidecar)  # so that a repair is a real disagreement (issue #580)
         repairs = league.restore(sidecar, present)
     return state, repairs

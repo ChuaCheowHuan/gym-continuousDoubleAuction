@@ -3424,3 +3424,32 @@ session that never exits) would hold a runner for GitHub's six-hour default. Eve
 green run. The edit needed the `workflow` scope, so Huan pushed it (2026-12-18).
 `test_ci_configuration.py` (`test_every_job_has_a_timeout`) checks every workflow, and the two
 package copies of that check are gone ([17](17_changelog.md) §149).
+
+### From the 2026-12-26 review (fixed 2026-12-27)
+
+#### The exchange ran a different market for a misspelt setting ([#578](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/578), S2)
+
+**[verified]** `exchg_helper.from_config` checked five settings and let the rest through. An unknown word ran as
+whichever branch was not named: `terminal_valuation: "liquidate"` as `mark`, `step_clearing: "Batch"` as
+`sequential`. `tick_size: 0`, `num_of_agents: 0` and `terminal_haircut: -5` were accepted too. Every word, whole number
+and range is now checked and refused by name, `settlement` without background traders included.
+`test_exchg_helper.py` (`test_a_setting_outside_its_values_or_range_is_refused_by_name`).
+
+#### A damaged league file dropped every champion ([#579](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/579), S3)
+
+**[verified]** `read_league_state` returned None for an unreadable `league_state.json`, which also means "no file". The
+restore then skipped the layout and config checks and went on with an empty league. It now raises
+`UnreadableSidecar`, and `train.restore` goes back to the save before it; a checkpoint named by `restore_path` is an
+error. `test_checkpoint.py`, `test_run_driver.py`
+(`test_a_restore_falls_back_past_a_checkpoint_with_an_unreadable_sidecar`).
+
+#### Every restore with a champion logged repairs ([#580](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/580), S4)
+
+**[verified]** The sidecar was compared with a new, empty league, so three "league repair" warnings appeared each time and hid a
+real one. The league now loads the sidecar first (`League.load`), and a repair is a disagreement between the
+sidecar and the champions present. `test_checkpoint.py`.
+
+#### Repository settings and the coverage floor ([#585](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/585), [#586](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/586), [#587](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/587))
+
+Secret scanning and push protection are on. The `master` ruleset is active: it blocks deletion and force-push and
+requires a pull request. `coverage.yml` checks the 92% floor weekly.

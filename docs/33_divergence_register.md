@@ -56,6 +56,7 @@ A *money unit* is 10^-8 of a tick-contract, the smallest amount the ledger store
 | 27 | A batch that pairs a trader with itself | raises `ValueError` | booked as any other trade | Not reached | none |
 | 28 | A fill against one's own order | `init_is_counter_cash_transfer` | `account.self_trade`, the same transfer | None | `test_place_order.py` |
 | 68 | Initial margin (leverage) | fully funded only | `initial_margin` below 1.0 posts that share and lends the rest | Equal at 1.0, the default. Below it there is nothing to compare with; NAV is still conserved to the unit | `test_account.py`, `test_trader.py`, `test_liquidation_helper.py` |
+| 69 | Position limit | none | `position_limit`: an order that could take the position past it is refused | Equal at 0, the default | `test_trader.py`, `test_exchg_helper.py` |
 
 ## The step, observation, reward and info
 
@@ -79,7 +80,7 @@ A *money unit* is 10^-8 of a tick-contract, the smallest amount the ledger store
 | 6 | Callbacks, connectors, env runners | supplied by RLlib | plain functions, pure transforms, `vmap` | None in the algorithm | `test_rollout.py`, `test_run_driver.py` |
 | 7 | GPU platform | wherever CUDA PyTorch runs | CUDA JAX on Linux, or WSL2 on Windows | Windows alone runs on the CPU | none |
 | 48 | Policy network | PyTorch modules with several encoders | plain functions over a parameter tree; the `mlp` encoder only | Same function for the same weights | `test_policy.py` |
-| 49 | PPO update | PyTorch autograd and Adam | `jax.grad` and `optax` over the same formulas | Equal to float32 rounding per step | `test_ppo.py` |
+| 49 | PPO update | PyTorch autograd and Adam | `jax.grad` and `optax` over the same formulas | Equal to float32 rounding per step with `grad_clip` null; the shipped 0.5 clips the gradient, which RLlib's defaults did not | `test_ppo.py` |
 | 50 | Collecting experience | one environment per runner | `num_envs` environments in one batch, bootstrapped where a chunk ends | The same algorithm and sample counts; other samples share a minibatch | `test_rollout.py` |
 | 51 | League | modules added to and removed from the algorithm | a `ChampionStore` of fixed slots; the opponent is drawn per environment and seat | Same probabilities | `test_league.py` |
 | 52 | Checkpoints, episode record | pickled algorithm; a recorder fed by callbacks | `.npz` arrays with an index and a JSON sidecar | A checkpoint opens in any Python and refuses a mismatched shape by name | `test_checkpoint.py`, `test_episode_record.py` |

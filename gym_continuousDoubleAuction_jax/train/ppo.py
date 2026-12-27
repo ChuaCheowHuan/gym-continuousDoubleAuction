@@ -153,17 +153,25 @@ def loss(cfg: PPOConfig, mcfg: mh.ModelConfig, params, batch: Batch, kl_coeff, e
 
 def optimizer(cfg: PPOConfig) -> optax.GradientTransformation:
     """Adam as `torch.optim.Adam` runs it: weight decay added to the gradient, the betas, `eps`
-    outside the root; optionally clipped by global norm first."""
+    outside the root; optionally clipped by global norm first. The clip keeps no state and is left out
+    of the optimizer's, so a checkpoint restores whether or not either run clips."""
     parts = []
-    if cfg.grad_clip is not None:
-        parts.append(optax.clip_by_global_norm(cfg.grad_clip))
     if cfg.adam_weight_decay:
         parts.append(optax.add_decayed_weights(cfg.adam_weight_decay))
     parts += [
         optax.scale_by_adam(b1=cfg.adam_betas[0], b2=cfg.adam_betas[1], eps=cfg.adam_eps),
         optax.scale(-cfg.lr),
     ]
-    return optax.chain(*parts)
+    adam = optax.chain(*parts)
+    if cfg.grad_clip is None:
+        return adam
+    clip = optax.clip_by_global_norm(cfg.grad_clip)
+
+    def update(grads, state, params=None):
+        clipped, _ = clip.update(grads, optax.EmptyState(), params)
+        return adam.update(clipped, state, params)
+
+    return optax.GradientTransformation(adam.init, update)
 
 
 def train_step(cfg, mcfg, tx, params, opt_state, batch: Batch, kl_coeff, entropy_coeff):

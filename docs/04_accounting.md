@@ -135,10 +135,13 @@ Conservation holds through fills, flips, fees, liquidations, the terminal valuat
 
 | Present | Absent |
 | --- | --- |
-| No new orders once NAV is 0 or less | A position limit; size is bounded only by cash and by the largest order size |
+| No new orders once NAV is 0 or less | A limit on total exposure across traders |
 | Cash check on the part of an order that adds risk | Borrow limits and borrow costs for shorts |
 | Full collateral by default | Funding costs on positions |
+| `position_limit`, off by default (below) | |
 | Maintenance margin and liquidation | Loss limits, and a check on odd order sizes |
+
+**Position limit.** With `position_limit` above 0, an order is refused when it and everything the trader already has resting on that side could take the position past the limit. A cancel is always allowed. The check is made when an order is placed. Forced deleveraging can later shrink a position while larger orders rest on the other side, and those can carry it past the limit; the next order then has to fit again.
 
 A bankrupt agent is terminated on that step and its orders are pulled.
 

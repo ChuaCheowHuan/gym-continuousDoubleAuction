@@ -6,7 +6,7 @@ How the code is shown to work, what each test file covers, what CI runs, and wha
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 830 | under an hour |
+| The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 877 | under an hour |
 | The repository checks | `python -m pytest tests -q` | 62 | under a minute |
 
 ```bash
@@ -39,7 +39,7 @@ Where the JAX code differs on purpose, a test holds the difference and the [regi
 
 **How answers are stored.** `test/frozen.py` reads them. Short answers are stored whole. Long runs are stored as a short digest of each answer, so 200 steps take a few kilobytes. Arrays are packed, and very large ones are stored as their size and a few projections. To add a fixture for new behavior, use the writing functions in the same file.
 
-## 2. The JAX suite (830 tests)
+## 2. The JAX suite (877 tests)
 
 Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared helper: a small world of traders and a book that replays stored runs. When you add a file, change this table, its total and the list in `tools/jax_test_shards.py` together. Count a file with `--collect-only`.
 
@@ -51,33 +51,33 @@ Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared 
 | `test/test_account.py` | 31 | the ledger on stored fill streams (`golden/account_runs.json`); initial margin, exact, and equal to the fully funded ledger at 1.0 |
 | `test/test_place_order.py` | 24 | placing and settling orders, against stored tapes (`golden/world_tapes.json`) |
 | `test/test_orderbook.py`, `test/test_orderbook_batch.py` | 17, 2 | the book against stored streams and cases (`golden/book_cases.json`); batch clearing with no affordability rule equal to one that never refuses |
-| `test/test_trader.py` | 14 | trader decisions on stored books and accounts (`golden/trader_checks.json`); the cash check on margin |
+| `test/test_trader.py` | 24 | trader decisions on stored books and accounts (`golden/trader_checks.json`); the cash check on margin; the position limit |
 | `test/test_action_helper.py` | 8 | action decoding and the mask, against `golden/action_cases.json` |
 | `test/test_state_helper.py` | 13 | the observation: public, private, tape, bounds, against recorded `prep_next_state` inputs and outputs (`golden/state_cases.json`) |
 | `test/test_levels_mode.py` | 9 | the `levels` book mode: whole stored episodes (sequential, batch, pro rata with the trade tape), the space and bounds, the layout stamp, a width read as either mode and an ambiguous one refused, and the ghost price by hand (#535) |
 | `test/test_reward_and_done.py`, `test/test_terminal_value.py` | 9, 18 | reward, bankruptcy, terminal valuation, on stored states (`golden/reward_cases.json`, `golden/terminal_cases.json`) |
 | `test/test_liquidation_helper.py` | 17 | margin, book close-out, ADL, gradual mode, on stored states (`golden/liquidation_cases.json`); liquidations on initial margin with money conserved exactly |
 | `test/test_info_helper.py`, `test/test_exogenous.py` | 4, 12 | the info record (a full book side's visible rejection), the background market on recorded draws (`golden/info_cases.json`, `golden/exo_cases.json`) |
-| `test/test_exchg_helper.py`, `test/test_batch_flow.py` | 7, 14 | the step, whole stored episodes (`golden/exchg_episodes.json`, `golden/world_tapes.json`) |
+| `test/test_exchg_helper.py`, `test/test_batch_flow.py` | 37, 14 | the step, whole stored episodes (`golden/exchg_episodes.json`, `golden/world_tapes.json`); every setting refused outside its values or range; the position limit under random play |
 | `test/test_market_variety.py` | 22 | `market_variety`: bad values refused, `step_clearing` refused, the uniform and independent draw on every account, a seeded reset repeating its market, and an episode under a drawn market equal to one configured with it |
 | `test/test_env.py` | 13 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp and what it refuses; the spaces and stamps in `golden/interface_cases.json` |
 | `test/test_policy.py` | 12 | the network, the action distribution and mask against an RLlib module given this network's weights (`golden/policy_cases.json`); the Beta size head against scipy, the log mapping, the size-distribution guard |
-| `test/test_ppo.py` | 8 | GAE, the loss, the gradients and Adam steps against RLlib's learner, stored (`golden/ppo_cases.json`; large arrays as sketches) |
+| `test/test_ppo.py` | 9 | GAE, the loss, the gradients and Adam steps against RLlib's learner, stored (`golden/ppo_cases.json`; large arrays as sketches); the gradient clip |
 | `test/test_rollout.py` | 16 | collection, per-episode GAE, the minibatch stream, the horizon as a true end |
 | `test/test_league.py` | 19 | promotion, eviction, the sidecar, the opponent pool; the head-to-head gate, fixed-seat evaluation, the payoff matrix and Elo; the league's decisions, a digest per iteration (`golden/league_cases.json`) |
-| `test/test_checkpoint.py` | 7 | saves, retention, restore checks, the layout stamp, against stored answers (`golden/train_cases.json`) |
+| `test/test_checkpoint.py` | 12 | saves, retention, restore checks, the layout stamp, against stored answers (`golden/train_cases.json`) |
 | `test/test_episode_record.py` | 7 | the recorder's Parquet output (`golden/record_cases.json`) |
-| `test/test_run_driver.py` | 30 | statistics, the NAV audit and the capacity guard, the run loop, restore, evaluation, the CLI, the market presets, the staggered start, the league's gate and measures, the batch under a random horizon; `_json_safe`, the iteration line and the evaluation summary against `golden/run_cases.json` |
+| `test/test_run_driver.py` | 31 | statistics, the NAV audit and the capacity guard, the run loop, restore, evaluation, the CLI, the market presets, the staggered start, the league's gate and measures, the batch under a random horizon; `_json_safe`, the iteration line and the evaluation summary against `golden/run_cases.json` |
 | `test/test_visualize.py` | 6 | every chart from a JAX run's own files; the charts import neither Ray nor torch; the order book chart reads the observation layout |
 | `test/test_probe.py` | 8 | the probe on a stored set of observations (`golden/probe_cases.json`) |
 
-## 3. The repository checks (62 tests)
+## 3. The repository checks (65 tests)
 
 These check the repository and not the market: CI settings, documents and links, types, pinned versions, skills and the local CI. Lint and format are a CI job (§5), not tests.
 
 | File | Tests | What it checks |
 | --- | ---: | --- |
-| `test_ci_configuration.py` | 7 | The 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/`, the lockfile audit and its ignored IDs mirrored by the local CI, the GPU image, the only one, running unprivileged from a digest-pinned base (#363-#365, #357/#362, #378, #433); nothing in gym-CDA loads a pickle (#553); `python_requires` admitting only the minor CI tests (#398) |
+| `test_ci_configuration.py` | 10 | The 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/`, the lockfile audit and its ignored IDs mirrored by the local CI, the GPU image, the only one, running unprivileged from a digest-pinned base (#363-#365, #357/#362, #378, #433); nothing in gym-CDA loads a pickle (#553); `python_requires` admitting only the minor CI tests (#398); a scheduled workflow checks the coverage floor (#587) |
 | `test_dev_env.py` | 2 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): everything editable in one pip call with the lock file, and pip's cache off with git checking out LF |
 | `test_doc_sync_claims.py` | 12 | `cda-doc-sync`'s `claims.py` checking the inventory table, the code size and that every config key and CLI flag is mentioned in some doc, each in both directions (#264) |
 | `test_docs_coverage.py` | 3 | Every config key and CLI flag is mentioned in some document (#249, #250) |
@@ -89,11 +89,11 @@ These check the repository and not the market: CI settings, documents and links,
 | `test_pins.py` | 4 | Each pin has one value (CONTRIBUTING §3): the GPU image reads its jax version from the lock and pins its base by digest, ruff pinned to one version, `setup.py` the one list of direct requirements (no `requirements.txt`; CI, the local CI and the session hook install `.[dev,plot]`), and each of those installs constrained by `requirements-lock.txt` (#581) |
 | `test_sync_skills.py` | 6 | `CLAUDE.md` only imports `AGENTS.md`; `.claude/skills` is in step with `.agents/skills` (`tools/sync_skills.py --check`); an edited skill is reported, then copied; a skill, a file or a newer edit only in `.claude/skills` stops the sync before anything is copied |
 | `test_types.py` | 2 | `mypy` finds nothing in the files `[tool.mypy]` lists, and they stay all of gym-CDA's `envs/` and `train/` (#148) |
-| **repository checks total** | **62** | |
+| **repository checks total** | **65** | |
 
 ## 4. Coverage
 
-`python -m pytest gym_continuousDoubleAuction_jax/test --cov` measures the package and fails below 92% of lines and branches. It takes about an hour and a half on one CPU and is not part of CI. `pytest --cov` without a path runs only the repository checks, so it is below that figure by design.
+`python -m pytest gym_continuousDoubleAuction_jax/test --cov` measures the package and fails below 92% of lines and branches. It takes about an hour and a half on one CPU, so [`coverage.yml`](../.github/workflows/coverage.yml) runs it every Monday and on request, not on pull requests. `pytest --cov` without a path runs only the repository checks, so it is below that figure by design.
 
 ## 5. Continuous integration
 

@@ -392,6 +392,16 @@ class League:
             "num_random": self.num_random,
         }
 
+    def load(self, state):
+        """Take a sidecar's bookkeeping as this league's own. `restore` then reports only where the
+        sidecar and the champions actually present disagree (issue #580)."""
+        self.champion_history = [dict(c) for c in state.get("champion_history", [])]
+        self.champion_count = len(self.champion_history)
+        self.champion_id_counter = max(
+            self.champion_id_counter, state.get("champion_id_counter", 0)
+        )
+        self.available_modules = list(state.get("available_modules", self.available_modules))
+
     def restore(self, state, present_modules=None):
         """Reconcile this league's bookkeeping with a sidecar and reality: the sidecar wins over
         this object, the modules that are actually present win over both (matchmaking may only
