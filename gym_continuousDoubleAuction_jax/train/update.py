@@ -60,16 +60,12 @@ def n_minibatches(n_valid, minibatch_size, num_epochs):
     return -(-(num_epochs * n_valid) // minibatch_size)
 
 
-def minibatch_indices(key, mask, j, minibatch_size):
-    """The sample indices of minibatch `j` of the cyclic stream over the valid samples (`mask`).
-
-    Position `p = j x m + i` of the stream is the `p mod n`-th sample of epoch `p div n`'s order:
-    the identity for epoch 0 (RLlib shuffles only at a wrap) and a fresh permutation after. The
-    valid samples are first in every order, so padding is never drawn."""
+def epoch_orders(key, mask, num_epochs):
+    """int [num_epochs + 2, samples]: the order in which each epoch visits the samples (`mask` marks
+    the valid ones). Epoch 0 takes them as they come (RLlib shuffles only at a wrap) and every later
+    epoch has its own permutation. The valid samples are first in every order, so padding is never
+    drawn. The two extra epochs are for a minibatch that starts in the last epoch and runs past it."""
     size = mask.shape[0]
-    n = jnp.maximum(mask.sum().astype(jnp.int32), 1)
-    pos = j * minibatch_size + jnp.arange(minibatch_size)
-    epoch, within = pos // n, pos % n
     ids = jnp.arange(size)
 
     def order(e):
@@ -77,11 +73,21 @@ def minibatch_indices(key, mask, j, minibatch_size):
         score = jnp.where(mask, jnp.where(e == 0, ids.astype(noise.dtype), noise), jnp.inf)
         return jnp.argsort(score, stable=True)
 
-    # a minibatch spans at most two epochs while a module has at least `m / 2` valid samples; the
-    # orders of three consecutive epochs are built and a position past them reads the last one
-    first = epoch[0]
-    orders = jnp.stack([order(first), order(first + 1), order(first + 2)])
-    return orders[jnp.clip(epoch - first, 0, 2), within]
+    return jnp.stack([order(e) for e in range(num_epochs + 2)])
+
+
+def minibatch_indices(orders, n_valid, j, minibatch_size):
+    """The sample indices of minibatch `j` of the cyclic stream over the `n_valid` valid samples.
+
+    Position `p = j x m + i` of the stream is the `p mod n`-th sample of epoch `p div n`'s order
+    (`epoch_orders`, built once an update: a sort of the whole batch is too dear to repeat for every
+    minibatch)."""
+    n = jnp.maximum(n_valid, 1)
+    pos = j * minibatch_size + jnp.arange(minibatch_size)
+    epoch, within = pos // n, pos % n
+    # a minibatch spans at most two epochs while a module has at least `m / 2` valid samples; with
+    # fewer, a position past the third epoch reads the third's order
+    return orders[jnp.minimum(epoch, epoch[0] + 2), within]
 
 
 def update_module(
@@ -103,13 +109,14 @@ def update_module(
     n_valid = mask.sum().astype(jnp.int32)
     total = n_minibatches(n_valid, m, cfg.num_epochs)
     max_total = -(-(cfg.num_epochs * size) // m)
+    orders = epoch_orders(key, mask, cfg.num_epochs)
 
     def pick(x, idx):
         return x[idx]
 
     def body(carry, j):
         params, opt_state, last = carry
-        idx = minibatch_indices(key, mask, j, m)
+        idx = minibatch_indices(orders, n_valid, j, m)
         mb = ppo.Batch(
             *[
                 jax.tree_util.tree_map(lambda x: pick(x, idx), f) if f is not None else None
