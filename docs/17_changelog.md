@@ -6672,3 +6672,17 @@ trading, and the observation carried order flow only as per-frame sums.
   outside the optimizer's state, so older checkpoints restore. No long run has compared the two.
 - **Repository settings (#585, #586).** Secret scanning and push protection are on, and the `master` ruleset is active.
 - **Counts.** 65 repository checks (was 62), 877 JAX tests (was 830).
+
+## 247. Each epoch's shuffle is made once an update (2026-12-27)
+
+- **Why.** `update.minibatch_indices` drew and sorted the orders of three epochs, over the whole batch, for every
+  minibatch of 128. The cost of an update grew with the square of the batch.
+- **What changed.** `update.epoch_orders` builds every epoch's order once, before the minibatch loop, and
+  `minibatch_indices` looks them up. The orders are the same, from the same keys.
+- **Measured** on an RTX 4060 with 262,144 samples: one module's update went from 33 to 35 s to 1.7 to 1.9 s, with
+  bit-identical parameters, optimizer state and metrics. A whole iteration with 1,024 markets went from 81 to 83 s to 21
+  to 38 s. At the shipped 64 markets the gain is small (about 14 to 13 s, measured on a prototype).
+- **Tests.** The indices equal the old definition's, with fewer valid samples than half a minibatch too, and no sort
+  is left inside the minibatch loop.
+- **Also.** The covered suite took 38 minutes in its first run on GitHub (93.9%); doc 10 and `coverage.yml` said about 95.
+- **Counts.** 884 JAX tests (was 877); 65 repository checks.

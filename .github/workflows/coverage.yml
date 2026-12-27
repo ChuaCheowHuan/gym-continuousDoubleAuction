@@ -1,8 +1,8 @@
 name: coverage
 
 # The coverage floor (`fail_under` in pyproject.toml), checked once a week and on request (issue #587).
-# It is not part of a pull request's checks: the covered run is one process and takes about 95 minutes on
-# one CPU, against three parallel shards in tests.yml. Actions are pinned as in tests.yml.
+# It is not part of a pull request's checks: the covered run is one process and took 38 minutes
+# (2026-12-27), against three parallel shards in tests.yml. Actions are pinned as in tests.yml.
 
 on:
   schedule:

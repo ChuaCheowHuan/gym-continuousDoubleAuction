@@ -295,11 +295,9 @@ def test_the_minibatch_stream_has_rllibs_length_and_covers_every_sample_each_epo
     where_valid = np.flatnonzero(mask)
     k = int(update.n_minibatches(jnp.asarray(n), m, epochs))
     assert k == RLLIB_MINIBATCHES[(n, m, epochs)]
+    orders = update.epoch_orders(jax.random.PRNGKey(0), jnp.asarray(mask), epochs)
     stream = np.concatenate(
-        [
-            np.asarray(update.minibatch_indices(jax.random.PRNGKey(0), jnp.asarray(mask), j, m))
-            for j in range(k)
-        ]
+        [np.asarray(update.minibatch_indices(orders, n, j, m)) for j in range(k)]
     )
     assert set(stream) <= set(where_valid)  # padding is never drawn
     assert np.array_equal(stream[:n], where_valid)  # the first pass is in order
@@ -310,6 +308,66 @@ def test_the_minibatch_stream_has_rllibs_length_and_covers_every_sample_each_epo
     counts = np.bincount(np.searchsorted(where_valid, stream), minlength=n)
     assert counts.sum() == k * m
     assert counts.min() >= epochs - 1 and counts.max() <= epochs + 1
+
+
+def _indices_shuffled_per_minibatch(key, mask, j, m):
+    """The stream as it was first written: the orders of three epochs are drawn again for each minibatch."""
+    size = mask.shape[0]
+    n = jnp.maximum(mask.sum().astype(jnp.int32), 1)
+    pos = j * m + jnp.arange(m)
+    epoch, within = pos // n, pos % n
+
+    def order(e):
+        noise = jax.random.uniform(jax.random.fold_in(key, e), (size,))
+        first = jnp.arange(size).astype(noise.dtype)
+        return jnp.argsort(jnp.where(mask, jnp.where(e == 0, first, noise), jnp.inf), stable=True)
+
+    orders = jnp.stack([order(epoch[0] + i) for i in range(3)])
+    return orders[jnp.clip(epoch - epoch[0], 0, 2), within]
+
+
+# the last three have fewer valid samples than half a minibatch, which then spans over three epochs
+@pytest.mark.parametrize(
+    "n, m, epochs",
+    [(100, 32, 3), (128, 128, 4), (130, 128, 4), (63, 128, 4), (20, 128, 4), (1, 8, 2)],
+)
+def test_shuffling_once_an_epoch_gives_the_same_minibatches(n, m, epochs):
+    mask = jnp.asarray(np.random.default_rng(n).permutation(n + 37) < n)
+    key = jax.random.PRNGKey(n)
+    orders = update.epoch_orders(key, mask, epochs)
+    for j in range(int(update.n_minibatches(n, m, epochs))):
+        np.testing.assert_array_equal(
+            update.minibatch_indices(orders, n, j, m),
+            _indices_shuffled_per_minibatch(key, mask, j, m),
+        )
+
+
+def _primitives(jaxpr, in_loop=False):
+    """(primitive's name, whether it is inside a loop) for every equation of a jaxpr, nested ones too."""
+    for eqn in jaxpr.eqns:
+        yield eqn.primitive.name, in_loop
+        inside = in_loop or eqn.primitive.name in ("scan", "while")
+        for sub in jax.tree_util.tree_leaves(
+            list(eqn.params.values()), is_leaf=lambda x: hasattr(x, "eqns") or hasattr(x, "jaxpr")
+        ):
+            sub = getattr(sub, "jaxpr", sub)
+            if hasattr(sub, "eqns"):
+                yield from _primitives(sub, inside)
+
+
+def test_the_batch_is_not_sorted_again_for_every_minibatch(run):
+    """A sort of the whole batch in the minibatch loop took three quarters of a large iteration."""
+    mcfg = run[1]
+    params, batch = _batch_for_update(mcfg)
+    cfg = ppo.from_config(1000, minibatch_size=32, num_epochs=3)
+    tx = ppo.optimizer(cfg)
+    state = update.init_module(cfg, tx, params)
+    jaxpr = jax.make_jaxpr(
+        lambda s, b: update.update_module(cfg, mcfg, tx, s, b, jax.random.PRNGKey(0), 0)
+    )(state, batch)
+    found = set(_primitives(jaxpr.jaxpr))
+    assert ("sort", True) not in found
+    assert ("sort", False) in found and ("mul", True) in found  # the walk sees both places
 
 
 def _batch_for_update(mcfg, n=96, seed=0):
