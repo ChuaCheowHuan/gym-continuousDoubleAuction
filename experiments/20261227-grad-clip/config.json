@@ -1,0 +1,10 @@
+{
+  "id": "20261227-grad-clip",
+  "arms": {"clip": 0.5, "none": null},
+  "seeds": [0, 1, 2, 3, 4],
+  "num_envs": 1024,
+  "num_episodes_per_iter": 64,
+  "num_iters": 38,
+  "max_step": 4096,
+  "score": {"seed": 20261227, "head_to_head_episodes": 128, "random_episodes": 32, "t_95": 2.776}
+}
