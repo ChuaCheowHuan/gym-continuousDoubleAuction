@@ -105,3 +105,11 @@ class TestPythonVersionIsPinnedToWhatCiTests:
         assert 'python_requires=">=3.12,<3.13"' in setup
         workflow = Path(".github/workflows/tests.yml").read_text(encoding="utf-8")
         assert set(re.findall(r'python-version:\s*"([\d.]+)"', workflow)) == {"3.12"}
+
+
+def test_a_scheduled_workflow_checks_the_coverage_floor():
+    """#587: `fail_under` was set and no CI job ran `--cov`, so the floor could be passed unseen."""
+    workflow = Path(".github/workflows/coverage.yml").read_text(encoding="utf-8")
+    assert re.search(r"^  schedule:\n    - cron: ", workflow, re.M)
+    assert "python -m pytest gym_continuousDoubleAuction_jax/test --cov" in workflow
+    assert re.search(r"^fail_under = \d+", Path("pyproject.toml").read_text(encoding="utf-8"), re.M)
