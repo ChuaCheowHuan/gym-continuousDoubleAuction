@@ -68,7 +68,7 @@ There is no borrow cost and no funding.
 
 | Exists | Missing |
 | --- | --- |
-| No new orders at or below zero NAV | A position limit |
+| No new orders at or below zero NAV; a position limit, off by default ([04](04_accounting.md) §7) | A limit on exposure across traders |
 | Cash check on added risk | Limits on shorts beyond cash |
 | Maintenance margin, liquidation, auto-deleveraging | Loss limits during the episode |
 | Drawdown charged in the reward | A hard drawdown limit |
@@ -105,4 +105,4 @@ Yes, in the main. Profit dominates, and every other term is on the same scale ([
 
 ## 10. What is left
 
-Position limits, and post-only and IOC orders. Both are decisions listed in [15](15_findings_and_recommendations.md#open-from-the-perspective-reviews).
+Post-only and IOC orders. They were considered and are not planned for now ([15](15_findings_and_recommendations.md#decided-not-planned)).

@@ -8,11 +8,11 @@ Code quality, dependencies, scale, and what production use would still need.
 
 | Signal | Value |
 | --- | --- |
-| Python code | 23,331 lines across 131 Python files, counting the skill scripts in both of their folders; the package is 107 files and 20,437 lines, of which 7,646 are tests |
-| Tests | 830 JAX tests and 62 repository checks ([10](10_testing.md)) |
+| Python code | 23,621 lines across 131 Python files, counting the skill scripts in both of their folders; the package is 107 files and 20,719 lines, of which 7,818 are tests |
+| Tests | 877 JAX tests and 65 repository checks ([10](10_testing.md)) |
 | CI | four jobs: `lint`, `jax-port` in three parts, `test`, `packaging` ([10](10_testing.md) §5) |
 | Style and types | `ruff` for lint and format; `mypy` over `envs/` and `train/` |
-| Coverage | at least 92% of lines and branches, checked by hand |
+| Coverage | at least 92% of lines and branches, checked weekly |
 | Before a push | `tools/local_ci.py`; there is no `pre-commit` setup |
 
 ## 2. Structure
@@ -60,7 +60,7 @@ flowchart LR
 
 A compiled step cannot raise an exception, so it counts and the run loop decides. `NavConservationError` and `CapacityError` are the two that stop a run. If the newest checkpoint cannot be read, an older one is used.
 
-Known gap: some misspelled or out-of-range environment settings are accepted ([#578](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/578)).
+A misspelled or out-of-range environment setting is refused by name.
 
 ## 6. Scale
 
@@ -85,4 +85,4 @@ Limits: one device, since nothing splits a batch over several GPUs; compile time
 
 ## 9. Checkpoint and restore
 
-A save holds the trained networks, the champions, the step count and the random key, plus the league's records and the layout stamp. It is written aside and then renamed. A restore builds the run from the current config, refuses a checkpoint that does not fit, loads the arrays, and reports any repair to the league's records. The markets themselves start new episodes.
+A save holds the trained networks, the champions, the step count and the random key, plus the league's records and the layout stamp. It is written aside and then renamed. A restore builds the run from the current config, refuses a checkpoint that does not fit, goes back to the save before a damaged one, loads the arrays, and reports any repair to the league's records. The markets themselves start new episodes.

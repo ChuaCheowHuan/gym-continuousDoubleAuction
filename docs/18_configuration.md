@@ -52,7 +52,7 @@ flowchart LR
     D --> E["The market"]
 ```
 
-Later wins. A flag that is not given changes nothing. A market made by hand takes its own config first and `env_defaults.json` for the rest. Check your spelling: some misspelled market keys are still accepted silently ([#578](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/578)).
+Later wins. A flag that is not given changes nothing. A market made by hand takes its own config first and `env_defaults.json` for the rest. A value that is misspelled or out of range is refused at the start, by name.
 
 **Layout keys cannot change per run.** `n_hist`, `book_mode`, `action_mask`, `position_scale`, `min_size`, `mkt_max_size`, `limit_size_multiple`, `tape_display_length` and `is_render` are always read from `env_defaults.json`. A `train_config.json` that disagrees is refused, so edit both files.
 
@@ -130,8 +130,9 @@ All three change what a network must fit, so a checkpoint from another setting i
 | `liquidation_horizon` | 10 | most steps that `gradual_adl` may take |
 | `maintenance_margin` | 0.3 | a trader is closed out when its NAV falls to this share of its position's value; between 0 and 1 |
 | `initial_margin` | 1.0 | share of a position paid for in cash; below 1.0 the rest is borrowed |
+| `position_limit` | 0 | most contracts a trader may hold, long or short; 0 is no limit |
 
-With `initial_margin` 1.0 only short positions can get into trouble. [04](04_accounting.md) §8 has a worked example.
+An order is refused if it, with everything the trader already has resting on that side, could take the position past `position_limit`. With `initial_margin` 1.0 only short positions can get into trouble. [04](04_accounting.md) §8 has a worked example.
 
 ### 3.0.4 Fees
 
@@ -237,7 +238,7 @@ A new shape does not fit an old checkpoint.
 | `jax_exchange` | `book_capacity` 64 | order slots per side of the book. At least 4 per agent plus outside quotes. A larger one is slower; one that fills up stops the run |
 | `jax_money` | `decimals` 8 | money is counted in units of 10^-8 |
 | `jax_train` | `num_envs` 64, `stagger_start` true | markets run together, and whether they start at different points of an episode |
-| `jax_ppo` | `clip_param` 0.3, `vf_clip_param` 10, `vf_loss_coeff` 1, `use_kl_loss` true, `kl_coeff` 0.2, `kl_target` 0.01, `adv_std_floor` 0.0001, `minibatch_size` 128, `adam_eps` 1e-08, `grad_clip` null | the rest of PPO; null means no gradient clipping |
+| `jax_ppo` | `clip_param` 0.3, `vf_clip_param` 10, `vf_loss_coeff` 1, `use_kl_loss` true, `kl_coeff` 0.2, `kl_target` 0.01, `adv_std_floor` 0.0001, `minibatch_size` 128, `adam_eps` 1e-08, `grad_clip` 0.5 | the rest of PPO; a gradient larger than `grad_clip` (its global norm) is scaled down to it, and null means no clipping |
 | `jax_policy` | `size_distribution` `beta`, `size_mapping` `log`, `size_eps` 1e-06 | how the network chooses a size ([06](06_action_space.md) §3); the alternatives are `gaussian` and `linear` |
 | `jax_league` | `gate_episodes` 4, `gate_margin` 0, `payoff_every` 4, `payoff_episodes` 2, `elo_k` 32, `elo_start` 1500 | the head-to-head test and the ratings ([08](08_self_play_league.md)) |
 | `jax_market_presets` | `default` `closed`, and one group per preset | sets of market keys for `--market-preset` |

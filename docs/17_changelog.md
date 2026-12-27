@@ -6658,3 +6658,17 @@ trading, and the observation carried order flow only as per-frame sums.
   no longer exists. Older sections here cite section numbers as they were then.
 - **Code.** Only comments and docstrings that named a moved page or section changed.
 - **Counts.** Unchanged: 62 repository checks, 830 JAX tests.
+
+## 246. The open issues fixed: settings, restore, coverage, position limit, gradient clip (2026-12-27)
+
+- **Why.** Huan asked for every open issue to be closed or fixed. Each decision took the option recommended on
+  its issue. #589 and #590 (observation additions) were closed as not planned.
+- **Settings (#578).** `exchg_helper.from_config` refuses a word, whole number or range it does not know, by name.
+- **Restore (#579, #580).** An unreadable `league_state.json` raises `UnreadableSidecar`, and the save before it is
+  tried. The league loads the sidecar before it is reconciled, so a clean restore reports no repairs.
+- **Coverage (#587, #588).** `.github/workflows/coverage.yml` runs the covered suite on Mondays and on request.
+- **Position limit (#591, #592).** `position_limit`, 0 (off) by default, for the trader seats. No post-only or IOC orders.
+- **Gradient clip (#593, #594).** `jax_ppo.grad_clip` is 0.5, was null. `dead_action_penalty` stays 0. The clip is
+  outside the optimizer's state, so older checkpoints restore. No long run has compared the two.
+- **Repository settings (#585, #586).** Secret scanning and push protection are on, and the `master` ruleset is active.
+- **Counts.** 65 repository checks (was 62), 877 JAX tests (was 830).

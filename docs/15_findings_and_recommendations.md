@@ -13,38 +13,26 @@ agent can finish; `req_human` marks work that needs a decision, a merge, compute
 
 ## Status in brief
 
-Most earlier findings are fixed ([29](29_fixed_issues.md)). The code and
-security review of 2026-12-26 found no exploitable vulnerability in the package (nothing loads a
-pickle, runs a shell or takes network input), three defects, and the housekeeping below. As of
-2026-12-26.
+Nothing is open. The three defects and the housekeeping that the code and security review of 2026-12-26
+found are fixed ([29](29_fixed_issues.md#from-the-2026-12-26-review-fixed-2026-12-27)); it found no
+exploitable vulnerability in the package (nothing loads a pickle, runs a shell or takes network input).
+As of 2026-12-27.
 
-## Defects
+## Waiting for a training run
 
-| Issue | Severity | Finding |
+| What | Why |
+|---|---|
+| `grad_clip` 0.5 ([#593](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/593)) | Chosen as a precaution. No long run has compared it with no clipping, which is `grad_clip` null |
+
+## Decided, not planned
+
+Reopen the issue if the reason stops holding.
+
+| From | What | Why not |
 |---|---|---|
-| [#578](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/578) | S2 | **[verified]** The env's config loader accepts values outside an enum or range (`step_clearing: "Batch"`, `tick_size: 0`, `num_of_agents: 0`) instead of refusing them |
-| [#579](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/579) | S3 | **[verified]** With an unreadable `league_state.json`, a restore succeeds with no champions and skips the checks against the current config |
-| [#580](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/580) | S4 | **[verified]** A normal restore of a league with a champion logs league repair warnings |
-
-## Repository and CI
-
-| Issue | Severity | Finding |
-|---|---|---|
-| [#585](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/585) | S3 | Secret scanning and push protection are off (decision) |
-| [#586](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/586) | S4 | `master` is not protected: the ruleset exists and is disabled (decision) |
-| [#587](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/587) | S4 | The 92% coverage floor is not checked in CI (decision, then [#588](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/588)) |
-
----
-
-## Open from the perspective reviews
-
-Each is a decision first. The parent issue carries the options; the sub-issue is the work.
-
-| From | What is open | Decision | Work |
-|---|---|---|---|
-| [12](12_perspective_rl_researcher.md) §2, [05](05_observation_space.md) §6 | What the observation leaves out: agent identity, the last traded price, the change in the book between stacked frames | [#589](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/589) | [#590](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/590) |
-| [13](13_perspective_financial_trader.md) §10 | Position limits; post-only and IOC order types | [#591](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/591) | [#592](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/592) |
-| [12](12_perspective_rl_researcher.md) §5.6 | `grad_clip` is unset (S1-1); whether refused or dead actions should be shaped (`dead_action_penalty` ships at `0.0`, since a positive value makes the reward negative-sum again, S1-3) | [#593](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/593) | [#594](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/594) |
+| [12](12_perspective_rl_researcher.md) §2, [05](05_observation_space.md) §6 | Adding agent identity, the last traded price or the change in the book between frames to the observation ([#589](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/589)) | No run shows a need, and any addition stops existing checkpoints from loading. Reopen if a run shows the policy ignoring changes in order flow |
+| [13](13_perspective_financial_trader.md) §10 | Post-only and IOC orders ([#591](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/591)) | They need new order types in both clearing modes and a new action layout. The position limit from the same issue is in |
+| [12](12_perspective_rl_researcher.md) §5.6 | A penalty for refused or dead actions ([#593](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/593)) | A positive `dead_action_penalty` makes the reward negative-sum again (S1-3) |
 
 ---
 
