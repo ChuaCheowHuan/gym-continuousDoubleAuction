@@ -184,7 +184,7 @@
   },
   "jax_ppo": {
     "_source": "gym_continuousDoubleAuction_jax/train/ppo.py",
-    "_note": "The PPO settings gym-CDA leaves at RLlib's PPOConfig defaults, which the JAX trainer has to state because it does not use RLlib: clip_param (the surrogate's ratio clip), vf_clip_param (the squared value error is clipped at this), vf_loss_coeff, use_kl_loss with kl_coeff (the start value of the adaptive KL penalty's coefficient) and kl_target (the coefficient is multiplied by 1.5 when the mean KL of an update is above twice the target and by 0.5 when it is below half of it), adv_std_floor (the advantages of a batch are standardised by max(adv_std_floor, std)), minibatch_size (the samples of one SGD step when train_config.json's ppo.minibatch_size is null: RLlib's default), adam_eps and grad_clip (null: no clipping; a number clips by global norm). The values are RLlib's, so a run with them is the run gym-CDA makes.",
+    "_note": "The PPO settings gym-CDA leaves at RLlib's PPOConfig defaults, which the JAX trainer has to state because it does not use RLlib: clip_param (the surrogate's ratio clip), vf_clip_param (the squared value error is clipped at this), vf_loss_coeff, use_kl_loss with kl_coeff (the start value of the adaptive KL penalty's coefficient) and kl_target (the coefficient is multiplied by 1.5 when the mean KL of an update is above twice the target and by 0.5 when it is below half of it), adv_std_floor (the advantages of a batch are standardised by max(adv_std_floor, std)), minibatch_size (the samples of one SGD step when train_config.json's ppo.minibatch_size is null: RLlib's default), adam_eps and grad_clip (each update's gradient is scaled down to this global norm when it is larger; null is no clipping). The values are RLlib's except grad_clip, which RLlib leaves unset: 0.5 since issue #594, so that one bad batch cannot make a very large gradient. Set it to null for the run gym-CDA makes.",
     "clip_param": 0.3,
     "vf_clip_param": 10.0,
     "vf_loss_coeff": 1.0,
@@ -194,7 +194,7 @@
     "adv_std_floor": 0.0001,
     "minibatch_size": 128,
     "adam_eps": 1e-08,
-    "grad_clip": null
+    "grad_clip": 0.5
   },
   "jax_train": {
     "_source": "gym_continuousDoubleAuction_jax/train/trainer.py",

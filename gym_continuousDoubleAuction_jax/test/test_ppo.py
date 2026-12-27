@@ -60,7 +60,9 @@ def noisy_batch(rng, n, cur):
 
 
 def _cfg(**over):
-    return ppo.from_config(256, **{"gamma": 0.99, "lambda_": 0.95, "lr": 5e-5, **over})
+    """The reference's settings: no gradient clip, which RLlib leaves unset."""
+    ref = {"gamma": 0.99, "lambda_": 0.95, "lr": 5e-5, "grad_clip": None}
+    return ppo.from_config(256, **{**ref, **over})
 
 
 def test_the_loss_its_metrics_and_its_gradient_equal_rllibs():
@@ -120,6 +122,24 @@ def test_an_adam_step_and_a_training_loop_equal_torchs():
     for _ in range(ADAM_STEPS):
         params, state, _ = step(params, state)
     assert_tree_close(jax.tree_util.tree_leaves(params), stored["params"], rtol=2e-3, atol=2e-5)
+
+
+def test_the_clip_bounds_the_gradient_and_leaves_the_optimizers_state_as_it_was():
+    """Issue #594: a gradient past the norm is scaled to it and a smaller one is not touched; the state
+    has the same leaves with and without a clip, so a checkpoint from before the clip still restores."""
+    params = {"w": jnp.zeros(4)}
+    plain, clipped = ppo.optimizer(_cfg()), ppo.optimizer(_cfg(grad_clip=0.5))
+    state = clipped.init(params)
+    paths = lambda s: [p for p, _ in jax.tree_util.tree_flatten_with_path(s)[0]]  # noqa: E731
+    assert paths(state) == paths(plain.init(params))
+
+    def first_moment(tx, g):  # Adam's first moment after one step is (1 - b1) x the gradient it saw
+        _, new = tx.update({"w": jnp.full(4, g)}, state, params)
+        return np.asarray(new[0].mu["w"]) / (1 - 0.9)
+
+    np.testing.assert_allclose(np.linalg.norm(first_moment(clipped, 100.0)), 0.5, rtol=1e-5)
+    np.testing.assert_allclose(first_moment(clipped, 0.1), 0.1, rtol=1e-5)
+    np.testing.assert_allclose(first_moment(plain, 100.0), 100.0, rtol=1e-5)
 
 
 def gae_trials():
@@ -245,7 +265,7 @@ def test_the_constants_are_rllibs_defaults_and_the_rest_are_gym_cdas_train_confi
     c = config_loader.constants("jax_ppo")
     for k in RLLIB_KEYS:
         assert c[k] == rl[k], k
-    assert rl["grad_clip"] is None and c["grad_clip"] is None
+    assert rl["grad_clip"] is None and c["grad_clip"] == 0.5  # the one that differs (#594)
     cfg = ppo.from_config(gym["train_batch_size"])
     assert gym["minibatch_size"] is None and cfg.minibatch_size == rl["minibatch_size"] == 128
     for k in TRAIN_KEYS:
