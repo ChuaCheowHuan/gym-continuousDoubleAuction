@@ -6,7 +6,7 @@ How the code is shown to work, what each test file covers, what CI runs, and wha
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 884 | under an hour |
+| The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 889 | under an hour |
 | The repository checks | `python -m pytest tests -q` | 62 | under a minute |
 
 ```bash
@@ -39,7 +39,7 @@ Where the JAX code differs on purpose, a test holds the difference and the [regi
 
 **How answers are stored.** `test/frozen.py` reads them. Short answers are stored whole. Long runs are stored as a short digest of each answer, so 200 steps take a few kilobytes. Arrays are packed, and very large ones are stored as their size and a few projections. To add a fixture for new behavior, use the writing functions in the same file.
 
-## 2. The JAX suite (884 tests)
+## 2. The JAX suite (889 tests)
 
 Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared helper: a small world of traders and a book that replays stored runs. When you add a file, change this table, its total and the list in `tools/jax_test_shards.py` together. Count a file with `--collect-only`.
 
@@ -51,14 +51,14 @@ Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared 
 | `test/test_account.py` | 31 | the ledger on stored fill streams (`golden/account_runs.json`); initial margin, exact, and equal to the fully funded ledger at 1.0 |
 | `test/test_place_order.py` | 24 | placing and settling orders, against stored tapes (`golden/world_tapes.json`) |
 | `test/test_orderbook.py`, `test/test_orderbook_batch.py` | 17, 2 | the book against stored streams and cases (`golden/book_cases.json`); batch clearing with no affordability rule equal to one that never refuses |
-| `test/test_trader.py` | 24 | trader decisions on stored books and accounts (`golden/trader_checks.json`); the cash check on margin; the position limit |
+| `test/test_trader.py` | 25 | trader decisions on stored books and accounts (`golden/trader_checks.json`); the cash check on margin; the position and order limits |
 | `test/test_action_helper.py` | 8 | action decoding and the mask, against `golden/action_cases.json` |
 | `test/test_state_helper.py` | 13 | the observation: public, private, tape, bounds, against recorded `prep_next_state` inputs and outputs (`golden/state_cases.json`) |
 | `test/test_levels_mode.py` | 9 | the `levels` book mode: whole stored episodes (sequential, batch, pro rata with the trade tape), the space and bounds, the layout stamp, a width read as either mode and an ambiguous one refused, and the ghost price by hand (#535) |
 | `test/test_reward_and_done.py`, `test/test_terminal_value.py` | 9, 18 | reward, bankruptcy, terminal valuation, on stored states (`golden/reward_cases.json`, `golden/terminal_cases.json`) |
 | `test/test_liquidation_helper.py` | 17 | margin, book close-out, ADL, gradual mode, on stored states (`golden/liquidation_cases.json`); liquidations on initial margin with money conserved exactly |
 | `test/test_info_helper.py`, `test/test_exogenous.py` | 4, 12 | the info record (a full book side's visible rejection), the background market on recorded draws (`golden/info_cases.json`, `golden/exo_cases.json`) |
-| `test/test_exchg_helper.py`, `test/test_batch_flow.py` | 37, 14 | the step, whole stored episodes (`golden/exchg_episodes.json`, `golden/world_tapes.json`); every setting refused outside its values or range; the position limit under random play |
+| `test/test_exchg_helper.py`, `test/test_batch_flow.py` | 41, 14 | the step, whole stored episodes (`golden/exchg_episodes.json`, `golden/world_tapes.json`); every setting refused outside its values or range; the position and order limits under random play |
 | `test/test_market_variety.py` | 22 | `market_variety`: bad values refused, `step_clearing` refused, the uniform and independent draw on every account, a seeded reset repeating its market, and an episode under a drawn market equal to one configured with it |
 | `test/test_env.py` | 13 | `reset`, `step_auto`, batching, `CDA_rand`, the layout stamp and what it refuses; the spaces and stamps in `golden/interface_cases.json` |
 | `test/test_policy.py` | 12 | the network, the action distribution and mask against an RLlib module given this network's weights (`golden/policy_cases.json`); the Beta size head against scipy, the log mapping, the size-distribution guard |
