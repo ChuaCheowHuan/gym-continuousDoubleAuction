@@ -6708,3 +6708,9 @@ trading, and the observation carried order flow only as per-frame sums.
 - **The plan.** `experiments/20261228-grad-clip-order-limit/` is the plan of §248 with the limit at 7. Nothing has been run.
   `experiments/20261227-serious-training/` still has no limit and needs one before it can run.
 - **Counts.** 889 JAX tests (was 884); 65 repository checks.
+
+## 251. The clip comparison ran: inconclusive, 0.5 stays (2026-12-28)
+
+- All 10 runs of `experiments/20261228-grad-clip-order-limit/` finished with no order dropped. Head to head, `clip` less
+  `none` is +0.055 of starting NAV, 95% interval -0.373 to +0.483 over five seeds; both arms beat random traders clearly.
+  By the plan `jax_ppo.grad_clip` stays 0.5. The numbers are in `report.md` beside the plan.

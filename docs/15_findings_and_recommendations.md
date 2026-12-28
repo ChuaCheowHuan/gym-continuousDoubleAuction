@@ -22,7 +22,7 @@ As of 2026-12-27.
 
 | What | Why |
 |---|---|
-| `grad_clip` 0.5 ([#593](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/593)) | Chosen as a precaution. No long run has compared it with no clipping, which is `grad_clip` null |
+| `grad_clip` 0.5 ([#593](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/593)) | Chosen as a precaution. Compared with null over five seeds of 10 million steps: inconclusive, so it stays ([report](../experiments/20261228-grad-clip-order-limit/report.md)) |
 
 ## Decided, not planned
 
