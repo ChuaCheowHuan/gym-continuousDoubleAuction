@@ -42,6 +42,8 @@
     "initial_margin": 1.0,
     "_note_position_limit": "See env_defaults.json. 0 is no limit.",
     "position_limit": 0,
+    "_note_max_resting_orders": "See env_defaults.json. 0 is no limit.",
+    "max_resting_orders": 0,
     "_note_fees": "See env_defaults.json. Exchange fees in basis points of a fill's notional; both 0 by default.",
     "maker_fee_bps": 0,
     "taker_fee_bps": 0,

@@ -199,6 +199,15 @@ def within_position_limit(book, accs, me, side, size, exclude_oid):
     return (limit == 0) | (after <= limit)
 
 
+def within_order_limit(book, accs, me, otype, side, replaced_oid):
+    """Whether the order leaves `me` with at most its `max_resting_orders` on the side. Only a limit
+    order that replaces none can add one. It is refused at the limit even if it would trade in full.
+    True with no limit."""
+    limit = accs.max_resting_orders[me]
+    adds_one = (otype == LIMIT) & (replaced_oid == 0)
+    return (limit == 0) | ~adds_one | (jnp.sum(_mine(book, side, me)) < limit)
+
+
 def order_approved(
     book,
     accs,
@@ -219,7 +228,8 @@ def order_approved(
     estimates at one tick). The check reserves the notional of the part that opens a position, the
     fee at the larger rate, the fees on resting orders, the loss a cover would realise, and the
     loss resting bids would, against cash plus what a replaced order and the closing orders hold.
-    A trader with a `position_limit` must also stay inside it; a cancel always may.
+    A trader with a `position_limit` or `max_resting_orders` must also stay inside it; a cancel
+    always may.
     """
     otype = jnp.asarray(otype, jnp.int32)
     size = jnp.asarray(size, _L)
@@ -243,6 +253,7 @@ def order_approved(
     pays = accs.cash[me] + released + closing >= order_val
     needs_nothing = (opening <= 0) & (loss == 0)
     fits = within_position_limit(book, accs, me, side, size, rep_oid)
+    fits &= within_order_limit(book, accs, me, otype, side, rep_oid)
     return can_act(accs, me, liquidation_steps_left) & (
         (otype == CANCEL) | (fits & (needs_nothing | pays))
     )
