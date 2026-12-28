@@ -57,3 +57,9 @@ Head to head for each trained agent, 128 episodes each, with the standard error 
 
 Keep 0.5 and stop here. There is no sign that clipping helps or harms in a steady direction, and finding a smaller effect
 would cost days of GPU time.
+
+## Note added later on 2026-12-28
+
+All scores above count a position still open at the end at the market price, which the agents' own orders move, and not at
+what the last step pays for it ([changelog](../../docs/17_changelog.md) 253). Replays show that every agent pair mostly buys
+and holds (252). Read "over random" as money at the market price, not as skill. The verdict was not computed again.
