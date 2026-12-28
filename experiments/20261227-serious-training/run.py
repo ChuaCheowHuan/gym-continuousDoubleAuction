@@ -36,6 +36,7 @@ def run_config(cfg, out, seed, **override):
         log_base_dir=str(out),
         run_id=f"s{seed}",
         league_overrides=cfg["league"],
+        env_overrides=dict(cfg["env"]),
         **(cfg["run"] | override),
     )
     # PPO counts the entropy schedule in steps; config.json, like train_config.json, in iterations

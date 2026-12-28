@@ -10,6 +10,7 @@
     "chkpt_freq": 10,
     "chkpt_keep": 0
   },
+  "env": {"max_resting_orders": 7},
   "entropy_decay_iters": 300,
   "ppo": {"grad_clip": 0.5},
   "league": {"min_iterations_between_champions": 10},

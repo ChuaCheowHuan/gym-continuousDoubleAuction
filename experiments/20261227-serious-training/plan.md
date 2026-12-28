@@ -19,6 +19,7 @@ and with earlier saves of the same run. All values come from `config/`, except t
 | `num_envs` | 64 | 1,024 | about 7 times the steps a second on the RTX 4060 |
 | `num_episodes_per_iter` | 4 | 64 | 262,144 steps an iteration, 256 from each market |
 | `num_iters` | 16 | 400 | 104.9 million steps |
+| `max_resting_orders` | 0 (off) | 7 | without it trained agents fill the order book and the run stops |
 | `entropy_decay_iters` | 16 | 300 | exploration fades over three quarters of the run, not its first 4% |
 | `min_iterations_between_champions` | 2 | 10 | champions that differ more |
 | `gate_episodes` | 4 | 32 | four matches are a noisy test |
@@ -28,6 +29,10 @@ and with earlier saves of the same run. All values come from `config/`, except t
 
 These are judgement, not tuned values. The learning rate, discount, network, minibatch and reward stay at their
 defaults, because nothing measured here favours others.
+
+**The order limit** was added on 2026-12-28, before any run of this plan. `20261227-grad-clip` had stopped at iteration 18
+because its agents filled a side of the book (64 slots). With at most 7 orders each, 8 agents hold 56 a side, and the market
+maker adds 3 quotes, so 64 slots cannot fill. The scoring uses the same limit.
 
 ## Metric and pass bar
 
@@ -57,7 +62,8 @@ nothing. Anything else computed later is exploratory.
 - **Device:** Huan's RTX 4060, in WSL2. The PC has to stay awake, and **nothing else may use the GPU** (ComfyUI, Ollama,
   games).
 - **Time:** roughly 5 to 7 hours a seed, so 15 to 21 hours in all. This is an estimate: 400 iterations at about 30 s, plus
-  league matches. It was measured in the **closed** market; `realistic` has not been timed, nor its GPU memory checked.
+  league matches. In `20261228-grad-clip-order-limit` an iteration took about 23 s, and each champion match about 107 s more,
+  with few candidates refused. It was measured in the **closed** market; `realistic` has not been timed, nor its GPU memory checked.
   A refused champion may be tested again the next iteration, which could add hours. Scoring: not measured, perhaps 30
   minutes.
 - **One seed at a time** is possible (`--seed`), so that the PC is free in between.
@@ -88,6 +94,7 @@ Output goes to `runs/20261227-serious-training/`: `manifest.json`, one folder an
 - Three seeds show only a large, steady effect, and an unclear result is likely if the seeds differ much.
 - Beating random traders is a low bar. It does not show good play against skilled traders or in a real market.
 - With one arm, the run cannot say which setting helped.
-- `20261227-grad-clip` compares clipping in the closed market. If it ends in FAIL before this starts, write a new plan with
-  no clip.
+- `20261228-grad-clip-order-limit` found no clear difference between clipping at 0.5 and none, in the closed market, so the
+  clip stays.
+- The result holds for a market with the order limit, not for the default one, which has none.
 - A restarted run draws new markets from its save on, so it is not the run it would have been. The manifest shows it.
