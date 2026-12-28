@@ -131,6 +131,7 @@ All three change what a network must fit, so a checkpoint from another setting i
 | `maintenance_margin` | 0.3 | a trader is closed out when its NAV falls to this share of its position's value; between 0 and 1 |
 | `initial_margin` | 1.0 | share of a position paid for in cash; below 1.0 the rest is borrowed |
 | `position_limit` | 0 | most contracts a trader may hold, long or short; 0 is no limit |
+| `max_resting_orders` | 0 | most orders a trader may have resting on one side of the book; 0 is no limit. A long training run needs one (7 for 8 agents), or its book fills and it stops |
 
 An order is refused if it, with everything the trader already has resting on that side, could take the position past `position_limit`. With `initial_margin` 1.0 only short positions can get into trouble. [04](04_accounting.md) §8 has a worked example.
 

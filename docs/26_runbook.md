@@ -171,7 +171,7 @@ The first gives steps per second at each number of markets (`--json` saves them)
 | `unknown market preset`, `unknown PPO settings` | a misspelled name | correct it |
 | A restore is refused | the settings changed since the save | change them back, or start a new run |
 | `NavConservationError` | money appeared or vanished: a bug | keep the run folder and open an issue |
-| `CapacityError` | the book, tape or queue was full | raise `jax_exchange.book_capacity` |
+| `CapacityError` | the book, tape or queue was full | set `max_resting_orders` (7 for 8 agents), or raise `jax_exchange.book_capacity` |
 | No champion ever appears | none was far enough ahead, or it lost the head-to-head test | read `league` in `progress.jsonl`, and [08](08_self_play_league.md) §7 |
 | The first iteration is slow | JAX is compiling | normal; it repeats when a size changes |
 | Another JAX program in the same process behaves oddly | this package turns on 64-bit numbers | use separate processes |

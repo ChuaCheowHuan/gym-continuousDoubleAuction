@@ -6697,3 +6697,14 @@ trading, and the observation carried order flow only as per-frame sums.
 - `experiments/20261227-serious-training/` holds the plan, its settings and the script that runs and scores it: the
   `realistic` market, three seeds, 104.9 million steps a run. The defaults in `config/` are unchanged. Nothing has been run.
   The result will be `report.md` beside the plan.
+
+## 250. A limit on resting orders, and a new plan for the clip comparison (2026-12-28)
+
+- **Why.** The comparison of §248 stopped in its first run, at iteration 18 and again at 20 after the restart: trained
+  agents filled a side of the book (64 slots). Replayed without training, eight of them filled 192. Random play, from which
+  64 was chosen, never passed 19. The pilot had ended at iteration 14. There is no result.
+- **What changed.** `max_resting_orders`, an environment key, 0 (off) by default: at the limit a trader's new limit order on
+  that side is refused and counted as rejected. With 7, the same eight agents peaked at 55 of 64 slots and dropped nothing.
+- **The plan.** `experiments/20261228-grad-clip-order-limit/` is the plan of §248 with the limit at 7. Nothing has been run.
+  `experiments/20261227-serious-training/` still has no limit and needs one before it can run.
+- **Counts.** 889 JAX tests (was 884); 65 repository checks.

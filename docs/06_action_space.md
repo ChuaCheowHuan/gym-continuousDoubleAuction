@@ -94,7 +94,7 @@ Every agent acts on the same book, and then a random permutation decides who arr
 
 ## 5. Sending too much
 
-An order that fails the cash check, or `position_limit` when one is set, is refused and counted ([04](04_accounting.md) §3 and §7). The mask below prevents choices that are impossible. It does not prevent a size that is too large.
+An order that fails the cash check, or `position_limit` or `max_resting_orders` when one is set, is refused and counted ([04](04_accounting.md) §3 and §7). The mask below prevents choices that are impossible. It does not prevent a size that is too large.
 
 ## 6. What an agent cannot do
 

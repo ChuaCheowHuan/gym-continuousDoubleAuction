@@ -40,7 +40,7 @@ A *money unit* is 10^-8 of a tick-contract, the smallest amount the ledger store
 | 16 | Batch queue | unbounded | fixed capacity; an order that finds it full is dropped and counted | None while `batch_dropped` is 0 | `test_exchg_helper.py` |
 | 17 | Tick-rule state | `None` before any batch | 0 before any batch | None | `test_orderbook_batch.py` |
 | 44 | The tape | a bounded deque of every trade | the last print and up to 512 trades since the last frame | Equal while a step makes at most 512 trades; more are counted in `tape_dropped` | `test_exchg_helper.py` |
-| 47 | Book size in the environment | unbounded | `jax_exchange.book_capacity` slots a side, refused below 4 per agent plus the background quotes | The most seen under random play was 27 slots with 16 agents. The run records `book_overflow`, warns, and stops under `strict_nav_check` | `test_exchg_helper.py`, `test_run_driver.py` |
+| 47 | Book size in the environment | unbounded | `jax_exchange.book_capacity` slots a side, refused below 4 per agent plus the background quotes | The most seen under random play was 27 slots with 16 agents; 8 trained agents filled 192. `max_resting_orders` bounds it. The run records `book_overflow`, warns, and stops under `strict_nav_check` | `test_exchg_helper.py`, `test_run_driver.py` |
 
 ## Accounts and trading
 
@@ -57,6 +57,7 @@ A *money unit* is 10^-8 of a tick-contract, the smallest amount the ledger store
 | 28 | A fill against one's own order | `init_is_counter_cash_transfer` | `account.self_trade`, the same transfer | None | `test_place_order.py` |
 | 68 | Initial margin (leverage) | fully funded only | `initial_margin` below 1.0 posts that share and lends the rest | Equal at 1.0, the default. Below it there is nothing to compare with; NAV is still conserved to the unit | `test_account.py`, `test_trader.py`, `test_liquidation_helper.py` |
 | 69 | Position limit | none | `position_limit`: an order that could take the position past it is refused | Equal at 0, the default | `test_trader.py`, `test_exchg_helper.py` |
+| 70 | Order limit | none | `max_resting_orders`: a new limit order past that many on a side is refused | Equal at 0, the default | `test_trader.py`, `test_exchg_helper.py` |
 
 ## The step, observation, reward and info
 

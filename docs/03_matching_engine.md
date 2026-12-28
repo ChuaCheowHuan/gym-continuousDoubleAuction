@@ -14,7 +14,7 @@ How orders rest, match, change and clear. The code is [`orderbook.py`](../gym_co
 | `overflow` | scalar | limit orders dropped because their side was full |
 | `batch_sign` | scalar | direction of the last batch price move |
 
-`C` is `jax_exchange.book_capacity`, 64 by default. Under random play the most orders seen on one side were 13 with 4 agents, 19 with 8 and 27 with 16. A capacity below 4 per agent plus the background quotes is refused. A larger one slows every step, because each operation reads the whole side.
+`C` is `jax_exchange.book_capacity`, 64 by default. Under random play the most orders seen on one side were 13 with 4 agents, 19 with 8 and 27 with 16. Trained agents rest far more: eight of them filled 192 slots. `max_resting_orders` ([04](04_accounting.md) §7) bounds it. A capacity below 4 per agent plus the background quotes is refused. A larger one slows every step, because each operation reads the whole side.
 
 Priority is computed from `price` and `time` whenever the book is read. Prices, quantities and money are all integers, so nothing drifts.
 
