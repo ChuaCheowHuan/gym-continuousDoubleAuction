@@ -6714,3 +6714,16 @@ trading, and the observation carried order flow only as per-frame sums.
 - All 10 runs of `experiments/20261228-grad-clip-order-limit/` finished with no order dropped. Head to head, `clip` less
   `none` is +0.055 of starting NAV, 95% interval -0.373 to +0.483 over five seeds; both arms beat random traders clearly.
   By the plan `jax_ppo.grad_clip` stays 0.5. The numbers are in `report.md` beside the plan.
+
+## 252. The serious-training plan, revised: the agents only bought (2026-12-28)
+
+- **What was seen.** Replays of the runs of §251: all ten agent pairs mostly buy and hold. With only trained agents in the
+  closed market, a side of the book was empty in about 98% of the steps.
+- **Why.** Every step but the last pays a position at the middle of the book, which the agent's own orders move. The charge
+  for it comes on the last of 4,096 steps, where `gamma` 0.999 leaves under 2% of it. Two scripted seats that only buy, in
+  the `realistic` market, lose 11.2% of starting NAV and look to the learner like a gain of 7.2%.
+- **The plan.** `experiments/20261227-serious-training/` now has episodes of 1,024 steps, `position_limit` 2,000, 4,096
+  markets, and `run.py check`, which stops a seed whose agents trade one way at iteration 40. The defaults in `config/`
+  are unchanged. Nothing has been run.
+- **Still open.** `league_eval` scores matches at the market price, not at the hidden value, so the champion test and the
+  scoring still reward a pushed price, as did the scores of §251. The plan waits for that fix.
