@@ -63,9 +63,9 @@ The margin rule for short positions is not the cause: switching it off changed n
 nothing scored 0. So the false reward is gone, but it is not shown that this market pays for skill. Agents may learn to
 trade very little, which the check below also catches.
 
-**Needed before the first start:** the scoring and the league's champion test read each account at the market price at the
-end, not at the hidden value (`train/callbk/league_eval.py`). They would still reward a pushed price. That is a change to
-the package, in its own pull request. **This plan does not start until it is merged.**
+**The scoring** and the league's champion test had the same fault: they read each account at the market price at the end.
+Since changelog 253 they count an open position at what the last step pays for it, here the hidden value. All numbers
+below are counted that way. Start only from a commit that has that change.
 
 ## Metric and pass bar
 

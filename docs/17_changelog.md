@@ -6727,3 +6727,18 @@ trading, and the observation carried order flow only as per-frame sums.
   are unchanged. Nothing has been run.
 - **Still open.** `league_eval` scores matches at the market price, not at the hidden value, so the champion test and the
   scoring still reward a pushed price, as did the scores of §251. The plan waits for that fix.
+
+## 253. Matches are scored at what the last step pays (2026-12-28)
+
+- **Why.** `terminal_valuation` decides what an open position is worth on an episode's last step, but only the reward used it.
+  The champion test, the payoff matrix, the experiments' scores (`league_eval.Evaluator`) and the evaluation report
+  (`evaluate.roll_episode`) read the account at the market price, so an agent that pushed the price up won its matches.
+- **What changed.** The step returns the NAV its reward counts up to, as `StepOut.end_nav`, and all four use it. With
+  `terminal_valuation` `mark` nothing changes. Rewards, observations, `info.nav` and checkpoints are the same.
+- **Measured.** A trained agent of §251 among seven random ones, the same 24 matches of 768 steps scored both ways: +98%
+  before and +6% (±10) after in the closed market, +6.3% before and -3.0% (±0.6) after in `realistic`.
+- **Effect on earlier results.** The scores of §251 were counted at the market price. They are kept as they are.
+  "Both arms beat random traders" there is not evidence of skill. `experiments/20261227-serious-training/` can now start.
+- **Tests.** With the reward's charges at 0, a match's score and a report's NAV change equal the sum of the rewards, under
+  `settlement` and `liquidation`. Both failed before the change.
+- **Counts.** 891 JAX tests (was 889); 65 repository checks.

@@ -320,6 +320,23 @@ def test_an_episode_is_played_and_its_rows_report_each_seat():
     assert summary["policy_0"]["agent_episodes"] == 3
 
 
+def test_an_episodes_nav_change_is_what_its_rewards_paid():
+    """With no charge in the reward but the change in NAV, the two are the same number, whatever
+    `terminal_valuation` pays an open position at."""
+    free = dict.fromkeys(("order_penalty", "trade_penalty", "drawdown_penalty", "passive_bonus"), 0)
+    env = ce.continuousDoubleAuctionEnv(
+        {"num_of_agents": 4, "init_cash": 20000, "max_step": 10}
+        | {"terminal_valuation": "liquidation"}
+        | free
+    )
+    mcfg = mh.model_config(env.obs_dim, fcnet_hiddens=[16, 16])
+    stack = jax.tree_util.tree_map(lambda x: x[None], mh.init(mcfg, jax.random.PRNGKey(0)))
+    ep = evaluate.roll_episode(env, mcfg, stack, [rollout.RANDOM] * 4, jax.random.PRNGKey(3))
+    paid = [r["return"] for r in ep["agents"]]
+    np.testing.assert_allclose([r["nav_change_frac"] for r in ep["agents"]], paid, atol=1e-9)
+    assert sum(paid) < -1e-6  # the book takes its share, which the market price would not show
+
+
 def test_an_evaluated_episode_is_written_to_the_episode_record(tmp_path):
     pytest.importorskip("pyarrow")
     import pyarrow.parquet as pq

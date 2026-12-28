@@ -349,6 +349,9 @@ class StepOut(NamedTuple):
     info: ih.Info  # rows over all traders; the agents' rows are the ones reported
     fundamental: jax.Array  # float64: the hidden fundamental, 0 when there is none
     num_obs_clipped: jax.Array  # int32 [n_agents]
+    # int64 [n_agents], money units: the NAV the reward counts up to, which on an episode's last step
+    # pays an open position as `terminal_valuation` says; `info.nav` is always at the mark
+    end_nav: jax.Array
 
 
 def obs_dim(cfg: ExchgConfig) -> int:
@@ -703,7 +706,7 @@ def step_core(
         fundamental = ex.value(exo_state)
     out = StepOut(
         obs_out, rew.reward, live0, all_done.terminated, all_done.all_terminated, all_done.all_truncated,
-        all_done.agents, info, fundamental, clipped,
+        all_done.agents, info, fundamental, clipped, nav_over,
     )  # fmt: skip
     return new, out
 

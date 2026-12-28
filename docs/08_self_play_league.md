@@ -46,7 +46,7 @@ With `n` modules nobody can be more than `sqrt(n - 1)` standard deviations above
 
 - **It must trade.** Doing nothing earns exactly 0, which beats a group that is losing money. A network with fewer than `min_champion_trades` (1) trades per episode is refused.
 - **Not too often.** At least `min_iterations_between_champions` (2) apart.
-- **It must win a direct match.** One iteration's returns can be luck. The network plays `gate_episodes` (4) episodes against the current champions, and its mean NAV change must be higher by more than `gate_margin` (0). With no champions yet it passes.
+- **It must win a direct match.** One iteration's returns can be luck. The network plays `gate_episodes` (4) episodes against the current champions, and its mean NAV change must be higher by more than `gate_margin` (0). With no champions yet it passes. An open position counts at what the episode's last step pays for it (`terminal_valuation`, [07](07_reward_function.md)), not at the market price, which the players' own orders move.
 
 ### 2.3 Names
 
@@ -67,7 +67,7 @@ If all weights are 0 the draw is even, with a warning. The draw runs inside the 
 
 Returns cannot show it, because the opponents change too. So every `payoff_every` (4) iterations the champions play each other, `payoff_episodes` (2) episodes per pair:
 
-- **The payoff matrix** holds the mean NAV change of each pairing.
+- **The payoff matrix** holds the mean NAV change of each pairing, counted as in the direct match.
 - **Elo ratings** are worked out from it (`elo_k` 32, starting from 1,500).
 
 If newer champions beat older ones and rate higher, the league is improving. If A beats B, B beats C and C beats A, it is going in circles.
