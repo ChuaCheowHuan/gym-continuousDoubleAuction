@@ -47,7 +47,7 @@ class Evaluator:
                 return jnp.where(done.reshape(done.shape + (1,) * (old.ndim - 1)), old, fresh)
 
             states = jax.tree_util.tree_map(keep, states, new)
-            nav = jnp.where(done[:, None], nav, new.accs.nav[:, :n_seats])
+            nav = jnp.where(done[:, None], nav, out.end_nav)
             done = done | out.all_terminated | out.all_truncated
             return (states, keep(obs, out.obs), done, nav), None
 
@@ -57,7 +57,8 @@ class Evaluator:
 
     def play(self, stack, rows, key) -> np.ndarray:
         """float [episodes, seats]: each seat's NAV change over its episode, as a fraction of the
-        NAV it started with. `rows[e, s]` is the module code seat `s` plays in episode `e` (an index
+        NAV it started with, an open position paid as `terminal_valuation` says (not at the market
+        price, which the players' own orders move). `rows[e, s]` is the module code seat `s` plays in episode `e` (an index
         into `stack`, or `rollout.RANDOM`)."""
         nav, nav0 = self._run(stack, jnp.asarray(rows, jnp.int32), key)
         nav, nav0 = np.asarray(nav, np.float64), np.asarray(nav0, np.float64)

@@ -449,6 +449,50 @@ def test_fixed_seat_episodes_conserve_money_and_are_seeded(evaluation):
     assert np.array_equal(nav, ev.play(stack, rows, jax.random.PRNGKey(5)))
 
 
+def test_a_match_is_scored_at_what_the_last_step_pays():
+    """Not at the market price, which the players' own orders move: with no charge in the reward but
+    the change in NAV, a seat's score is the sum of its rewards."""
+    from gym_continuousDoubleAuction_jax.envs.continuousDoubleAuction_env import (
+        continuousDoubleAuctionEnv,
+    )
+    from gym_continuousDoubleAuction_jax.train.callbk import league_eval as le
+    from gym_continuousDoubleAuction_jax.train.model import model_handler as mh
+
+    free = dict.fromkeys(("order_penalty", "trade_penalty", "drawdown_penalty", "passive_bonus"), 0)
+    env = continuousDoubleAuctionEnv(
+        {"num_of_agents": 4, "max_step": 12, "terminal_valuation": "settlement"}
+        | {"exogenous": {"enabled": True}, "initial_price_min": 1000, "initial_price_max": 2000}
+        | free
+    )
+    mcfg = mh.model_config(env.obs_dim, fcnet_hiddens=[16, 16])
+    stack = jax.tree_util.tree_map(lambda x: x[None], mh.init(mcfg, jax.random.PRNGKey(0)))
+    rows, key = jnp.full((3, 4), rollout.RANDOM), jax.random.PRNGKey(5)
+    got = le.Evaluator(env, mcfg).play(stack, rows, key)
+
+    # the same episodes, step by step, adding up the rewards
+    a = env.cfg.action
+
+    def body(carry, k):
+        states, obs = carry
+        k_act, k_step = jax.random.split(k)
+        actions = rollout.act(mcfg, stack, obs, rows, k_act, a.size_low, a.size_high)[0]
+        sent = env.action_from(rollout.env_actions(a, mcfg.heads, actions, rows))
+        states, out = jax.vmap(env.step)(states, sent, jax.random.split(k_step, 3))
+        return (states, out.obs), out.reward
+
+    k_reset, k_run = jax.random.split(key)
+    states, obs, _ = env.reset_batch(jax.random.split(k_reset, 3))
+    (states, _), rewards = jax.jit(
+        lambda c: jax.lax.scan(body, c, jax.random.split(k_run, 12)),
+    )((states, obs))
+    paid = np.asarray(rewards).sum(axis=0)
+    np.testing.assert_allclose(got, paid, atol=1e-9)
+    # the test can tell the two apart: at the market price the scores are different numbers
+    accs = states.accs
+    marked = np.asarray(accs.nav[:, :4]) / np.asarray(accs.init_nav[:, :4]) - 1
+    assert np.abs(marked - paid).max() > 1e-6
+
+
 def test_the_gate_passes_by_its_margin_and_with_no_champions(evaluation):
     from gym_continuousDoubleAuction_jax.train.callbk import league_eval as le
 
