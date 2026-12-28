@@ -2,6 +2,7 @@
 
     python experiments/20261227-serious-training/run.py train            # every seed, one process each
     python experiments/20261227-serious-training/run.py train --seed 0   # one seed
+    python experiments/20261227-serious-training/run.py check --seed 0   # do the agents trade both ways
     python experiments/20261227-serious-training/run.py score            # the numbers and the verdict
 
 A finished seed is skipped, so `train` can be started again after an interruption. Output goes to
@@ -116,15 +117,15 @@ def verdict(checks):
     return "FAIL" if any(c["high"] < 0 for c in checks.values()) else "INCONCLUSIVE"
 
 
-def load_params(cfg, out, seed):
-    """(env, model config, {(iteration, agent): parameters}) of the saves the plan scores."""
+def load_params(cfg, out, seed, iterations):
+    """(env, model config, {(iteration, agent): parameters}) of the saves of `iterations`."""
     from gym_continuousDoubleAuction_jax.train import checkpoint as ck
     from gym_continuousDoubleAuction_jax.train import train as tr
 
     rc = run_config(cfg, out, seed, num_envs=1)
     saves = dict(ck.list_checkpoints(rc.checkpoint_dir))
     params = {}
-    for want in cfg["score"]["iterations"]:
+    for want in iterations:
         if want not in saves:
             sys.exit(f"s{seed} has no save of iteration {want}")
         rc = run_config(cfg, out, seed, num_envs=1, is_restore=True, restore_path=saves[want])
@@ -143,6 +144,60 @@ def seat_means(rows, nav, at, own):
     return nav[at][mine].mean(), nav[at][~mine].mean()
 
 
+def check(cfg, out, seed):
+    """Do the agents of an early save trade both ways? Plays them, and trains nothing."""
+    import jax
+    import jax.numpy as jnp
+
+    from gym_continuousDoubleAuction_jax.train import rollout
+
+    ck, n_steps = cfg["check"], cfg["check"]["steps"]
+    env, mcfg, params = load_params(cfg, out, seed, [ck["iteration"]])
+    stack = jax.tree_util.tree_map(lambda *x: jnp.stack(x), *params.values())
+    a, n, half = env.cfg.action, env.cfg.n_agents, ck["markets"]
+    # half the markets hold only trained agents, half two of them among random traders
+    full = [i % len(params) for i in range(n)]
+    mixed = [i if i < len(params) else rollout.RANDOM for i in range(n)]
+    rows = jnp.asarray([full] * half + [mixed] * half, jnp.int32)
+
+    def body(carry, key):
+        states, obs = carry
+        k_act, k_step = jax.random.split(key)
+        act = rollout.act(mcfg, stack, obs, rows, k_act, a.size_low, a.size_high)[0]
+        action = env.action_from(rollout.env_actions(a, mcfg.heads, act, rows))
+        states, o = jax.vmap(env.step)(states, action, jax.random.split(k_step, 2 * half))
+        one_sided = (states.book.qty > 0).any(-1).all(-1) == 0
+        return (states, o.obs), (act["category"], o.info.num_trades_step[:, :n], one_sided)
+
+    k_reset, k_run = jax.random.split(jax.random.PRNGKey(ck["seed"]))
+    states, obs, _ = env.reset_batch(jax.random.split(k_reset, 2 * half))
+    keys = jax.random.split(k_run, n_steps)
+    category, trades, one_sided = map(
+        np.asarray, jax.jit(jax.lax.scan, static_argnums=0)(body, (states, obs), keys)[1]
+    )
+    result = {"iteration": ck["iteration"], "ok": True}
+    for name, at in (("all_trained", slice(0, half)), ("with_random", slice(half, None))):
+        mine = np.asarray(rows)[at] != rollout.RANDOM
+        # categories 1 and 2 are a market and a limit buy, 5 and 6 the same for a sale
+        kinds = category[:, at][:, mine]
+        buys, sales = np.isin(kinds, (1, 2)).sum(), np.isin(kinds, (5, 6)).sum()
+        got = {
+            "sell_share": float(sales / max(buys + sales, 1)),
+            "trades": float(trades[:, at][:, mine].mean()),
+            "one_sided": float(one_sided[:, at].mean()),
+        }
+        low = ck["min_side_share"]
+        got["ok"] = bool(
+            low <= got["sell_share"] <= 1 - low
+            and got["trades"] >= ck["min_trades"]
+            and got["one_sided"] <= ck["max_one_sided"]
+        )
+        result[name] = got
+        result["ok"] &= got["ok"]
+    (out / f"check_s{seed}.json").write_text(json.dumps(result, indent=1))
+    print(json.dumps(result, indent=1))
+
+
 def score(cfg, out):
     import jax
     import jax.numpy as jnp
@@ -156,7 +211,7 @@ def score(cfg, out):
     names += [f"final_over_{it}" for it in its[:-1]]
     values, raw, evaluator = {k: [] for k in names}, {}, None
     for seed in seeds:
-        env, mcfg, params = load_params(cfg, out, seed)
+        env, mcfg, params = load_params(cfg, out, seed, its)
         evaluator = evaluator or league_eval.Evaluator(env, mcfg)
         code, n = {k: c for c, k in enumerate(params)}, env.cfg.n_agents
         rows, tag = [], []
@@ -201,7 +256,7 @@ def score(cfg, out):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("what", choices=("train", "one", "score"))
+    ap.add_argument("what", choices=("train", "one", "check", "score"))
     ap.add_argument("--config", type=Path, default=HERE / "config.json")
     ap.add_argument("--out", type=Path, help="the output folder (default: runs/<id>)")
     ap.add_argument("--commit", default="unknown", help="the commit it runs from, for the manifest")
@@ -217,6 +272,8 @@ def main():
         train_all(cfg, args.config, out, args.commit, seeds)
     elif args.what == "one":
         train_one(cfg, out, args.seed)
+    elif args.what == "check":
+        check(cfg, out, cfg["seeds"][0] if args.seed is None else args.seed)
     else:
         score(cfg, out)
 
