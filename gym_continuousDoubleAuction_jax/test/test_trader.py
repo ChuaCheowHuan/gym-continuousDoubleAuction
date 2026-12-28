@@ -335,3 +335,30 @@ def test_the_position_limit_counts_what_already_rests_but_not_the_order_replaced
     assert ok(ob.BID, 4, 99) and not ok(ob.BID, 5, 99)
     assert ok(ob.BID, 10, 100)  # replaces the 6 resting at 100
     assert ok(ob.ASK, 10, 110)  # the other side has its own room
+
+
+def test_a_new_limit_order_past_max_resting_orders_is_refused_and_nothing_else_is():
+    """Trained agents filled a side of the book and the run stopped (2026-12-28). With a limit of 2 a
+    third resting order is refused; an order that adds none, and a trader with no limit, is not."""
+    accs = ja.reset([_u(10**6)] * 2, [0] * 2, [0] * 2, max_resting_orders=[2, 0])
+    book = ob.empty(CAP)
+    for price in (100, 99, 98):
+        for me in (0, 1):
+            book, accs, _, _ = jt.place_order(
+                book, accs, me, jt.LIMIT, ob.BID, 1, price, 0, False, 0
+            )
+    resting = [int(((book.qty[ob.BID] > 0) & (book.owner[ob.BID] == me)).sum()) for me in (0, 1)]
+    assert resting == [2, 3]
+    assert accs.num_rejected_step.tolist() == [1, 0]
+    ok = lambda kind, side, price, slot=0, multiple=False: bool(  # noqa: E731
+        _approved(
+            book, accs, 0, kind, side, 1, price * 2, kind == jt.MARKET, slot, multiple, 0
+        )
+    )  # fmt: skip
+    assert not ok(jt.LIMIT, ob.BID, 97)
+    assert ok(jt.LIMIT, ob.BID, 100)  # replaces the order it has there
+    assert not ok(jt.LIMIT, ob.BID, 100, multiple=True)  # rests beside it instead
+    assert ok(jt.MODIFY, ob.BID, 97, slot=1)
+    assert ok(jt.CANCEL, ob.BID, 97)
+    assert ok(jt.MARKET, ob.BID, 97)
+    assert ok(jt.LIMIT, ob.ASK, 110)  # the other side has its own room

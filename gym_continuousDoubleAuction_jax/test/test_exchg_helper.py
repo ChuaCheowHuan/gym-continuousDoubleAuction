@@ -251,6 +251,8 @@ BAD_SETTINGS = [
     ("allow_multiple_orders_per_level", "false"),
     ("order_penalty", float("nan")),
     ("position_limit", -1),
+    ("max_resting_orders", -1),
+    ("max_resting_orders", 2.5),
 ]
 
 
@@ -309,4 +311,53 @@ def test_random_play_stays_inside_the_position_limit_and_conserves_money(clearin
     most, refused = play(200)
     free_most, free_refused = play(0)
     assert 0 < most <= 200 < free_most
+    assert refused > free_refused
+
+
+@pytest.mark.parametrize("clearing", ["sequential", "batch"])
+def test_random_play_stays_inside_max_resting_orders_and_conserves_money(clearing):
+    """No seat rests more than the limit on a side in either clearing mode, orders are refused for it,
+    the same play with no limit does rest more, and the market maker keeps its three quotes a side."""
+    from gym_continuousDoubleAuction_jax.envs import continuousDoubleAuction_env as ce
+
+    env = ce.continuousDoubleAuctionEnv(
+        {
+            "num_of_agents": 4,
+            "max_step": 60,
+            "step_clearing": clearing,
+            "max_resting_orders": 2,
+            "exogenous": {"enabled": True},
+        }
+    )
+    seats = jnp.arange(env.cfg.n_traders)[:, None, None]
+
+    def one(s, k):
+        ka, ks = jax.random.split(k)
+        s2, out = env.step(s, env.sample_action(ka), ks)
+        resting = ((s2.book.qty > 0) & (s2.book.owner == seats)).sum(-1).max(-1)
+        return s2, (
+            resting[:4].max(),
+            resting[4:].max(),
+            out.info.num_rejected_step.sum(),
+            ce.nav_residual(s2.accs),
+        )
+
+    run = jax.jit(jax.vmap(lambda s, k: jax.lax.scan(one, s, jax.random.split(k, 60))[1]))
+    states, _, _ = jax.vmap(env.reset)(jax.random.split(jax.random.PRNGKey(0), 8))
+    accs = states.accs
+    free = states._replace(  # the same compiled play with the limit taken off
+        accs=accs._replace(max_resting_orders=jnp.zeros_like(accs.max_resting_orders))
+    )
+
+    def play(states):
+        most, background, refused, residual = run(
+            states, jax.random.split(jax.random.PRNGKey(1), 8)
+        )
+        assert not np.asarray(residual).any()
+        return int(most.max()), int(background.max()), int(refused.sum())
+
+    most, background, refused = play(states)
+    free_most, _, free_refused = play(free)
+    assert most == 2 < free_most
+    assert background == 3
     assert refused > free_refused
