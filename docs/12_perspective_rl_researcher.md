@@ -59,7 +59,7 @@ Reward shaping is the main thing to experiment with, so all six weights can be c
 
 Rewards are fractions of starting cash, so returns are near 1 and the clip on the value loss (`vf_clip_param`, 10) never binds. Watch `vf_explained_var` in `progress.jsonl`, not the total loss.
 
-`grad_clip` is 0.5: a larger gradient is scaled down to that norm, so one bad batch cannot throw the network far. Adam rescales what it is given, so the effect on an ordinary update is small. No long run has compared it with no clipping yet.
+`grad_clip` is 0.5: a larger gradient is scaled down to that norm, so one bad batch cannot throw the network far. Adam rescales what it is given, so the effect on an ordinary update is small. Five seeds of 10 million steps with and without it showed no clear difference ([report](../experiments/20261228-grad-clip-order-limit/report.md)).
 
 ## 5. The action space
 
@@ -108,4 +108,4 @@ Worth watching:
 
 ## 9. What to do next
 
-First, a long run that shows learning against fixed opponents and rising Elo ratings. That run also shows whether `grad_clip` slows learning, and whether what the observation leaves out matters ([15](15_findings_and_recommendations.md#decided-not-planned)).
+First, a long run that shows learning against fixed opponents and rising Elo ratings. That run also shows whether what the observation leaves out matters ([15](15_findings_and_recommendations.md#decided-not-planned)).
