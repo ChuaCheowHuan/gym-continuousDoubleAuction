@@ -6780,3 +6780,9 @@ an audit; `score` gives the plan's two checks, the verdict and the reported numb
 
 - **Tests.** `test_closed_staged.py`, 14 tests. 911 JAX tests (was 897).
 - **Not run.** The experiment itself has not run. Only the smoke configuration has, on a CPU.
+
+## 258. Roadmap for recursive improvement (2027-01-01)
+
+[Page 35](35_recursive_improvement_plan.md) proposes a sequence from the one-learner baseline through
+independent evaluation, adaptive research, market replay and release controls to a supervised pilot.
+The roadmap leaves the experiment and its runner unchanged. No training or trading was started.

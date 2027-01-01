@@ -46,6 +46,8 @@ flowchart TB
 | [13 Trader](13_perspective_financial_trader.md) | How real is the market? |
 | [14 Software engineer](14_perspective_ai_engineer.md) | How good is the code, and what would production need? |
 | [15 Findings](15_findings_and_recommendations.md) | What is still open? |
+| **Proposals** | |
+| [35 Recursive improvement plan](35_recursive_improvement_plan.md) | How could self-play progress through independent evaluation, replay and paper trading to a supervised live pilot? |
 | **Records** | |
 | [29 Fixed issues](29_fixed_issues.md) | What was wrong, and what fixed it? |
 | [33 Divergence register](33_divergence_register.md) | How does this version differ from the RLlib one? |
@@ -53,7 +55,7 @@ flowchart TB
 | [16 Verification log](16_verification_log.md) | Which measurements were made? |
 | [17 Changelog](17_changelog.md) | What changed, and why? |
 
-Pages 16, 17 and 29 record what was true when each entry was written. They mention files and pages that no longer exist. Every other page describes the code as it is now.
+Pages 16, 17 and 29 record what was true when each entry was written. They mention files and pages that no longer exist. Page 35 describes proposed work. The other pages describe the current code.
 
 ## Reading paths
 
