@@ -46,9 +46,9 @@ Values not listed stay at `config/train_config.json`.
 | `liquidation`, `initial_margin`, `market_variety` | `market_adl`, 1.0, `{}` | same | the owner |
 | `terminal_valuation` | `mark` | `liquidation` | the owner: the last step values holdings at the midpoint, like every other step |
 | `taker_fee_bps`, `maker_fee_bps` | 2, 0 | 0, 0 | fees on: the owner; the size is judgement |
-| `position_limit` | 2,000 | 0 (off) | on: the owner; 10% to 20% of starting cash at the opening prices below |
+| `position_limit` | 1,000 | 0 (off) | the owner. Starting cash buys 333 to 1,000 units at the opening prices, so cash is usually the tighter limit |
 | `max_resting_orders` | 4 | 0 (off) | the owner; an agent can aim at 4 of its own orders a side |
-| `initial_price_min`, `initial_price_max`, `init_cash` | 10,000, 20,000, 200,000,000 | 10, 100, 1,000,000 | prices: the owner; the cash keeps `position_limit` at 10% to 20% of it |
+| `initial_price_min`, `initial_price_max`, `init_cash` | 1,000, 3,000, 1,000,000 | 10, 100, 1,000,000 | the owner |
 | `order_penalty`, `trade_penalty`, `passive_bonus` | 0.00001, 0.00002, 0.00002 | same | the owner: keep the defaults (risk below) |
 | `max_step` | 4,096 | 4,096 | long episodes: the owner |
 | `gamma` | 0.99976 | 0.999 | the last reward has about 37% weight in the full discounted return from step one |
@@ -61,8 +61,8 @@ Values not listed stay at `config/train_config.json`.
 | `champion_weight`, `original_opponent_weight` | 1, 1 | 3, 1 | half and half: the owner |
 | `min_iterations_between_champions` | 64 | 2 | every game against an old champion ends before its slot is used again |
 | `gate_episodes` | 128 | 4 | 4 games are too few to tell a better learner from a lucky one |
-| `num_iters` | 200 | 16 | 52.4 million steps, 12,800 episodes a seed |
-| `entropy_decay_iters` | 150 | 16 | exploration fades over three quarters of the run |
+| `num_iters` | 256 | 16 | the owner: 67.1 million steps, 16,384 episodes a seed |
+| `entropy_decay_iters` | 192 | 16 | exploration fades over three quarters of the run |
 | `chkpt_freq`, `chkpt_keep` | 25, 0 (keep all) | 2, 3 | the learning curve needs the saves |
 
 **The midpoint** is halfway between the best bid and the best ask of the final book. If either side is empty there is no
@@ -70,41 +70,45 @@ midpoint, and the code uses the last traded price.
 
 ## What was measured first
 
-On 2026-12-31 at commit `aae4561`, with fees, `position_limit` 2,000 and `gamma` as above, but `lambda_` at its default 0.95. All of it
-is exploratory: one or two seeds, short runs.
+On 2027-01-01, with the market settings above. All of it is exploratory: one or two seeds, short runs.
 
-**The opening price, and price pushing.** One learner against one random trader, 0.39 million steps, midpoint at the
-last step, 32 episodes scored, one seed each:
+**The learner wins by crashing the price.** One learner against one random trader, 20 iterations (5.2 million steps), then 32 full
+games, holdings at the midpoint:
 
-| Opening price | Small penalties | Learner's NAV change | Final over opening price, median |
-|---|---|---|---|
-| 1,000 to 2,000 | on | +10.2% | **0.006** |
-| 1,000 to 2,000 | off | +11.1% | **0.002** |
-| 10,000 to 20,000 | on | -0.21% | 0.986 |
-| 10,000 to 20,000 | off | -0.30% | 0.982 |
+| Seed | Learner's NAV change | Random trader's | Final over opening price, median | Learner's final position, mean |
+|---|---|---|---|---|
+| 0 | **+70.8%** | -70.9% | **0.001** | -629 |
+| 1 | **+83.0%** | -83.1% | **0.001** | -808 |
 
-At 1,000 to 2,000 the learner went short and the price fell to almost nothing: its gain is price pushing. At 10 to 100 the price ran
-away even with nobody trained. At 10,000 to 20,000 a push of the same number of ticks is worth about a tenth as much, but longer
-training may still find it. **No run has yet shown learning at these prices.**
+The learner sells short and drives the price to almost nothing. This is price pushing, not trading skill, and **such a seed would be
+good by both checks below**. The random trader does not defend the price, and the midpoint pays the gain in full.
 
-**The small penalties.** A script that quotes both sides against one random trader, midpoint, 16 markets of 2,048 steps:
+Two alternatives, seed 0, the same amount of training:
 
-| Lowest opening price, starting cash | Real NAV change | Reward it is paid |
+| Change | Learner's NAV change | Final over opening price, median |
 |---|---|---|
-| 10, 200,000 | +31.5% | +30.9% |
-| 1,000, 20 million | +0.31% | -0.22% |
-| 10,000, 200 million | +0.03% | **-0.50%** |
+| `terminal_valuation` `liquidation` (scored the same way) | +57.1% | 0.001 |
+| opening prices 10,000 to 20,000, cash 200,000,000, `position_limit` 2,000 | -0.65% | 0.954 |
 
-`order_penalty`, `trade_penalty` and `passive_bonus` are fixed fractions of starting cash. At these prices the penalties are larger than
-an honest profit, so the reward says that doing nothing is best. In the short training runs, one seed each, switching them off made no
-clear difference.
+Paying the final book's value does not stop it. The higher prices with more cash did in this short run, but there the learner mostly
+bought and lost. **No run has yet shown an honest profit.**
 
-**Midpoint against final book.** Scripts at opening prices of 1,000 to 2,000, 4,096 steps, reward in % of starting NAV: only buying
-scored -0.10 at the midpoint and -6.5 at the final book. With the midpoint, holding what nobody would buy costs almost nothing.
+**Scripts**, 2,048 steps, 16 games, NAV change of the scripted seat:
 
-**Size and speed.** At the full size, 4,096 markets and 262,144 steps, an iteration takes 4.8 seconds. No order was dropped and the
-NAV audit was exact. On 2027-01-01, with `std_dev_multiplier` 0.5 and one champion slot, six iterations took 4.2 seconds each; no champion
-appeared, as no whole game had ended.
+| Script | At the midpoint | At the final book | Orders refused a step |
+|---|---|---|---|
+| buys only | +0.97% | -29.4% | 0.97 |
+| quotes both sides | +1.15% | -4.8% | 0.99 |
+| quotes, steers to flat | +2.26% | -4.6% | 0.96 |
+| random | -0.55% | -12.6% | 0.17 |
+
+- The scripts use the largest order size, which cash and the limits mostly refuse. Cash stops a position well before `position_limit`
+  at most opening prices.
+- The small penalties took about 0.03% from the quoting scripts' reward and 0.07% from the buyer's, less than the scripts earned at
+  the midpoint. With more orders filled they would take more.
+
+**Size and speed.** At the full size an iteration takes 4.2 to 4.8 seconds; some later test runs were slower. No order was dropped and the NAV audit was exact. With 64
+champion slots in place of one it takes 7.0 seconds and about twice the memory.
 
 ## Metric and pass bar
 
@@ -134,7 +138,7 @@ A seed stopped by the early check counts as not good. Whatever the verdict, the 
 - trades a step at every save;
 - the iteration of every crowning with its match result, and the share of games against the champion at every save;
 - the last learner against each champion, and its trades a step against the champion and the random trader separately;
-- both checks at iterations 50, 100 and 150, to show whether the run was long enough;
+- both checks at iterations 50, 100, 150 and 200, to show whether the run was long enough;
 - the script that quotes both sides, against the same random trader.
 
 ## Early check
@@ -145,11 +149,11 @@ without fees, as a new plan.
 
 ## Budget
 
-- **Time:** training takes about 0.3 hours a seed, 1.1 hours for all four, from the measured seconds above.
+- **Time:** training takes about 0.35 hours a seed, 1.4 hours for all four, from the measured seconds above.
 - **Champion matches:** about 33 seconds each (measured). A lost match can be tried again at the next iteration, so from iteration
-  129 there can be up to 72 a seed, about 0.7 hours. The most for all four seeds is then about 3.7 hours.
+  129 there can be up to 128 a seed, about 1.2 hours. The most for all four seeds is then about 6.1 hours.
 - Scoring and compiling (1 to 4 minutes a start) are not included.
-- **Stop and report** if a seed is on course for more than 1.2 hours, runs out of memory, fails twice (one
+- **Stop and report** if a seed is on course for more than 2 hours, runs out of memory, fails twice (one
   restart, from its last save), or is stopped by the NAV or capacity audit. Failed runs are kept.
 
 ## What has to be built first
@@ -168,8 +172,9 @@ Merging this plan starts nothing: the owner is asked before the run.
 ## Limits
 
 - A random trader and a past self are weak opponents. A PASS shows that the learner can learn in this market, not that it has real-market skill.
-- **The small penalties may teach the learner to stop trading**, because at these prices they are larger than an honest profit. The
-  early check and the trades a step at every save are there to show it. If it happens, propose a run without them, as a new plan.
+- **A PASS may only show that the learner can crash the price** (measured above). The report must give the final over opening price
+  beside the verdict.
+- The small penalties may still teach the learner to stop trading. The early check and the trades a step at every save show it.
 - **The learner and its champion may both stop trading**, since every trade costs a fee. The trades a step against each opponent show it.
 - There is no run without champions, so this cannot say whether they help.
 - The first champion may be weak: it only has to out-earn the random trader in one iteration, about 64 games.

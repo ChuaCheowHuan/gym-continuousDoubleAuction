@@ -6757,4 +6757,7 @@ trader, and once a champion (a frozen copy of the learner) exists, each new game
 stages, champions replacing learners, and Plan B (§254) are removed; they are in git history at `6f8bf03`.
 
 Found while planning: a full champion store refuses every new champion ("no free champion slot"). The plan needs that fixed
-before its run. No training was run.
+before its run.
+
+Short test runs at the plan's prices (1,000 to 3,000) and cash (1,000,000): the learner won 71% and 83% by driving the price to about
+0.1% of its opening. The plan gives the numbers and warns that a PASS may show only this. The experiment itself has not run.
