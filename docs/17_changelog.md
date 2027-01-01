@@ -6749,3 +6749,8 @@ The [staged plan](../experiments/20261231-closed-staged/plan.md) keeps the origi
 a three-arm Stage 1 comparison of reward settings and lambda. Plan B requires positive returns against
 random traders and relative gains at both valuations. The selected arm must pass again on fresh episodes.
 This changes the experiment design only. No training was run.
+
+## 255. The staged plan is cut to one learner against one random trader (2027-01-01)
+
+The [plan](../experiments/20261231-closed-staged/plan.md) now covers the first stage only, for simplicity. The later stages, the
+champion rule and Plan B (§254) are removed; they are in git history at `6f8bf03`. No training was run.
