@@ -64,6 +64,7 @@ The same at every stage, except for stage 5 (below). Values not listed stay at `
 | `order_penalty`, `trade_penalty`, `passive_bonus` | 0.00001, 0.00002, 0.00002 | same | the owner: keep the defaults (risk below) |
 | `max_step` | 4,096 | 4,096 | long episodes: the owner |
 | `gamma` | 0.99976 | 0.999 | 37% of the last step's reward reaches the first step, not 1.7% |
+| `lambda_` | 0.99 | 0.95 | the owner: a result is credited directly to about the last 100 steps, not 20, so 52% of it reaches back one 64-step slice, not 4%; the cost is noisier learning |
 | `num_envs` | 4,096 | 64 | the fastest size measured (8 agents, `realistic`); 8,192 was slower |
 | `num_episodes_per_iter` | 64 | 4 | 262,144 steps an iteration, 64 from each market |
 | `num_epochs`, `minibatch_size` | 4, 128 | same | each learner learns from its own 262,144 steps an iteration, 4 times, 128 at a time: 8,192 updates |
@@ -79,8 +80,8 @@ midpoint, and the code uses the last traded price.
 
 ## What was measured first
 
-On 2026-12-31 at commit `aae4561`, with fees, `position_limit` 2,000 and `gamma` as above. All of it is exploratory: one or two seeds,
-short runs.
+On 2026-12-31 at commit `aae4561`, with fees, `position_limit` 2,000 and `gamma` as above, but `lambda_` at its default 0.95. All of it
+is exploratory: one or two seeds, short runs.
 
 **The opening price, and price pushing.** One learner against one random trader, 0.39 million steps, midpoint at the
 last step, 32 episodes scored, one seed each:
@@ -196,4 +197,5 @@ By the Maker. Merging this plan starts nothing: the owner is asked before each s
 - There is no run of 8 or 16 learners from scratch, so this cannot say that stages are better than starting big.
 - **The small penalties may teach agents to stop trading**, because at these prices they are larger than an honest profit. The early
   check and the trades a step at every save are there to show it. If it happens, propose a run without them, as a new plan.
+- `lambda_` 0.99 has not been compared with 0.95, so this cannot say whether it helps.
 - `gamma` 0.99976 and the midpoint at the last step were tried only in short runs.
