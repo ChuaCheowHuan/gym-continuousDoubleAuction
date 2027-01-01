@@ -6761,3 +6761,13 @@ before its run.
 
 Short test runs at the plan's prices (1,000 to 3,000) and cash (1,000,000): the learner won 71% and 83% by driving the price to about
 0.1% of its opening. The plan gives the numbers and warns that a PASS may show only this. The experiment itself has not run.
+
+## 256. A full league takes new champions (2027-01-01)
+
+[#616](29_fixed_issues.md): `ChampionStore` holds `max_champions + 1` slots, and a removed champion's weights stay in
+its slot until the slot is used again. The parameter stack the rollout plays is one module wider. The sidecar of a new
+save carries `spare_champion_slot`; `checkpoint.load_run_state` reads a save without it, and `probe` uses the same
+function.
+
+- **Tests.** Six new ones failed before the change. 897 JAX tests (was 891); 65 repository checks. CPU only; not run on
+  a GPU.

@@ -228,7 +228,7 @@ def test_the_league_and_store_come_back_reconciled_with_the_sidecar(tmp_path):
     fresh_store = jl.ChampionStore(mh.init(mcfg, jax.random.PRNGKey(5)), 2)
     fresh = _league()
     got, repairs = ck.restore_checkpoint(path, state, fresh, fresh_store)
-    assert fresh_store.slots == ["champion_1", "champion_2"]
+    assert fresh_store.slots == ["champion_1", "champion_2", None]
     for a, b in zip(
         jax.tree_util.tree_leaves(fresh_store.params), jax.tree_util.tree_leaves(store.params)
     ):
@@ -242,7 +242,7 @@ def test_the_league_and_store_come_back_reconciled_with_the_sidecar(tmp_path):
     ]
     # a sidecar claiming a champion the slots do not hold: the league drops it
     side = ck.read_league_state(path)
-    side[ck.SLOTS_KEY] = ["champion_1", None]
+    side[ck.SLOTS_KEY] = ["champion_1", None, None]
     with open(os.path.join(path, ck.LEAGUE_STATE_FILE), "w") as fh:
         json.dump(side, fh)
     again = _league()
@@ -380,3 +380,75 @@ def test_an_iteration_from_restored_modules_equals_the_one_from_the_originals(tm
     for x, y in zip(jax.tree_util.tree_leaves(a.modules), jax.tree_util.tree_leaves(b.modules)):
         np.testing.assert_array_equal(np.asarray(x), np.asarray(y))
     assert int(a.env_steps) == int(b.env_steps) == 2 * 6 * 6
+
+
+# --- a full league's spare slot (issue #616) -------------------------------------------------------
+
+
+def _full_of_one(mcfg, seed=5):
+    league = _league()
+    league.max_champions = 1
+    return league, jl.ChampionStore(mh.init(mcfg, jax.random.PRNGKey(seed)), 1)
+
+
+def _add(league, store, k, params):
+    store.add(f"champion_{k}", params)
+    league.available_modules.append(f"champion_{k}")
+    league.champion_history.append(
+        {"id": f"champion_{k}", "source_policy": "policy_0", "iteration": k, "return": 1.0}
+    )
+    league.champion_count, league.champion_id_counter = len(league.champion_history), k
+    league._evict_over_limit(store)
+
+
+def test_a_run_saved_right_after_a_replacement_comes_back_the_same(tmp_path):
+    env, mcfg, cfg, tx, _, st = _state()
+    league, store = _full_of_one(mcfg, seed=0)
+    _add(league, store, 1, st.modules[0].params)
+    _add(league, store, 2, st.modules[1].params)
+    state = _ckpt_state(st, store)
+    path = ck.save_checkpoint(str(tmp_path), 0, 7, state, league, store)
+    again, fresh = _full_of_one(mcfg)
+    _, repairs = ck.restore_checkpoint(path, _ckpt_state(st, fresh), again, fresh)
+    assert repairs == [] and fresh.slots == store.slots == [None, "champion_2"]
+    assert again.champion_history == league.champion_history
+    for a, b in zip(
+        jax.tree_util.tree_leaves(fresh.params), jax.tree_util.tree_leaves(store.params)
+    ):
+        np.testing.assert_array_equal(np.asarray(a), np.asarray(b))
+    for a, b in zip(again.pool_arrays(fresh, 2), league.pool_arrays(store, 2)):
+        np.testing.assert_array_equal(np.asarray(a), np.asarray(b))
+
+
+def _save_without_spare(tmp_path, mcfg, st):
+    """A checkpoint as written before the spare slot: `max_champions` slots and no marker."""
+    old = jl.ChampionStore(mh.init(mcfg, jax.random.PRNGKey(0)), 1)
+    del old.slots[1:], old.params[1:]
+    league = _league()
+    league.max_champions = 1
+    _add(league, old, 1, st.modules[0].params)
+    path = ck.save_checkpoint(str(tmp_path), 0, 7, _ckpt_state(st, old), league, old)
+    side = ck.read_league_state(path)
+    side.pop("spare_champion_slot", None)
+    with open(os.path.join(path, ck.LEAGUE_STATE_FILE), "w") as fh:
+        json.dump(side, fh)
+    return path, old
+
+
+def test_a_checkpoint_from_before_the_spare_slot_still_loads(tmp_path):
+    env, mcfg, cfg, tx, _, st = _state()
+    path, old = _save_without_spare(tmp_path, mcfg, st)
+    league, store = _full_of_one(mcfg)
+    _, repairs = ck.restore_checkpoint(path, _ckpt_state(st, store), league, store)
+    assert repairs == [] and store.slots == ["champion_1", None]
+    for a, b in zip(
+        jax.tree_util.tree_leaves(store.params[0]), jax.tree_util.tree_leaves(old.params[0])
+    ):
+        np.testing.assert_array_equal(np.asarray(a), np.asarray(b))
+    assert all(not np.asarray(x).any() for x in jax.tree_util.tree_leaves(store.params[1]))
+    _add(league, store, 2, st.modules[1].params)  # and it can now be replaced
+    assert store.slots == [None, "champion_2"]
+    # one slot short is all that is forgiven: a run asking for more champions is still refused
+    bigger = jl.ChampionStore(mh.init(mcfg, jax.random.PRNGKey(0)), 2)
+    with pytest.raises(ValueError, match="arrays in the checkpoint"):
+        ck.restore_checkpoint(path, _ckpt_state(st, bigger), _league(), bigger)

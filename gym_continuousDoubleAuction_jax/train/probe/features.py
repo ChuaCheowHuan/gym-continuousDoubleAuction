@@ -98,7 +98,7 @@ def load_module(checkpoint: str, module_id: str, cfg) -> Module:
     held = available_modules(checkpoint, cfg.num_trained_agents)
     if module_id not in held:
         raise KeyError(f"{module_id!r} is not in {checkpoint}; it holds {held}")
-    loaded = ck.load_state(checkpoint, tr.checkpoint_state(state, store))
+    loaded = ck.load_run_state(checkpoint, tr.checkpoint_state(state, store))
     if module_id in trainable_policy_ids(cfg.num_trained_agents):
         params = loaded["modules"][int(module_id.rsplit("_", 1)[1])].params
     else:

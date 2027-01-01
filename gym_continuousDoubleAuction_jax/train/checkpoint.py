@@ -46,6 +46,8 @@ FORMAT_VERSION = 1
 FORMAT_KEY = "format_version"
 CONFIG_KEY = "config"
 SLOTS_KEY = "champion_slots"
+#: Present in the sidecar of a save whose champion arrays include the store's spare slot (issue #616).
+SPARE_KEY = "spare_champion_slot"
 #: Checkpoint roots already reported as holding an old-layout checkpoint (once per run).
 _NOTED_OLD_LAYOUT: Set[str] = set()
 
@@ -131,6 +133,20 @@ def load_state(path: str, template):
     return jax.tree_util.tree_unflatten(treedef, arrays)
 
 
+def load_run_state(path: str, template):
+    """`load_state` for a run's whole state (`train.checkpoint_state`). A save from before the champion
+    store had a spare slot holds one champion array fewer than `template`; its spare comes back zero.
+    The sidecar says which kind a save is: by the arrays alone, an old one looks like a new one of a
+    league with one champion fewer."""
+    sidecar = read_league_state(path)
+    if sidecar is None or sidecar.get(SPARE_KEY):
+        return load_state(path, template)
+    *held, spare = template["champions"]
+    state = load_state(path, {**template, "champions": held})
+    state["champions"].append(jax.tree_util.tree_map(jnp.zeros_like, spare))
+    return state
+
+
 # --- the sidecar -------------------------------------------------------------------------------
 
 
@@ -182,6 +198,7 @@ def _write_sidecar(
     state[layout_version.LAYOUT_KEY] = layout_version.layout_stamp(book_mode, trade_history)
     state[FORMAT_KEY] = FORMAT_VERSION
     state[SLOTS_KEY] = list(store.inner.slots) if hasattr(store, "inner") else list(store.slots)
+    state[SPARE_KEY] = True
     if config is not None:
         state[CONFIG_KEY] = config
     with open(os.path.join(path, LEAGUE_STATE_FILE), "w") as fh:
@@ -349,7 +366,7 @@ def restore_checkpoint(
     layout_version.check_layout_stamp(sidecar, path, book_mode, trade_history)
     if sidecar is not None and current_config is not None and CONFIG_KEY in sidecar:
         check_config(sidecar[CONFIG_KEY], current_config)
-    state = load_state(path, template)
+    state = load_run_state(path, template)
     repairs = []
     if sidecar is not None:
         slots = sidecar.get(SLOTS_KEY, [])

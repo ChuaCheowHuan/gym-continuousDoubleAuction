@@ -3453,3 +3453,13 @@ sidecar and the champions present. `test_checkpoint.py`.
 
 Secret scanning and push protection are on. The `master` ruleset is active: it blocks deletion and force-push and
 requires a pull request. `coverage.yml` checks the 92% floor weekly.
+
+#### A full league never took a new champion ([#616](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/616), S2)
+
+**[verified]** The league adds a new champion before it removes the oldest, and the store had exactly
+`max_champions` slots, so once they were full every promotion failed with "no free champion slot", logged as an
+error, and the first champions stayed for the rest of the run. The store now has one spare slot. Removing a champion
+also zeroed its weights while games against it were still running; the weights now stay until the slot is used again.
+A checkpoint saved before the spare slot loads with the spare free. `test_league.py`
+(`test_a_promotion_into_a_full_league_replaces_the_oldest`), `test_checkpoint.py`
+(`test_a_checkpoint_from_before_the_spare_slot_still_loads`).
