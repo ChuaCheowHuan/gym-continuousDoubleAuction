@@ -1,0 +1,62 @@
+{
+  "_source": "plan.md beside this file",
+  "id": "20261231-closed-staged",
+  "seeds": [0, 1, 2, 3],
+  "run": {
+    "num_agents": 2,
+    "num_trained_agents": 1,
+    "market_preset": "closed",
+    "max_step": 4096,
+    "num_envs": 4096,
+    "num_episodes_per_iter": 64,
+    "num_iters": 256,
+    "num_iters_is_delta": false,
+    "chkpt_freq": 25,
+    "chkpt_keep": 0,
+    "strict_nav_check": true
+  },
+  "env": {
+    "matching_rule": "fifo",
+    "step_clearing": "sequential",
+    "liquidation": "market_adl",
+    "initial_margin": 1.0,
+    "market_variety": {},
+    "terminal_valuation": "mark",
+    "taker_fee_bps": 2,
+    "maker_fee_bps": 0,
+    "position_limit": 1000,
+    "max_resting_orders": 4,
+    "initial_price_min": 1000,
+    "initial_price_max": 3000,
+    "init_cash": 1000000,
+    "order_penalty": 1e-05,
+    "trade_penalty": 2e-05,
+    "passive_bonus": 2e-05
+  },
+  "entropy_decay_iters": 192,
+  "ppo": {"gamma": 0.99976, "lambda_": 0.99, "num_epochs": 4, "minibatch_size": 128},
+  "league": {
+    "std_dev_multiplier": 0.5,
+    "max_champions": 1,
+    "champion_weight": 1,
+    "original_opponent_weight": 1,
+    "min_iterations_between_champions": 64
+  },
+  "constants": {"jax_league": {"gate_episodes": 128}},
+  "time_limit_hours": 2,
+  "time_check_after": 20,
+  "early_check": {"seed": 20270101, "iteration": 25, "episodes": 32, "min_sell_share": 0.2, "max_sell_share": 0.8, "min_trades": 0.05},
+  "score": {
+    "save_seed": 20270102,
+    "final_seed": 20270103,
+    "episodes": 256,
+    "saves": [50, 100, 150, 200],
+    "t_95": 1.9693,
+    "script_size": 1.0,
+    "price_low": 0.9,
+    "price_high": 1.1,
+    "price_share": 0.25,
+    "good_for_pass": 4,
+    "good_for_inconclusive": 3
+  }
+}
