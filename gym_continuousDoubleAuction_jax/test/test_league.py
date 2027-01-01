@@ -102,7 +102,7 @@ def test_a_long_run_of_iterations_leaves_both_leagues_in_the_same_state(settings
     cfg = SETTINGS[settings]
     nt, nr = 2, 3
     mine = jl.League(nt, nr, **cfg)
-    store = Store(cfg["max_champions"] + 1)
+    store = Store(cfg["max_champions"])
     rng = np.random.default_rng(seed)
     for it, want in zip(ITERATIONS, stored["iterations"], strict=True):
         ids = list(mine.available_modules)
@@ -291,7 +291,7 @@ def test_validation_and_config_are_gym_cdas():
 
 def test_the_store_holds_champions_in_fixed_slots_and_the_reseat_draws_from_the_pool():
     template = {"w": jnp.zeros((2, 2))}
-    store = jl.ChampionStore(template, 3)
+    store = jl.ChampionStore(template, 2)  # and one spare slot
     a = store.add("champion_1", {"w": jnp.ones((2, 2))})
     b = store.add("champion_2", {"w": 2 * jnp.ones((2, 2))})
     assert (a, b) == (0, 1) and store.stack()["w"].shape == (3, 2, 2)
@@ -307,12 +307,10 @@ def test_the_store_holds_champions_in_fixed_slots_and_the_reseat_draws_from_the_
         and np.asarray(store.stack()["w"][1]).max() == 2.0
     )
     store.remove("champion_2")
-    assert (
-        float(np.abs(np.asarray(store.stack()["w"][1])).max()) == 0.0
-    )  # a freed slot holds nothing
+    assert store.slots[1] is None and np.asarray(store.stack()["w"][1]).max() == 2.0
 
     lg = jl.League(2, 3, **dict(SETTINGS[0], champion_weight=3.0))
-    st = jl.ChampionStore(template, 2)
+    st = jl.ChampionStore(template, 1)
     st.add("champion_1", template)
     lg.available_modules.append("champion_1")
     lg.champion_history = [
@@ -351,7 +349,7 @@ def test_a_promoted_champion_plays_in_the_rollout_through_the_trainer():
     st = trainer.init(env, mcfg, cfg, tx, jax.random.PRNGKey(1), 2, frozen=store.stack(), n_envs=8)
     returns = {"policy_0": 9.0, "policy_1": 0.0, "policy_2": -1.0, "policy_3": -2.0}
     out = lg.assess(store, lambda m: st.modules[int(m.split("_")[1])].params, returns, {}, 1)
-    assert out.promoted == 1 and store.slots == ["champion_1", None]
+    assert out.promoted == 1 and store.slots == ["champion_1", None, None]
     snap = jax.tree_util.tree_map(np.asarray, st.modules[0].params)
     st = st._replace(frozen=store.stack())
     draw = jl.make_reseat(2, 4)
@@ -360,7 +358,7 @@ def test_a_promoted_champion_plays_in_the_rollout_through_the_trainer():
             env, mcfg, cfg, tx, s, 8, functools.partial(draw, index=index, prob=prob)
         )
     )
-    index, prob = lg.reseat_arrays(store, 2)
+    index, prob = lg.reseat_arrays(store, len(store.slots))
     seen = set()
     for _ in range(3):
         st, _ = it(st, index, prob)
@@ -512,3 +510,63 @@ def test_the_payoff_matrix_covers_every_pair_of_champions(evaluation):
     m = le.payoff(ev, stack, [2, 3], ["policy_4", "policy_5"], jax.random.PRNGKey(9), episodes=2)
     assert set(m) == {"policy_4", "policy_5"} and set(m["policy_4"]) == {"policy_5"}
     assert abs(m["policy_4"]["policy_5"] + m["policy_5"]["policy_4"]) < 1e-9  # two players, no fees
+
+
+# --- a full league (issue #616) --------------------------------------------------------------------
+
+
+def _full_league(max_champions):
+    league = jl.League(2, 2, **dict(FULL_LEAGUE, max_champions=max_champions))
+    return league, jl.ChampionStore({"w": jnp.zeros(3)}, max_champions)
+
+
+def _promote(league, store, iteration):
+    """One iteration that clears the threshold; the champion's weights are its iteration."""
+    weights = lambda m: {"w": jnp.full(3, float(iteration))}  # noqa: E731
+    return league.assess(store, weights, dict(FAIL_RETURNS), {METRIC: {"policy_0": 9.0}}, iteration)
+
+
+@pytest.mark.parametrize("max_champions", (1, 2))
+def test_a_promotion_into_a_full_league_replaces_the_oldest(max_champions):
+    league, store = _full_league(max_champions)
+    for iteration in range(1, 7):
+        assert _promote(league, store, iteration).promoted == 1
+        newest = range(max(1, iteration - max_champions + 1), iteration + 1)
+        ids = [f"champion_{k}" for k in newest]
+        assert [c["id"] for c in league.champion_history] == ids
+        assert league.champion_count == len(ids) and league.available_modules[4:] == ids
+        assert sorted(c for c in store.slots if c) == ids
+        for k, champion_id in zip(newest, ids):
+            assert float(store.params[store.slot_of(champion_id)]["w"][0]) == k
+
+
+def test_a_removed_champion_keeps_its_weights_until_its_slot_is_used_and_is_never_drawn():
+    league, store = _full_league(1)
+    _promote(league, store, 1)
+    old = store.slot_of("champion_1")
+    _promote(league, store, 2)
+    # games under way still name the old slot: its weights are there, and the draw is not
+    assert store.slots[old] is None and float(store.stack()["w"][old, 0]) == 1.0
+    index, prob = league.pool_arrays(store, len(store.slots))
+    assert 2 + old not in np.asarray(index)[np.asarray(prob) > 0].tolist()
+    seats = jl.make_reseat(2, 4)(jax.random.PRNGKey(0), 2000, index, prob).module
+    assert 2 + old not in np.unique(np.asarray(seats)).tolist()
+    _promote(league, store, 3)  # the next promotion takes the slot over
+    assert store.slot_of("champion_3") == old and float(store.stack()["w"][old, 0]) == 3.0
+
+
+def test_a_failed_snapshot_of_a_full_league_changes_nothing():
+    league, store = _full_league(1)
+    _promote(league, store, 1)
+    _promote(league, store, 2)
+    assert "champion_2" in store.slots  # the league is full, and has replaced a champion
+    before = (league.champion_history, store.slots[:], np.asarray(store.stack()["w"]))
+    before = (list(before[0]), before[1], before[2])
+
+    def fail(module_id):
+        raise RuntimeError("no parameters")
+
+    league.assess(store, fail, dict(FAIL_RETURNS), {METRIC: {"policy_0": 9.0}}, 3)
+    assert league.champion_history == before[0] and store.slots == before[1]
+    assert league.available_modules[4:] == ["champion_2"]
+    np.testing.assert_array_equal(np.asarray(store.stack()["w"]), before[2])
