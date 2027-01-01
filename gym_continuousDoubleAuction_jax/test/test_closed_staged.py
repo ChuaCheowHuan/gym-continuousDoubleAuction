@@ -14,6 +14,7 @@ import jax.numpy as jnp
 
 from gym_continuousDoubleAuction_jax.train import rollout
 from gym_continuousDoubleAuction_jax.train import train as tr
+from gym_continuousDoubleAuction_jax.train.callbk import activity
 from gym_continuousDoubleAuction_jax.train.callbk import league as jl
 from gym_continuousDoubleAuction_jax.train.callbk import league_eval
 
@@ -50,6 +51,22 @@ def test_the_plans_settings_reach_the_run_and_the_draw_is_half_and_half(tmp_path
         1 + store.slot_of("champion_1"),
     ]
     np.testing.assert_allclose(np.asarray(prob)[np.asarray(prob) > 0], [0.5, 0.5])
+
+
+def test_a_game_against_a_replaced_champion_still_counts_as_a_champion_game(tmp_path):
+    # four games end, two against the random trader and two against a champion whose slot is free
+    # again by now, so the statistics have no id for it
+    opponent = np.asarray([rollout.RANDOM, rollout.RANDOM, 1, 1])
+    module = np.stack([np.zeros(4, int), opponent], axis=1)[None]
+    ended = activity.Ended(
+        np.ones((1, 4, 2), bool), np.zeros((1, 4, 2)), np.zeros((1, 4, 2, 3), int), module
+    )
+    stats = activity.module_stats(ended, activity.module_ids(1, 2, [None, "champion_2"]))
+    assert set(stats) == {"policy_0", "policy_1"}
+    (tmp_path / "s0").mkdir()
+    record = {"training_iteration": 25, "league": None, "module_stats": stats}
+    (tmp_path / "s0" / "progress.jsonl").write_text(json.dumps(record) + "\n")
+    assert run.history(PLAN, tmp_path, 0, 16)[1][0]["champion_share"] == 0.5
 
 
 def test_one_game_gives_both_valuations_as_the_evaluator_gives_them(tmp_path):
