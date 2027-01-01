@@ -427,13 +427,14 @@ def history(cfg, out, seed, max_step):
             )
         if it % freq == 0 or it == last:
             stats = record["module_stats"]
-            champ = sum(s["episodes"] for m, s in stats.items() if m.startswith("champion"))
-            games = champ + stats.get("policy_1", {}).get("episodes", 0)
             own = stats.get("policy_0")
+            random = stats.get("policy_1", {}).get("episodes", 0)
+            # the learner plays every game, so the others were against a champion, also one
+            # replaced since, which the statistics no longer name
             at_saves.append(
                 {
                     "iteration": it,
-                    "champion_share": champ / games if games else None,
+                    "champion_share": 1 - random / own["episodes"] if own else None,
                     "trades_a_step": own["trades"] / max_step if own else None,
                 }
             )
