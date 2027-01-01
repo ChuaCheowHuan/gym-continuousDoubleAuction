@@ -6742,3 +6742,10 @@ trading, and the observation carried order flow only as per-frame sums.
 - **Tests.** With the reward's charges at 0, a match's score and a report's NAV change equal the sum of the rewards, under
   `settlement` and `liquidation`. Both failed before the change.
 - **Counts.** 891 JAX tests (was 889); 65 repository checks.
+
+## 254. Plan B for staged self-play (2027-01-01)
+
+The [staged plan](../experiments/20261231-closed-staged/plan.md) keeps the original protocol and adds
+a three-arm Stage 1 comparison of reward settings and lambda. Plan B requires positive returns against
+random traders and relative gains at both valuations. The selected arm must pass again on fresh episodes.
+This changes the experiment design only. No training was run.
