@@ -6749,3 +6749,15 @@ The [staged plan](../experiments/20261231-closed-staged/plan.md) keeps the origi
 a three-arm Stage 1 comparison of reward settings and lambda. Plan B requires positive returns against
 random traders and relative gains at both valuations. The selected arm must pass again on fresh episodes.
 This changes the experiment design only. No training was run.
+
+## 255. The staged plan is cut to one learner and one opponent (2027-01-01)
+
+The [plan](../experiments/20261231-closed-staged/plan.md) now covers one learner only, for simplicity. Its opponent is a random
+trader, and once a champion (a frozen copy of the learner) exists, each new game draws one or the other, half and half. The later
+stages, champions replacing learners, and Plan B (§254) are removed; they are in git history at `6f8bf03`.
+
+Found while planning: a full champion store refuses every new champion ("no free champion slot"). The plan needs that fixed
+before its run.
+
+Short test runs at the plan's prices (1,000 to 3,000) and cash (1,000,000): the learner won 71% and 83% by driving the price to about
+0.1% of its opening. The plan gives the numbers and warns that a PASS may show only this. The experiment itself has not run.
