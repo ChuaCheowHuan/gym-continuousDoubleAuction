@@ -80,8 +80,8 @@ games, holdings at the midpoint:
 | 0 | **+70.8%** | -70.9% | **0.001** | -629 |
 | 1 | **+83.0%** | -83.1% | **0.001** | -808 |
 
-The learner sells short and drives the price to almost nothing. This is price pushing, not trading skill, and **such a seed would be
-good by both checks below**. The random trader does not defend the price, and the midpoint pays the gain in full.
+The learner sells short and drives the price to almost nothing. This is price pushing, not trading skill, and **such a seed passes
+check 1 below, and probably check 2 (not tested)**. The random trader does not defend the price, and the midpoint pays the gain in full.
 
 Two alternatives, seed 0, the same amount of training:
 
