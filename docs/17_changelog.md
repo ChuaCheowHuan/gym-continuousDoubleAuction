@@ -6771,3 +6771,12 @@ function.
 
 - **Tests.** Six new ones failed before the change. 897 JAX tests (was 891); 65 repository checks. CPU only; not run on
   a GPU.
+
+## 257. The runner of the one-learner experiment (2027-01-01, #613)
+
+`experiments/20261231-closed-staged/` now has `run.py`, `config.json` with every value of the plan, and `smoke.json`, a
+tiny copy for the CPU. `train` runs the early check, keeps each champion's weights and stops a seed at the time limit or
+an audit; `score` gives the plan's two checks, the verdict and the reported numbers. The package is unchanged.
+
+- **Tests.** `test_closed_staged.py`, 14 tests. 911 JAX tests (was 897).
+- **Not run.** The experiment itself has not run. Only the smoke configuration has, on a CPU.
