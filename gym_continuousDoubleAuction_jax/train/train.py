@@ -303,7 +303,7 @@ def train(cfg: RunConfig):
         )  # fmt: skip
         return state, league, store, {}
     n_steps = trainer.rollout_length(cfg.train_batch_size, cfg.num_envs)
-    n_slots = league.max_champions
+    n_slots = len(store.slots)
     # the head-to-head gate and the payoff matrix and Elo (issue #509): their own episodes, seeded
     # apart from training's
     lc = config_loader.constants("jax_league")

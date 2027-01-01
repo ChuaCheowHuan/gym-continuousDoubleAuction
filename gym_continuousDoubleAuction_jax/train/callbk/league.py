@@ -46,14 +46,18 @@ class Assessment(NamedTuple):
 
 
 class ChampionStore:
-    """Frozen copies of trainable modules, in `max_champions` fixed slots.
+    """Frozen copies of trainable modules, in `max_champions + 1` fixed slots.
 
     The rollout plays the trainable modules' parameters followed by these slots, so the stack's
-    shape never changes. A free slot holds zeros and is never drawn (its probability is 0).
+    shape never changes. A free slot is never drawn (its probability is 0). The one slot beyond
+    `max_champions` is what a full league adds its next champion into, before it removes the
+    oldest. A removed champion's weights stay in its slot until the slot is used again, so the
+    games already under way against it are played to their end against it, provided promotions are
+    at least one episode length apart (issue #616).
     """
 
     def __init__(self, template, max_champions):
-        self.slots = [None] * int(max_champions)  # champion id per slot
+        self.slots = [None] * (int(max_champions) + 1)  # champion id per slot
         self.params = [jax.tree_util.tree_map(jnp.zeros_like, template) for _ in self.slots]
 
     def add(self, champion_id, params):
@@ -64,22 +68,19 @@ class ChampionStore:
             slot = self.slots.index(None)
         except ValueError:
             raise RuntimeError("no free champion slot") from None
-        self.slots[slot] = champion_id
         self.params[slot] = jax.tree_util.tree_map(jnp.asarray, params)
+        self.slots[slot] = champion_id  # last: a failed copy leaves the slot free
         return slot
 
     def remove(self, champion_id):
-        slot = self.slots.index(champion_id)
-        self.slots[slot] = None
-        self.params[slot] = jax.tree_util.tree_map(jnp.zeros_like, self.params[slot])
+        """Free the champion's slot. Its weights stay there until `add` takes the slot."""
+        self.slots[self.slots.index(champion_id)] = None
 
     def slot_of(self, champion_id):
         return self.slots.index(champion_id)
 
     def stack(self):
-        """The frozen modules as one stack (leading axis: slot), or None with no slots."""
-        if not self.params:
-            return None
+        """The frozen modules as one stack (leading axis: slot)."""
         return jax.tree_util.tree_map(lambda *x: jnp.stack(x), *self.params)
 
 
@@ -495,7 +496,7 @@ class League:
 
     def pool_arrays(self, store, n_slots):
         """The pool as fixed-size arrays for the rollout: (module index [K], probability [K]),
-        `K = num_random + max_champions`. A baseline is `RANDOM`; a champion is its slot in the
+        `K = num_random + n_slots`, the store's slots. A baseline is `RANDOM`; a champion is its slot in the
         store, offset by `num_trainable` (the stack the rollout plays is the trainable modules,
         then the store's slots). Absent entries have probability 0."""
         k = self.num_random + n_slots
