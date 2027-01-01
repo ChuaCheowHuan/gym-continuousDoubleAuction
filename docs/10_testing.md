@@ -6,7 +6,7 @@ How the code is shown to work, what each test file covers, what CI runs, and wha
 
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
-| The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 891 | under an hour |
+| The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 897 | under an hour |
 | The repository checks | `python -m pytest tests -q` | 62 | under a minute |
 
 ```bash
@@ -39,7 +39,7 @@ Where the JAX code differs on purpose, a test holds the difference and the [regi
 
 **How answers are stored.** `test/frozen.py` reads them. Short answers are stored whole. Long runs are stored as a short digest of each answer, so 200 steps take a few kilobytes. Arrays are packed, and very large ones are stored as their size and a few projections. To add a fixture for new behavior, use the writing functions in the same file.
 
-## 2. The JAX suite (891 tests)
+## 2. The JAX suite (897 tests)
 
 Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared helper: a small world of traders and a book that replays stored runs. When you add a file, change this table, its total and the list in `tools/jax_test_shards.py` together. Count a file with `--collect-only`.
 
@@ -64,8 +64,8 @@ Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared 
 | `test/test_policy.py` | 12 | the network, the action distribution and mask against an RLlib module given this network's weights (`golden/policy_cases.json`); the Beta size head against scipy, the log mapping, the size-distribution guard |
 | `test/test_ppo.py` | 9 | GAE, the loss, the gradients and Adam steps against RLlib's learner, stored (`golden/ppo_cases.json`; large arrays as sketches); the gradient clip |
 | `test/test_rollout.py` | 23 | collection, per-episode GAE, the minibatch stream, its shuffles made once an epoch, the horizon as a true end |
-| `test/test_league.py` | 20 | promotion, eviction, the sidecar, the opponent pool; the head-to-head gate, fixed-seat evaluation, the payoff matrix and Elo; the league's decisions, a digest per iteration (`golden/league_cases.json`) |
-| `test/test_checkpoint.py` | 12 | saves, retention, restore checks, the layout stamp, against stored answers (`golden/train_cases.json`) |
+| `test/test_league.py` | 24 | promotion, eviction, the sidecar, the opponent pool; the head-to-head gate, fixed-seat evaluation, the payoff matrix and Elo; the league's decisions, a digest per iteration (`golden/league_cases.json`) |
+| `test/test_checkpoint.py` | 14 | saves, retention, restore checks, the layout stamp, against stored answers (`golden/train_cases.json`) |
 | `test/test_episode_record.py` | 7 | the recorder's Parquet output (`golden/record_cases.json`) |
 | `test/test_run_driver.py` | 32 | statistics, the NAV audit and the capacity guard, the run loop, restore, evaluation, the CLI, the market presets, the staggered start, the league's gate and measures, the batch under a random horizon; `_json_safe`, the iteration line and the evaluation summary against `golden/run_cases.json` |
 | `test/test_visualize.py` | 6 | every chart from a JAX run's own files; the charts import neither Ray nor torch; the order book chart reads the observation layout |

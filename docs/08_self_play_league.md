@@ -13,7 +13,7 @@ A market has `num_agents` seats (8).
 
 Opponents are of two kinds. A **random baseline** picks any possible action with equal chance. A **champion** is a frozen copy of a network that was in training.
 
-Champions live in a fixed number of slots (`max_champions`, 8). Adding or removing one changes numbers in an array and compiles nothing.
+Champions live in a fixed number of slots: `max_champions` (8) and one spare. Adding or removing one changes numbers in an array and compiles nothing. In a full league the new champion goes into the spare slot and the oldest is then removed. A removed champion is no longer drawn, and its weights stay in its slot until the next promotion uses it, so games already under way against it finish against it, provided promotions are at least one episode length apart ([29](29_fixed_issues.md), #616).
 
 ## 2. When a network becomes a champion
 
