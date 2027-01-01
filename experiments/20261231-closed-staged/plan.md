@@ -173,7 +173,7 @@ Merging this plan starts nothing: the owner is asked before the run.
 
 - A random trader and a past self are weak opponents. A PASS shows that the learner can learn in this market, not that it has real-market skill.
 - **A PASS may only show that the learner can crash the price** (measured above). The report must give the final over opening price
-  beside the verdict.
+  beside the verdict. The owner knows this and chose to run with these values.
 - The small penalties may still teach the learner to stop trading. The early check and the trades a step at every save show it.
 - **The learner and its champion may both stop trading**, since every trade costs a fee. The trades a step against each opponent show it.
 - There is no run without champions, so this cannot say whether they help.
