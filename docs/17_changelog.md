@@ -6778,5 +6778,5 @@ function.
 tiny copy for the CPU. `train` runs the early check, keeps each champion's weights and stops a seed at the time limit or
 an audit; `score` gives the plan's two checks, the verdict and the reported numbers. The package is unchanged.
 
-- **Tests.** `test_closed_staged.py`, 13 tests. 910 JAX tests (was 897).
+- **Tests.** `test_closed_staged.py`, 14 tests. 911 JAX tests (was 897).
 - **Not run.** The experiment itself has not run. Only the smoke configuration has, on a CPU.
