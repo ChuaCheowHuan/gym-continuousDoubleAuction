@@ -22,3 +22,13 @@ weights. NPZ files are loaded with object loading disabled. Source provenance, d
 against external authorities, access control, economic scoring and qualification belong to later
 work. The fixture tests use synthetic projections and temporary directories. They do not establish
 trading results.
+
+Planned seeds are taken from the manifest as well as observed runs and directories. The seed view
+distinguishes completed, stopped, failed and incomplete attempts. A completed attempt requires its
+configured final checkpoint; a stopped attempt requires a stop record. Checkpoint marker version
+and iteration, and checkpoint and champion state index names, dtypes and shapes are checked
+against array metadata. Incomplete sets remain missing rather than being treated as corrupt.
+
+list_validity returns each original payload with a replay-derived invalidated flag. Publication
+and rebuild update the validity index transactionally. An older registry without the validity table
+is read by replaying its existing events, and the next write or rebuild creates the derived table.

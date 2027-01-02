@@ -3495,3 +3495,18 @@ Invalidity propagates through comparison references and evidence links while obs
 Validation rejects non-finite values at decoding, direct validation and replay, including overflow.
 
 The regressions are covered by `test_research_schema.py`.
+
+### Research registry review (2027-01-02)
+
+#### Planned and unfinished seeds (#674)
+
+The importer includes configured seeds and reports missing, failed, stopped and incomplete attempts.
+
+#### Checkpoint metadata consistency (#675)
+
+Markers and state index metadata are checked against checkpoint and champion arrays.
+
+#### Registry rollback validity (#676)
+
+The registry exposes replay-derived invalidation alongside unchanged observations, including after
+rebuilding or reading an older registry. `test_research_registry.py` covers the regressions.
