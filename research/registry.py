@@ -82,6 +82,39 @@ def inspect(source):
             issues.append({"path": relative, "status": "corrupt", "reason": str(exc)})
             return None
 
+    def check_state(directory):
+        relative = directory.relative_to(source).as_posix()
+        index = found.get(f"{relative}/state.json", {}).get("value")
+        arrays = found.get(f"{relative}/state.npz", {}).get("value")
+        if index is not None:
+            valid = isinstance(index, list) and all(
+                isinstance(item, dict)
+                and isinstance(item.get("path"), str)
+                and isinstance(item.get("dtype"), str)
+                and isinstance(item.get("shape"), list)
+                and all(type(size) is int and size >= 0 for size in item["shape"])
+                for item in index
+            )
+            if not valid:
+                issues.append(
+                    {"path": relative, "status": "corrupt", "reason": "invalid state index"}
+                )
+                return
+            if arrays is not None:
+                expected = {f"leaf_{i}" for i in range(len(index))}
+                if set(arrays) != expected or any(
+                    arrays[f"leaf_{i}"]["dtype"] != item["dtype"]
+                    or arrays[f"leaf_{i}"]["shape"] != item["shape"]
+                    for i, item in enumerate(index)
+                ):
+                    issues.append(
+                        {
+                            "path": relative,
+                            "status": "corrupt",
+                            "reason": "state index and arrays disagree",
+                        }
+                    )
+
     manifest = read(source / "manifest.json", required=True)
     read(source / "score.json", required=True)
     read(source / "score_episodes.npz", required=True)
@@ -92,20 +125,42 @@ def inspect(source):
     if not isinstance(runs, dict):
         issues.append({"path": "manifest.json", "status": "corrupt", "reason": "invalid runs"})
         runs = {}
+    config = manifest.get("config") if manifest else None
+    planned = config.get("seeds") if isinstance(config, dict) else None
+    run_config = config.get("run") if isinstance(config, dict) else None
+    final_iteration = run_config.get("num_iters") if isinstance(run_config, dict) else None
+    if not isinstance(planned, list) or any(type(seed) is not int or seed < 0 for seed in planned):
+        issues.append(
+            {"path": "manifest.json", "status": "incomplete", "reason": "planned seeds unavailable"}
+        )
+        planned = []
+    if type(final_iteration) is not int or final_iteration <= 0:
+        issues.append(
+            {
+                "path": "manifest.json",
+                "status": "incomplete",
+                "reason": "final iteration unavailable",
+            }
+        )
+        final_iteration = None
+    statuses = {}
     seeds = {
         path.name
         for path in source.iterdir()
         if path.is_dir() and not path.is_symlink() and SEED.fullmatch(path.name)
     }
     seeds.update(name for name in runs if isinstance(name, str) and SEED.fullmatch(name))
+    seeds.update(f"s{seed}" for seed in planned)
     for seed in sorted(seeds):
         directory = source / seed
         if directory.is_symlink():
             issues.append({"path": seed, "status": "corrupt", "reason": "symbolic link"})
+            statuses[seed] = "incomplete"
             continue
         progress = read(directory / "progress.jsonl", required=True)
         for name in ("times.jsonl", "early_check.json"):
             read(directory / name, required=True)
+        checked_champions = set()
         if progress is not None:
             for row in progress:
                 league = row.get("league") if isinstance(row, dict) else None
@@ -121,9 +176,27 @@ def inspect(source):
                         )
                         continue
                     for champion in champions:
-                        if isinstance(champion, str) and re.fullmatch(r"champion_[0-9]+", champion):
+                        if (
+                            isinstance(champion, str)
+                            and re.fullmatch(r"champion_[0-9]+", champion)
+                            and champion not in checked_champions
+                        ):
+                            checked_champions.add(champion)
                             for name in ("state.json", "state.npz"):
                                 read(directory / "champions" / champion / name, required=True)
+                            check_state(directory / "champions" / champion)
+        archive_dir = directory / "champions"
+        if archive_dir.is_dir() and not archive_dir.is_symlink():
+            for champion_dir in sorted(archive_dir.iterdir()):
+                if (
+                    re.fullmatch(r"champion_[0-9]+", champion_dir.name)
+                    and champion_dir.name not in checked_champions
+                    and champion_dir.is_dir()
+                    and not champion_dir.is_symlink()
+                ):
+                    for name in ("state.json", "state.npz"):
+                        read(champion_dir / name, required=True)
+                    check_state(champion_dir)
         read(directory / "stop.json")
         checkpoints = directory / "checkpoints"
         if not checkpoints.exists():
@@ -141,32 +214,118 @@ def inspect(source):
                     or not checkpoint.is_dir()
                 ):
                     continue
-                for name in ("jax_checkpoint.json", "state.json", "state.npz", "league_state.json"):
+                marker = read(checkpoint / "jax_checkpoint.json", required=True)
+                if marker is not None and (
+                    type(marker.get("format_version")) is not int
+                    or marker["format_version"] != 1
+                    or type(marker.get("iteration")) is not int
+                    or marker["iteration"] != int(checkpoint.name[5:])
+                ):
+                    issues.append(
+                        {
+                            "path": checkpoint.relative_to(source).as_posix(),
+                            "status": "corrupt",
+                            "reason": "checkpoint marker mismatch",
+                        }
+                    )
+                for name in ("state.json", "state.npz", "league_state.json"):
                     read(checkpoint / name, required=True)
-        attempts = (
-            runs.get(seed, {}).get("attempts", []) if isinstance(runs.get(seed, {}), dict) else []
-        )
-        if not isinstance(attempts, list) or any(
-            not isinstance(a, dict) or a.get("exit") is None for a in attempts
+                check_state(checkpoint)
+        entry = runs.get(seed)
+        attempts = entry.get("attempts") if isinstance(entry, dict) else None
+        status = "incomplete"
+        if not isinstance(attempts, list) or not attempts:
+            issues.append({"path": seed, "status": "incomplete", "reason": "attempts unavailable"})
+        elif any(
+            not isinstance(a, dict)
+            or ("exit" in a and a["exit"] is not None and type(a["exit"]) is not int)
+            for a in attempts
         ):
-            issues.append({"path": seed, "status": "incomplete", "reason": "unfinished attempt"})
-    return {"artefacts": found, "issues": issues, "path_metrics": None, "eligible": False}
+            issues.append({"path": seed, "status": "corrupt", "reason": "malformed attempt"})
+        else:
+            exits = [a.get("exit") for a in attempts]
+            if exits[-1] == 3:
+                stop = found.get(f"{seed}/stop.json", {}).get("value")
+                if (
+                    isinstance(stop, dict)
+                    and isinstance(stop.get("reason"), str)
+                    and stop["reason"]
+                ):
+                    status = "stopped"
+                else:
+                    issues.append(
+                        {"path": seed, "status": "incomplete", "reason": "stop evidence missing"}
+                    )
+            elif exits[-1] == 0:
+                checkpoint = (
+                    f"{seed}/checkpoints/iter_{final_iteration:05d}"
+                    if final_iteration is not None
+                    else None
+                )
+                required = ("jax_checkpoint.json", "state.json", "state.npz", "league_state.json")
+                if (
+                    checkpoint
+                    and all(f"{checkpoint}/{name}" in found for name in required)
+                    and not any(
+                        item["status"] == "corrupt" and item["path"].startswith(checkpoint)
+                        for item in issues
+                    )
+                ):
+                    status = "completed"
+                else:
+                    issues.append(
+                        {
+                            "path": seed,
+                            "status": "incomplete",
+                            "reason": "final checkpoint unavailable",
+                        }
+                    )
+            elif exits[-1] is not None and sum(code not in (None, 0, 3) for code in exits) >= 2:
+                status = "failed"
+                issues.append({"path": seed, "status": "failed", "reason": "attempts failed twice"})
+            else:
+                issues.append(
+                    {"path": seed, "status": "incomplete", "reason": "unfinished attempt"}
+                )
+        statuses[seed] = status
+    return {
+        "artefacts": found,
+        "issues": issues,
+        "seeds": statuses,
+        "path_metrics": None,
+        "eligible": False,
+    }
 
 
 def _connect(database):
     connection = sqlite3.connect(database, timeout=30)
+    connection.execute("BEGIN IMMEDIATE")
+    had_validity = (
+        connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'invalidated'"
+        ).fetchone()
+        is not None
+    )
     connection.execute(
         "CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, payload TEXT NOT NULL)"
     )
     connection.execute(
         "CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, payload TEXT NOT NULL)"
     )
+    connection.execute("CREATE TABLE IF NOT EXISTS invalidated (id TEXT PRIMARY KEY)")
     connection.execute(
         "CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT, 'append-only'); END"
     )
     connection.execute(
         "CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT, 'append-only'); END"
     )
+    if not had_validity:
+        events = connection.execute("SELECT payload FROM events ORDER BY rowid").fetchall()
+        state = schema.replay([schema.decode(row[0]) for row in events])
+        connection.executemany(
+            "INSERT INTO invalidated (id) VALUES (?)", [(item,) for item in state["invalidated"]]
+        )
+    connection.commit()
     return connection
 
 
@@ -198,12 +357,17 @@ def append_event(database, event):
         try:
             existing = connection.execute("SELECT payload FROM events ORDER BY rowid").fetchall()
             history = [schema.decode(row[0]) for row in existing]
-            schema.replay([*history, event])
+            state = schema.replay([*history, event])
             connection.execute(
                 "INSERT OR IGNORE INTO events (id, payload) VALUES (?, ?)", (event["id"], encoded)
             )
             connection.execute(
                 "INSERT OR IGNORE INTO records (id, payload) VALUES (?, ?)", (event["id"], encoded)
+            )
+            connection.execute("DELETE FROM invalidated")
+            connection.executemany(
+                "INSERT INTO invalidated (id) VALUES (?)",
+                [(item,) for item in state["invalidated"]],
             )
             connection.commit()
         except Exception:
@@ -216,7 +380,11 @@ def rebuild(database):
     with closing(_connect(database)) as connection, connection:
         connection.execute("DELETE FROM records")
         events = connection.execute("SELECT id, payload FROM events ORDER BY rowid").fetchall()
-        schema.replay([schema.decode(payload) for _, payload in events])
+        state = schema.replay([schema.decode(payload) for _, payload in events])
+        connection.execute("DELETE FROM invalidated")
+        connection.executemany(
+            "INSERT INTO invalidated (id) VALUES (?)", [(item,) for item in state["invalidated"]]
+        )
         for event_id, payload in events:
             event = schema.decode(payload)
             if event["id"] != event_id:
@@ -233,4 +401,30 @@ def list_records(database):
         return [
             schema.decode(row[0])
             for row in connection.execute("SELECT payload FROM records ORDER BY id")
+        ]
+
+
+def list_validity(database):
+    """Return original records with the replay-derived invalidation flag."""
+    uri = Path(database).resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as connection:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'invalidated'"
+        ).fetchone()
+        if not exists:
+            events = connection.execute("SELECT payload FROM events ORDER BY rowid").fetchall()
+            invalid = set(schema.replay([schema.decode(row[0]) for row in events])["invalidated"])
+            return [
+                {"record": schema.decode(payload), "invalidated": event_id in invalid}
+                for event_id, payload in connection.execute(
+                    "SELECT id, payload FROM records ORDER BY id"
+                )
+            ]
+        rows = connection.execute(
+            "SELECT records.payload, invalidated.id IS NOT NULL FROM records "
+            "LEFT JOIN invalidated ON records.id = invalidated.id ORDER BY records.id"
+        )
+        return [
+            {"record": schema.decode(payload), "invalidated": bool(invalid)}
+            for payload, invalid in rows
         ]

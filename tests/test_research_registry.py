@@ -1,5 +1,6 @@
 """Tests of the read-only artefact importer and event index."""
 
+import copy
 import json
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
@@ -196,3 +197,149 @@ def test_reader_does_not_create_database_and_legacy_provenance(tmp_path, cases):
     record = registry.list_records(db)[0]
     assert record["synthetic"] is False and "ineligible" in record["flags"]
     assert record["outcomes"]["path_metrics"] is None
+
+
+def test_planned_seeds_and_attempt_outcomes(tmp_path):
+    source = tmp_path / "source"
+    materialize(
+        source,
+        {
+            "manifest.json": {
+                "config": {"seeds": [0, 1, 2, 3], "run": {"num_iters": 256}},
+                "runs": {
+                    "s0": {"attempts": [{"exit": 0}]},
+                    "s1": {"attempts": []},
+                    "s2": {"attempts": [{"exit": 1}, {"exit": 1}]},
+                    "s3": {"attempts": [{"exit": 3}]},
+                },
+            },
+            "s0/checkpoints/iter_00025/jax_checkpoint.json": {"format_version": 1, "iteration": 25},
+        },
+    )
+    report = registry.inspect(source)
+    assert report["seeds"]["s0"] == "incomplete"
+    assert report["seeds"]["s1"] == "incomplete"
+    assert report["seeds"]["s2"] == "failed"
+    assert report["seeds"]["s3"] == "incomplete"
+    manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+    manifest["runs"].pop("s1")
+    (source / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    assert registry.inspect(source)["seeds"]["s1"] == "incomplete"
+    manifest["runs"]["s1"] = {"attempts": [{"exit": "bad"}]}
+    (source / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    assert any(
+        i["reason"] == "malformed attempt"
+        for i in registry.inspect(source)["issues"]
+        if "reason" in i
+    )
+    materialize(source, {"s3/stop.json": {"reason": "early check", "time": "synthetic"}})
+    assert registry.inspect(source)["seeds"]["s3"] == "stopped"
+    checkpoint = source / "s0/checkpoints/iter_00256"
+    checkpoint.mkdir(parents=True)
+    materialize(
+        source,
+        {
+            "s0/checkpoints/iter_00256/jax_checkpoint.json": {
+                "format_version": 1,
+                "iteration": 256,
+            },
+            "s0/checkpoints/iter_00256/state.json": [
+                {"path": "x", "dtype": "float32", "shape": [1]}
+            ],
+            "s0/checkpoints/iter_00256/league_state.json": {},
+        },
+    )
+    np.savez(checkpoint / "state.npz", leaf_0=np.zeros(1, dtype="float32"))
+    assert registry.inspect(source)["seeds"]["s0"] == "completed"
+
+
+def test_checkpoint_and_champion_consistency(tmp_path):
+    source = tmp_path / "source"
+    materialize(
+        source,
+        {
+            "manifest.json": {"runs": {"s0": {"attempts": [{"exit": 0}]}}},
+            "s0/progress.jsonl": [{"league": {"champions": ["champion_1"]}}],
+            "s0/checkpoints/iter_00256/jax_checkpoint.json": {"iteration": 25, "format_version": 1},
+            "s0/checkpoints/iter_00256/state.json": [
+                {"path": "x", "dtype": "float32", "shape": [2]}
+            ],
+            "s0/champions/champion_1/state.json": [{"path": "x", "dtype": "float32", "shape": [2]}],
+        },
+    )
+    for sub in ("s0/checkpoints/iter_00256", "s0/champions/champion_1"):
+        np.savez(source / sub / "state.npz", leaf_0=np.zeros(1, dtype="float32"))
+    result = registry.inspect(source)
+    assert any(i["status"] == "corrupt" and "iter_00256" in i["path"] for i in result["issues"])
+    assert any(i["status"] == "corrupt" and "champion_1" in i["path"] for i in result["issues"])
+    checkpoint = source / "s0/checkpoints/iter_00256"
+    champion = source / "s0/champions/champion_1"
+    (checkpoint / "jax_checkpoint.json").write_text(
+        json.dumps({"iteration": 256, "format_version": 1}), encoding="utf-8"
+    )
+    for directory in (checkpoint, champion):
+        np.savez(directory / "state.npz", leaf_0=np.zeros(2, dtype="float32"))
+    result = registry.inspect(source)
+    assert not any(i["status"] == "corrupt" for i in result["issues"])
+    for array in (np.zeros(2, dtype="float64"), np.zeros(1, dtype="float32")):
+        np.savez(checkpoint / "state.npz", leaf_0=array)
+        assert any(
+            i["status"] == "corrupt" and "iter_00256" in i["path"]
+            for i in registry.inspect(source)["issues"]
+        )
+    np.savez(checkpoint / "state.npz", wrong=np.zeros(2, dtype="float32"))
+    assert any(
+        i["status"] == "corrupt" and "iter_00256" in i["path"]
+        for i in registry.inspect(source)["issues"]
+    )
+    (checkpoint / "state.npz").unlink()
+    assert not any(
+        i["status"] == "corrupt" and "iter_00256" in i["path"]
+        for i in registry.inspect(source)["issues"]
+    )
+
+
+def test_registry_rollback_validity_view(tmp_path):
+    examples = json.loads(
+        (ROOT / "tests/fixtures/research_schema/records.json").read_text(encoding="utf-8")
+    )
+    reference = copy.deepcopy(next(r for r in examples if r["kind"] == "comparison"))
+    candidate = copy.deepcopy(reference)
+    candidate.update(
+        id="candidate",
+        reference_id=reference["id"],
+        receipt_id="r2",
+        reservation_id="b2",
+        streams=[{"id": "s2", "sealed": True}],
+    )
+    candidate["components"]["policy"].update(id="policy-2", digest="policy-2")
+    release = copy.deepcopy(next(r for r in examples if r["kind"] == "release"))
+    release["evidence_ids"] = ["candidate"]
+    rollback = {
+        "version": 1,
+        "synthetic": True,
+        "kind": "rollback",
+        "id": "rollback-policy",
+        "component": "policy",
+        "version_id": "policy-1",
+        "reason": "fixture",
+    }
+    db = tmp_path / "registry.sqlite"
+    unrelated = copy.deepcopy(next(r for r in examples if r["kind"] == "proposal"))
+    for event in (reference, candidate, release, unrelated, rollback, rollback):
+        registry.append_event(db, event)
+    view = registry.list_validity(db)
+    assert {row["record"]["id"] for row in view if row["invalidated"]} == {
+        "comparison-1",
+        "candidate",
+        "release-1",
+    }
+    assert next(row["record"] for row in view if row["record"]["id"] == "candidate") == candidate
+    assert (
+        next(row for row in view if row["record"]["id"] == unrelated["id"])["invalidated"] is False
+    )
+    with sqlite3.connect(db) as con:
+        con.execute("DROP TABLE invalidated")
+    assert registry.list_validity(db) == view
+    registry.rebuild(db)
+    assert registry.list_validity(db) == view
