@@ -78,6 +78,9 @@ the new experiment's JSON and secrets outside the repo. Never edit the generated
 
 ### Records to implement first
 
+The [versioned record contract](36_research_record_contract.md) provides the phase 1 and
+phase 6 fixture interface (#632).
+
 | Record | Required fields |
 |---|---|
 | Proposal | ID, parent IDs, hypothesis, changed keys and rationale, control, algorithm version, expected effect, falsifier, resource cap |
