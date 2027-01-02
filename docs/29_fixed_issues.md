@@ -3526,3 +3526,24 @@ an order-release declaration before executable exit valuation.
 
 Summaries require declared development splits and compatible identities, and restrict attribution
 to permitted numeric aggregates. `test_economic_evaluator.py` covers all three corrections.
+
+### Synthetic market diagnostic review (2027-01-02)
+
+#### Protected development streams (#682)
+
+The evidence boundary requires explicit development split and unsealed stream allowlists.
+
+#### Distinct simulator evidence (#683)
+
+Schema-compatible events bind separate synthetic decisions to immutable comparisons and simulator
+versions, with idempotent publication and conflicting-ID rejection.
+
+#### Coherent collapse valuation (#684)
+
+The synthetic collapse uses a short position and a genuinely collapsed terminal book. Diagnostics
+check available supplied marks against the same book used for valuation.
+
+#### Reference versus control movement (#685)
+
+Reference and control movements are distinct and common trend attribution requires explicit
+tolerance. `test_market_controls.py` covers the regressions.

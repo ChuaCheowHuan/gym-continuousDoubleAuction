@@ -9,8 +9,10 @@ interface. This is an interface boundary, not process isolation: the caller must
 paths out of policy closures, globals, derived features and controller inputs.
 
 matched_attribution compares supplied price paths with the same scenario, reference and outside
-stream IDs. It reports the control move, active-minus-control difference, deviations from the
-reference at the end, and whether the difference shrinks after the declared withdrawal index.
+stream IDs. It reports reference and control movements separately, their difference, active-minus-control
+difference, deviations from the reference at the end, and whether the difference shrinks after
+the declared withdrawal index. A common external trend requires the control and reference moves
+to agree at each supplied point within an explicit tolerance; divergence is unexplained.
 The reference path is evaluator-only and is not returned. A moving reference and identical active
 and control paths show a common trend; a difference that shrinks after withdrawal is a diagnostic
 of candidate-associated movement. Matching IDs alone does not establish causal identification,
@@ -19,17 +21,23 @@ independence or actual equality of random streams. Callers must validate those p
 Reference settlement requires explicit exogenous flow and produces a diagnostic mark from the
 same supplied cash, position and starting NAV. It is not executable liquidation. Closed-market
 assessment uses the independent [economic evaluator](38_economic_evaluator.md) and caller-supplied
-price limits. Exceeding the outside-share threshold holds the case and rejects qualification even
+price limits. Opening and closing price diagnostics must agree with available fresh book midpoints;
+when a midpoint is unavailable the displacement is unknown. Exceeding the outside-share threshold
+holds the case and rejects qualification even
 when both midpoint and executable returns are positive. An exact boundary does not trigger the
 hold. Synthetic evidence is always ineligible for release.
 
-The fidelity fixture requires a development-purpose comparison and an explicit independence
-declaration. Non-independent evidence remains inconclusive. It compares a supplied distance and
+The fidelity fixture requires a development-purpose comparison, explicit development split and
+stream allowlists, unsealed streams, and an explicit independence declaration. Non-independent
+evidence remains inconclusive. It compares a supplied distance and
 coverage with explicitly supplied limits.
 Its fixture verdict is separate from the supplied trading return. Component digests are checked
 against caller-supplied expected policy, simulator and controller values via the versioned research
 schema. Missing or mismatched digests are rejected. A fixture fidelity pass is not empirical market
-calibration or trading qualification. The caller is responsible for independent observations,
+calibration or trading qualification. evidence_record revalidates and wraps each result in a
+schema-compatible event with a deterministic comparison-scoped ID and evidence dependency. The
+registry retains separately versioned results and rejects conflicting reuse. The caller is
+responsible for independent observations,
 uncertainty, provenance, regime coverage, authenticated identities and protected split access.
 
 The [synthetic tests](../tests/test_market_controls.py) use supplied arrays and the existing

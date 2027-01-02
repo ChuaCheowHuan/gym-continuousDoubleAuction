@@ -6874,3 +6874,9 @@ checks bring the repository suite to 108. No training or experimental run was st
 
 Part 3 of #621 adds control decisions, paired price diagnostics and independent synthetic fidelity
 and trading evidence. Seven repository checks use fixed synthetic inputs. No experiment was started.
+
+## 272. Market diagnostic review corrections (2027-01-02)
+
+Issues #682–#685 guard development streams, persist distinct simulator evidence, use a coherent
+short-sale collapse and distinguish reference movement from control deviation. Four synthetic
+regression checks bring the repository suite to 119. No experiment was started.
