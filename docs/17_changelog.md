@@ -6834,3 +6834,9 @@ offline regression checks bring the repository suite to 71. The original runner 
 Issue #632 adds a fixture-only versioned JSON record contract and in-memory integrity checks.
 Nine repository checks exercise round trips, component isolation, streams, receipts, rollback
 and synthetic legacy scores. No experiment was started.
+
+## 265. Research contract review corrections (2027-01-02)
+
+Issues #670–#672 bind comparison inputs and immutable component identities, propagate rollback
+through reference links, and reject non-finite values on every ingress. Three offline regression
+checks bring the repository suite to 83. No training or experiment was started.

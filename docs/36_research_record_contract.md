@@ -21,9 +21,13 @@ unknown fields in outcomes with unavailable values explicitly null and an inelig
 
 Canonical encoding sorts keys, rejects non-finite numbers and requires version 1. Replay treats
 identical event IDs as idempotent and rejects conflicting duplicates. A referenced comparison
-freezes the two non-target policy, simulator and controller versions. Sealed streams cannot be
-reused or relabelled. Receipt and reservation IDs are unique. Rollback retains observations while
-marking comparisons using the invalidated component and dependent evidence claims invalid.
+freezes the benchmark, data, metric and evaluator identities and all non-target components.
+A policy target may also change its encoder and world model. Simulator and controller targets
+freeze both. Each component version ID is scoped by component kind and has one immutable digest
+and parent ID across replayed comparisons. Sealed streams cannot be reused or relabelled. Receipt
+and reservation IDs are unique. Rollback retains observations and propagates invalidity through
+comparison references and evidence links. Validation rejects non-finite numbers, including nested
+values and numeric overflow; null remains available for unknown values.
 
 The in-memory fixture replay does not authenticate digests, persist a ledger, enforce permissions
 or perform economic qualification. Consumers must validate provenance, chronological availability,

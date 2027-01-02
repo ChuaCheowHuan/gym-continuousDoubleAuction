@@ -3478,3 +3478,20 @@ remains intentional. `test_closed_staged_fixtures.py` (`test_first_champion_proj
 Every case was synthetic, so an OR check could pass with the smoke condition removed.
 The fixture check now asserts independent exclusion reasons derived from synthetic provenance
 and the smoke manifest ID. `test_closed_staged_fixtures.py` (`test_promotion_exclusion_reasons`).
+
+### Research contract review (2027-01-02)
+
+#### Comparison inputs and component identities (#670)
+
+Referenced comparisons now freeze benchmark, data, evaluator and metric identities, with
+component-specific permitted changes. Component IDs retain their digest and parent identity.
+
+#### Rollback references (#671)
+
+Invalidity propagates through comparison references and evidence links while observations remain.
+
+#### Non-finite JSON values (#672)
+
+Validation rejects non-finite values at decoding, direct validation and replay, including overflow.
+
+The regressions are covered by `test_research_schema.py`.

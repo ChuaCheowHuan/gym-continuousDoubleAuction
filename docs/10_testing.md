@@ -7,7 +7,7 @@ How the code is shown to work, what each test file covers, what CI runs, and wha
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
 | The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 911 | under an hour |
-| The repository checks | `python -m pytest tests -q` | 80 | under a minute |
+| The repository checks | `python -m pytest tests -q` | 83 | under a minute |
 
 ```bash
 # one file, or one of the three parts that CI runs side by side
@@ -72,7 +72,7 @@ Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared 
 | `test/test_visualize.py` | 6 | every chart from a JAX run's own files; the charts import neither Ray nor torch; the order book chart reads the observation layout |
 | `test/test_probe.py` | 8 | the probe on a stored set of observations (`golden/probe_cases.json`) |
 
-## 3. The repository checks (80 tests)
+## 3. The repository checks (83 tests)
 
 These check the repository and not the market: CI settings, documents and links, types, pinned versions, skills and the local CI. Lint and format are a CI job (§5), not tests.
 
@@ -89,10 +89,10 @@ These check the repository and not the market: CI settings, documents and links,
 | `test_lint.py` | 1 | No test puts a working-directory-relative path on `sys.path` (#341) |
 | `test_local_ci.py` | 7 | `tools/local_ci.py`, the pre-push local CI (§5): gym-CDA's checks run on every push (the only area), a push that only deletes refs runs nothing, on Windows the run is handed to WSL, a branch deleted from the checkout is pruned from the test clone, and untracked leftovers (a removed package's submodule checkouts included) are cleaned from it; a worktree is cloned and fetched from its own git dir, through `/mnt/<drive>` in WSL (#437) |
 | `test_pins.py` | 4 | Each pin has one value (CONTRIBUTING §3): the GPU image reads its jax version from the lock and pins its base by digest, ruff pinned to one version, `setup.py` the one list of direct requirements (no `requirements.txt`; CI, the local CI and the session hook install `.[dev,plot]`), and each of those installs constrained by `requirements-lock.txt` (#581) |
-| `test_research_schema.py` | 9 | Versioned research records, fixture round trips, integrity rules, rollback and legacy import (#632) |
+| `test_research_schema.py` | 12 | Versioned research records, fixture round trips, integrity rules, rollback and legacy import (#632) |
 | `test_sync_skills.py` | 6 | `CLAUDE.md` only imports `AGENTS.md`; `.claude/skills` is in step with `.agents/skills` (`tools/sync_skills.py --check`); an edited skill is reported, then copied; a skill, a file or a newer edit only in `.claude/skills` stops the sync before anything is copied |
 | `test_types.py` | 2 | `mypy` finds nothing in the files `[tool.mypy]` lists, and they stay all of gym-CDA's `envs/` and `train/` (#148) |
-| **repository checks total** | **80** | |
+| **repository checks total** | **83** | |
 
 ## 4. Coverage
 
