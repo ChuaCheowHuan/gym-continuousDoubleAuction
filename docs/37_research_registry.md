@@ -31,4 +31,5 @@ against array metadata. Incomplete sets remain missing rather than being treated
 
 list_validity returns each original payload with a replay-derived invalidated flag. Publication
 and rebuild update the validity index transactionally. An older registry without the validity table
-is read by replaying its existing events, and the next write or rebuild creates the derived table.
+is read by replaying its existing events in a single SQLite read snapshot, and the next write or
+rebuild creates the derived table.

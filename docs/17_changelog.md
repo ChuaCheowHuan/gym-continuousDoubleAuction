@@ -6852,3 +6852,8 @@ repository checks use synthetic fixtures. Economic scoring and controls remain l
 Issues #674–#676 add planned-seed lifecycle diagnostics, checkpoint and champion consistency
 checks, and a transactional rollback validity view. Three synthetic regression checks bring the
 repository suite to 95. No training or experiment was started.
+
+## 268. Registry validity read snapshot (2027-01-02)
+
+The legacy validity fallback uses one SQLite read snapshot across schema, event and record reads
+(#676). A synthetic WAL interleaving test covers a concurrent rollback and migration.
