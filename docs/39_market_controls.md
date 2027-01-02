@@ -36,7 +36,12 @@ against caller-supplied expected policy, simulator and controller values via the
 schema. Missing or mismatched digests are rejected. A fixture fidelity pass is not empirical market
 calibration or trading qualification. evidence_record revalidates and wraps each result in a
 schema-compatible event with a deterministic comparison-scoped ID and evidence dependency. The
-registry retains separately versioned results and rejects conflicting reuse. The caller is
+registry retains separately versioned results and rejects conflicting reuse. Each evidence event
+contains the SHA-256 digest of the canonical comparison record. Schema replay checks that binding
+against the earlier authoritative comparison, including component IDs, split, streams and evaluator
+metadata. Registry publication and index rebuild use that replay, so an orphan or changed comparison
+cannot silently acquire evidence. The digest checks internal consistency rather than authenticating
+external provenance. The caller is
 responsible for independent observations,
 uncertainty, provenance, regime coverage, authenticated identities and protected split access.
 
