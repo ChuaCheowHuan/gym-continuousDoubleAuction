@@ -1,0 +1,216 @@
+[
+  {
+    "version": 1,
+    "synthetic": true,
+    "kind": "proposal",
+    "id": "proposal-policy",
+    "target": "policy",
+    "parent_ids": [],
+    "hypothesis": "synthetic",
+    "changes": {},
+    "rationale": "fixture",
+    "control": "control-1",
+    "algorithm_version": "v1",
+    "expected_effect": null,
+    "falsifier": "fixture",
+    "resource_cap": 1
+  },
+  {
+    "version": 1,
+    "synthetic": true,
+    "kind": "proposal",
+    "id": "proposal-simulator",
+    "target": "simulator",
+    "parent_ids": [],
+    "hypothesis": "synthetic",
+    "changes": {},
+    "rationale": "fixture",
+    "control": "control-1",
+    "algorithm_version": "v1",
+    "expected_effect": null,
+    "falsifier": "fixture",
+    "resource_cap": 1
+  },
+  {
+    "version": 1,
+    "synthetic": true,
+    "kind": "proposal",
+    "id": "proposal-controller",
+    "target": "controller",
+    "parent_ids": [],
+    "hypothesis": "synthetic",
+    "changes": {},
+    "rationale": "fixture",
+    "control": "control-1",
+    "algorithm_version": "v1",
+    "expected_effect": null,
+    "falsifier": "fixture",
+    "resource_cap": 1
+  },
+  {
+    "version": 1,
+    "synthetic": true,
+    "kind": "trial",
+    "id": "trial-1",
+    "proposal_id": "proposal-policy",
+    "commit": "fixture",
+    "config_digest": "config",
+    "lock_digest": "lock",
+    "hardware": "cpu",
+    "seed": 0,
+    "split_ids": [
+      "development"
+    ],
+    "attempt_id": "attempt-1",
+    "approval_ref": "approval-1",
+    "started_at": "2027-01-01T00:00:00Z",
+    "ended_at": null,
+    "stop_reason": null
+  },
+  {
+    "version": 1,
+    "synthetic": true,
+    "kind": "attempt",
+    "id": "attempt-1",
+    "trial_id": "trial-1",
+    "parent_attempt_id": null,
+    "status": "interrupted",
+    "started_at": "2027-01-01T00:00:00Z",
+    "ended_at": null,
+    "stop_reason": null
+  },
+  {
+    "version": 1,
+    "synthetic": true,
+    "kind": "snapshot",
+    "id": "snapshot-1",
+    "trial_id": "trial-1",
+    "attempt_id": "attempt-1",
+    "iteration": 25,
+    "weights_digest": "weights",
+    "observation_schema": "observation-v1",
+    "action_schema": "action-v1",
+    "preprocessing": "none",
+    "optimizer_policy": "preserve",
+    "champion_ancestry": [],
+    "checkpoint_format": "jax-v1",
+    "restart_history": []
+  },
+  {
+    "version": 1,
+    "synthetic": true,
+    "kind": "evaluation",
+    "id": "evaluation-1",
+    "snapshot_id": "snapshot-1",
+    "evaluator_digest": "evaluator",
+    "benchmark_version": "benchmark-v1",
+    "scenario": "synthetic",
+    "opponent": "random",
+    "seat": 0,
+    "episode_id": "episode-1",
+    "outcomes": {
+      "return": null
+    },
+    "costs": null,
+    "intervals": null,
+    "flags": [
+      "synthetic"
+    ],
+    "verdict": null
+  },
+  {
+    "version": 1,
+    "synthetic": true,
+    "kind": "release",
+    "id": "release-1",
+    "bundle_digest": "bundle",
+    "account_mode": null,
+    "instruments": [
+      "synthetic"
+    ],
+    "risk_profile": null,
+    "evidence_ids": [
+      "evaluation-1"
+    ],
+    "approver": null,
+    "expires_at": null,
+    "rollback_target": null
+  },
+  {
+    "version": 1,
+    "synthetic": true,
+    "kind": "comparison",
+    "id": "comparison-1",
+    "target": "policy",
+    "metric_version": "metric-v1",
+    "components": {
+      "policy": {
+        "id": "policy-1",
+        "digest": "policy-digest",
+        "parent_id": null
+      },
+      "encoder": {
+        "id": "encoder-1",
+        "digest": "encoder-digest",
+        "parent_id": null
+      },
+      "simulator": {
+        "id": "simulator-1",
+        "digest": "simulator-digest",
+        "parent_id": null
+      },
+      "controller": {
+        "id": "controller-1",
+        "digest": "controller-digest",
+        "parent_id": null
+      },
+      "benchmark": {
+        "id": "benchmark-1",
+        "digest": "benchmark-digest",
+        "parent_id": null
+      },
+      "data": {
+        "id": "data-1",
+        "digest": "data-digest",
+        "parent_id": null
+      },
+      "world_model": null
+    },
+    "streams": [
+      {
+        "id": "confirmation-1",
+        "sealed": true
+      }
+    ],
+    "purpose": "confirmation",
+    "split_id": "split-1",
+    "approval_ref": "approval-1",
+    "reservation_id": "reservation-1",
+    "receipt_id": "receipt-1",
+    "input_digest": "input",
+    "available_at": "2027-01-01T00:00:00Z",
+    "instrument": "synthetic",
+    "units": {
+      "price": "tick",
+      "quantity": "lot"
+    },
+    "seed": 0,
+    "population": "population-1",
+    "episode_id": "episode-1",
+    "trader_id": "trader-1",
+    "adaptation_rule": "frozen",
+    "checkpoint_id": null,
+    "eligibility": false,
+    "reference_id": null,
+    "evaluator_digest": "evaluator"
+  },
+  {
+    "version": 1,
+    "synthetic": true,
+    "kind": "rollback",
+    "id": "rollback-1",
+    "component": "simulator",
+    "version_id": "simulator-1",
+    "reason": "synthetic fixture"
+  }
+]

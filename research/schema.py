@@ -1,0 +1,265 @@
+"""Version 1 research records and deterministic, in-memory event validation."""
+
+import copy
+import json
+
+VERSION = 1
+KINDS = {
+    "proposal": (
+        "target",
+        "parent_ids",
+        "hypothesis",
+        "changes",
+        "rationale",
+        "control",
+        "algorithm_version",
+        "expected_effect",
+        "falsifier",
+        "resource_cap",
+    ),
+    "trial": (
+        "proposal_id",
+        "commit",
+        "config_digest",
+        "lock_digest",
+        "hardware",
+        "seed",
+        "split_ids",
+        "attempt_id",
+        "approval_ref",
+        "started_at",
+        "ended_at",
+        "stop_reason",
+    ),
+    "attempt": ("trial_id", "parent_attempt_id", "status", "started_at", "ended_at", "stop_reason"),
+    "snapshot": (
+        "trial_id",
+        "attempt_id",
+        "iteration",
+        "weights_digest",
+        "observation_schema",
+        "action_schema",
+        "preprocessing",
+        "optimizer_policy",
+        "champion_ancestry",
+        "checkpoint_format",
+        "restart_history",
+    ),
+    "evaluation": (
+        "snapshot_id",
+        "evaluator_digest",
+        "benchmark_version",
+        "scenario",
+        "opponent",
+        "seat",
+        "episode_id",
+        "outcomes",
+        "costs",
+        "intervals",
+        "flags",
+        "verdict",
+    ),
+    "release": (
+        "bundle_digest",
+        "account_mode",
+        "instruments",
+        "risk_profile",
+        "evidence_ids",
+        "approver",
+        "expires_at",
+        "rollback_target",
+    ),
+    "comparison": (
+        "target",
+        "reference_id",
+        "metric_version",
+        "components",
+        "streams",
+        "purpose",
+        "split_id",
+        "approval_ref",
+        "reservation_id",
+        "receipt_id",
+        "input_digest",
+        "evaluator_digest",
+        "available_at",
+        "instrument",
+        "units",
+        "seed",
+        "population",
+        "episode_id",
+        "trader_id",
+        "adaptation_rule",
+        "checkpoint_id",
+        "eligibility",
+    ),
+    "rollback": ("component", "version_id", "reason"),
+}
+COMPONENTS = ("policy", "encoder", "world_model", "simulator", "controller", "benchmark", "data")
+TARGETS = ("policy", "simulator", "controller")
+
+
+def encode(record):
+    """Return canonical JSON; reject unknown versions, kinds and incomplete envelopes."""
+    validate(record)
+    return json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def decode(payload):
+    record = json.loads(payload)
+    validate(record)
+    return record
+
+
+def validate(record):
+    if not isinstance(record, dict) or type(record.get("version")) is not int:
+        raise ValueError("record requires integer version")
+    if record["version"] != VERSION:
+        raise ValueError("unknown version")
+    kind = record.get("kind")
+    if kind not in KINDS:
+        raise ValueError("unknown kind")
+    for key in ("id", "synthetic", *KINDS[kind]):
+        if key not in record:
+            raise ValueError(f"missing {key}")
+    if not isinstance(record["id"], str) or not record["id"]:
+        raise ValueError("invalid id")
+    if type(record["synthetic"]) is not bool:
+        raise ValueError("invalid synthetic flag")
+    if kind == "proposal" and record["target"] not in TARGETS:
+        raise ValueError("invalid target")
+    if kind == "comparison":
+        if record["target"] not in TARGETS:
+            raise ValueError("invalid target")
+        components = record["components"]
+        if not isinstance(components, dict) or set(components) != set(COMPONENTS):
+            raise ValueError("component versions required")
+        for name, component in components.items():
+            if component is None:
+                if name in TARGETS:
+                    raise ValueError("required component absent")
+                continue
+            if not isinstance(component, dict) or set(component) != {"id", "digest", "parent_id"}:
+                raise ValueError("invalid component")
+            if not all(isinstance(component[k], str) and component[k] for k in ("id", "digest")):
+                raise ValueError("missing component identity")
+        for key in (
+            "metric_version",
+            "purpose",
+            "split_id",
+            "approval_ref",
+            "reservation_id",
+            "receipt_id",
+            "input_digest",
+            "evaluator_digest",
+            "available_at",
+            "instrument",
+        ):
+            if not isinstance(record[key], str) or not record[key]:
+                raise ValueError(f"invalid {key}")
+        if not isinstance(record["units"], dict) or not record["units"]:
+            raise ValueError("invalid units")
+        if not isinstance(record["streams"], list) or not record["streams"]:
+            raise ValueError("streams required")
+        for stream in record["streams"]:
+            if not isinstance(stream, dict) or set(stream) != {"id", "sealed"}:
+                raise ValueError("invalid stream")
+            if (
+                not isinstance(stream["id"], str)
+                or not stream["id"]
+                or type(stream["sealed"]) is not bool
+            ):
+                raise ValueError("invalid stream")
+        if len({stream["id"] for stream in record["streams"]}) != len(record["streams"]):
+            raise ValueError("duplicate stream")
+        if type(record["eligibility"]) is not bool:
+            raise ValueError("invalid eligibility")
+        if record["synthetic"] and record["eligibility"] is not False:
+            raise ValueError("synthetic evidence cannot qualify")
+    return record
+
+
+def legacy_import(source, record_id):
+    """Preserve all legacy fields and explicitly mark unavailable evidence."""
+    return {
+        "version": VERSION,
+        "kind": "evaluation",
+        "id": record_id,
+        "synthetic": True,
+        "snapshot_id": None,
+        "evaluator_digest": None,
+        "benchmark_version": None,
+        "scenario": None,
+        "opponent": None,
+        "seat": None,
+        "episode_id": None,
+        "outcomes": copy.deepcopy(source),
+        "costs": None,
+        "intervals": None,
+        "flags": ["legacy", "ineligible"],
+        "verdict": None,
+    }
+
+
+def replay(events):
+    """Validate a fixture event sequence without changing the observations."""
+    records, sealed, receipts, reservations, comparisons, invalid = {}, {}, {}, {}, {}, set()
+    used_streams, rolled_back = set(), set()
+    for event in events:
+        validate(event)
+        event = copy.deepcopy(event)
+        event_id = event["id"]
+        if event_id in records:
+            if encode(records[event_id]) != encode(event):
+                raise ValueError("conflicting event id")
+            continue
+        if event["kind"] == "comparison":
+            target = event["target"]
+            reference_id = event.get("reference_id")
+            if reference_id is not None:
+                if reference_id not in comparisons:
+                    raise ValueError("missing reference")
+                reference = comparisons[reference_id]
+                for component in TARGETS:
+                    if (
+                        component != target
+                        and event["components"][component] != reference["components"][component]
+                    ):
+                        raise ValueError("frozen counterpart changed")
+            for stream in event["streams"]:
+                if stream["id"] in sealed or (stream["sealed"] and stream["id"] in used_streams):
+                    raise ValueError("sealed stream reused")
+            for key, table in (("receipt_id", receipts), ("reservation_id", reservations)):
+                if event[key] in table:
+                    raise ValueError(f"duplicate {key}")
+            for stream in event["streams"]:
+                used_streams.add(stream["id"])
+                if stream["sealed"]:
+                    sealed[stream["id"]] = event_id
+            receipts[event["receipt_id"]] = event_id
+            reservations[event["reservation_id"]] = event_id
+            comparisons[event_id] = event
+            if any(
+                component and (name, component["id"]) in rolled_back
+                for name, component in event["components"].items()
+            ):
+                invalid.add(event_id)
+        if event["kind"] == "rollback":
+            if event["component"] not in COMPONENTS:
+                raise ValueError("invalid rollback component")
+            rolled_back.add((event["component"], event["version_id"]))
+            for comparison_id, comparison in comparisons.items():
+                component = comparison["components"][event["component"]]
+                if component and component["id"] == event["version_id"]:
+                    invalid.add(comparison_id)
+        records[event_id] = event
+    # Claims can depend on invalidated comparisons or other claims.
+    changed = True
+    while changed:
+        changed = False
+        for event_id, event in records.items():
+            dependencies = event.get("evidence_ids", []) or []
+            if event_id not in invalid and any(item in invalid for item in dependencies):
+                invalid.add(event_id)
+                changed = True
+    return {"records": records, "invalidated": sorted(invalid)}
