@@ -7,7 +7,7 @@ How the code is shown to work, what each test file covers, what CI runs, and wha
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
 | The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 911 | under an hour |
-| The repository checks | `python -m pytest tests -q` | 69 | under a minute |
+| The repository checks | `python -m pytest tests -q` | 71 | under a minute |
 
 ```bash
 # one file, or one of the three parts that CI runs side by side
@@ -72,14 +72,14 @@ Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared 
 | `test/test_visualize.py` | 6 | every chart from a JAX run's own files; the charts import neither Ray nor torch; the order book chart reads the observation layout |
 | `test/test_probe.py` | 8 | the probe on a stored set of observations (`golden/probe_cases.json`) |
 
-## 3. The repository checks (69 tests)
+## 3. The repository checks (71 tests)
 
 These check the repository and not the market: CI settings, documents and links, types, pinned versions, skills and the local CI. Lint and format are a CI job (§5), not tests.
 
 | File | Tests | What it checks |
 | --- | ---: | --- |
 | `test_ci_configuration.py` | 10 | The 2026-11-08 hardening: read-only token, SHA pins and a `timeout-minutes` on every job, in every workflow under `.github/workflows/`, the lockfile audit and its ignored IDs mirrored by the local CI, the GPU image, the only one, running unprivileged from a digest-pinned base (#363-#365, #357/#362, #378, #433); nothing in gym-CDA loads a pickle (#553); `python_requires` admitting only the minor CI tests (#398); a scheduled workflow checks the coverage floor (#587) |
-| `test_closed_staged_fixtures.py` | 4 | Synthetic baseline artefact lifecycle, historical verdict, activity stop versus warning, and price collapse (#620) |
+| `test_closed_staged_fixtures.py` | 6 | Synthetic baseline artefact lifecycle, historical verdict, activity stop versus warning, price collapse, champion identity and promotion exclusion reasons (#620, #667, #668) |
 | `test_dev_env.py` | 2 | `tools/dev_env.py`, the one-venv setup (CONTRIBUTING §1): everything editable in one pip call with the lock file, and pip's cache off with git checking out LF |
 | `test_doc_sync_claims.py` | 12 | `cda-doc-sync`'s `claims.py` checking the inventory table, the code size and that every config key and CLI flag is mentioned in some doc, each in both directions (#264) |
 | `test_docs_coverage.py` | 3 | Every config key and CLI flag is mentioned in some document (#249, #250) |
@@ -91,7 +91,7 @@ These check the repository and not the market: CI settings, documents and links,
 | `test_pins.py` | 4 | Each pin has one value (CONTRIBUTING §3): the GPU image reads its jax version from the lock and pins its base by digest, ruff pinned to one version, `setup.py` the one list of direct requirements (no `requirements.txt`; CI, the local CI and the session hook install `.[dev,plot]`), and each of those installs constrained by `requirements-lock.txt` (#581) |
 | `test_sync_skills.py` | 6 | `CLAUDE.md` only imports `AGENTS.md`; `.claude/skills` is in step with `.agents/skills` (`tools/sync_skills.py --check`); an edited skill is reported, then copied; a skill, a file or a newer edit only in `.claude/skills` stops the sync before anything is copied |
 | `test_types.py` | 2 | `mypy` finds nothing in the files `[tool.mypy]` lists, and they stay all of gym-CDA's `envs/` and `train/` (#148) |
-| **repository checks total** | **69** | |
+| **repository checks total** | **71** | |
 
 ## 4. Coverage
 

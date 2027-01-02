@@ -6821,3 +6821,10 @@ layout, stop rules and midpoint verdict. The synthetic fixture bundle covers com
 stopped, failed and incomplete attempts, missing champions, smoke, invalid NAV and price
 collapse. Four offline repository checks exercise the historical verdict, record lifecycle,
 activity rules and collapse diagnostics. No experiment was started.
+
+
+## 263. Baseline fixture review corrections (2027-01-02)
+
+Issues #667 and #668 correct the first champion's ID and integer promotion count, add the missing
+case's slot projection, and verify separate synthetic and smoke-ID exclusion reasons. Two new
+offline regression checks bring the repository suite to 71. The original runner is unchanged.

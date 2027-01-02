@@ -3463,3 +3463,18 @@ also zeroed its weights while games against it were still running; the weights n
 A checkpoint saved before the spare slot loads with the spare free. `test_league.py`
 (`test_a_promotion_into_a_full_league_replaces_the_oldest`), `test_checkpoint.py`
 (`test_a_checkpoint_from_before_the_spare_slot_still_loads`).
+
+
+### From the 2027-01-02 baseline fixture review
+
+#### First-champion projection disagreed with the pinned writer (#667)
+
+The fixture used champion_0 and a boolean promotion count. Both champion cases now use
+champion_1 and integer count 1 and agree with their checkpoint slots. The missing archive
+remains intentional. `test_closed_staged_fixtures.py` (`test_first_champion_projection`).
+
+#### Synthetic provenance masked the smoke exclusion (#668)
+
+Every case was synthetic, so an OR check could pass with the smoke condition removed.
+The fixture check now asserts independent exclusion reasons derived from synthetic provenance
+and the smoke manifest ID. `test_closed_staged_fixtures.py` (`test_promotion_exclusion_reasons`).

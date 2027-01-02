@@ -96,6 +96,12 @@ All are projections for parser tests, not executable checkpoints; omitted fields
 are unavailable. The synthetic marker on each case applies to every nested record. The bundle
 is shared input for the phase 1 import contract; no registry or new scoring policy is introduced.
 
+The first promotion records integer count 1 and champion_1. Both champion cases retain that
+ID in the progress row and checkpoint slot; only the complete case has its archive projection.
+The complete manifest identifies the regular experiment, and the smoke manifest identifies
+the smoke configuration. The checks require synthetic provenance as an exclusion reason for
+every case and the smoke ID as a second, independent exclusion reason for the smoke case.
+
 | Case | Expected outcome |
 | --- | --- |
 | complete | Successful scored seed; historical good |
