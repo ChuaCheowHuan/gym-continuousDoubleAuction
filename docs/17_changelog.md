@@ -6869,3 +6869,8 @@ No training or experimental run was started.
 Issues #678–#680 preserve observed insolvency drawdowns, normalize ledger collateral and escrow,
 and guard development summaries by split and component identity. Three synthetic regression
 checks bring the repository suite to 108. No training or experimental run was started.
+
+## 271. Synthetic controls and market diagnostics (2027-01-02)
+
+Part 3 of #621 adds control decisions, paired price diagnostics and independent synthetic fidelity
+and trading evidence. Seven repository checks use fixed synthetic inputs. No experiment was started.
