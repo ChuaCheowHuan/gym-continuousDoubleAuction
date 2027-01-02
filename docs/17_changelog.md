@@ -6828,3 +6828,9 @@ activity rules and collapse diagnostics. No experiment was started.
 Issues #667 and #668 correct the first champion's ID and integer promotion count, add the missing
 case's slot projection, and verify separate synthetic and smoke-ID exclusion reasons. Two new
 offline regression checks bring the repository suite to 71. The original runner is unchanged.
+
+## 264. Versioned research records (2027-01-02)
+
+Issue #632 adds a fixture-only versioned JSON record contract and in-memory integrity checks.
+Nine repository checks exercise round trips, component isolation, streams, receipts, rollback
+and synthetic legacy scores. No experiment was started.
