@@ -51,9 +51,6 @@ def test_lifecycle_records(artefacts):
     cases = data["cases"]
     for name, case in cases.items():
         assert case["synthetic"], name
-        # Synthetic provenance or a smoke ID independently excludes promotion.
-        excluded = case["synthetic"] or case.get("smoke", False)
-        assert case["expected"]["promotion_eligible"] == (not excluded), name
         records = case.get("score.json", {}).get("seeds", {})
         if "s0" in records:
             score = records["s0"]
@@ -82,7 +79,6 @@ def test_lifecycle_records(artefacts):
     assert cases["scored_loss"]["score.json"]["seeds"]["s0"]["good"] is False
     assert cases["invalid_nav"]["s0/progress.jsonl"][0]["nav_conservation_error"] > 0
     assert "NavConservationError" in cases["invalid_nav"]["s0/stop.json"]["reason"]
-    assert cases["smoke"]["smoke"]
 
 
 def test_first_champion_projection(artefacts):
@@ -100,6 +96,27 @@ def test_first_champion_projection(artefacts):
         archive = f's0/champions/{promotion["champions"][0]}/state.json'
         archives = {path for path in case if path.startswith("s0/champions/")}
         assert archives == ({archive} if name == "complete" else set()), name
+
+
+def test_promotion_exclusion_reasons(artefacts):
+    """#668: synthetic provenance and smoke identity are independent reasons."""
+    data, runner = artefacts
+    baseline_id = runner.read_json(EXPERIMENT / "config.json")["id"]
+    smoke_id = runner.read_json(EXPERIMENT / "smoke.json")["id"]
+    assert baseline_id != smoke_id
+    cases = data["cases"]
+    for name, case in cases.items():
+        manifest_id = case.get("manifest.json", {}).get("config", {}).get("id")
+        reasons = set()
+        if case["synthetic"]:
+            reasons.add("synthetic")
+        if manifest_id == smoke_id:
+            reasons.add("smoke")
+        expected = {"synthetic", "smoke"} if name == "smoke" else {"synthetic"}
+        assert reasons == expected, name
+        assert case["expected"]["promotion_eligible"] == (not reasons), name
+    assert cases["complete"]["manifest.json"]["config"]["id"] == baseline_id
+    assert cases["smoke"]["smoke"]
 
 
 def test_activity_policy_pair(artefacts):

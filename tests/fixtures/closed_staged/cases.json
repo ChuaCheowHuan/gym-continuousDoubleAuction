@@ -4,7 +4,7 @@
   "cases": {
     "complete": {
       "synthetic": true,
-      "manifest.json": {"runs": {"s0": {"attempts": [{"start": "fixture-1", "end": "fixture-2", "exit": 0}]}}},
+      "manifest.json": {"config": {"id": "20261231-closed-staged"}, "runs": {"s0": {"attempts": [{"start": "fixture-1", "end": "fixture-2", "exit": 0}]}}},
       "s0/progress.jsonl": [
         {"training_iteration": 25, "nav_conservation_error": 0, "league": null},
         {"training_iteration": 65, "nav_conservation_error": 0, "league": {"promoted": 1, "champions": ["champion_1"]}},
