@@ -70,10 +70,10 @@ def test_frozen_counterparts_and_sealed_streams(records):
         reservation_id="reservation-2",
         streams=[{"id": "stream-2", "sealed": True}],
     )
-    candidate["components"]["policy"]["digest"] = "candidate-policy"
+    candidate["components"]["policy"].update(id="policy-2", digest="candidate-policy")
     assert len(schema.replay([reference, candidate])["records"]) == 2
     changed = copy.deepcopy(candidate)
-    changed["components"]["simulator"]["digest"] = "changed"
+    changed["components"]["simulator"].update(id="simulator-2", digest="changed")
     with pytest.raises(ValueError, match="frozen counterpart"):
         schema.replay([reference, changed])
     candidate["streams"] = reference["streams"]
@@ -139,3 +139,124 @@ def test_prior_stream_use_and_later_rollback_dependencies(records):
         schema.replay([earlier, later])
     rollback = next(r for r in records if r["kind"] == "rollback")
     assert schema.replay([rollback, comparison])["invalidated"] == [comparison["id"]]
+
+
+def test_comparison_basis_and_version_identity(records):
+    reference = next(r for r in records if r["kind"] == "comparison")
+    candidate = copy.deepcopy(reference)
+    candidate.update(
+        id="challenger",
+        reference_id=reference["id"],
+        receipt_id="r2",
+        reservation_id="b2",
+        streams=[{"id": "s2", "sealed": True}],
+    )
+    candidate["components"]["policy"].update(id="policy-2", digest="policy-2-digest")
+    assert len(schema.replay([reference, candidate])["records"]) == 2
+    for field in ("metric_version", "evaluator_digest"):
+        bad = copy.deepcopy(candidate)
+        bad[field] = "different"
+        with pytest.raises(ValueError):
+            schema.replay([reference, bad])
+    for field in ("benchmark", "data", "simulator", "controller"):
+        bad = copy.deepcopy(candidate)
+        bad["components"][field] = {"id": field + "-2", "digest": "new", "parent_id": None}
+        with pytest.raises(ValueError):
+            schema.replay([reference, bad])
+    for component in ("encoder", "world_model"):
+        policy_change = copy.deepcopy(candidate)
+        policy_change["components"][component] = {
+            "id": component + "-2",
+            "digest": "new",
+            "parent_id": None,
+        }
+        assert len(schema.replay([reference, policy_change])["records"]) == 2
+        for target in ("simulator", "controller"):
+            bad = copy.deepcopy(policy_change)
+            bad["target"] = target
+            bad["components"]["policy"] = copy.deepcopy(reference["components"]["policy"])
+            with pytest.raises(ValueError):
+                schema.replay([reference, bad])
+    for target in ("simulator", "controller"):
+        valid = copy.deepcopy(candidate)
+        valid["target"] = target
+        valid["components"]["policy"] = copy.deepcopy(reference["components"]["policy"])
+        valid["components"][target].update(id=target + "-2", digest="new")
+        assert len(schema.replay([reference, valid])["records"]) == 2
+    for field in ("digest", "parent_id"):
+        bad = copy.deepcopy(candidate)
+        bad["components"]["policy"] = copy.deepcopy(reference["components"]["policy"])
+        bad["components"]["policy"][field] = "different"
+        with pytest.raises(ValueError):
+            schema.replay([reference, bad])
+        bad["reference_id"] = None
+        with pytest.raises(ValueError):
+            schema.replay([reference, bad])
+
+
+def test_reference_rollback_invalidates_transitive_claims(records):
+    reference = next(r for r in records if r["kind"] == "comparison")
+    candidate = copy.deepcopy(reference)
+    candidate.update(
+        id="challenger",
+        reference_id=reference["id"],
+        receipt_id="r2",
+        reservation_id="b2",
+        streams=[{"id": "s2", "sealed": True}],
+    )
+    candidate["components"]["policy"].update(id="policy-2", digest="policy-2-digest")
+    release = copy.deepcopy(next(r for r in records if r["kind"] == "release"))
+    release["evidence_ids"] = [candidate["id"]]
+    rollback = {
+        "version": 1,
+        "kind": "rollback",
+        "id": "rollback-policy",
+        "synthetic": True,
+        "component": "policy",
+        "version_id": "policy-1",
+        "reason": "fixture",
+    }
+    independent = copy.deepcopy(candidate)
+    independent.update(
+        id="independent",
+        reference_id=None,
+        receipt_id="r3",
+        reservation_id="b3",
+        streams=[{"id": "s3", "sealed": True}],
+    )
+    events = [reference, candidate, independent, release, rollback]
+    snapshot = copy.deepcopy(events)
+    state = schema.replay(events)
+    assert state["invalidated"] == ["challenger", "comparison-1", "release-1"]
+    assert events == snapshot
+    assert state["records"]["challenger"] == candidate
+    assert state["records"]["independent"] == independent
+    rollback["version_id"] = "unrelated"
+    assert schema.replay(events)["invalidated"] == []
+    rollback["version_id"] = "policy-1"
+    assert schema.replay([reference, rollback, candidate, release])["invalidated"] == [
+        "challenger",
+        "comparison-1",
+        "release-1",
+    ]
+
+
+def test_nonfinite_rejected_at_all_ingress(records):
+    proposal = copy.deepcopy(next(r for r in records if r["kind"] == "proposal"))
+    for number in (float("nan"), float("inf"), float("-inf")):
+        bad = copy.deepcopy(proposal)
+        bad["expected_effect"] = {"nested": [number]}
+        with pytest.raises(ValueError):
+            schema.validate(bad)
+        with pytest.raises(ValueError):
+            schema.encode(bad)
+        with pytest.raises(ValueError):
+            schema.decode(json.dumps(bad))
+        with pytest.raises(ValueError):
+            schema.replay([bad])
+    payload = json.dumps(proposal).replace('"expected_effect": null', '"expected_effect": 1e999')
+    with pytest.raises(ValueError):
+        schema.decode(payload)
+    for value in (None, 1.25):
+        proposal["expected_effect"] = {"nested": [value]}
+        assert schema.decode(schema.encode(proposal)) == proposal

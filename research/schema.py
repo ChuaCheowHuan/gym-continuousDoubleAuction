@@ -112,6 +112,8 @@ def decode(payload):
 
 
 def validate(record):
+    # A canonical JSON serialization validates nested values, including overflowed floats.
+    json.dumps(record, allow_nan=False)
     if not isinstance(record, dict) or type(record.get("version")) is not int:
         raise ValueError("record requires integer version")
     if record["version"] != VERSION:
@@ -205,6 +207,7 @@ def replay(events):
     """Validate a fixture event sequence without changing the observations."""
     records, sealed, receipts, reservations, comparisons, invalid = {}, {}, {}, {}, {}, set()
     used_streams, rolled_back = set(), set()
+    versions = {}
     for event in events:
         validate(event)
         event = copy.deepcopy(event)
@@ -215,17 +218,31 @@ def replay(events):
             continue
         if event["kind"] == "comparison":
             target = event["target"]
+            for name, component in event["components"].items():
+                if component is None:
+                    continue
+                key = (name, component["id"])
+                identity = (component["digest"], component["parent_id"])
+                if key in versions and versions[key] != identity:
+                    raise ValueError("component version identity changed")
+                versions[key] = identity
             reference_id = event.get("reference_id")
             if reference_id is not None:
                 if reference_id not in comparisons:
                     raise ValueError("missing reference")
                 reference = comparisons[reference_id]
-                for component in TARGETS:
+                mutable = {target}
+                if target == "policy":
+                    mutable.update(("encoder", "world_model"))
+                for component in COMPONENTS:
                     if (
-                        component != target
+                        component not in mutable
                         and event["components"][component] != reference["components"][component]
                     ):
                         raise ValueError("frozen counterpart changed")
+                for field in ("metric_version", "evaluator_digest"):
+                    if event[field] != reference[field]:
+                        raise ValueError("comparison basis changed")
             for stream in event["streams"]:
                 if stream["id"] in sealed or (stream["sealed"] and stream["id"] in used_streams):
                     raise ValueError("sealed stream reused")
@@ -258,7 +275,9 @@ def replay(events):
     while changed:
         changed = False
         for event_id, event in records.items():
-            dependencies = event.get("evidence_ids", []) or []
+            dependencies = list(event.get("evidence_ids", []) or [])
+            if event.get("reference_id") is not None:
+                dependencies.append(event["reference_id"])
             if event_id not in invalid and any(item in invalid for item in dependencies):
                 invalid.add(event_id)
                 changed = True
