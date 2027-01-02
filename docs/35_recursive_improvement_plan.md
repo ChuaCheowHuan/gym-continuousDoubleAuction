@@ -324,6 +324,8 @@ artefacts for promotion. The current runner and experiment files remain unchange
 
 ### Phase 1 — Build the registry and independent evaluator
 
+The [read-only registry](37_research_registry.md) imports artefacts and rebuilds its index (#621).
+
 1. Import `manifest.json`, per-seed `progress.jsonl`, `times.jsonl`, `early_check.json`, optional
    `stop.json`, saved weights, `score.json` and `score_episodes.npz`. Mark unavailable quantities
    unknown. The importer cannot infer a full drawdown path from a terminal score.
