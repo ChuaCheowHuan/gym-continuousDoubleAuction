@@ -6840,3 +6840,20 @@ and synthetic legacy scores. No experiment was started.
 Issues #670–#672 bind comparison inputs and immutable component identities, propagate rollback
 through reference links, and reject non-finite values on every ingress. Three offline regression
 checks bring the repository suite to 83. No training or experiment was started.
+
+## 266. Read-only research registry (2027-01-02)
+
+The first part of #621 imports closed-staged artefacts into versioned ineligible evidence events.
+A transactional SQLite event log supports idempotent publication and index rebuild. Nine
+repository checks use synthetic fixtures. Economic scoring and controls remain later work.
+
+## 267. Registry review corrections (2027-01-02)
+
+Issues #674–#676 add planned-seed lifecycle diagnostics, checkpoint and champion consistency
+checks, and a transactional rollback validity view. Three synthetic regression checks bring the
+repository suite to 95. No training or experiment was started.
+
+## 268. Registry validity read snapshot (2027-01-02)
+
+The legacy validity fallback uses one SQLite read snapshot across schema, event and record reads
+(#676). A synthetic WAL interleaving test covers a concurrent rollback and migration.
