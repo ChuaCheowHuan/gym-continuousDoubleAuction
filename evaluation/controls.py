@@ -351,6 +351,10 @@ def evidence_record(comparison, result, *, development_split_ids, development_st
         "flags": ["synthetic", "ineligible"],
         "verdict": None,
         "evidence_ids": [comparison["id"]],
+        "comparison_binding": {
+            "id": comparison["id"],
+            "digest": schema.comparison_digest(comparison),
+        },
     }
     schema.validate(event)
     return event

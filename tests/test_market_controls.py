@@ -2,6 +2,7 @@
 
 import copy
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -478,3 +479,92 @@ def test_opposing_control_and_reference_moves_are_not_external():
         )["trend"]
         == "unexplained"
     )
+
+
+def test_evidence_requires_authoritative_comparison(tmp_path):
+    records = json.loads(
+        (ROOT / "tests/fixtures/research_schema/records.json").read_text(encoding="utf-8")
+    )
+    comparison = copy.deepcopy(next(item for item in records if item["kind"] == "comparison"))
+    comparison.update(
+        purpose="development", split_id="dev-split", streams=[{"id": "dev-stream", "sealed": False}]
+    )
+    db = tmp_path / "registry.sqlite"
+    registry.append_event(db, comparison)
+    changed = copy.deepcopy(comparison)
+    changed["components"]["simulator"] = {
+        "id": "simulator-2",
+        "digest": "other",
+        "parent_id": "simulator-1",
+    }
+
+    def make_event(comp):
+        expected = {
+            name: comp["components"][name]["digest"]
+            for name in ("policy", "simulator", "controller")
+        }
+        scope = {"development_split_ids": {"dev-split"}, "development_stream_ids": {"dev-stream"}}
+        result = controls.evidence_separation(
+            comp,
+            expected_digests=expected,
+            independent=True,
+            trading_return=0.5,
+            distance=0.2,
+            fidelity_limit=1,
+            coverage=1,
+            minimum_coverage=0.5,
+            **scope,
+        )
+        return controls.evidence_record(comp, result, **scope)
+
+    with pytest.raises(ValueError, match="comparison"):
+        registry.append_event(db, make_event(changed))
+    changed_approval = dict(comparison, approval_ref="different-approval")
+    with pytest.raises(ValueError, match="comparison"):
+        registry.append_event(db, make_event(changed_approval))
+    orphan = copy.deepcopy(comparison)
+    orphan["id"] = "missing-comparison"
+    with pytest.raises(ValueError, match="comparison"):
+        registry.append_event(db, make_event(orphan))
+    event = make_event(comparison)
+    forged = copy.deepcopy(event)
+    forged["outcomes"]["component_digests"]["simulator"] = "other"
+    with pytest.raises(ValueError, match="comparison"):
+        registry.append_event(db, forged)
+    exposed = copy.deepcopy(event)
+    exposed["outcomes"]["reference_path"] = [100, 101]
+    with pytest.raises(ValueError, match="comparison"):
+        registry.append_event(db, exposed)
+    stripped = copy.deepcopy(event)
+    del stripped["comparison_binding"]
+    with pytest.raises(ValueError, match="comparison"):
+        registry.append_event(db, stripped)
+    registry.append_event(db, event)
+    registry.append_event(db, event)
+    assert len(registry.list_records(db)) == 2
+    rollback = {
+        "version": 1,
+        "kind": "rollback",
+        "id": "rollback",
+        "synthetic": True,
+        "component": "simulator",
+        "version_id": "simulator-1",
+        "reason": "fixture",
+    }
+    registry.append_event(db, rollback)
+    assert {row["record"]["id"] for row in registry.list_validity(db) if row["invalidated"]} == {
+        comparison["id"],
+        event["id"],
+    }
+    before = registry.list_validity(db)
+    registry.rebuild(db)
+    assert registry.list_validity(db) == before
+    orphan_event = make_event(orphan)
+    with sqlite3.connect(db) as connection:
+        connection.execute(
+            "INSERT INTO events (id, payload) VALUES (?, ?)",
+            (orphan_event["id"], json.dumps(orphan_event)),
+        )
+    with pytest.raises(ValueError, match="comparison"):
+        registry.rebuild(db)
+    assert registry.list_validity(db) == before

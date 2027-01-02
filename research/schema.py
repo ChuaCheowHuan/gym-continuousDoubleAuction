@@ -1,6 +1,7 @@
 """Version 1 research records and deterministic, in-memory event validation."""
 
 import copy
+import hashlib
 import json
 
 VERSION = 1
@@ -103,6 +104,68 @@ def encode(record):
     """Return canonical JSON; reject unknown versions, kinds and incomplete envelopes."""
     validate(record)
     return json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def comparison_digest(comparison):
+    """Digest the canonical comparison payload for an internal event binding."""
+    if not isinstance(comparison, dict) or comparison.get("kind") != "comparison":
+        raise ValueError("comparison required")
+    return hashlib.sha256(encode(comparison).encode("utf-8")).hexdigest()
+
+
+def _validate_evidence_binding(event, comparisons):
+    """Check a fixture evaluation against its previously recorded comparison."""
+    outcomes = event.get("outcomes")
+    binding = event.get("comparison_binding")
+    is_bound = (
+        binding is not None
+        or event["id"].startswith("fixture-evidence:")
+        or (isinstance(outcomes, dict) and "comparison_id" in outcomes)
+    )
+    if not is_bound:
+        return
+    if not isinstance(binding, dict) or set(binding) != {"id", "digest"}:
+        raise ValueError("comparison binding required")
+    comparison_id = binding["id"]
+    if not isinstance(comparison_id, str) or comparison_id not in comparisons:
+        raise ValueError("comparison dependency missing")
+    comparison = comparisons[comparison_id]
+    if binding["digest"] != comparison_digest(comparison):
+        raise ValueError("comparison binding mismatch")
+    components = {name: comparison["components"][name]["digest"] for name in TARGETS}
+    benchmark = comparison["components"]["benchmark"]
+    if (
+        event["id"] != "fixture-evidence:" + comparison_id
+        or event.get("synthetic") is not True
+        or comparison["synthetic"] is not True
+        or comparison["purpose"] != "development"
+        or any(stream["sealed"] for stream in comparison["streams"])
+        or event.get("evidence_ids") != [comparison_id]
+        or not isinstance(outcomes, dict)
+        or set(outcomes)
+        != {
+            "comparison_id",
+            "independent",
+            "fidelity_limit",
+            "minimum_coverage",
+            "split_id",
+            "streams",
+            "component_digests",
+            "simulator",
+            "trading",
+            "eligible",
+        }
+        or outcomes.get("eligible") is not False
+        or outcomes.get("comparison_id") != comparison_id
+        or outcomes.get("component_digests") != components
+        or outcomes.get("split_id") != comparison["split_id"]
+        or outcomes.get("streams") != [stream["id"] for stream in comparison["streams"]]
+        or event.get("evaluator_digest") != comparison["evaluator_digest"]
+        or event.get("benchmark_version") != (benchmark["id"] if benchmark else None)
+        or event.get("snapshot_id") != comparison["checkpoint_id"]
+        or event.get("episode_id") != comparison["episode_id"]
+    ):
+        raise ValueError("comparison evidence mismatch")
 
 
 def decode(payload):
@@ -216,6 +279,8 @@ def replay(events):
             if encode(records[event_id]) != encode(event):
                 raise ValueError("conflicting event id")
             continue
+        if event["kind"] == "evaluation":
+            _validate_evidence_binding(event, comparisons)
         if event["kind"] == "comparison":
             target = event["target"]
             for name, component in event["components"].items():
