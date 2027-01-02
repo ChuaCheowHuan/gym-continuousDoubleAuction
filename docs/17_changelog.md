@@ -6813,3 +6813,11 @@ to period A. Admission requires the #653 qualification record and #654 replay co
 #655. Only the declared adaptive arms may update isolated copies during replay. The primary stays
 frozen. Simulator calibration starts on B after the complete A report is locked (#663, #664).
 The issue guide now distinguishes the #619 proposal from the revised roadmap in #662 (#665).
+
+## 262. Historical baseline artefact fixtures (2027-01-02)
+
+Issue #620 pins the closed-staged runner at c1f3899 and records its CLI, hooks, checkpoint
+layout, stop rules and midpoint verdict. The synthetic fixture bundle covers complete,
+stopped, failed and incomplete attempts, missing champions, smoke, invalid NAV and price
+collapse. Four offline repository checks exercise the historical verdict, record lifecycle,
+activity rules and collapse diagnostics. No experiment was started.

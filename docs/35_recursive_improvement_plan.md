@@ -305,6 +305,9 @@ roster of independently qualified entrants ready at that cutoff.
 
 ### Phase 0 — Preserve the baseline
 
+The [baseline fixture contract](../tests/fixtures/closed_staged/README.md) pins the original
+control and supplies synthetic records for phase 1 (#620).
+
 - Pin the current [runner](../experiments/20261231-closed-staged/run.py), configuration, league,
   [checkpoint implementation](../gym_continuousDoubleAuction_jax/train/checkpoint.py) and scoring
   definitions. Document hook dependencies on saving, champion insertion and progress logging.
