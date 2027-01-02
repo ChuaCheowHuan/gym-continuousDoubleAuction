@@ -10,7 +10,7 @@ A negative finding is useful. There is no target date for live trading.
 |---|---|---|
 | [1. Core implementation](#level-1-core-implementation) | C1–C5 preserve the PPO control and qualify general traders in two synthetic markets | A frozen baseline passes both markets and independent risk checks |
 | [2. Advanced research](#level-2-advanced-research) | R1–R8 develop challengers as their inputs become available | Each challenger must clear its own comparison. No branch delays the baseline |
-| [3. Real-world transfer](#level-3-real-world-transfer) | T1–T5 cover offline replay, later calibration and conditional deployment | Lock the first historical report before learning from recorded markets |
+| [3. Real-world transfer](#level-3-real-world-transfer) | T1–T5 cover offline replay, later calibration and conditional deployment | Permit only predeclared, isolated adaptation during A. Lock the complete report before calibration or feedback to RSI |
 
 Levels describe the work. [Trading, Market Simulator and Research RSI](#three-cooperating-rsi-systems)
 describe which system proposes a change. Keep three separate incumbents. The independent evaluator
@@ -19,8 +19,9 @@ and the [issue map](#4-delivery-and-resource-plan). Phase numbers retain their o
 
 **Shortest path.** Start with #620 and #632. Build #621–#623 and the new study in #652–#653.
 In parallel, develop the replay interface (#654) using invented event streams. Join the two paths
-at #655. The first historical test does not require a learned world model, a completed research
-controller or calibration on real observations.
+at #655. Standalone replay fixtures can proceed without phase 3. Period A requires the phase 3
+qualification record from #653 and replay readiness from #654. It need not wait for the remaining
+search features of #623, population training (#624), the controller (#625) or a learned world model.
 
 This document authorises no experiment, data purchase, account access or deployment. Keep the
 [one-learner plan](../experiments/20261231-closed-staged/plan.md) unchanged. Follow
@@ -564,6 +565,12 @@ and the locked clock. Never supply another trader’s inventory or the future st
 
 #### First historical evaluation
 
+**Admission check.** At #655, verify the #653 primary bundle digest, independent home and away
+verdicts, risk checks and locked roster against the #654 replay contract. A phase 2 score alone,
+a missing record, a digest mismatch or an unqualified primary keeps A sealed. Test both refusal
+and admission on invented timelines. A qualified primary can proceed alone once replay readiness,
+data rights and separate run approval are documented. A fixture result grants no access.
+
 This milestone uses the phase 6 adapter and phase 7 execution model offline, without broker access.
 Before accessing data, establish permissions and choose a venue and data contract. Predeclare the
 clock, fees, fill assumptions, stress ranges, comparisons and limits from specifications and synthetic
@@ -584,7 +591,14 @@ the same frozen bundle twice. Late entrants require a different unseen period.
 Use non-overlapping periods with the phase 7 gaps. If splitting one history, A comes first to avoid
 adapting on later dates before a purported earlier test. Keep all streams and model copies isolated.
 Lock initial weights, preprocessing, architecture, update code, reset policy, random seeds and numeric
-limits for every arm. Finish all declared A arms before showing results to RSI.
+limits for every arm. Finish all declared A arms and lock the complete report before showing results to RSI.
+
+**Learning during A.** Only U, R, W and J may change parameters, each in its own disposable copy
+under its locked rule. F and M retain fixed weights. S and N retain fixed rules and parameters.
+No update may cross arms, modify the original bundle or persist into B or deployment. W updates
+its internal dynamics model. J also updates its policy. The replay engine and fill assumptions stay fixed.
+Never use A for offline fitting, simulator calibration, tuning or selection. Begin development
+on B only after the report is locked.
 
 | Arm | What changes during one chronological pass | Question |
 |---|---|---|
@@ -622,7 +636,8 @@ drift limits and rollback. Log failures and retain losses incurred before rollba
 **Evidence.** Report cold-start results, cumulative net return, paired session differences, drawdown,
 turnover, adaptation speed, forgetting when a regime recurs and latency. Use independent session
 resets and persistent cross-session learning as separate protocols. Preserve temporal dependence
-when estimating uncertainty. Test that changing a future event cannot affect prior actions or
+when estimating uncertainty. Verify that U rejects an early target, accepts it after arrival for
+later decisions only and leaves every other arm unchanged. Test that changing a future event cannot affect prior actions or
 updates, F and M weight digests never change, and disabling U or R reproduces its clone. Treat fills
 as simulated because [recorded markets cannot respond to new orders](https://arxiv.org/abs/1906.12010).
 Adaptive research arms have no automatic path to live execution.
@@ -783,7 +798,7 @@ No phase requires a new service or paid dependency until local files demonstrabl
 | R7 | [#661](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/661) after [#623](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/623) | Reviewed graphs, ablations and evidence of reproducibility |
 | R8 | [#625](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/625) after [#624](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/624). [#645](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/645) → [#646](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/646) → [#647](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/647) → [#648](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/648) → ([#649](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/649) and [#650](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/650)) → [#651](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/651) | Replay, diagnosis, adapters, fake loop, controller comparison, isolation and handoff |
 | T1 | [#654](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/654) after [#632](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/632), shared with [#635](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/635) and [#637](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/637) | Golden events, delayed inputs, independent accounts and no historical fitting |
-| T2 | [#655](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/655) after [#653](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/653) and [#654](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/654) | Frozen comparison with available challengers. Separate rights and run approval required |
+| T2 | [#655](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/655) after [#653](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/653) and [#654](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/654) | Qualified frozen primary, locked roster and isolated adaptive comparisons. Separate rights and run approval required |
 | T3 | [#626](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/626) with [#635](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/635)–636, then [#627](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/627) with [#637](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/637)–638 | Fit on B only after A. Validate on C and seal D for one release |
 | T4 | [#628](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/628)–629 with [#639](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/639)–642 | Shadow parity, paper isolation, reconciliation and observed recovery |
 | T5 | [#630](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/630)–631 with [#643](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/643)–644 | Explicit pilot decision, protected access and recurring operator review |

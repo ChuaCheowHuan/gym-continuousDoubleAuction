@@ -6805,3 +6805,11 @@ alone triggers warnings. The existing experiment is unchanged.
 Issues #652–655 cover qualification and early replay. #656–661 cover optional research branches.
 The first roster closes at baseline qualification, before any empirical calibration. No experiment
 or deployment was started.
+
+## 261. First historical evaluation safeguards (2027-01-02)
+
+[Page 35](35_recursive_improvement_plan.md) distinguishes standalone replay fixtures from admission
+to period A. Admission requires the #653 qualification record and #654 replay contract through
+#655. Only the declared adaptive arms may update isolated copies during replay. The primary stays
+frozen. Simulator calibration starts on B after the complete A report is locked (#663, #664).
+The issue guide now distinguishes the #619 proposal from the revised roadmap in #662 (#665).
