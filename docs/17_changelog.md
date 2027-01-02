@@ -6786,3 +6786,30 @@ an audit; `score` gives the plan's two checks, the verdict and the reported numb
 [Page 35](35_recursive_improvement_plan.md) proposes a sequence from the one-learner baseline through
 independent evaluation, adaptive research, market replay and release controls to a supervised pilot.
 The roadmap leaves the experiment and its runner unchanged. No training or trading was started.
+
+## 259. Three cooperating RSI systems (2027-01-01)
+
+[Page 35](35_recursive_improvement_plan.md) separates trading performance, simulator fidelity and
+research productivity. It specifies their handoffs, independent comparisons and rollback rules,
+including a worked example where more realistic fills reverse an apparent trading gain.
+The first study uses synthetic self-play for model and learning-rule discovery. The roadmap
+separates frozen transfer, memory, test-time training and continual RL in offline replay before calibration.
+
+## 260. Master roadmap and synthetic qualification (2027-01-02)
+
+[Page 35](35_recursive_improvement_plan.md) groups core implementation, advanced research and
+real-world transfer. The new study requires positive net returns at home and a mean loss limit of
+0.10% per episode away, with separately calibrated drawdown and severe-loss limits. Unusual activity
+alone triggers warnings. The existing experiment is unchanged.
+
+Issues #652–655 cover qualification and early replay. #656–661 cover optional research branches.
+The first roster closes at baseline qualification, before any empirical calibration. No experiment
+or deployment was started.
+
+## 261. First historical evaluation safeguards (2027-01-02)
+
+[Page 35](35_recursive_improvement_plan.md) distinguishes standalone replay fixtures from admission
+to period A. Admission requires the #653 qualification record and #654 replay contract through
+#655. Only the declared adaptive arms may update isolated copies during replay. The primary stays
+frozen. Simulator calibration starts on B after the complete A report is locked (#663, #664).
+The issue guide now distinguishes the #619 proposal from the revised roadmap in #662 (#665).
