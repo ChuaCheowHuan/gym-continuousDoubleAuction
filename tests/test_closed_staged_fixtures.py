@@ -63,8 +63,6 @@ def test_lifecycle_records(artefacts):
     complete = cases["complete"]
     assert complete["manifest.json"]["runs"]["s0"]["attempts"][-1]["exit"] == 0
     assert complete["s0/checkpoints/iter_00256/jax_checkpoint.json"]["iteration"] == 256
-    champion = complete["s0/progress.jsonl"][1]["league"]["champions"][0]
-    assert f"s0/champions/{champion}/state.json" in complete
     assert complete["s0/early_check.json"]["ok"]
     stopped = cases["stopped"]
     assert stopped["manifest.json"]["runs"]["s0"]["attempts"][-1]["exit"] == 3
@@ -78,9 +76,6 @@ def test_lifecycle_records(artefacts):
     assert [name for name in saves if ".tmp/" not in name] == [
         "s0/checkpoints/iter_00025/jax_checkpoint.json"
     ]
-    missing = cases["missing_champion"]
-    champion = missing["s0/progress.jsonl"][0]["league"]["champions"][0]
-    assert f"s0/champions/{champion}/state.json" not in missing
     for name in ("twice_failed", "interrupted", "missing_champion"):
         assert "score.json" not in cases[name]
         assert cases[name]["expected"]["historical_good"] is None
@@ -88,6 +83,23 @@ def test_lifecycle_records(artefacts):
     assert cases["invalid_nav"]["s0/progress.jsonl"][0]["nav_conservation_error"] > 0
     assert "NavConservationError" in cases["invalid_nav"]["s0/stop.json"]["reason"]
     assert cases["smoke"]["smoke"]
+
+
+def test_first_champion_projection(artefacts):
+    """#667: match the writer's integer count, first ID and archived champion."""
+    data, _ = artefacts
+    cases = data["cases"]
+    for name in ("complete", "missing_champion"):
+        case = cases[name]
+        promotion = next(row["league"] for row in case["s0/progress.jsonl"] if row["league"])
+        assert type(promotion["promoted"]) is int, name
+        assert promotion["promoted"] == 1, name
+        assert promotion["champions"] == ["champion_1"], name
+        slots = case["s0/checkpoints/iter_00256/league_state.json"]["champion_slots"]
+        assert slots == [*promotion["champions"], None], name
+        archive = f's0/champions/{promotion["champions"][0]}/state.json'
+        archives = {path for path in case if path.startswith("s0/champions/")}
+        assert archives == ({archive} if name == "complete" else set()), name
 
 
 def test_activity_policy_pair(artefacts):
