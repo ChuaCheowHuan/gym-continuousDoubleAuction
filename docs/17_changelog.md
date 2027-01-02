@@ -6863,3 +6863,9 @@ The legacy validity fallback uses one SQLite read snapshot across schema, event 
 Part 2 of #621 adds trajectory valuation, activity and path metrics, price diagnostics and
 separate development summaries. Nine synthetic repository checks cover the evaluator.
 No training or experimental run was started.
+
+## 270. Economic evaluator review corrections (2027-01-02)
+
+Issues #678–#680 preserve observed insolvency drawdowns, normalize ledger collateral and escrow,
+and guard development summaries by split and component identity. Three synthetic regression
+checks bring the repository suite to 108. No training or experimental run was started.
