@@ -3510,3 +3510,19 @@ Markers and state index metadata are checked against checkpoint and champion arr
 
 The registry exposes replay-derived invalidation alongside unchanged observations, including after
 rebuilding or reading an older registry. `test_research_registry.py` covers the regressions.
+
+### Independent economic evaluator review (2027-01-02)
+
+#### Insolvency drawdown (#678)
+
+Observed zero and negative equity now produces uncapped drawdown rather than missing risk.
+
+#### Ledger cash normalization (#679)
+
+The explicit ledger adapter accounts for escrow, borrowed basis and short collateral, and requires
+an order-release declaration before executable exit valuation.
+
+#### Development evidence scope (#680)
+
+Summaries require declared development splits and compatible identities, and restrict attribution
+to permitted numeric aggregates. `test_economic_evaluator.py` covers all three corrections.

@@ -1,0 +1,280 @@
+{
+  "synthetic": true,
+  "long": {
+    "starting_equity": 1000,
+    "liquidation_fee_rate": 0.01,
+    "opening_price": 100,
+    "closing_price": 110,
+    "activity": {
+      "new_orders": 2,
+      "cancels": 1,
+      "fills": 1,
+      "steps": 2
+    },
+    "trades": [
+      {
+        "quantity": 2,
+        "price": 100,
+        "fee": 2
+      }
+    ],
+    "points": [
+      {
+        "time": 0,
+        "position": 0,
+        "net_deposits": 0,
+        "bids": [
+          [
+            99,
+            10
+          ]
+        ],
+        "asks": [
+          [
+            101,
+            10
+          ]
+        ],
+        "quote_fresh": true,
+        "normalized_cash": 1000,
+        "orders_released": true
+      },
+      {
+        "time": 1,
+        "position": 2,
+        "net_deposits": 100,
+        "bids": [
+          [
+            109,
+            1
+          ],
+          [
+            108,
+            1
+          ]
+        ],
+        "asks": [
+          [
+            111,
+            4
+          ]
+        ],
+        "quote_fresh": true,
+        "normalized_cash": 898,
+        "orders_released": true
+      }
+    ]
+  },
+  "flat": {
+    "starting_equity": 1000,
+    "liquidation_fee_rate": 0,
+    "opening_price": 100,
+    "closing_price": 100,
+    "activity": {
+      "new_orders": 0,
+      "cancels": 0,
+      "fills": 0,
+      "steps": 1
+    },
+    "trades": [],
+    "points": [
+      {
+        "time": 0,
+        "position": 0,
+        "net_deposits": 0,
+        "bids": [],
+        "asks": [],
+        "quote_fresh": true,
+        "normalized_cash": 1000,
+        "orders_released": true
+      }
+    ]
+  },
+  "partial": {
+    "starting_equity": 1000,
+    "liquidation_fee_rate": 0.01,
+    "opening_price": 100,
+    "closing_price": 110,
+    "activity": {
+      "new_orders": 2,
+      "cancels": 1,
+      "fills": 1,
+      "steps": 2
+    },
+    "trades": [
+      {
+        "quantity": 2,
+        "price": 100,
+        "fee": 2
+      }
+    ],
+    "points": [
+      {
+        "time": 0,
+        "position": 0,
+        "net_deposits": 0,
+        "bids": [
+          [
+            99,
+            10
+          ]
+        ],
+        "asks": [
+          [
+            101,
+            10
+          ]
+        ],
+        "quote_fresh": true,
+        "normalized_cash": 1000,
+        "orders_released": true
+      },
+      {
+        "time": 1,
+        "position": 2,
+        "net_deposits": 100,
+        "bids": [
+          [
+            109,
+            1
+          ]
+        ],
+        "asks": [
+          [
+            111,
+            4
+          ]
+        ],
+        "quote_fresh": true,
+        "normalized_cash": 898,
+        "orders_released": true
+      }
+    ]
+  },
+  "short": {
+    "starting_equity": 1000,
+    "liquidation_fee_rate": 0.01,
+    "opening_price": 100,
+    "closing_price": 110,
+    "activity": {
+      "new_orders": 2,
+      "cancels": 1,
+      "fills": 1,
+      "steps": 2
+    },
+    "trades": [
+      {
+        "quantity": 2,
+        "price": 100,
+        "fee": 2
+      }
+    ],
+    "points": [
+      {
+        "time": 0,
+        "position": 0,
+        "net_deposits": 0,
+        "bids": [
+          [
+            99,
+            10
+          ]
+        ],
+        "asks": [
+          [
+            101,
+            10
+          ]
+        ],
+        "quote_fresh": true,
+        "normalized_cash": 1000,
+        "orders_released": true
+      },
+      {
+        "time": 1,
+        "position": -2,
+        "net_deposits": 0,
+        "bids": [
+          [
+            89,
+            4
+          ]
+        ],
+        "asks": [
+          [
+            91,
+            1
+          ],
+          [
+            92,
+            1
+          ]
+        ],
+        "quote_fresh": true,
+        "normalized_cash": 1198,
+        "orders_released": true
+      }
+    ]
+  },
+  "stale": {
+    "starting_equity": 1000,
+    "liquidation_fee_rate": 0.01,
+    "opening_price": 100,
+    "closing_price": 110,
+    "activity": {
+      "new_orders": 2,
+      "cancels": 1,
+      "fills": 1,
+      "steps": 2
+    },
+    "trades": [
+      {
+        "quantity": 2,
+        "price": 100,
+        "fee": 2
+      }
+    ],
+    "points": [
+      {
+        "time": 0,
+        "position": 0,
+        "net_deposits": 0,
+        "bids": [
+          [
+            99,
+            10
+          ]
+        ],
+        "asks": [
+          [
+            101,
+            10
+          ]
+        ],
+        "quote_fresh": true,
+        "normalized_cash": 1000,
+        "orders_released": true
+      },
+      {
+        "time": 1,
+        "position": 2,
+        "net_deposits": 100,
+        "bids": [
+          [
+            109,
+            1
+          ]
+        ],
+        "asks": [
+          [
+            111,
+            4
+          ]
+        ],
+        "quote_fresh": false,
+        "normalized_cash": 898,
+        "orders_released": true
+      }
+    ]
+  }
+}
