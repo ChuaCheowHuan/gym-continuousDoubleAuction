@@ -1,10 +1,26 @@
-# 35. Recursive improvement from self-play to a live trading pilot
+# 35. gym-CDA master roadmap for recursive self-improvement
 
-**Proposed implementation roadmap · 2027-01-01 · baseline `c1f3899`**
+**Research design approved for documentation · 2027-01-02 · original baseline `c1f3899`**
 
-The goal is to find out whether a repeatable research process can produce a policy that improves
-after costs, holds up in unseen markets and can be operated safely. An acceptable outcome is to
-retain the incumbent or stay out of the market. There is no target date for a live release.
+Can an agent discover a profitable trading strategy entirely through synthetic self-play and carry
+it into an unseen recording of a real market? The first result is an independent offline report.
+A negative finding is useful. There is no target date for live trading.
+
+| Level | Work | What unlocks the next decision |
+|---|---|---|
+| [1. Core implementation](#level-1-core-implementation) | C1–C5 preserve the PPO control and qualify general traders in two synthetic markets | A frozen baseline passes both markets and independent risk checks |
+| [2. Advanced research](#level-2-advanced-research) | R1–R8 develop challengers as their inputs become available | Each challenger must clear its own comparison. No branch delays the baseline |
+| [3. Real-world transfer](#level-3-real-world-transfer) | T1–T5 cover offline replay, later calibration and conditional deployment | Lock the first historical report before learning from recorded markets |
+
+Levels describe the work. [Trading, Market Simulator and Research RSI](#three-cooperating-rsi-systems)
+describe which system proposes a change. Keep three separate incumbents. The independent evaluator
+decides whether each change qualifies. See [one integrated generation](#one-integrated-generation)
+and the [issue map](#4-delivery-and-resource-plan). Phase numbers retain their original GitHub meaning.
+
+**Shortest path.** Start with #620 and #632. Build #621–#623 and the new study in #652–#653.
+In parallel, develop the replay interface (#654) using invented event streams. Join the two paths
+at #655. The first historical test does not require a learned world model, a completed research
+controller or calibration on real observations.
 
 This document authorises no experiment, data purchase, account access or deployment. Keep the
 [one-learner plan](../experiments/20261231-closed-staged/plan.md) unchanged. Follow
@@ -52,6 +68,8 @@ the new experiment's JSON and secrets outside the repo. Never edit the generated
 | `research/registry` | Import existing artefacts read-only. Store an append-only event log and a rebuildable local SQLite index under ignored `runs/` |
 | `research/controller` | Read development summaries and remaining resources. Return a validated proposal, a reason to stop or a request for review |
 | `research/worker` | Accept one approved spec, resolve config, launch one isolated process, preserve failures and record actual cost |
+| `research/population` | Propose compatible policy transfers and opponent changes. Leave execution and charging to the worker |
+| `market_data/calibration` | Fit simulator challengers using permitted windows. Return residuals and coverage to the independent evaluator |
 | `evaluation/` | Own opponent suites, market scenarios, split manifests, paired scoring, integrity checks and verdicts |
 | `market_data/` | Normalise permitted feeds, reconstruct books and produce timestamped features shared by replay and inference |
 | `model_registry/` | Index immutable policy bundles, lineage, evidence and release status. Keep weights and licensed data outside Git |
@@ -64,6 +82,7 @@ the new experiment's JSON and secrets outside the repo. Never edit the generated
 | Proposal | ID, parent IDs, hypothesis, changed keys and rationale, control, algorithm version, expected effect, falsifier, resource cap |
 | Trial | Proposal ID, commit, resolved config digest, dependency lock digest, hardware, seed, split IDs, attempt, approval reference, timestamps and stop reason |
 | Snapshot | Trial and iteration, weights digest, observation/action schemas, preprocessing, optimiser policy, champion ancestry, checkpoint format and restart history |
+| Component versions | Separate digests for policy, encoder, world model, simulator, controller, benchmark and data. Explicit absence for the baseline |
 | Evaluation | Snapshot and evaluator digests, benchmark version, scenario, opponent, seat, episode or session ID, raw outcomes, costs, intervals, flags and verdict |
 | Release | Bundle digest, permitted account mode and instruments, risk profile version, evidence links, approver, expiry and rollback target |
 
@@ -78,11 +97,210 @@ completed, evaluated, then retained or rejected. Stopped, invalid and failed att
 Changes to approved inputs invalidate approval. A missing file or failed audit cannot yield a pass.
 A restart is a recorded attempt subject to the plan's restart allowance.
 
+### Three cooperating RSI systems
+
+Recursive self-improvement (RSI) has three distinct targets. A generation can improve one while
+making another worse. Keep three independent incumbents and record which one changed. For example,
+a more accurate fill model may reduce simulated profit. Keep the better simulator if it qualifies,
+then reconsider the strategy using the corrected fills.
+
+| System | Versioned output | Evidence needed to replace its incumbent | Main issues |
+|---|---|---|---|
+| Trading RSI | Policy weights, feature and action schemas, training recipe | Independently confirmed net gain at acceptable risk on a fixed market suite | #623, #624, #633, #627 |
+| Market Simulator RSI | Market model, calibration parameters, execution model and validity limits | Better fit to unseen permitted market observations with economic and accounting checks intact | #626, #635, #636, #637 |
+| Research RSI | Controller policy, diagnosis rules and proposal operators | More independently confirmed improvements at equal total budget on unfamiliar tasks | #625, #645–#651 |
+
+The independent evaluator (#621–#622) owns the score definitions and pass criteria. The registry
+(#632) records the evidence. Only #623 can dispatch an approved attempt. These are shared services,
+not three separate schedulers. Until phase 6 supplies a qualified simulator, use the pinned synthetic
+control and label all findings synthetic. Phase 5 can develop against fixtures without waiting for a feed.
+
+#### Trading RSI — improve the policy and its training recipe
+
+1. **Diagnose.** Break down net returns by spread capture, signed price moves after fills at declared
+   horizons, inventory revaluation, actual costs and residual exposure. Show fill rate, turnover,
+   tail loss, latency and abstention by regime. Keep reward shaping separate. Flag profits dominated
+   by self-induced price changes for independent inspection.
+2. **Propose.** Start with one controlled change. Compare causal order-flow and inventory features,
+   quote size, cancellation or abstention, reward terms, rollout and optimiser settings, architecture,
+   policy ensembles or opponent mix. Specify a cheaper baseline, expected effect, disproof condition
+   and execution-time limit. Reject actions or features unavailable at the target venue.
+3. **Construct the comparison.** #623 resolves a paired trial against fixed PPO and the incumbent.
+   #624 supplies compatible parents, cross-play and opponent coverage. Pin the simulator, cost
+   schedule, decision clock and controller. Match exogenous scenario draws across arms and keep
+   independent training seeds. Record fresh starts separately from transferred weights.
+4. **Select.** Apply phase 2 to returns after achievable fills, fees and unwinding. Compare against
+   flat, simple quoting and the incumbent on normal and stressed markets. Keep a rejected model
+   and its failure reasons in the archive. A league champion is only a training opponent.
+5. **Transfer.** Freeze the selected bundle for replay. Treat a material change in simulator,
+   feature availability or execution assumptions as a reason to requalify the bundle. Only the
+   separate release process in phases 7–11 can take a candidate beyond offline research.
+
+#### Market Simulator RSI — improve fidelity independently of policy profit
+
+Before the first historical evaluation, select synthetic scenarios for coverage, challenge and
+robustness only. Vary participant incentives, information delays, inventory, liquidity and abrupt
+regime changes. Keep a separate unseen generator seed bank and opponent families. Score scenario
+diversity and discovery of reproducible failure cases. Make no empirical fidelity claim. No real
+observations enter fitting, search, normalisation, opponent design or controller memory.
+The empirical calibration steps below begin after the first report is locked.
+
+1. **Collect discrepancies.** #635 reconstructs event streams from permitted data using availability
+   times. Split chronologically into fitting, development and evaluator-only confirmation windows.
+   Keep final trading release periods separate. Report missing coverage by instrument, session,
+   volatility and liquidity. Never infer queue position or counterfactual impact from unavailable data.
+2. **Define a calibration card.** For each regime list target statistic, units, data source, sample
+   minimum, uncertainty method, rejection limit and the parameter family it can identify. #636
+   records owner decisions. Freeze cards, reference policy probes and allowed edits before comparing.
+3. **Localise error.** Compare spread and depth quantiles, signed flow persistence, trade sizes,
+   arrival and cancellation rates, return tails, volatility clustering and recovery after shocks.
+   For execution compare fill probability conditional on distance and resting time, partial size,
+   delay, cancel races, slippage and post-fill price movement. Separate observed quantities from
+   model assumptions. Use authorised order records for execution evidence where available.
+4. **Generate a challenger.** Adjust one identifiable family at a time, such as outside order-flow
+   intensity, replenishment, latency distribution or queue model. Fit only on fitting windows.
+   Retain the old simulator, a simple baseline and the same scripted probes. Exchange rules, tick
+   arithmetic, time priority, fees and NAV conservation are protected. Structural changes require
+   a separately reviewed branch and a new simulator version.
+5. **Evaluate.** For each statistic compute a declared distance between simulated and observed
+   distributions. Divide by a positive, predeclared tolerance to compare units. Use frozen weights
+   for the aggregate error and enforce separate worst-regime and tail limits. Pair comparisons
+   by session block. Require the lower bound on incumbent error minus challenger error to exceed
+   the minimum improvement. Reject a hard-limit regression even if average error falls. Missing
+   observations leave the affected use unqualified. Model uncertainty with stress ranges.
+6. **Publish or revert.** #626 publishes an immutable calibration report and validity domain.
+   Include source and split digests, residual errors, uncertainty, expiry and fallback version.
+   A newly qualified simulator triggers policy re-evaluation under #627. Trading gains cannot
+   rescue a simulator that fails fidelity. Drift can suspend a version without silently refitting it.
+
+#### Research RSI — improve how questions are chosen
+
+1. #645 stores expected versus observed effects, actual cost, censored outcomes, lineage and failure
+   reasons separately for trading and simulator tasks. #646 routes each symptom to a minimal
+   hypothesis or requests evidence when attribution is ambiguous.
+2. #647 passes typed proposals through #623. Use #624 only for population operations. Send simulator
+   changes to a versioned calibration adapter owned by #635. #648 coordinates decisions using
+   fake adapters first. Each action changes one target and pins the other two.
+3. Measure prediction error, repeated failures, exploration coverage and missed opportunities from
+   a budgeted development audit of pruned proposals. Challenge the ranking rule, evidence retrieval,
+   search family, allocation, mutation or stopping rule. A reviewed operator can generate descendants.
+   Novel executable code remains a review proposal.
+4. #649 compares a challenger controller against the incumbent and simpler fixed controls on
+   disjoint tasks. Match task mix, starting evidence, budget, seed design and confirmation capacity.
+   Count a trading success only under phase 2 and a simulator success only under its calibration
+   card. Report both rates separately. Use fixed task-family weights and regression limits so a
+   controller cannot win by choosing cheap simulator tasks. Count failed and pruned attempts.
+   For CPU-only work, compare under an explicit CPU and wall-time budget. Zero GPU time cannot
+   create an infinite productivity score or qualify a GPU comparison.
+5. Keep one frozen reference controller. A qualified successor can propose changes to its own
+   research method in the next offline generation. #650 protects authority, evaluator and data.
+   #651 documents evidence and reversal. Unattended real campaigns remain disabled.
+
+#### One integrated generation
+
+Record a manifest with three immutable digests for policy **T**, simulator **S** and controller **R**,
+their separate parent IDs, target, benchmark and data versions, split purpose, random streams,
+approved spec, attempt, resource reservation and evidence references. A change to any input produces
+a new spec. Separate accounts of costs must reconcile to one ledger entry per attempt.
+
+| Step | Handoff | Failure response |
+|---|---|---|
+| Observe | #621 supplies sanitised development summaries. #645 restores the last accepted versions | Quarantine missing, stale or mixed-version records |
+| Decide | #646 picks one target, control, metric, budget and falsifier. #647 requests validation | Abstain on conflicting evidence. Preserve confirmation capacity |
+| Authorise | #623 validates the exact attempt. #650 checks isolation and revocation | Wait without dispatch if approval is absent. Reconcile unknown receipts |
+| Compare | Independent evaluator holds the other versions fixed and returns a scoped verdict | Keep the last qualified version on ties, missing evidence or regression |
+| Record | #648 records the result and #649 tests controller changes separately | Invalidate dependent evidence on rollback. Never rewrite historical scores |
+| Review | #627–#631 return permitted aggregate discrepancies from replay, shadow, paper or operations | Open an investigation only. No automatic retraining, model swap or limit change |
+
+When both a strategy and simulator change, fill all four cells below with matched development
+scenarios and a fixed controller. Do not choose a simulator by policy return.
+
+| Policy | S0 incumbent simulator | S1 simulator challenger |
+|---|---|---|
+| T0 incumbent | Reproduce the baseline | Measure the change in assumptions alone |
+| T1 challenger | Measure the policy effect on the original market | Check whether the gain survives the revised assumptions |
+
+Compare T1 minus T0 within each column. Report the difference between those two gains as sensitivity
+to simulation assumptions. A sign reversal calls for review. If S0 is invalid, retain its column for
+diagnosis only. Require fresh independent evidence on the qualified simulator and replay before
+advancement. A controller comparison freezes both the market suite and initial policy pool.
+
+**Worked fixture.** Suppose T0 earns 2 and T1 earns 5 basis points on S0. On S1 they earn 1 and
+−1 respectively. The policy gain falls by 5 basis points, from +3 to −2.
+If S1 better matches observed queue delays and passes its other checks, retain S1, hold T1
+and revisit fill sensitivity. Research RSI can then propose earlier queue stress tests. It must show
+that this rule improves results on different tasks before replacing R0. These are invented fixture
+values, with no claim about real performance.
+
+**Integration exit.** Fixture checks must also cover a less accurate simulator that increases profit,
+a genuine strategy gain on both markets, a mixed-version receipt, a controller that wins by omitting
+failed costs, a revoked attempt and rollback of one component. Each check must identify the retained
+versions, invalidated evidence, next eligible action and total cost. No outcome confers live authority.
+
 ## 3. Build sequence
 
-Phases 0–2 establish a baseline and protect the evaluation before adaptive search. Phases 3–5
-improve the research process. Data work in phase 6 can proceed once the schema in phase 1 is stable.
-Phases 7–11 qualify a specific frozen candidate. Each exit condition needs recorded evidence.
+Phases 0–2 establish the control and evaluation. Phases 3–5 use synthetic experience only for the
+first study. Develop the phase 6 data interfaces and phase 7 replay engine with fixtures in parallel.
+Use their uncalibrated, locked versions for the first historical evaluation. Only then begin empirical
+calibration and later qualification. Phases 8–11 retain the frozen production policy requirement.
+
+### Level 1. Core implementation
+
+#### General trading and synthetic qualification
+
+**C1–C2.** Preserve the original one-learner experiment and reproduce its verdict on fixtures.
+Use a new experiment ID for this study. Let agents discover when, how and whether to trade under
+the same exchange and risk rules. Two-sided market making and completing a prescribed order are
+possible specialist benchmarks. Neither behaviour is required. A flat policy is a control.
+
+**C3. Train independently, then test both ways** ([#652](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/652)).
+The closed population generates all market activity itself. The other population also encounters
+synthetic outside traders. Isolate weights, champions, trial histories and training feedback.
+Use no historical data for training, feature scaling, scenario design, pretraining or RSI decisions.
+
+| Training market | Fresh closed episodes | Fresh episodes with outside flow |
+|---|---|---|
+| Closed | Require profitability | Require robustness |
+| Synthetic outside flow | Require robustness | Require profitability |
+
+**C4. Matched design** ([#653](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/653)).
+Vary outside participation alone in the initial comparison. The `realistic` preset also changes
+capital, prices and terminal valuation. Use explicit overrides to match those, fees, clock, exposure
+limits, action layout and training steps. Keep outside random streams separate. The hidden reference
+is unavailable to the policy. Settlement at that reference is an extra diagnostic only where defined.
+
+At iteration 25, flag no new orders, sell share outside 20–80% of new orders or fewer than 0.05
+trades per step. With no orders, report sell share as missing. **Warnings alone never stop, penalise
+or disqualify a seed in this study.** Keep accounting, capacity, risk and budget stops. Check whether
+the evidence is sufficient even for a selective strategy. The historical baseline retains its old stops.
+
+**C5. Freeze candidates and confirm.** Use fresh scenarios, opponent families and seeds. Divide
+after-cost equity change net of deposits by starting NAV. Charge fees once and use executable exits
+for the primary comparison. Unpriced remaining exposure cannot pass. Show all four cells separately
+against flat, scripted and incumbent controls. Opponent losses alone cannot demonstrate profitability.
+
+| Fixed requirement | Proposed test with adjusted 95% intervals for the mean |
+|---|---|
+| Profitable at home | Lower bound above zero after costs |
+| Robust away | Lower bound above −0.10% of starting NAV per 4,096-step episode |
+| Independent risk limits in either market | Reject any drawdown or severe-loss breach, even with positive mean return |
+
+For either return test, an upper bound below its floor fails. Touching or crossing the floor is
+inconclusive. Only a pass advances. The away limit equals 1,000 on 1,000,000 initial NAV on average.
+It is neither an individual loss cap nor a live limit. For example, −0.04% to +0.04% clears the away
+test. With the same midpoint, −0.16% to +0.16% leaves qualification pending.
+
+**Set risk limits empirically.** Before reviewing challengers, specify controls, stress families,
+estimator, quantiles, minimum independent observations and the uncertainty method. Use synthetic
+development episodes only. Proposed controls are fixed quoting and inventory-aware quoting, with
+flat as a zero-exposure check. Measure the largest peak-to-trough decline in each episode and the
+mean terminal loss in the worst 5% of episodes. Freeze limits by market and stress family before
+confirmation. If the tail is too sparse, gather independent development evidence under a separate
+approval. Never loosen limits based on confirmation or period A.
+
+Select on development data, then confirm independently. An inconclusive or failed baseline keeps
+A sealed. No runner-up retry on the same confirmation cases. At baseline qualification, lock the
+roster of independently qualified entrants ready at that cutoff.
 
 ### Phase 0 — Preserve the baseline
 
@@ -132,8 +350,8 @@ confirmation and release data. A comparison with missing thresholds is ineligibl
 | Question | Proposed decision rule |
 |---|---|
 | Is the evidence valid? | Reject audit failures, impossible fills, leakage, non-finite values or changed inputs. Mark insufficient observations inconclusive |
-| Did the candidate improve? | Compare paired candidate minus incumbent net returns after costs. Require the lower confidence bound to exceed the predeclared minimum useful gain |
-| Is there an economic gain? | Also require a positive lower bound on absolute net returns against the flat alternative on the target benchmark |
+| Did the challenger improve? | For replacement, compare paired net returns to the incumbent against a predeclared useful gain. Never require the baseline to beat itself |
+| Can a strategy enter period A? | Apply C3–C5. Require positive native returns and bounded losses away. A home win cannot compensate for a failed transfer check |
 | Is risk acceptable? | Enforce independent ceilings on drawdown, tail loss, inventory, impact and turnover, plus allowed deterioration by regime |
 | Which eligible model wins? | Rank by the worst required regime's lower bound, then lower turnover, then lower inference cost. Retain the incumbent on a tie |
 | Does it generalise? | Freeze the selected bundle and confirm once on fresh cases. Failure or uncertainty retains the incumbent, possibly cash |
@@ -150,7 +368,7 @@ attempts in the trial count, including discarded searches. Never optimise agains
 absolute returns, hidden-split contamination and failed confirmation. The baseline can be retained
 even if every challenger fails.
 
-### Phase 3 — Start with bounded configuration search
+### Phase 3 — Start Trading RSI with bounded configuration search
 
 Implement a proposal-only mode first. It must work from fixture summaries with no subprocess,
 network, GPU or trading access. Return ranked configuration differences, expected cost, uncertainty,
@@ -164,10 +382,9 @@ why the result could falsify the hypothesis and the next approval needed. An exp
 | League | Opponent mixture, promotion interval, store size and gate episodes | Keep historical and unseen opponents outside the training pool |
 | Curriculum | Liquidity, spreads, volatility, fees, latency, shocks, horizon and number of traders | Preserve a fixed evaluation distribution and mandatory stress scenarios |
 
-Begin with a fixed control and one-factor changes. A useful first proposal compares the current
-reward terms with all three small terms zero, then compares lambda 0.99 and 0.95 with those terms
-zero. Keep all other current settings fixed. This cannot identify interactions. A fourth arm with
-the original terms and 0.95 would complete the factorial comparison.
+Begin with the C4 matched comparison. A later ablation can remove all three small reward terms,
+then compare lambda 0.99 with 0.95 under that change. An additional arm with the original terms
+and 0.95 would complete the factorial comparison. Keep all other settings fixed.
 
 Add random search as a reproducible baseline. Then compare successive halving and Bayesian search
 using the same total cost. Give later budgets only to candidates with valid evidence. The existing
@@ -178,6 +395,68 @@ failed seeds. Validate survivors from scratch with the full protocol.
 **Exit.** Tests reject unknown keys, invalid parameter combinations, accidental default changes,
 duplicate proposals and exhausted budgets. Identical inputs produce the same proposal sequence.
 Only a separately approved worker can consume a proposal.
+
+### Level 2. Advanced research
+
+The following branches are optional for period A. Use synthetic inputs only before its report is
+locked. Preserve negative findings and compare every candidate with a simpler control. The issue
+map gives entry conditions. Work on independent interfaces can proceed with fixtures.
+
+**R1 · Populations and game theory.** Extend phase 4 with a cross-play matrix and held-out responses.
+Include a cycle where A beats B, B beats C and C beats A. Compare mixtures with single champions.
+Add agents that hedge, provide liquidity, consume liquidity or have execution targets. Keep the
+primary trader free to choose its strategy. Track specialisation, concentration and forgetting.
+
+**R2 · Evolving challenges.** Vary delay, liquidity shocks, information, inventory and opponent
+incentives in each permitted market family. Retain distinct, reproducible counterexamples. Challenge
+seat ordering, reset timing, tick-to-price scaling, feature clipping and favourable fills.
+Keep unseen generators outside the curriculum and report coverage separately from profitability.
+
+**R3 · Symbolic regression.** Start with spread and imbalance changes in the [probe](23_probe_harness.md)
+at 1, 5 and 20 steps. Compare simple formulas, ridge, sparse regression and symbolic search. Use a
+reviewed expression tree with explicit units and safe arithmetic. Depth in square-root volume units
+is distinct from raw lots. Preserve missing sides. Reject future data and invalid domains. Never
+execute generated source. Archive all attempts, including equivalent formulas, and count duplicates
+only once as discoveries. Recover a known fixture equation and reject a spurious one on unseen
+episodes. Later compare neural residuals, symbolic policy distillation and learning rules.
+
+**R4 · Execution and information.** Compare event arrival and queue models, sparse dynamics and
+learned predictors. Model time to first fill, partial size, cancellation and expiry separately.
+An order still open at observation end has an unknown eventual fill. Check conditional calibration
+by distance, latency and queue uncertainty. Test the added value of history with conditional
+information measures and ablations. Predictive association alone cannot establish causation.
+
+**R5 · Representation learning.** Form causal sequences before the PPO update flattens trajectories.
+Carry state across rollout cuts and reset it at episode or identity changes. Keep each private target
+within one trader and episode, even if the public probe switches its lead agent. Mask padding and
+future targets. Compare raw inputs and untrained and trained encoders from [model discovery](#model-and-algorithm-discovery).
+A joint embedding predictive architecture (JEPA) predicts future representations from earlier context.
+Compare it with direct prediction and contrastive learning. Test frozen versus joint training,
+constant representations, effective rank, probe quality and transfer to after-cost decisions.
+
+**R6 · Action-conditioned world models.** From one exchange state branch into abstain, quote,
+cancel and aggressive alternatives. Match external events while permitting other agents to respond.
+Test fill probability, inventory, cost and returns by horizon. Reject a good observational predictor
+that cannot distinguish interventions. Separate inherent randomness from unfamiliar-state uncertainty.
+Fall back to a simpler policy or abstain when uncertainty is high.
+
+Compare short-horizon planning with reactive and constrained predictive controllers after latency.
+Record imagined trajectories separately. Never mix them into ordinary on-policy PPO samples.
+An imagined gain that vanishes on the authoritative exchange fails. A learned market generator
+may submit orders through exchange rules. It cannot change matching, fees or accounts.
+
+**R7 · Architecture and learning-rule discovery.** Use the controlled comparisons below. Include
+specialist ensembles, hierarchical decisions and distillation. Measure lost fidelity against the
+teacher and the cost of inference alongside performance. Require ablations and independent replication.
+
+**R8 · Recursive research.** Follow phase 5 and #645–#651. Start with a deterministic strategy
+and scripted verdicts. A three-generation fixture must retain a policy, change the next proposal
+through a qualified controller, reject a weaker successor and recover from an interruption without
+double charging. A search that skips failed attempts or shifts work outside the budget cannot win.
+
+Research precedents include [symbolic regression](https://arxiv.org/abs/2305.01582),
+[JEPA](https://arxiv.org/abs/2301.08243), [action-conditioned prediction](https://arxiv.org/abs/2506.09985)
+and [RL evaluation under uncertainty](https://arxiv.org/abs/2108.13264). None establishes a trading gain here.
 
 ### Phase 4 — Add population training and adaptive opponents
 
@@ -207,7 +486,7 @@ slots. A population of configurations differs from the traders sharing a market.
 Two children can diverge without changing the parent. A later approved comparison must show benefit
 over fixed PPO and budget-matched random search before making population training the default.
 
-### Phase 5 — Improve the research process itself
+### Phase 5 — Implement Research RSI across both task families
 
 Create an evidence table connecting symptoms to testable proposals. The coding agent receives
 sanitised development summaries. It produces a hypothesis, minimal patch, predicted failure mode,
@@ -233,7 +512,131 @@ review system, hidden tests, accounting, resource enforcement and deployment per
 **Exit.** A reviewer can trace an accepted or rejected proposal back to its observations, reproduce
 its configuration and revert to the previous controller. New code remains dormant pending approval.
 
-### Phase 6 — Select a target market and calibrate the simulator
+#### Model and algorithm discovery
+
+Keep the MLP and PPO as reproducible controls. Compare strict endogenous self-play, where all order
+flow comes from agents, separately from self-play with synthetic outside information or flow. Neither
+track uses historical prices, fitted parameters or real-market feedback. Do not pool their results.
+
+1. **Define replaceable interfaces.** In `train/model/` expose initial state, causal observation
+   encoding, action distribution, value estimates and next state. Preserve action masks and supported
+   heads. Isolate trajectory preparation, loss, target construction and update state behind a learner
+   interface alongside `train/ppo.py`. Preserve the existing default and checkpoint refusal checks.
+2. **Search architectures.** Compare an MLP, a GRU, a causal temporal convolution and a small
+   attention model. Then search typed graphs combining book and inventory encoders, memory, gates
+   and shared or separate actor and critic heads. Enforce parameter, compilation, inference-time
+   and memory budgets. Preserve recurrent state across rollout cuts and clear it on episode end.
+3. **Search learning rules.** First compare known baselines such as PPO and a simple advantage
+   actor–critic. Then generate candidate loss or update graphs from reviewed primitives for returns,
+   advantages, probabilities, value errors, clipping, stopped gradients and auxiliary predictions.
+   A later branch can meta-learn an update rule across synthetic markets. Require compatible data
+   collection and action distributions. Never reuse on-policy trajectories as if a new policy made them.
+4. **Turn a finding into a research claim.** Example hypothesis: a memory gate using time since
+   the last fill can improve inventory control under delayed acknowledgements. Compare against a
+   parameter-matched GRU, remove the gate, shuffle the timing feature and test unseen delay regimes.
+   Hold the update rule fixed first. For a new rule, hold the model fixed. Cross the winning changes
+   only after their individual effects are measured.
+5. **Validate and archive.** Reject invalid shapes, future inputs, non-finite gradients and broken
+   masks. Save the graph, equations, search parents, failed variants, seeds, costs and ablations.
+   Replicate from scratch on new seeds and opponent families against matched controls. Review prior
+   work before claiming novelty. A generated variant is a research candidate until independently
+   reproduced. Novel executable primitives require review under #625.
+
+**Synthetic qualification.** Before seeing historical outcomes, predeclare seed counts, minimum
+effect, risk and latency ceilings, price-impact checks and stress coverage. Apply phase 2 on unseen
+synthetic scenarios with frozen opponents, conservative unwinds and no accounting or capacity failures.
+Lock the primary baseline by the declared development ranking. If both populations produce
+qualified bundles, report both separately. A secondary entrant cannot replace a failed primary.
+Apply the C5 cutoff to all additional arms before revealing results.
+
+**Research precedents.** [Neural architecture search](https://arxiv.org/abs/1611.01578) illustrates
+model generation. [Evolving RL Algorithms](https://arxiv.org/abs/2101.03958) searches loss graphs.
+[DiscoRL](https://www.nature.com/articles/s41586-025-09761-x) demonstrates discovery of an update rule.
+These studies motivate experiments. They provide no evidence of trading profitability.
+
+### Level 3. Real-world transfer
+
+**T1–T2.** The fixture adapter [#654](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/654)
+can start after #632. [#655](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/655)
+joins it to #653. Full #626 calibration is required for the later #627 release review only.
+Reconstruct each entrant’s private observations from its own simulated orders, balances, inventory
+and the locked clock. Never supply another trader’s inventory or the future state of a queue.
+
+#### First historical evaluation
+
+This milestone uses the phase 6 adapter and phase 7 execution model offline, without broker access.
+Before accessing data, establish permissions and choose a venue and data contract. Predeclare the
+clock, fees, fill assumptions, stress ranges, comparisons and limits from specifications and synthetic
+fixtures. If the feed cannot support a required observation, report incompatibility. Never fit a fix
+on the test period and call the retry zero-shot.
+
+| Partition in chronological order | Permitted use |
+|---|---|
+| A — first transfer | One locked comparison of synthetic-only entrants. No development access or selection by A |
+| B — later development | After the A report, calibrate the simulator, develop adaptations or study historical training |
+| C — validation | Independently compare later recipes on fresh periods |
+| D — sealed qualification | One preselected release candidate under phase 7. No tuning or repeated selection |
+
+F is required. At the baseline qualification cutoff, include all ready, independently qualified
+challengers. If none qualifies in time, F proceeds alone after separate approval. Do not count
+the same frozen bundle twice. Late entrants require a different unseen period.
+
+Use non-overlapping periods with the phase 7 gaps. If splitting one history, A comes first to avoid
+adapting on later dates before a purported earlier test. Keep all streams and model copies isolated.
+Lock initial weights, preprocessing, architecture, update code, reset policy, random seeds and numeric
+limits for every arm. Finish all declared A arms before showing results to RSI.
+
+| Arm | What changes during one chronological pass | Question |
+|---|---|---|
+| F — primary frozen transfer | Only causal inputs, book, account and declared policy state. No fitting, running normaliser updates or parameter changes | How well does the synthetic winner transfer as delivered? |
+| M — memory adaptation | Recurrent state or causal context incorporates past actions, fills and available rewards. Network weights stay fixed | Can a policy trained to adapt in self-play use history effectively? |
+| U — self-supervised test-time training | A small adapter shared with the policy updates from past inputs and matured prediction targets | Does adapting to order flow improve later decisions? |
+| R — continual RL | A bounded learner updates from its own past simulated executions and available rewards | Can online learning improve after-cost performance during replay? |
+| W — adaptive world model | Update dynamics only, holding the trading policy fixed | Does adaptation improve planning versus frozen dynamics? |
+| J — joint adaptation | Both dynamics and policy may update | Does joint learning add value over the frozen and single-component controls? |
+| S — symbolic | Use frozen mathematical decision rules | Can a compact equation outperform simpler fixed formulas? |
+| N — hybrid | Freeze both symbolic and neural components | Does adding an equation improve on the matched neural policy? |
+
+F may already use memory. For M, compare the same memory model with context retained versus reset
+under a prespecified schedule. For U and R, include an update-disabled clone of the identical initial
+bundle. Hold data, execution rules and cost assumptions fixed. Each arm maintains its own actions,
+positions and fills. Only F is the primary zero-shot result. Report adaptation separately, including
+when it begins and the cost of learning. Never pick the best A arm and label it independently confirmed.
+
+**Suggested implementation order.** Start with F and M. Train a recurrent agent across synthetic
+regime switches with the previous action, fill and observable reward in context. Next add U with a
+short-horizon order-flow prediction loss. Keep its policy head fixed and verify the adapter can
+affect later actions. Add R last. Collect trajectories from the arm's own current policy, log
+behaviour probabilities, and update only after feedback is available. Never treat recorded market
+participants' trades as the agent's on-policy samples. Fix the learning rule and hyperparameters
+before A. An arm missing that deadline must use a new, unseen period.
+
+**Causal replay contract.** At each decision expose only information already received. Log the action
+and model version before simulating execution. Score each outcome once when observable. Update only
+for later decisions. For example, a five-second prediction made at 10:00:00 cannot supply a target
+before 10:00:05 plus feed delay. Exclude unresolved targets from learning. No rewind, whole-period
+normalisation, retrospective best checkpoint or access to other arms. Charge inference and update
+latency. The market clock continues during computation. Predeclare skipped decisions, update cadence,
+drift limits and rollback. Log failures and retain losses incurred before rollback.
+
+**Evidence.** Report cold-start results, cumulative net return, paired session differences, drawdown,
+turnover, adaptation speed, forgetting when a regime recurs and latency. Use independent session
+resets and persistent cross-session learning as separate protocols. Preserve temporal dependence
+when estimating uncertainty. Test that changing a future event cannot affect prior actions or
+updates, F and M weight digests never change, and disabling U or R reproduces its clone. Treat fills
+as simulated because [recorded markets cannot respond to new orders](https://arxiv.org/abs/1906.12010).
+Adaptive research arms have no automatic path to live execution.
+
+**Research precedents.** [RL²](https://arxiv.org/abs/1611.02779) and
+[Algorithm Distillation](https://arxiv.org/abs/2210.14215) motivate fixed-weight adaptation.
+[Test-time training](https://proceedings.mlr.press/v119/sun20b.html) motivates self-supervised
+updates. [Real-time continual evaluation](https://arxiv.org/abs/2302.01047) motivates charging
+for computation while the stream advances.
+
+**T3.** After the complete A report is locked, fit only on B. Use separate development windows
+within B. Keep C independent and reserve D for one preselected frozen release.
+
+### Phase 6 — Select a target market and implement Market Simulator RSI
 
 Choose one market, instrument universe, trading session, decision horizon, account type and broker
 with the owner. Document jurisdiction, permitted data use, venue rules, borrow availability, order
@@ -245,7 +648,7 @@ observation and queue assumptions. Downgrade features or stop if it does not. No
   vendor corrections, session calendars and corporate actions with provenance and access restrictions.
 - Reconstruct books from snapshots and deltas. Quarantine sequence gaps, duplicates, crossed or
   stale data under explicit venue rules. Make feature availability depend on receive time.
-- Freeze chronological splits before calibration. Fit scaling, spreads, depth, order arrival,
+- Freeze chronological splits before first access. Only after A, use B to fit scaling, spreads, depth, order arrival,
   cancellation, impact, latency and volatility distributions using the training period only.
   Compare distributions and tail behaviour on separate development periods.
 - Implement a common observation builder and action translator. Map simulated price, size, position,
@@ -258,7 +661,8 @@ differences by regime. Unsupported assumptions block progression for that market
 
 ### Phase 7 — Historical replay and qualification
 
-Use rolling chronological train, validation and forward-test windows. Purge overlapping outcomes
+For A use the locked first-transfer protocol above. For subsequent research and qualification,
+use rolling chronological train, validation and forward-test windows. Purge overlapping outcomes
 and leave a gap covering the relevant lookback and holding periods. Preserve point-in-time universe
 membership and delistings. Reserve a final untouched period with an independent evaluator.
 
@@ -277,6 +681,9 @@ seeds from that of the exact frozen model selected on development data.
 **Exit.** Lock one bundle before confirmation. Pass phase 2 on independent windows and the sealed
 period under the approved risk and execution assumptions. A failed release returns to development.
 Retire the exposed holdout and acquire genuinely fresh evidence before another release decision.
+
+**T4.** Use the frozen release qualified on D. Adaptive research arms grant no permission
+to change production weights or active market assumptions.
 
 ### Phase 8 — Build the release bundle and shadow service
 
@@ -316,6 +723,8 @@ when the execution model changes materially.
 **Exit.** Demonstrate zero unexplained reconciliation differences, zero duplicate orders in fault
 tests and fail-closed handling of every injected risk breach. Complete an operator-observed stop
 and restart drill and the predeclared number of sessions. A paper profit alone cannot authorise live access.
+
+**T5.** Pilot and ongoing review are conditional. Evidence can support remaining halted indefinitely.
 
 ### Phase 10 — Decide whether to permit a limited live pilot
 
@@ -361,22 +770,28 @@ Expired approval, missing evidence or an unresolved incident leaves trading halt
 Keep each change independently reviewable. The first three PRs need synthetic fixtures only.
 No phase requires a new service or paid dependency until local files demonstrably fall short.
 
-| Order | Proposed PR | Evidence for review |
+| Package | GitHub work and entry condition | Evidence for review |
 |---|---|---|
-| 1 | Typed artefact schemas and read-only importer | Idempotence, corruption, missing files, stopped attempts and smoke exclusion |
-| 2 | Independent economic scores and scripted controls | Exact cash arithmetic, fee accounting, collapse and trend counterexamples |
-| 3 | Verdict engine and proposal-only controller | Deterministic examples, leakage checks, exhausted budget and no execution capability |
-| 4 | Approved worker and resource ledger | Fake-worker cancellation, duplicate prevention, partial writes and restart recovery |
-| 5 | Checkpoint transfer and population scheduling as separate changes | Shape guards, state transfer, diversity and equal-budget tests |
-| 6 | Curriculum, strategy archive and isolated research proposals | Cross-play regressions, lineage and permission tests |
-| 7 | Data contracts, calibration and replay in successive changes | Golden streams, time ordering, fill sensitivity and sealed split audit |
-| 8 | Frozen inference, shadow capture and paper adapter | Parity, isolation, fault injection and reconciliation |
-| 9 | Independent risk service, release controls and incident runbook | Operator drills and documented approval. Live activation stays separate |
+| C1 | [#620](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/620) → [#632](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/632) | Complete, interrupted, smoke and corrupt fixtures with explicit provenance |
+| C2 | [#621](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/621) after [#620](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/620) | Read-only importer and a false price-collapse gain rejected |
+| C3 | [#622](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/622) with [#652](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/652) after [#621](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/621) | Four independent cell decisions and fixed risk calibration record |
+| C4–C5 | [#623](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/623) with [#653](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/653) after [#622](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/622) | Matched study spec, approval checks, cost ledger and frozen eligibility roster |
+| R1 | [#610](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/610), [#623](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/623) → [#624](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/624) with [#633](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/633)–634 | Transfer guards, diverse population, equal-budget evidence and owner decision |
+| R2 | [#656](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/656) after [#621](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/621) | Challenges and protected holdouts remain separate |
+| R3–R5 | [#657](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/657), [#658](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/658) and [#659](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/659) after [#621](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/621) | Formula controls, censored fills and same-trader sequences |
+| R6 | [#660](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/660) after [#659](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/659) | Matched interventions and short-horizon planning checks |
+| R7 | [#661](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/661) after [#623](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/623) | Reviewed graphs, ablations and evidence of reproducibility |
+| R8 | [#625](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/625) after [#624](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/624). [#645](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/645) → [#646](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/646) → [#647](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/647) → [#648](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/648) → ([#649](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/649) and [#650](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/650)) → [#651](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/651) | Replay, diagnosis, adapters, fake loop, controller comparison, isolation and handoff |
+| T1 | [#654](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/654) after [#632](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/632), shared with [#635](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/635) and [#637](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/637) | Golden events, delayed inputs, independent accounts and no historical fitting |
+| T2 | [#655](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/655) after [#653](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/653) and [#654](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/654) | Frozen comparison with available challengers. Separate rights and run approval required |
+| T3 | [#626](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/626) with [#635](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/635)–636, then [#627](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/627) with [#637](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/637)–638 | Fit on B only after A. Validate on C and seal D for one release |
+| T4 | [#628](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/628)–629 with [#639](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/639)–642 | Shadow parity, paper isolation, reconciliation and observed recovery |
+| T5 | [#630](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/630)–631 with [#643](https://github.com/ChuaCheowHuan/gym-continuousDoubleAuction/issues/643)–644 | Explicit pilot decision, protected access and recurring operator review |
 
-**Budget accounting.** The existing plan estimates 1.4 GPU hours of training for four seeds,
-up to about 6.1 hours including repeated champion matches, excluding compilation and scoring.
-Three full configurations at those rates would be about 4.2 hours of training or up to about
-18.3 hours with matches, before overhead. This is a planning estimate, not an allocation.
+**Budget accounting.** At the existing size, two four-seed tracks would require 536,870,912 training
+steps before confirmation, opponents and optional research. This illustrates scale only. The
+one-learner plan estimates 1.4 GPU hours for four seeds before champion matches. Outside flow
+requires its own estimate. These figures allocate no resources.
 Measure compilation, evaluation, storage and peak memory separately when authorised. Cap wall
 time, GPU time, trials, retries, disk and paid usage in each plan. Reserve confirmation capacity
 before search. Charge failed attempts. Stop proposing work when the next trial would exceed any cap.

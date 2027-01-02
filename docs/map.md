@@ -47,7 +47,7 @@ flowchart TB
 | [14 Software engineer](14_perspective_ai_engineer.md) | How good is the code, and what would production need? |
 | [15 Findings](15_findings_and_recommendations.md) | What is still open? |
 | **Proposals** | |
-| [35 Recursive improvement plan](35_recursive_improvement_plan.md) | How could self-play progress through independent evaluation, replay and paper trading to a supervised live pilot? |
+| [35 Master roadmap for recursive self-improvement](35_recursive_improvement_plan.md) | What qualifies a general trader for its first historical test, which research can proceed independently, and what would a live pilot require? |
 | **Records** | |
 | [29 Fixed issues](29_fixed_issues.md) | What was wrong, and what fixed it? |
 | [33 Divergence register](33_divergence_register.md) | How does this version differ from the RLlib one? |
