@@ -80,13 +80,18 @@ def test_matched_external_trend_and_reversal():
     }
     active = copy.deepcopy(control)
     result = controls.matched_attribution(
-        active, control, reference, withdrawal_index=1, exogenous=True
+        active, control, reference, withdrawal_index=1, exogenous=True, tolerance=0
     )
-    assert result["external_move"] == 20 and result["candidate_increment"] == 0
+    assert (
+        result["reference_move"] == 20
+        and result["control_move"] == 20
+        and result["trend"] == "common_external"
+        and result["candidate_increment"] == 0
+    )
     assert result["reversal_toward_control"] is False
     active["prices"] = [100, 90, 115]
     result = controls.matched_attribution(
-        active, control, reference, withdrawal_index=1, exogenous=True
+        active, control, reference, withdrawal_index=1, exogenous=True, tolerance=0
     )
     assert result["deviation_at_withdrawal"] == -20
     assert result["deviation_after_withdrawal"] == -5
@@ -94,10 +99,12 @@ def test_matched_external_trend_and_reversal():
     assert "reference" not in result and "prices" not in result
     bad = dict(active, stream_id="other")
     with pytest.raises(ValueError, match="unmatched"):
-        controls.matched_attribution(bad, control, reference, withdrawal_index=1, exogenous=True)
+        controls.matched_attribution(
+            bad, control, reference, withdrawal_index=1, exogenous=True, tolerance=0
+        )
     with pytest.raises(ValueError, match="exogenous"):
         controls.matched_attribution(
-            active, control, reference, withdrawal_index=1, exogenous=False
+            active, control, reference, withdrawal_index=1, exogenous=False, tolerance=0
         )
 
 
@@ -120,8 +127,10 @@ def test_profitable_closed_collapse_is_held():
     cases = json.loads(
         (ROOT / "tests/fixtures/economic_evaluator/cases.json").read_text(encoding="utf-8")
     )
-    episode = copy.deepcopy(cases["long"])
+    episode = copy.deepcopy(cases["short"])
     episode["closing_price"] = 0.1
+    episode["points"][-1]["bids"] = [[0.09, 10]]
+    episode["points"][-1]["asks"] = [[0.11, 10]]
     result = controls.closed_assessment([episode], low=0.9, high=1.1, share_limit=0.25)
     assert result["episodes"][0]["midpoint_return"] > 0
     assert result["episodes"][0]["liquidation_return"] > 0
@@ -138,6 +147,8 @@ def test_profitable_closed_collapse_is_held():
     )
     episodes = [copy.deepcopy(cases["long"]) for _ in range(4)]
     episodes[0]["closing_price"] = 80
+    episodes[0]["points"][-1]["bids"] = [[79, 10]]
+    episodes[0]["points"][-1]["asks"] = [[81, 10]]
     result = controls.closed_assessment(episodes, low=0.9, high=1.1, share_limit=0.25)
     assert result["price_warning"] == {"outside_share": 0.25, "hold_for_review": False}
     episodes[1]["closing_price"] = None
@@ -165,7 +176,9 @@ def test_fidelity_and_trading_are_separate_and_versioned(tmp_path):
         (ROOT / "tests/fixtures/research_schema/records.json").read_text(encoding="utf-8")
     )
     comparison = copy.deepcopy(next(item for item in records if item["kind"] == "comparison"))
-    comparison["purpose"] = "development"
+    comparison.update(
+        purpose="development", split_id="dev-split", streams=[{"id": "dev-stream", "sealed": False}]
+    )
     expected = {
         name: comparison["components"][name]["digest"]
         for name in ("policy", "simulator", "controller")
@@ -174,18 +187,10 @@ def test_fidelity_and_trading_are_separate_and_versioned(tmp_path):
         comparison,
         expected_digests=expected,
         independent=True,
+        development_split_ids={"dev-split"},
+        development_stream_ids={"dev-stream"},
         trading_return=0.5,
         distance=2,
-        fidelity_limit=1,
-        coverage=1,
-        minimum_coverage=0.5,
-    )
-    better = controls.evidence_separation(
-        comparison,
-        expected_digests=expected,
-        independent=True,
-        trading_return=-0.1,
-        distance=0.2,
         fidelity_limit=1,
         coverage=1,
         minimum_coverage=0.5,
@@ -194,16 +199,14 @@ def test_fidelity_and_trading_are_separate_and_versioned(tmp_path):
         bad["simulator"]["fixture_fidelity"] == "fail"
         and bad["trading"]["after_cost_return"] == 0.5
     )
-    assert (
-        better["simulator"]["fixture_fidelity"] == "pass"
-        and better["trading"]["qualification"] == "inconclusive"
-    )
-    assert not bad["eligible"] and not better["eligible"]
+    assert not bad["eligible"]
     assert (
         controls.evidence_separation(
             comparison,
             expected_digests=expected,
             independent=True,
+            development_split_ids={"dev-split"},
+            development_stream_ids={"dev-stream"},
             trading_return=0.5,
             distance=None,
             fidelity_limit=1,
@@ -222,6 +225,8 @@ def test_fidelity_and_trading_are_separate_and_versioned(tmp_path):
             missing,
             expected_digests=expected,
             independent=True,
+            development_split_ids={"dev-split"},
+            development_stream_ids={"dev-stream"},
             trading_return=1,
             distance=0,
             fidelity_limit=1,
@@ -235,7 +240,9 @@ def test_component_mismatch_and_sparse_fidelity_are_not_accepted():
         (ROOT / "tests/fixtures/research_schema/records.json").read_text(encoding="utf-8")
     )
     comparison = copy.deepcopy(next(item for item in records if item["kind"] == "comparison"))
-    comparison["purpose"] = "development"
+    comparison.update(
+        purpose="development", split_id="dev-split", streams=[{"id": "dev-stream", "sealed": False}]
+    )
     expected = {
         name: comparison["components"][name]["digest"]
         for name in ("policy", "simulator", "controller")
@@ -245,6 +252,8 @@ def test_component_mismatch_and_sparse_fidelity_are_not_accepted():
             comparison,
             expected_digests=dict(expected, simulator="different"),
             independent=True,
+            development_split_ids={"dev-split"},
+            development_stream_ids={"dev-stream"},
             trading_return=1,
             distance=0.1,
             fidelity_limit=1,
@@ -255,6 +264,8 @@ def test_component_mismatch_and_sparse_fidelity_are_not_accepted():
         comparison,
         expected_digests=expected,
         independent=True,
+        development_split_ids={"dev-split"},
+        development_stream_ids={"dev-stream"},
         trading_return=1,
         distance=0.1,
         fidelity_limit=1,
@@ -266,6 +277,8 @@ def test_component_mismatch_and_sparse_fidelity_are_not_accepted():
         comparison,
         expected_digests=expected,
         independent=False,
+        development_split_ids={"dev-split"},
+        development_stream_ids={"dev-stream"},
         trading_return=1,
         distance=0.1,
         fidelity_limit=1,
@@ -281,9 +294,187 @@ def test_component_mismatch_and_sparse_fidelity_are_not_accepted():
             protected,
             expected_digests=expected,
             independent=True,
+            development_split_ids={"dev-split"},
+            development_stream_ids={"dev-stream"},
             trading_return=1,
             distance=0.1,
             fidelity_limit=1,
             coverage=1,
             minimum_coverage=0.5,
         )
+
+
+def test_development_scope_rejects_protected_streams():
+    records = json.loads(
+        (ROOT / "tests/fixtures/research_schema/records.json").read_text(encoding="utf-8")
+    )
+    comparison = copy.deepcopy(next(item for item in records if item["kind"] == "comparison"))
+    comparison["purpose"] = "development"
+    expected = {
+        name: comparison["components"][name]["digest"]
+        for name in ("policy", "simulator", "controller")
+    }
+    args = dict(
+        expected_digests=expected,
+        independent=True,
+        trading_return=0.1,
+        distance=0.1,
+        fidelity_limit=1,
+        coverage=1,
+        minimum_coverage=0.5,
+        development_split_ids={"dev-split"},
+        development_stream_ids={"dev-stream"},
+    )
+    with pytest.raises(ValueError):
+        controls.evidence_separation(comparison, **args)
+    comparison.update(split_id="dev-split", streams=[{"id": "dev-stream", "sealed": False}])
+    assert controls.evidence_separation(comparison, **args)["eligible"] is False
+    for change in (
+        {"split_id": "unknown"},
+        {"streams": [{"id": "confirmation-1", "sealed": True}]},
+        {"streams": [{"id": "dev-stream", "sealed": True}]},
+        {"streams": [{"id": "unknown", "sealed": False}]},
+        {"purpose": "confirmation"},
+        {"purpose": "release"},
+    ):
+        with pytest.raises(ValueError):
+            controls.evidence_separation(dict(comparison, **change), **args)
+
+
+def test_distinct_simulator_evidence_is_persisted(tmp_path):
+    records = json.loads(
+        (ROOT / "tests/fixtures/research_schema/records.json").read_text(encoding="utf-8")
+    )
+    first = copy.deepcopy(next(item for item in records if item["kind"] == "comparison"))
+    first.update(
+        purpose="development",
+        split_id="dev-split",
+        streams=[{"id": "dev-stream", "sealed": False}],
+        target="simulator",
+    )
+    second = copy.deepcopy(first)
+    second.update(
+        id="comparison-2",
+        reference_id=first["id"],
+        receipt_id="receipt-2",
+        reservation_id="reservation-2",
+    )
+    second["components"]["simulator"] = {
+        "id": "simulator-2",
+        "digest": "simulator-2-digest",
+        "parent_id": "simulator-1",
+    }
+    db = tmp_path / "registry.sqlite"
+    for comparison, distance, profit in ((first, 2, 0.5), (second, 0.2, -0.1)):
+        registry.append_event(db, comparison)
+        expected = {
+            name: comparison["components"][name]["digest"]
+            for name in ("policy", "simulator", "controller")
+        }
+        result = controls.evidence_separation(
+            comparison,
+            expected_digests=expected,
+            independent=True,
+            trading_return=profit,
+            distance=distance,
+            fidelity_limit=1,
+            coverage=1,
+            minimum_coverage=0.5,
+            development_split_ids={"dev-split"},
+            development_stream_ids={"dev-stream"},
+        )
+        event = controls.evidence_record(
+            comparison,
+            result,
+            development_split_ids={"dev-split"},
+            development_stream_ids={"dev-stream"},
+        )
+        polluted = copy.deepcopy(result)
+        polluted["reference_path"] = [100, 101]
+        with pytest.raises(ValueError):
+            controls.evidence_record(
+                comparison,
+                polluted,
+                development_split_ids={"dev-split"},
+                development_stream_ids={"dev-stream"},
+            )
+        registry.append_event(db, event)
+        registry.append_event(db, event)
+    results = [r for r in registry.list_records(db) if r["kind"] == "evaluation"]
+    assert len(results) == 2
+    assert {r["outcomes"]["simulator"]["fixture_fidelity"] for r in results} == {"pass", "fail"}
+    assert len({r["outcomes"]["component_digests"]["simulator"] for r in results}) == 2
+    bad = copy.deepcopy(results[0])
+    bad["outcomes"]["trading"]["after_cost_return"] = 99
+    with pytest.raises(ValueError, match="conflicting"):
+        registry.append_event(db, bad)
+
+
+def test_coherent_short_collapse_and_detached_mark():
+    episode = {
+        "starting_equity": 1000,
+        "liquidation_fee_rate": 0.01,
+        "opening_price": 100,
+        "closing_price": 0.1,
+        "trades": [{"quantity": 2, "price": 100, "fee": 2}],
+        "activity": None,
+        "points": [
+            {
+                "time": 0,
+                "normalized_cash": 1000,
+                "position": 0,
+                "net_deposits": 0,
+                "bids": [[99, 10]],
+                "asks": [[101, 10]],
+                "quote_fresh": True,
+                "orders_released": True,
+            },
+            {
+                "time": 1,
+                "normalized_cash": 1198,
+                "position": -2,
+                "net_deposits": 0,
+                "bids": [[0.09, 10]],
+                "asks": [[0.11, 10]],
+                "quote_fresh": True,
+                "orders_released": True,
+            },
+        ],
+    }
+    result = controls.closed_assessment([episode], low=0.9, high=1.1, share_limit=0.25)
+    assert (
+        result["episodes"][0]["midpoint_return"] > 0
+        and result["episodes"][0]["liquidation_return"] > 0
+    )
+    assert result["qualification"] == "rejected"
+    detached = copy.deepcopy(episode)
+    detached["closing_price"] = 100
+    with pytest.raises(ValueError):
+        controls.closed_assessment([detached], low=0.9, high=1.1, share_limit=0.25)
+
+
+def test_opposing_control_and_reference_moves_are_not_external():
+    path = {
+        "scenario_id": "fixture",
+        "stream_id": "outside-1",
+        "reference_id": "r",
+        "prices": [100, 90, 80],
+    }
+    result = controls.matched_attribution(
+        path, path, [100, 110, 120], withdrawal_index=1, exogenous=True, tolerance=0
+    )
+    assert result["reference_move"] == 20 and result["control_move"] == -20
+    assert result["trend"] == "unexplained" and result["candidate_increment"] == 0
+    near = dict(path, prices=[100, 110.1, 120.1])
+    assert (
+        controls.matched_attribution(
+            near, near, [100, 110, 120], withdrawal_index=1, exogenous=True, tolerance=0.2
+        )["trend"]
+        == "common_external"
+    )
+    assert (
+        controls.matched_attribution(
+            near, near, [100, 110, 120], withdrawal_index=1, exogenous=True, tolerance=0.01
+        )["trend"]
+        == "unexplained"
+    )
