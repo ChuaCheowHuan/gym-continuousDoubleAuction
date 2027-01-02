@@ -408,6 +408,7 @@ def list_validity(database):
     """Return original records with the replay-derived invalidation flag."""
     uri = Path(database).resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as connection:
+        connection.execute("BEGIN")  # Pin schema, event history and records to one snapshot.
         exists = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'invalidated'"
         ).fetchone()

@@ -343,3 +343,59 @@ def test_registry_rollback_validity_view(tmp_path):
     assert registry.list_validity(db) == view
     registry.rebuild(db)
     assert registry.list_validity(db) == view
+
+
+def test_legacy_validity_read_uses_one_snapshot_during_rollback(tmp_path, monkeypatch):
+    examples = json.loads(
+        (ROOT / "tests/fixtures/research_schema/records.json").read_text(encoding="utf-8")
+    )
+    reference = copy.deepcopy(next(r for r in examples if r["kind"] == "comparison"))
+    candidate = copy.deepcopy(reference)
+    candidate.update(
+        id="candidate",
+        reference_id=reference["id"],
+        receipt_id="r2",
+        reservation_id="b2",
+        streams=[{"id": "s2", "sealed": True}],
+    )
+    candidate["components"]["policy"].update(id="policy-2", digest="policy-2")
+    release = copy.deepcopy(next(r for r in examples if r["kind"] == "release"))
+    release["evidence_ids"] = ["candidate"]
+    rollback = {
+        "version": 1,
+        "synthetic": True,
+        "kind": "rollback",
+        "id": "rollback-policy",
+        "component": "policy",
+        "version_id": "policy-1",
+        "reason": "fixture",
+    }
+    db = tmp_path / "registry.sqlite"
+    for event in (reference, candidate, release):
+        registry.append_event(db, event)
+    with sqlite3.connect(db) as connection:
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("DROP TABLE invalidated")
+    original_replay = schema.replay
+    interrupted = False
+
+    def interleaved_replay(events):
+        nonlocal interrupted
+        result = original_replay(events)
+        if not interrupted:
+            interrupted = True
+            registry.append_event(db, rollback)
+        return result
+
+    monkeypatch.setattr(schema, "replay", interleaved_replay)
+    view = registry.list_validity(db)
+    assert interrupted
+    assert {row["record"]["id"] for row in view} == {"comparison-1", "candidate", "release-1"}
+    assert all(not row["invalidated"] for row in view)
+    after = registry.list_validity(db)
+    assert {row["record"]["id"] for row in after if row["invalidated"]} == {
+        "comparison-1",
+        "candidate",
+        "release-1",
+    }
+    assert any(row["record"]["id"] == "rollback-policy" for row in after)
