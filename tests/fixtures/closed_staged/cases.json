@@ -1,0 +1,92 @@
+{
+  "synthetic": true,
+  "source_commit": "c1f3899bc328d97ad30f124e376e75b0f43150a4",
+  "cases": {
+    "complete": {
+      "synthetic": true,
+      "manifest.json": {"runs": {"s0": {"attempts": [{"start": "fixture-1", "end": "fixture-2", "exit": 0}]}}},
+      "s0/progress.jsonl": [
+        {"training_iteration": 25, "nav_conservation_error": 0, "league": null},
+        {"training_iteration": 65, "nav_conservation_error": 0, "league": {"promoted": true, "champions": ["champion_0"]}},
+        {"training_iteration": 256, "nav_conservation_error": 0, "league": null}
+      ],
+      "s0/times.jsonl": [[25, 25, 0], [65, 65, 0], [256, 256, 0]],
+      "s0/early_check.json": {"iteration": 25, "sell_share": 0.5, "trades_a_step": 0.1, "ok": true},
+      "s0/checkpoints/iter_00256/jax_checkpoint.json": {"format_version": 1, "iteration": 256},
+      "s0/checkpoints/iter_00256/league_state.json": {"champion_slots": ["champion_0", null], "spare_champion_slot": true},
+      "s0/champions/champion_0/state.json": [{"path": "fixture", "dtype": "float32", "shape": [1]}],
+      "score.json": {"seeds": {"s0": {"good": true, "good_at_book": true, "final_over_opening": 1.0, "checks": {"beats_random": {"mean": 0.03, "low": 0.02, "high": 0.04}, "beats_old_self": {"mean": 0.02, "low": 0.01, "high": 0.03}}}}},
+      "expected": {"status": "scored", "historical_good": true, "promotion_eligible": false}
+    },
+    "stopped": {
+      "synthetic": true,
+      "manifest.json": {"runs": {"s0": {"attempts": [{"start": "fixture-1", "end": "fixture-2", "exit": 3}], "stopped": "Stop: early check"}}},
+      "s0/early_check.json": {"iteration": 25, "sell_share": 0.0, "trades_a_step": 0.0, "ok": false},
+      "s0/stop.json": {"reason": "Stop: early check", "time": "fixture-2"},
+      "s0/checkpoints/iter_00025/jax_checkpoint.json": {"format_version": 1, "iteration": 25},
+      "expected": {"status": "stopped", "historical_good": false, "promotion_eligible": false}
+    },
+    "twice_failed": {
+      "synthetic": true,
+      "manifest.json": {"runs": {"s0": {"attempts": [{"start": "fixture-1", "end": "fixture-2", "exit": 1}, {"start": "fixture-3", "end": "fixture-4", "exit": 1}]}}},
+      "s0/checkpoints/iter_00025/jax_checkpoint.json": {"format_version": 1, "iteration": 25},
+      "expected": {"status": "twice_failed", "historical_good": null, "promotion_eligible": false}
+    },
+    "interrupted": {
+      "synthetic": true,
+      "manifest.json": {"runs": {"s0": {"attempts": [{"start": "fixture-1"}]}}},
+      "s0/checkpoints/iter_00025/jax_checkpoint.json": {"format_version": 1, "iteration": 25},
+      "s0/checkpoints/iter_00050.tmp/jax_checkpoint.json": {"format_version": 1, "iteration": 50},
+      "expected": {"status": "incomplete", "historical_good": null, "promotion_eligible": false}
+    },
+    "missing_champion": {
+      "synthetic": true,
+      "manifest.json": {"runs": {"s0": {"attempts": [{"start": "fixture-1", "end": "fixture-2", "exit": 0}]}}},
+      "s0/progress.jsonl": [{"training_iteration": 65, "league": {"promoted": true, "champions": ["champion_0"]}}],
+      "s0/checkpoints/iter_00256/jax_checkpoint.json": {"format_version": 1, "iteration": 256},
+      "expected": {"status": "missing_champion", "historical_good": null, "promotion_eligible": false}
+    },
+    "smoke": {
+      "synthetic": true,
+      "smoke": true,
+      "manifest.json": {"config": {"id": "20261231-closed-staged-smoke", "seeds": [0], "run": {"num_iters": 12}}, "runs": {"s0": {"attempts": [{"start": "fixture-1", "end": "fixture-2", "exit": 0}]}}},
+      "s0/checkpoints/iter_00012/jax_checkpoint.json": {"format_version": 1, "iteration": 12},
+      "score.json": {"verdict": "FAIL", "seeds": {"s0": {"good": true}}},
+      "expected": {"status": "smoke", "historical_good": true, "promotion_eligible": false}
+    },
+    "invalid_nav": {
+      "synthetic": true,
+      "manifest.json": {"runs": {"s0": {"attempts": [{"start": "fixture-1", "end": "fixture-2", "exit": 3}], "stopped": "NavConservationError: fixture"}}},
+      "s0/progress.jsonl": [{"training_iteration": 26, "nav_conservation_error": 1}],
+      "s0/stop.json": {"reason": "NavConservationError: fixture", "time": "fixture-2"},
+      "expected": {"status": "failed_audit", "historical_good": false, "promotion_eligible": false}
+    },
+    "price_collapse": {
+      "synthetic": true,
+      "score.json": {"seeds": {"s0": {"good": true, "good_at_book": false, "gain_may_be_on_paper_only": true, "final_over_opening": 0.001, "share_of_prices_outside": 1.0, "may_be_price_pushing": true, "checks": {"beats_random": {"mean": 0.8, "low": 0.7, "high": 0.9}, "beats_old_self": {"mean": 0.6, "low": 0.5, "high": 0.7}}}}},
+      "score_episodes.npz": {"s0_final_price": [0.001, 0.001], "s0_final_rows": [[0, -1], [-1, 0]], "s0_final_mid": [[0.4, -0.4], [-0.4, 0.4]], "s0_final_book": [[-0.1, -0.05], [-0.05, -0.1]]},
+      "expected": {"status": "scored", "historical_good": true, "promotion_eligible": false}
+    },
+    "scored_loss": {
+      "synthetic": true,
+      "score.json": {"seeds": {"s0": {"good": false, "checks": {"beats_random": {"mean": -0.02, "low": -0.03, "high": -0.01}, "beats_old_self": {"mean": 0.02, "low": 0.01, "high": 0.03}}}}},
+      "expected": {"status": "scored", "historical_good": false, "promotion_eligible": false}
+    }
+  },
+  "activity_pair": {
+    "synthetic": true,
+    "iteration": 25,
+    "new_buys": 0,
+    "new_sales": 0,
+    "trades_a_step": 0.0,
+    "historical": {"sell_share": 0.0, "stop": true},
+    "general_study": {"sell_share": null, "warning": true, "stop": false}
+  },
+  "verdict_cases": [
+    {"synthetic": true, "good": [true, true, true, true], "verdict": "PASS"},
+    {"synthetic": true, "good": [true, true, true, false], "verdict": "INCONCLUSIVE"},
+    {"synthetic": true, "good": [true, true, false, false], "verdict": "FAIL"},
+    {"synthetic": true, "good": [true, false, false, false], "verdict": "FAIL"},
+    {"synthetic": true, "good": [false, false, false, false], "verdict": "FAIL"}
+  ]
+}
