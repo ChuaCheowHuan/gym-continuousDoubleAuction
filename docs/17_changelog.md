@@ -6857,3 +6857,9 @@ repository suite to 95. No training or experiment was started.
 
 The legacy validity fallback uses one SQLite read snapshot across schema, event and record reads
 (#676). A synthetic WAL interleaving test covers a concurrent rollback and migration.
+
+## 269. Independent economic evaluator (2027-01-02)
+
+Part 2 of #621 adds trajectory valuation, activity and path metrics, price diagnostics and
+separate development summaries. Nine synthetic repository checks cover the evaluator.
+No training or experimental run was started.

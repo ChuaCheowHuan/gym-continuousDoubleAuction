@@ -7,7 +7,7 @@ How the code is shown to work, what each test file covers, what CI runs, and wha
 | Suite | Command | Tests | Time on one CPU |
 | --- | --- | ---: | --- |
 | The JAX tests | `python -m pytest gym_continuousDoubleAuction_jax/test -q` | 911 | under an hour |
-| The repository checks | `python -m pytest tests -q` | 96 | under a minute |
+| The repository checks | `python -m pytest tests -q` | 105 | under a minute |
 
 ```bash
 # one file, or one of the three parts that CI runs side by side
@@ -72,7 +72,7 @@ Files are in `gym_continuousDoubleAuction_jax/test/`. `worldkit.py` is a shared 
 | `test/test_visualize.py` | 6 | every chart from a JAX run's own files; the charts import neither Ray nor torch; the order book chart reads the observation layout |
 | `test/test_probe.py` | 8 | the probe on a stored set of observations (`golden/probe_cases.json`) |
 
-## 3. The repository checks (96 tests)
+## 3. The repository checks (105 tests)
 
 These check the repository and not the market: CI settings, documents and links, types, pinned versions, skills and the local CI. Lint and format are a CI job (§5), not tests.
 
@@ -84,6 +84,7 @@ These check the repository and not the market: CI settings, documents and links,
 | `test_doc_sync_claims.py` | 12 | `cda-doc-sync`'s `claims.py` checking the inventory table, the code size and that every config key and CLI flag is mentioned in some doc, each in both directions (#264) |
 | `test_docs_coverage.py` | 3 | Every config key and CLI flag is mentioned in some document (#249, #250) |
 | `test_docs_pointers.py` | 1 | The layout mismatch message points at docs/05's compatibility section (#273) |
+| `test_economic_evaluator.py` | 9 | Synthetic returns, executable exits, fees, missing data, price diagnostics and independent summaries (#621) |
 | `test_jax_shards.py` | 2 | The `jax-port` CI job runs the JAX suite in shards (`tools/jax_test_shards.py`): every test file is in exactly one shard, and the workflow's matrix is the shards |
 | `test_links.py` | 15 | `tools/check_links.py` reports no broken link in the docs, `AGENTS.md`, `CLAUDE.md`, the skills and the repo files they name (#250); from a history file, a link into the deleted `deprecated/` or `docs/history/` or an anchor into a document rewritten for JAX is accepted, and from anywhere else it is not (#553) |
 | `test_lint.py` | 1 | No test puts a working-directory-relative path on `sys.path` (#341) |
@@ -93,7 +94,7 @@ These check the repository and not the market: CI settings, documents and links,
 | `test_research_schema.py` | 12 | Versioned research records, fixture round trips, integrity rules, rollback and legacy import (#632) |
 | `test_sync_skills.py` | 6 | `CLAUDE.md` only imports `AGENTS.md`; `.claude/skills` is in step with `.agents/skills` (`tools/sync_skills.py --check`); an edited skill is reported, then copied; a skill, a file or a newer edit only in `.claude/skills` stops the sync before anything is copied |
 | `test_types.py` | 2 | `mypy` finds nothing in the files `[tool.mypy]` lists, and they stay all of gym-CDA's `envs/` and `train/` (#148) |
-| **repository checks total** | **96** | |
+| **repository checks total** | **105** | |
 
 ## 4. Coverage
 
