@@ -325,7 +325,8 @@ artefacts for promotion. The current runner and experiment files remain unchange
 ### Phase 1 — Build the registry and independent evaluator
 
 The [read-only registry](37_research_registry.md) imports artefacts and rebuilds its index.
-The [economic evaluator](38_economic_evaluator.md) computes metrics from supplied trajectories (#621).
+The [economic evaluator](38_economic_evaluator.md) computes metrics from supplied trajectories.
+The [synthetic controls and paired diagnostics](39_market_controls.md) cover phase 1 fixtures (#621).
 
 1. Import `manifest.json`, per-seed `progress.jsonl`, `times.jsonl`, `early_check.json`, optional
    `stop.json`, saved weights, `score.json` and `score_episodes.npz`. Mark unavailable quantities

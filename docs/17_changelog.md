@@ -6869,3 +6869,20 @@ No training or experimental run was started.
 Issues #678–#680 preserve observed insolvency drawdowns, normalize ledger collateral and escrow,
 and guard development summaries by split and component identity. Three synthetic regression
 checks bring the repository suite to 108. No training or experimental run was started.
+
+## 271. Synthetic controls and market diagnostics (2027-01-02)
+
+Part 3 of #621 adds control decisions, paired price diagnostics and independent synthetic fidelity
+and trading evidence. Seven repository checks use fixed synthetic inputs. No experiment was started.
+
+## 272. Market diagnostic review corrections (2027-01-02)
+
+Issues #682–#685 guard development streams, persist distinct simulator evidence, use a coherent
+short-sale collapse and distinguish reference movement from control deviation. Four synthetic
+regression checks bring the repository suite to 119. No experiment was started.
+
+## 273. Bind synthetic evidence to registered comparisons (2027-01-02)
+
+Issue #683 binds fixture evidence to the canonical authoritative comparison during event replay.
+The regression covers mismatched and missing dependencies, idempotency, rollback and rebuild.
+The repository suite has 120 checks. No experiment was started.
