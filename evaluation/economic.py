@@ -15,6 +15,21 @@ def _number(value, name, *, minimum=None):
     return value
 
 
+def normalize_ledger_point(point, *, orders_released):
+    """Convert ledger balances into conventional cash, preserving the input mapping."""
+    if not isinstance(point, dict) or type(orders_released) is not bool:
+        raise ValueError("ledger point and order release state required")
+    cash = _number(point.get("cash"), "cash")
+    hold = _number(point.get("cash_on_hold"), "cash on hold", minimum=0)
+    position = _number(point.get("position"), "position")
+    basis = _number(point.get("cost_basis"), "cost basis", minimum=0)
+    borrowed = _number(point.get("borrowed"), "borrowed", minimum=0)
+    normalized = None
+    if all(value is not None for value in (cash, hold, position, basis, borrowed)):
+        normalized = cash + hold - borrowed + (2 * basis if position < 0 else 0)
+    return dict(point, normalized_cash=normalized, orders_released=orders_released)
+
+
 def _book(point):
     """Validate current executable depth; None indicates unavailable or stale quotes."""
     fresh = point.get("quote_fresh")
@@ -77,7 +92,7 @@ def _liquidate(cash, position, book, rate):
 
 
 def evaluate(episode):
-    """Return per-episode metrics; cash includes recorded fees, flows are cumulative net deposits."""
+    """Compute metrics from normalized cash; flows are cumulative net deposits."""
     if not isinstance(episode, dict):
         raise ValueError("episode must be an object")
     starting = _number(episode.get("starting_equity"), "starting equity", minimum=0)
@@ -96,7 +111,7 @@ def evaluate(episode):
         time = _number(point.get("time"), "time")
         if time is None or (series and time <= series[-1]["time"]):
             raise ValueError("point times must increase")
-        cash = _number(point.get("cash"), "cash")
+        cash = _number(point.get("normalized_cash"), "normalized cash")
         position = _number(point.get("position"), "position")
         deposits = _number(point.get("net_deposits"), "net deposits")
         book = _book(point)
@@ -120,9 +135,15 @@ def evaluate(episode):
             }
         )
     last = series[-1]
-    liquidation, residual, exit_fees = _liquidate(
-        last["cash"], last["position"], last["book"], rate
-    )
+    released = points[-1].get("orders_released")
+    if released is not None and type(released) is not bool:
+        raise ValueError("invalid order release state")
+    if released is True:
+        liquidation, residual, exit_fees = _liquidate(
+            last["cash"], last["position"], last["book"], rate
+        )
+    else:
+        liquidation, residual, exit_fees = None, None, None
 
     def net_return(equity):
         if equity is None or starting is None or last["deposits"] is None:
@@ -142,11 +163,7 @@ def evaluate(episode):
         for p in series
     ]
     drawdown = None
-    if (
-        starting is not None
-        and all(value is not None for value in adjusted)
-        and all(value > 0 for value in adjusted)
-    ):
+    if starting is not None and all(value is not None for value in adjusted):
         peak = starting
         drawdown = 0.0
         for value in adjusted:
@@ -229,11 +246,62 @@ def price_diagnostics(ratios, *, low, high, share_limit):
     return {"outside_share": share, "hold_for_review": share > share_limit}
 
 
-def summarize_development(*, trading, simulator, research):
+def summarize_development(*, trading, simulator, research, development_split_ids):
     """Summarize supplied development observations without combining system scores."""
+    if (
+        not isinstance(development_split_ids, (set, frozenset, list, tuple))
+        or not development_split_ids
+    ):
+        raise ValueError("development split IDs required")
+    if any(not isinstance(split, str) or not split for split in development_split_ids):
+        raise ValueError("invalid development split IDs")
+    identity_fields = (
+        "split_id",
+        "policy_digest",
+        "simulator_digest",
+        "controller_digest",
+        "benchmark_version",
+        "evaluator_digest",
+        "metric_version",
+    )
     for collection in (trading, simulator, research):
         if not isinstance(collection, list) or any(not isinstance(row, dict) for row in collection):
             raise ValueError("development observations must be lists of objects")
+        expected = None
+        for row in collection:
+            if (
+                row.get("purpose") != "development"
+                or row.get("split_id") not in development_split_ids
+            ):
+                raise ValueError("protected or undeclared split")
+            if any(
+                not isinstance(row.get(key), str) or not row[key]
+                for key in (*identity_fields, "source_id")
+            ):
+                raise ValueError("missing evidence identity")
+            units = row.get("units")
+            if (
+                not isinstance(units, dict)
+                or not units
+                or any(
+                    not isinstance(k, str) or not k or not isinstance(v, str) or not v
+                    for k, v in units.items()
+                )
+            ):
+                raise ValueError("invalid units")
+            identity = tuple(row[key] for key in identity_fields) + (tuple(sorted(units.items())),)
+            if expected is not None and identity != expected:
+                raise ValueError("mixed evidence identity")
+            expected = identity
+    permitted = ("spread_capture", "signed_price_move", "inventory_revaluation", "costs")
+    attribution = []
+    for row in trading:
+        value = row.get("fill_attribution")
+        if value is not None:
+            if not isinstance(value, dict) or not set(value).issubset(permitted):
+                raise ValueError("invalid fill attribution")
+            value = {key: _number(number, key) for key, number in value.items()}
+        attribution.append(value)
 
     def values(rows, field, minimum=None):
         return [_number(row.get(field), field, minimum=minimum) for row in rows]
@@ -252,7 +320,19 @@ def summarize_development(*, trading, simulator, research):
         raise ValueError("invalid coverage")
     costs = values(research, "cost", minimum=0)
     outcomes = [row.get("outcome") for row in research]
-    if any(outcome is not None and not isinstance(outcome, str) for outcome in outcomes):
+    valid_outcomes = {
+        "failed",
+        "complete",
+        "stopped",
+        "invalid",
+        "incomplete",
+        "rejected",
+        "retained",
+    }
+    if any(
+        outcome is not None and (not isinstance(outcome, str) or outcome not in valid_outcomes)
+        for outcome in outcomes
+    ):
         raise ValueError("invalid proposal outcome")
     return {
         "trading": {
@@ -261,9 +341,7 @@ def summarize_development(*, trading, simulator, research):
             "max_drawdown": max(drawdowns)
             if drawdowns and all(n is not None for n in drawdowns)
             else None,
-            "fill_attribution": [row.get("fill_attribution") for row in trading]
-            if trading
-            else None,
+            "fill_attribution": attribution if trading else None,
         },
         "simulator": {
             "observations": len(simulator),

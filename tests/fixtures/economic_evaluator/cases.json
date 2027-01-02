@@ -21,7 +21,6 @@
     "points": [
       {
         "time": 0,
-        "cash": 1000,
         "position": 0,
         "net_deposits": 0,
         "bids": [
@@ -36,11 +35,12 @@
             10
           ]
         ],
-        "quote_fresh": true
+        "quote_fresh": true,
+        "normalized_cash": 1000,
+        "orders_released": true
       },
       {
         "time": 1,
-        "cash": 898,
         "position": 2,
         "net_deposits": 100,
         "bids": [
@@ -59,7 +59,9 @@
             4
           ]
         ],
-        "quote_fresh": true
+        "quote_fresh": true,
+        "normalized_cash": 898,
+        "orders_released": true
       }
     ]
   },
@@ -78,12 +80,13 @@
     "points": [
       {
         "time": 0,
-        "cash": 1000,
         "position": 0,
         "net_deposits": 0,
         "bids": [],
         "asks": [],
-        "quote_fresh": true
+        "quote_fresh": true,
+        "normalized_cash": 1000,
+        "orders_released": true
       }
     ]
   },
@@ -108,7 +111,6 @@
     "points": [
       {
         "time": 0,
-        "cash": 1000,
         "position": 0,
         "net_deposits": 0,
         "bids": [
@@ -123,11 +125,12 @@
             10
           ]
         ],
-        "quote_fresh": true
+        "quote_fresh": true,
+        "normalized_cash": 1000,
+        "orders_released": true
       },
       {
         "time": 1,
-        "cash": 898,
         "position": 2,
         "net_deposits": 100,
         "bids": [
@@ -142,7 +145,9 @@
             4
           ]
         ],
-        "quote_fresh": true
+        "quote_fresh": true,
+        "normalized_cash": 898,
+        "orders_released": true
       }
     ]
   },
@@ -167,7 +172,6 @@
     "points": [
       {
         "time": 0,
-        "cash": 1000,
         "position": 0,
         "net_deposits": 0,
         "bids": [
@@ -182,11 +186,12 @@
             10
           ]
         ],
-        "quote_fresh": true
+        "quote_fresh": true,
+        "normalized_cash": 1000,
+        "orders_released": true
       },
       {
         "time": 1,
-        "cash": 1198,
         "position": -2,
         "net_deposits": 0,
         "bids": [
@@ -205,7 +210,9 @@
             1
           ]
         ],
-        "quote_fresh": true
+        "quote_fresh": true,
+        "normalized_cash": 1198,
+        "orders_released": true
       }
     ]
   },
@@ -230,7 +237,6 @@
     "points": [
       {
         "time": 0,
-        "cash": 1000,
         "position": 0,
         "net_deposits": 0,
         "bids": [
@@ -245,11 +251,12 @@
             10
           ]
         ],
-        "quote_fresh": true
+        "quote_fresh": true,
+        "normalized_cash": 1000,
+        "orders_released": true
       },
       {
         "time": 1,
-        "cash": 898,
         "position": 2,
         "net_deposits": 100,
         "bids": [
@@ -264,7 +271,9 @@
             4
           ]
         ],
-        "quote_fresh": false
+        "quote_fresh": false,
+        "normalized_cash": 898,
+        "orders_released": true
       }
     ]
   }
